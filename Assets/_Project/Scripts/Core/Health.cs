@@ -1,0 +1,33 @@
+using System;
+
+namespace ProjectZ.Core
+{
+    /// <summary>Hit points for anything that can be hurt. Raises each event only on a real change.</summary>
+    public sealed class Health
+    {
+        public Health(float max)
+        {
+            if (!(max > 0f)) throw new ArgumentOutOfRangeException(nameof(max));
+            Max = max;
+            Current = max;
+        }
+
+        public event Action<float> Damaged;
+        public event Action Died;
+
+        public float Max { get; }
+        public float Current { get; private set; }
+        public bool IsDead => Current <= 0f;
+
+        /// <summary>Applies damage. Returns false when it is not positive or the target is already dead.</summary>
+        public bool TakeDamage(float amount)
+        {
+            if (IsDead || !(amount > 0f)) return false;
+
+            Current = Math.Max(0f, Current - amount);
+            Damaged?.Invoke(amount);
+            if (IsDead) Died?.Invoke();
+            return true;
+        }
+    }
+}

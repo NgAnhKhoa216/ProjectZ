@@ -1,0 +1,10 @@
+{
+  "name": "ProjectZ.Tests.EditMode",
+  "rootNamespace": "ProjectZ.Tests",
+  "references": ["ProjectZ.Core", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

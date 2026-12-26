@@ -1,3 +1,50 @@
+# Project Z
+
+2.5D top-down zombie survival for Windows and Linux, built with Unity and C#. The goal is single-player
+plus 2-4 player LAN co-op. The current state is in [PROJECT_STATUS.md](PROJECT_STATUS.md), the design in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Requirements
+
+- Unity 6.3 LTS, pinned to `6000.3.26f1`, installed through Unity Hub
+- Modules: Windows Build Support (Mono) and Linux Build Support (Mono)
+
+## Open and play
+
+1. In Unity Hub choose Add project from disk and pick this folder. The first import takes several minutes.
+2. If Unity asks to enable the new input backends, choose Yes.
+3. Run the menu **Project Z > Set Up Prototype** once. It creates the URP settings, configs, prefab and scene.
+4. Restart the editor once, open `Assets/_Project/Scenes/Prototype.unity`, and press Play.
+5. Commit what Unity generated: `.meta` files, `ProjectSettings/`, `Packages/packages-lock.json` and the new assets.
+
+Controls: WASD to move, mouse to aim, left button to fire, R to reload, and R to restart after death.
+
+## Test
+
+Window > General > Test Runner > EditMode > Run All, or:
+
+```bash
+<Unity editor> -batchmode -projectPath . -runTests -testPlatform EditMode -testResults results.xml
+```
+
+## Build
+
+Use the menus **Project Z > Build Windows** and **Project Z > Build Linux**. Output goes to `Builds/`. From a shell:
+
+```bash
+<Unity editor> -batchmode -quit -projectPath . -executeMethod ProjectZ.Editor.BuildScript.BuildLinux
+```
+
+Use `BuildWindows` for the Windows build.
+
+## LAN multiplayer
+
+Not implemented yet. It is Phase 4, and test steps will be added here with it.
+
+---
+
+The rest of this file documents the Claude Code Game Studios template this repository started from.
+
 <p align="center">
   <h1 align="center">Claude Code Game Studios</h1>
   <p align="center">

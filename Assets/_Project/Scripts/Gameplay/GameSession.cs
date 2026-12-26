@@ -1,0 +1,52 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>State of one run: who is playing, the kill count, and whether everyone is dead.</summary>
+    public sealed class GameSession : MonoBehaviour
+    {
+        [SerializeField] private List<PlayerCharacter> players = new List<PlayerCharacter>();
+
+        public IReadOnlyList<PlayerCharacter> Players => players;
+        public int Kills { get; private set; }
+
+        public bool IsOver
+        {
+            get
+            {
+                foreach (PlayerCharacter player in players)
+                {
+                    if (!player.Health.IsDead) return false;
+                }
+
+                return true;
+            }
+        }
+
+        public void AddKill() => Kills++;
+
+        public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+
+        /// <summary>Closest living player on the ground plane, or null when none is alive.</summary>
+        public PlayerCharacter FindNearestLivingPlayer(Vector3 position, out float distance)
+        {
+            PlayerCharacter nearest = null;
+            distance = float.PositiveInfinity;
+            foreach (PlayerCharacter player in players)
+            {
+                if (player.Health.IsDead) continue;
+
+                Vector3 offset = player.transform.position - position;
+                offset.y = 0f;
+                if (offset.magnitude >= distance) continue;
+
+                distance = offset.magnitude;
+                nearest = player;
+            }
+
+            return nearest;
+        }
+    }
+}

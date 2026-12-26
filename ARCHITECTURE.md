@@ -1,0 +1,57 @@
+# Architecture
+
+Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
+
+## Assemblies
+
+| Assembly | Responsibility | Depends on |
+|---|---|---|
+| `ProjectZ.Core` | Rules without Unity: health, gun timing, zombie decisions | nothing (`noEngineReferences`) |
+| `ProjectZ.Gameplay` | Scene components and ScriptableObject configs | Core, Input System |
+| `ProjectZ.UI` | HUD. Reads gameplay; gameplay never references it | Core, Gameplay |
+| `ProjectZ.Editor` | Prototype setup and builds | all of the above, URP |
+| `ProjectZ.Tests.EditMode` | NUnit tests of Core | Core |
+
+## Data flow
+
+`LocalPlayerInput` reads devices and makes a `PlayerIntent`. `PlayerCharacter.Simulate` applies it to movement,
+aim and the gun. A shot calls `IDamageable.TakeDamage`. `ZombieController` senses the world, `ZombieBrain`
+decides, and the controller moves and attacks. `GameSession` owns the player list, kills and game over.
+
+All tuning lives in assets under `Assets/_Project/Configs/`.
+
+## Networking (planned, Phase 4)
+
+Netcode for GameObjects over Unity Transport, with the host authoritative. UDP broadcast is for discovery only,
+and gameplay code must not know about it.
+
+What Phase 1 already does for this:
+
+- `PlayerIntent` holds wishes, never results. A client can send it, and the host runs `Simulate`.
+- `Simulate` clamps input itself, because network input is not trusted.
+- Zombies choose among a list of players, not one global player.
+
+Not solved yet: client movement prediction. Host-run movement adds a round trip of delay for clients. That is
+small on a LAN, so measure it in Phase 4 before adding prediction.
+
+## Save data (planned, Phase 7)
+
+Versioned, with player progress separate from world state, stored under `Application.persistentDataPath`.
+
+## Decisions
+
+| Decision | Why | Cost |
+|---|---|---|
+| Netcode packages wait for Phase 4 | Nothing uses them yet | Components need a networking pass then |
+| Core has no Unity references | Rules can be tested without the editor | A thin component wraps each rule class |
+| NavMesh is built when the scene loads | Barricades can rebuild it later; no extra package | Small load cost |
+| Scene and prefab come from an editor menu | They could not be authored without the editor | Delete an asset to regenerate it |
+| Characters use the built-in Ignore Raycast layer | Zombies do not block each other's sight | Replace with own layers when more are needed |
+| HUD uses IMGUI | No assets needed for a prototype | Replaced by UI Toolkit in Phase 6 |
+
+## Risks
+
+- **Windows and Linux co-op** needs separate physical machines to prove. A build on one OS proves nothing about the other.
+- **LAN discovery** can fail on firewalls, VPN adapters and Wi-Fi client isolation. Manual IP is therefore required, not optional.
+- **Zombie count** costs NavMesh, sight checks and network traffic together. Profile at the end of Phase 3 and again in Phase 4.
+- **Asset licences** must be checked and recorded per asset before anything is imported.
