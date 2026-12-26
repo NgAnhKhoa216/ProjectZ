@@ -1,8 +1,9 @@
 # Project Status
 
-**Current phase:** Phase 1, Playable Prototype. Code is written but has **never been opened in Unity**.
+**Current phase:** Phase 1, Playable Prototype. The prototype runs in the Unity editor. Builds and milestone
+reviews are still open.
 
-## Implemented, not yet verified in the editor
+## Implemented
 
 - Player movement relative to the camera, mouse aim, 3/4 follow camera
 - Pistol: fire rate, spread, magazine, reload (unlimited spare ammunition until Phase 2)
@@ -15,21 +16,21 @@
 | Check | Result |
 |---|---|
 | `ProjectZ.Core` NUnit tests, run on .NET 8 | 19 passed, 0 failed |
-| Type check of all scripts against Unity 2021.1 assemblies, with hand-written stubs for Input System and URP | Compiles |
-| Compile in Unity 6000.3 | Not run: Unity unavailable in the development container |
-| Setup menu, Play mode, performance | Not run |
+| Compile and setup menu in Unity 6000.3.26f1 on Linux | Works, reported by the project owner |
+| Play mode: move, aim, shoot, reload, zombies chase and hit, restart | Works, reported by the project owner |
+| EditMode tests inside Unity | Not run |
+| Performance | Not measured |
 | Windows and Linux builds | Not run |
 
 ## Known limitations
 
-- No `.meta` files yet. Commit the ones Unity creates on first open, before anyone else opens the project.
+- Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
 - Graphics are primitives. There is no audio or animation.
 - Keyboard and mouse only.
 
 ## Next tasks
 
-1. Open the project in Unity 6000.3.26f1 and follow README "Open and play". Fix whatever breaks.
-2. Run the EditMode tests in Unity. Play the prototype and tune the config assets.
-3. Build for Windows and Linux.
-4. Milestone reviews by Antigravity and Codex, then close Phase 1.
-5. Phase 2: inventory, looting, ammunition, stamina and sprint, hunger and thirst, crafting.
+1. Run the EditMode tests in Unity. Tune the config assets.
+2. Build for Windows and Linux.
+3. Milestone reviews by Antigravity and Codex, then close Phase 1.
+4. Phase 2: inventory, looting, ammunition, stamina and sprint, hunger and thirst, crafting.
