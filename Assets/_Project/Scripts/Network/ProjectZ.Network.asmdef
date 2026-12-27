@@ -1,6 +1,6 @@
 {
   "name": "ProjectZ.Network",
   "rootNamespace": "ProjectZ.Network",
-  "references": ["ProjectZ.Core", "Unity.Netcode.Runtime", "Unity.Collections"],
+  "references": ["ProjectZ.Core", "Unity.Netcode.Runtime", "Unity.Networking.Transport", "Unity.Collections"],
   "autoReferenced": true
 }
