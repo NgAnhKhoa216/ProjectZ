@@ -56,6 +56,11 @@ namespace ProjectZ.Gameplay
         public SoundSet zombieDeath = new SoundSet(0.7f, 30f);
         public SoundSet zombieScream = new SoundSet(1f, 70f);
 
+        [Header("Building")]
+        public SoundSet structureWork = new SoundSet(0.8f, 20f);
+        public SoundSet structureHit = new SoundSet(0.8f, 30f);
+        public SoundSet structureBreak = new SoundSet(1f, 40f);
+
         [Header("Loops")]
         public AudioClip musicCalm;
         public AudioClip musicDanger;

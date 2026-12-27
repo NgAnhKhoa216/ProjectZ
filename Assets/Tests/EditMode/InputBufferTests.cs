@@ -48,6 +48,24 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Take_BuildOrderThenMovement_KeepsTheOrderOnce()
+        {
+            var buffer = new InputBuffer();
+            InputMessage order = Input(1);
+            order.Build = BuildAction.Place;
+            order.BuildType = 2;
+            order.BuildX = 4.5f;
+            buffer.Add(order);
+            buffer.Add(Input(2));
+
+            InputMessage taken = buffer.Take();
+            Assert.That(taken.Build, Is.EqualTo(BuildAction.Place));
+            Assert.That(taken.BuildType, Is.EqualTo(2));
+            Assert.That(taken.BuildX, Is.EqualTo(4.5f));
+            Assert.That(buffer.Take().Build, Is.EqualTo(BuildAction.None));
+        }
+
+        [Test]
         public void Take_NothingReceivedYet_DoesNothing()
         {
             InputMessage input = new InputBuffer().Take();

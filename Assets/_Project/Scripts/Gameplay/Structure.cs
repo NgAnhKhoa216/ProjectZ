@@ -1,0 +1,49 @@
+using ProjectZ.Core;
+using UnityEngine;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// Something built. A solid one stops players and zombies, a trap has a trigger collider. It is not
+    /// IDamageable on purpose: only zombies damage it, never a stray shot.
+    /// </summary>
+    [RequireComponent(typeof(BoxCollider))]
+    public sealed class Structure : MonoBehaviour
+    {
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        [SerializeField] private Color healthy = new Color(0.45f, 0.32f, 0.19f);
+        [SerializeField] private Color broken = new Color(0.16f, 0.11f, 0.08f);
+
+        public ushort Id { get; private set; }
+
+        /// <summary>Its number in the list of what can be built.</summary>
+        public byte Type { get; private set; }
+
+        public StructureConfig Config { get; private set; }
+        public bool IsTurned { get; private set; }
+        public Health Health { get; private set; }
+
+        /// <summary>Must be called once, right after it is created.</summary>
+        public void Initialize(ushort id, byte type, StructureConfig config, bool isTurned)
+        {
+            Id = id;
+            Type = type;
+            Config = config;
+            IsTurned = isTurned;
+            Health = new Health(config.MaxHealth);
+            Paint();
+        }
+
+        /// <summary>Shows the damage. Call after every change of health.</summary>
+        public void Paint() => Tint(Color.Lerp(broken, healthy, Health.Current / Health.Max));
+
+        /// <summary>Colours the whole model.</summary>
+        public void Tint(Color color)
+        {
+            var block = new MaterialPropertyBlock();
+            block.SetColor(BaseColor, color);
+            foreach (Renderer part in GetComponentsInChildren<Renderer>()) part.SetPropertyBlock(block);
+        }
+    }
+}

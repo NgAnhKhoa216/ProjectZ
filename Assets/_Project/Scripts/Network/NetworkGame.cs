@@ -20,10 +20,15 @@ namespace ProjectZ.Network
         private const string WorldName = "ProjectZ.World";
         private const string OwnerName = "ProjectZ.Owner";
         private const string ActionName = "ProjectZ.Action";
+        private const string StructuresName = "ProjectZ.Structures";
 
         private const float SecondsBetweenInputs = 1f / 30f;
         private const float SecondsBetweenWorlds = 1f / 20f;
         private const float SecondsBetweenOwners = 1f / 10f;
+
+        // Structures are sent when they changed, and now and then for a guest who was still loading.
+        private const float MinSecondsBetweenStructures = 0.1f;
+        private const float MaxSecondsBetweenStructures = 2f;
 
         /// <summary>A guest that is silent for this long lets go of its keys.</summary>
         private const float SilenceSeconds = 0.5f;
@@ -52,6 +57,9 @@ namespace ProjectZ.Network
         private RoomSession room;
         private GameSession session;
         private ZombieSpawner spawner;
+        private StructureManager structures;
+        private float sinceStructures;
+        private int sentStructures = -1;
         private LootContainer[] containers;
         private Member[] members;
         private Member local;
@@ -92,12 +100,14 @@ namespace ProjectZ.Network
             isHost = room.IsHost;
             session = Find<GameSession>(scene).Single();
             spawner = Find<ZombieSpawner>(scene).Single();
+            structures = Find<StructureManager>(scene).SingleOrDefault();
             // The same order on every computer: by position, because the boxes have no other identity.
             containers = Find<LootContainer>(scene)
                 .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ToArray();
-            if (session.Catalog == null)
+            if (session.Catalog == null || structures == null)
             {
-                Debug.LogError("The scene has no content catalog. Run the menu Project Z > Set Up Prototype.", session);
+                Debug.LogError("The scene has no content catalog or structures. " +
+                    "Run the menu Project Z > Set Up Prototype.", session);
                 room.Leave();
                 enabled = false;
                 return;
@@ -119,7 +129,7 @@ namespace ProjectZ.Network
         {
             if (room == null) return;
             room.PlayerLeft -= OnPlayerLeft;
-            foreach (string message in new[] { InputName, WorldName, OwnerName, ActionName })
+            foreach (string message in new[] { InputName, WorldName, OwnerName, ActionName, StructuresName })
             {
                 room.StopListening(message);
             }
@@ -248,6 +258,8 @@ namespace ProjectZ.Network
                 room.SendToGuests(WorldName, GameMessages.WriteWorld(DescribeWorld()), NetworkDelivery.Unreliable);
             }
 
+            SendStructures();
+
             untilOwner -= Time.deltaTime;
             if (untilOwner > 0f) return;
             untilOwner = SecondsBetweenOwners;
@@ -257,6 +269,26 @@ namespace ProjectZ.Network
                 room.Send(OwnerName, member.Id, GameMessages.WriteOwner(DescribeOwner(member)),
                     NetworkDelivery.ReliableSequenced);
             }
+        }
+
+        private void SendStructures()
+        {
+            sinceStructures += Time.deltaTime;
+            bool hasChanged = structures.Version != sentStructures && sinceStructures >= MinSecondsBetweenStructures;
+            if (!hasChanged && sinceStructures < MaxSecondsBetweenStructures) return;
+            sinceStructures = 0f;
+            sentStructures = structures.Version;
+
+            StructureState[] states = structures.Structures.Select(structure => new StructureState
+            {
+                Id = structure.Id,
+                Type = structure.Type,
+                X = structure.transform.position.x,
+                Z = structure.transform.position.z,
+                IsTurned = structure.IsTurned,
+                Health = structure.Health.Current / structure.Health.Max
+            }).ToArray();
+            room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableSequenced);
         }
 
         private void SendAction(in ActionMessage action) =>
@@ -352,11 +384,13 @@ namespace ProjectZ.Network
             session.BecomeReplica();
             session.RestartHandler = () => { };
             spawner.BecomeReplica();
+            structures.BecomeReplica();
             foreach (LootContainer container in containers) container.BecomeReplica();
             local.Character.GetComponent<LocalPlayerInput>().IntentHandler = Predict;
             room.Listen(WorldName, OnWorld);
             room.Listen(OwnerName, OnOwner);
             room.Listen(ActionName, OnAction);
+            room.Listen(StructuresName, OnStructures);
         }
 
         private void Predict(PlayerIntent intent, float deltaTime)
@@ -522,6 +556,11 @@ namespace ProjectZ.Network
             hasOwnerState = true;
         }
 
+        private void OnStructures(ulong sender, byte[] bytes)
+        {
+            if (GameMessages.TryReadStructures(bytes, out List<StructureState> states)) structures.Mirror(states);
+        }
+
         private void OnAction(ulong sender, byte[] bytes)
         {
             if (!GameMessages.TryReadAction(bytes, out ActionMessage action)) return;
@@ -571,7 +610,13 @@ namespace ProjectZ.Network
             UseSlot = (sbyte)(intent.UseSlot ?? InputMessage.None),
             DiscardSlot = (sbyte)(intent.DiscardSlot ?? InputMessage.None),
             Craft = (sbyte)(intent.Craft ?? InputMessage.None),
-            SwitchWeapon = (sbyte)intent.SwitchWeapon
+            SwitchWeapon = (sbyte)intent.SwitchWeapon,
+            Build = intent.Build?.Action ?? BuildAction.None,
+            BuildType = intent.Build?.Type ?? 0,
+            BuildX = intent.Build?.X ?? 0f,
+            BuildZ = intent.Build?.Z ?? 0f,
+            BuildTurned = intent.Build?.IsTurned ?? false,
+            BuildTarget = intent.Build?.Target ?? 0
         };
 
         private static PlayerIntent ToIntent(in InputMessage input) => new PlayerIntent
@@ -586,8 +631,21 @@ namespace ProjectZ.Network
             UseSlot = ToNullable(input.UseSlot),
             DiscardSlot = ToNullable(input.DiscardSlot),
             Craft = ToNullable(input.Craft),
-            SwitchWeapon = input.SwitchWeapon
+            SwitchWeapon = input.SwitchWeapon,
+            Build = ToOrder(input)
         };
+
+        private static BuildOrder? ToOrder(in InputMessage input)
+        {
+            switch (input.Build)
+            {
+                case BuildAction.Place:
+                    return BuildOrder.Place(input.BuildType, input.BuildX, input.BuildZ, input.BuildTurned);
+                case BuildAction.Repair: return BuildOrder.Repair(input.BuildTarget);
+                case BuildAction.TakeDown: return BuildOrder.TakeDown(input.BuildTarget);
+                default: return null;
+            }
+        }
 
         private static int? ToNullable(sbyte value) => value == InputMessage.None ? (int?)null : value;
     }

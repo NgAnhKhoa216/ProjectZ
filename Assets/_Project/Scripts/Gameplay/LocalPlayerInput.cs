@@ -34,11 +34,14 @@ namespace ProjectZ.Gameplay
 
         private InputAction nextRecipe;
         private InputAction craft;
+        private InputAction build;
 
         /// <summary>The panel has its own keys. Number keys always mean inventory slots.</summary>
         public bool IsCraftingOpen { get; private set; }
 
         public int SelectedRecipe { get; private set; }
+
+        public BuildMode BuildMode { get; private set; }
 
         /// <summary>Set on a guest's computer, where the host simulates the character. Null does it here.</summary>
         public Action<PlayerIntent, float> IntentHandler { get; set; }
@@ -46,6 +49,7 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             character = GetComponent<PlayerCharacter>();
+            BuildMode = new BuildMode(character);
             move = Add("Move", InputActionType.Value);
             move.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/w")
@@ -65,6 +69,7 @@ namespace ProjectZ.Gameplay
             discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
             crouch = Add("Crouch", InputActionType.Button, "<Keyboard>/c");
             nextRecipe = Add("Next Recipe", InputActionType.Button, "<Keyboard>/tab");
+            build = Add("Build", InputActionType.Button, "<Keyboard>/b");
             craft = Add("Craft", InputActionType.Button, "<Keyboard>/f");
             nextWeapon = Add("Next Weapon", InputActionType.Button, "<Keyboard>/q");
             scrollWeapon = Add("Scroll Weapon", InputActionType.Value, "<Mouse>/scroll/y");
@@ -124,6 +129,7 @@ namespace ProjectZ.Gameplay
                 TypingToolGuard.Enable();
             }
 
+            if (character.Health.IsDead && BuildMode.IsOpen) BuildMode.Close();
             if (session.IsOver)
             {
                 if (restart.WasPressedThisFrame()) session.Restart();
@@ -135,6 +141,12 @@ namespace ProjectZ.Gameplay
             bool interacting = interact.WasPressedThisFrame();
             bool searching = interacting && !IsCraftingOpen && character.ReachableLoot != null;
             if (interacting && !searching) IsCraftingOpen = !IsCraftingOpen;
+
+            // The two panels share their place and some keys.
+            if (build.WasPressedThisFrame()) BuildMode.Toggle();
+            if (build.WasPressedThisFrame() && BuildMode.IsOpen) IsCraftingOpen = false;
+            else if (IsCraftingOpen && BuildMode.IsOpen) BuildMode.Close();
+            BuildOrder? order = BuildMode.IsOpen ? ReadBuildOrder() : null;
 
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
             if (sprint.IsPressed()) isCrouching = false;
@@ -157,16 +169,27 @@ namespace ProjectZ.Gameplay
                 AimPoint = ReadAimPoint(),
                 Sprint = sprint.IsPressed(),
                 Crouch = isCrouching,
-                Fire = fire.IsPressed(),
-                Reload = reload.WasPressedThisFrame(),
+                Fire = fire.IsPressed() && !BuildMode.IsOpen,
+                Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,
                 Interact = searching,
                 UseSlot = discarding ? null : number,
                 DiscardSlot = discarding ? number : null,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
+                Build = order,
                 SwitchWeapon = ReadSwitchWeapon()
             };
             if (IntentHandler != null) IntentHandler(intent, Time.deltaTime);
             else character.Simulate(intent, Time.deltaTime);
+        }
+
+        private BuildOrder? ReadBuildOrder()
+        {
+            if (nextRecipe.WasPressedThisFrame()) BuildMode.SelectNext();
+            if (reload.WasPressedThisFrame()) BuildMode.Turn();
+
+            BuildMode.Aim(ReadCursorAt(0f));
+            if (craft.WasPressedThisFrame()) return BuildMode.TakeDown();
+            return fire.WasPressedThisFrame() ? BuildMode.Click() : null;
         }
 
         private int ReadSwitchWeapon()
@@ -187,12 +210,14 @@ namespace ProjectZ.Gameplay
             return null;
         }
 
-        /// <summary>The cursor on the plane shots travel in, so what is under the cursor is what gets hit.</summary>
-        private Vector3 ReadAimPoint()
+        // On the plane shots travel in, so what is under the cursor is what gets hit.
+        private Vector3 ReadAimPoint() => ReadCursorAt(character.ShotOrigin.y);
+
+        private Vector3 ReadCursorAt(float height)
         {
             Ray ray = viewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
-            var shotPlane = new Plane(Vector3.up, character.ShotOrigin);
-            return shotPlane.Raycast(ray, out float distance)
+            var plane = new Plane(Vector3.up, Vector3.up * height);
+            return plane.Raycast(ray, out float distance)
                 ? ray.GetPoint(distance)
                 : character.transform.position + character.transform.forward;
         }

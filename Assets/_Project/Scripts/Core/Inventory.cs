@@ -88,12 +88,20 @@ namespace ProjectZ.Core
         public bool TryExchange(IReadOnlyList<ItemStack<T>> cost, T result, int resultCount)
         {
             var before = (ItemStack<T>[])slots.Clone();
-            bool paid = true;
-            foreach (ItemStack<T> part in cost) paid &= Take(part.Item, part.Count) == part.Count;
-            if (paid && Add(result, resultCount) == 0) return true;
+            if (TrySpend(cost) && Add(result, resultCount) == 0) return true;
 
             before.CopyTo(slots, 0);
             return false;
+        }
+
+        /// <summary>Removes the whole cost. Changes nothing and returns false when a part is missing.</summary>
+        public bool TrySpend(IReadOnlyList<ItemStack<T>> cost)
+        {
+            var before = (ItemStack<T>[])slots.Clone();
+            bool paid = true;
+            foreach (ItemStack<T> part in cost) paid &= Take(part.Item, part.Count) == part.Count;
+            if (!paid) before.CopyTo(slots, 0);
+            return paid;
         }
 
         private int Fill(T item, int left, bool onlyEmptySlots)

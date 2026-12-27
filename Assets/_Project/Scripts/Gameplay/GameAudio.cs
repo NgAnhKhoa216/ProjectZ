@@ -22,6 +22,7 @@ namespace ProjectZ.Gameplay
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter localPlayer;
         [SerializeField] private ZombieSpawner spawner;
+        [SerializeField] private StructureManager structures;
         [SerializeField] private Camera viewCamera;
 
         private readonly AudioSource[] voices = new AudioSource[VoiceCount];
@@ -64,6 +65,9 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             foreach (PlayerCharacter player in session.Players) Watch(player);
+            structures.Worked += position => Play(bank.structureWork, position);
+            structures.Hit += position => Play(bank.structureHit, position);
+            structures.Broke += position => Play(bank.structureBreak, position);
             lastLevel = localPlayer.Experience.Level;
             CountItems(lastItems);
         }

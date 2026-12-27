@@ -97,6 +97,7 @@ namespace ProjectZ.UI
             RefreshSlots();
             RefreshTeam();
             RefreshCrafting();
+            RefreshBuilding();
             RefreshMessages();
         }
 
@@ -308,31 +309,69 @@ namespace ProjectZ.UI
 
             crafting.Clear();
             crafting.Add(UiStyle.CreateText("Crafting", 20, TextAnchor.MiddleLeft));
-            for (int i = 0; i < player.Recipes.Count; i++) crafting.Add(CreateRecipe(player.Recipes[i], i));
+            for (int i = 0; i < player.Recipes.Count; i++)
+            {
+                RecipeConfig recipe = player.Recipes[i];
+                crafting.Add(CreateChoice($"{recipe.Result.DisplayName}  x{recipe.ResultCount}", recipe.Ingredients,
+                    i == input.SelectedRecipe, recipe.HasIngredients(player.Inventory)));
+            }
+
             Label keys = UiStyle.CreateText("Tab  next     F  craft     E  close", 13, TextAnchor.MiddleLeft);
             keys.style.color = UiStyle.Faint;
             keys.style.marginTop = 8f;
             crafting.Add(keys);
         }
 
-        private VisualElement CreateRecipe(RecipeConfig recipe, int index)
+        // In the place of the crafting panel, because only one of them is ever open.
+        private void RefreshBuilding()
+        {
+            BuildMode mode = input.BuildMode;
+            if (!mode.IsOpen || player.Health.IsDead) return;
+
+            UiStyle.Show(crafting, true);
+            crafting.Clear();
+            crafting.Add(UiStyle.CreateText("Building", 20, TextAnchor.MiddleLeft));
+            for (int i = 0; i < player.Structures.Types.Count; i++)
+            {
+                StructureConfig type = player.Structures.Types[i];
+                crafting.Add(CreateChoice(type.DisplayName, type.Cost, i == mode.Selected,
+                    type.CanAfford(player.Inventory)));
+            }
+
+            string help = "Click  build     Tab  next     R  turn     B  close";
+            if (mode.Target != null)
+            {
+                Health state = mode.Target.Health;
+                StructureConfig type = mode.Target.Config;
+                string price = type.RepairItem == null ? "" : $" (1 {type.RepairItem.DisplayName})";
+                help = $"{type.DisplayName}  {Mathf.CeilToInt(state.Current)} / {Mathf.CeilToInt(state.Max)}\n" +
+                    $"Click  repair{price}     F  take down";
+            }
+
+            Label keys = UiStyle.CreateText(help, 13, TextAnchor.MiddleLeft);
+            keys.style.color = mode.Target != null ? UiStyle.Warning : UiStyle.Faint;
+            keys.style.marginTop = 8f;
+            crafting.Add(keys);
+        }
+
+        private VisualElement CreateChoice(string title, IReadOnlyList<RecipeConfig.Ingredient> ingredients,
+            bool isSelected, bool isAffordable)
         {
             var row = new VisualElement();
             row.style.marginTop = 6f;
             row.style.paddingTop = row.style.paddingBottom = 5f;
             row.style.paddingLeft = row.style.paddingRight = 8f;
             UiStyle.SetCorners(row, 3f);
-            if (index == input.SelectedRecipe) row.style.backgroundColor = UiStyle.Button;
+            if (isSelected) row.style.backgroundColor = UiStyle.Button;
 
-            Label result = UiStyle.CreateText($"{recipe.Result.DisplayName}  x{recipe.ResultCount}", 16,
-                TextAnchor.MiddleLeft);
-            string parts = string.Join("     ", recipe.Ingredients.Select(part =>
+            Label result = UiStyle.CreateText(title, 16, TextAnchor.MiddleLeft);
+            string parts = string.Join("     ", ingredients.Select(part =>
                 $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}"));
             Label cost = UiStyle.CreateText(parts, 13, TextAnchor.MiddleLeft);
             cost.style.color = UiStyle.Faint;
             row.Add(result);
             row.Add(cost);
-            row.style.opacity = recipe.HasIngredients(player.Inventory) ? 1f : 0.5f;
+            row.style.opacity = isAffordable ? 1f : 0.5f;
             return row;
         }
 

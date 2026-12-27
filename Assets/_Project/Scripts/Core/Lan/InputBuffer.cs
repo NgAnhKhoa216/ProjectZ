@@ -23,6 +23,16 @@ namespace ProjectZ.Core.Lan
             if (input.DiscardSlot == InputMessage.None) merged.DiscardSlot = previous.DiscardSlot;
             if (input.Craft == InputMessage.None) merged.Craft = previous.Craft;
             if (input.SwitchWeapon == 0) merged.SwitchWeapon = previous.SwitchWeapon;
+            if (input.Build == BuildAction.None)
+            {
+                merged.Build = previous.Build;
+                merged.BuildType = previous.BuildType;
+                merged.BuildX = previous.BuildX;
+                merged.BuildZ = previous.BuildZ;
+                merged.BuildTurned = previous.BuildTurned;
+                merged.BuildTarget = previous.BuildTarget;
+            }
+
             LastSequence = input.Sequence;
         }
 
@@ -37,6 +47,7 @@ namespace ProjectZ.Core.Lan
             merged.DiscardSlot = InputMessage.None;
             merged.Craft = InputMessage.None;
             merged.SwitchWeapon = 0;
+            merged.Build = BuildAction.None;
             return result;
         }
 

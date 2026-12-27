@@ -30,6 +30,11 @@ Hand edits in the scene are kept until then, but the tests do not see them.
 events: most from snapshots, and shots, swings, used items and crafting from `ActionMessage`. Items, recipes and
 weapons carry their own sounds, and the `SoundBank` holds the rest. `GameHud` only reads the game too.
 
+Building: `BuildMode` turns the cursor into a `BuildOrder`, which travels in the `PlayerIntent`. `StructureManager` checks
+and carries it out on the host. The walkable area knows nothing of structures on purpose: zombies keep the shortest way
+and have to break through, instead of walking to the nearest spot behind a solid wall. A new piece needs a
+`StructureConfig`, a prefab, and a place in the manager's list.
+
 A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first day. A new type
 that only differs in numbers and looks needs no code.
 

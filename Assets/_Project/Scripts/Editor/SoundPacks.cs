@@ -59,6 +59,10 @@ namespace ProjectZ.Editor
             Replace(bank, "playerHurt", LoadFolder("Hurt"));
             Replace(bank, "playerDeath", LoadFolder("Death"));
 
+            Replace(bank, "structureWork", LoadFolder("Craft"));
+            Replace(bank, "structureHit", LoadFolder("Wood"));
+            Replace(bank, "structureBreak", LoadFolder("Wood"));
+
             // The files are only numbered. Short ones suit an attack, long ones a groan, and the rest a death.
             AudioClip[] zombies = LoadFolder("Zombies");
             int third = zombies.Length / 3;

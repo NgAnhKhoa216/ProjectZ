@@ -108,6 +108,17 @@ namespace ProjectZ.Tests
             Assert.That(bag.Count(Ammo), Is.Zero);
         }
 
+        [TestCase(2, true, 0)]
+        [TestCase(3, false, 2)]
+        public void TrySpend_TakesAllOrNothing(int cost, bool expected, int left)
+        {
+            Inventory<string> bag = Create(1);
+            bag.Add(Food, 2);
+
+            Assert.That(bag.TrySpend(Cost(Food, cost)), Is.EqualTo(expected));
+            Assert.That(bag.Count(Food), Is.EqualTo(left));
+        }
+
         [Test]
         public void RemoveAt_MoreThanHeld_Throws()
         {
