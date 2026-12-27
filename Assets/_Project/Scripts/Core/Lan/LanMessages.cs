@@ -9,7 +9,7 @@ namespace ProjectZ.Core.Lan
     public static class LanProtocol
     {
         /// <summary>Raise it whenever a message changes, so different versions refuse each other clearly.</summary>
-        public const ushort Version = 3;
+        public const ushort Version = 4;
 
         public const int MaxPlayers = 4;
         public const ushort GamePort = 7777;
@@ -63,7 +63,7 @@ namespace ProjectZ.Core.Lan
             Input = 6,
             World = 7,
             Owner = 8,
-            Attack = 9
+            Action = 9
         }
 
         public static byte[] WriteRoomQuery(string code) => Write(Kind.RoomQuery, writer => writer.Write(code));

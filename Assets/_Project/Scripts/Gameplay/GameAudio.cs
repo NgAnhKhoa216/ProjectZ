@@ -18,9 +18,6 @@ namespace ProjectZ.Gameplay
         /// <summary>Smaller losses, such as hunger, hurt all the time and make no sound.</summary>
         private const float AudibleDamage = 1f;
 
-        /// <summary>A rise of a need by this much in one frame means that something was used.</summary>
-        private const float UsedAmount = 5f;
-
         [SerializeField] private SoundBank bank;
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter localPlayer;
@@ -40,8 +37,8 @@ namespace ProjectZ.Gameplay
         // The local player a moment ago, to notice what changed.
         private bool wasReloading;
         private int lastLevel;
-        private int lastItemCount;
-        private float lastNeeds;
+        private readonly Dictionary<ItemConfig, int> lastItems = new Dictionary<ItemConfig, int>();
+        private readonly Dictionary<ItemConfig, int> items = new Dictionary<ItemConfig, int>();
 
         private sealed class Walker
         {
@@ -68,8 +65,7 @@ namespace ProjectZ.Gameplay
         {
             foreach (PlayerCharacter player in session.Players) Watch(player);
             lastLevel = localPlayer.Experience.Level;
-            lastItemCount = CountItems();
-            lastNeeds = MeasureNeeds();
+            CountItems(lastItems);
         }
 
         private AudioSource CreateSource(string sourceName, float spatialBlend)
@@ -125,6 +121,8 @@ namespace ProjectZ.Gameplay
             {
                 if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
             };
+            player.ItemUsed += item => Play(item.UseSound.Or(bank.use), player.transform.position);
+            player.Crafted += recipe => Play(recipe.CraftSound, player.transform.position);
             player.Health.Died += () => Play(bank.playerDeath, player.transform.position);
         }
 
@@ -208,31 +206,37 @@ namespace ProjectZ.Gameplay
             Vector3 position = localPlayer.transform.position;
 
             bool isReloading = localPlayer.Weapons.Current.Gun?.IsReloading ?? false;
-            if (isReloading && !wasReloading) Play(bank.reload, position);
+            if (isReloading && !wasReloading)
+            {
+                Play(localPlayer.Weapons.Current.Config.ReloadSound.Or(bank.reload), position);
+            }
+
             wasReloading = isReloading;
 
             if (localPlayer.Experience.Level > lastLevel) Play(bank.levelUp, position);
             lastLevel = localPlayer.Experience.Level;
 
-            int itemCount = CountItems();
-            if (itemCount > lastItemCount) Play(bank.pickup, position);
-            lastItemCount = itemCount;
+            CountItems(items);
+            foreach (KeyValuePair<ItemConfig, int> item in items)
+            {
+                lastItems.TryGetValue(item.Key, out int before);
+                if (item.Value > before) Play(item.Key.PickupSound.Or(bank.pickup), position);
+            }
 
-            float needs = MeasureNeeds();
-            if (needs > lastNeeds + UsedAmount) Play(bank.use, position);
-            lastNeeds = needs;
+            lastItems.Clear();
+            foreach (KeyValuePair<ItemConfig, int> item in items) lastItems.Add(item.Key, item.Value);
         }
 
-        private int CountItems()
+        private void CountItems(Dictionary<ItemConfig, int> counts)
         {
-            int count = 0;
-            foreach (ItemStack<ItemConfig> slot in localPlayer.Inventory.Slots) count += slot.Count;
-            return count;
+            counts.Clear();
+            foreach (ItemStack<ItemConfig> slot in localPlayer.Inventory.Slots)
+            {
+                if (slot.IsEmpty) continue;
+                counts.TryGetValue(slot.Item, out int count);
+                counts[slot.Item] = count + slot.Count;
+            }
         }
-
-        // Without the maximum, a level that raises health would sound like a bandage.
-        private float MeasureNeeds() => localPlayer.Health.Current - localPlayer.Health.Max
-            + localPlayer.Hunger.Current + localPlayer.Thirst.Current;
 
         private void MixLoops()
         {

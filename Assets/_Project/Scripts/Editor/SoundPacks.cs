@@ -1,60 +1,123 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ProjectZ.Gameplay;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace ProjectZ.Editor
 {
-    /// <summary>Replaces generated sounds with recordings from the two folders below. See ASSET_LICENSES.md.</summary>
+    /// <summary>
+    /// Puts the recordings that tools/audio/fetch_recordings.py sorted into folders where they belong.
+    /// A folder that is missing leaves the current sounds in place. See ASSET_LICENSES.md.
+    /// </summary>
     internal static class SoundPacks
     {
-        private const string FootstepFolder = PrototypeSetup.Root + "/Audio/Footsteps";
-        private const string ZombieFolder = PrototypeSetup.Root + "/Audio/Zombies";
+        // Item file, folder of its pickup sound, folder of its use sound. Ammo and materials are not used by hand.
+        private static readonly (string Item, string Pickup, string Use)[] Items =
+        {
+            ("PistolAmmo", "Ammo", null),
+            ("ShotgunShells", "Ammo", null),
+            ("Bandage", "Cloth", "Bandage"),
+            ("CannedFood", "Can", "Eat"),
+            ("WaterBottle", "Bottle", "Drink"),
+            ("Cloth", "Cloth", null),
+            ("Wood", "Wood", null),
+            ("Scrap", "Metal", null),
+            ("SpikedBatItem", "Wood", "Wood"),
+            ("ShotgunItem", "Gun", "RackShotgun"),
+            ("SmgItem", "Gun", "Magazine")
+        };
+
+        private static readonly (string Recipe, string Craft)[] Recipes =
+        {
+            ("BandageRecipe", "Cloth"),
+            ("SpikedBatRecipe", "Craft"),
+            ("PistolAmmoRecipe", "Craft"),
+            ("ShellsRecipe", "Craft")
+        };
+
+        private static readonly (string Weapon, string Reload)[] Weapons =
+        {
+            ("Pistol", "ReloadPistol"),
+            ("Smg", "ReloadPistol"),
+            ("Shotgun", "ReloadShotgun")
+        };
+
+        private static readonly SortedSet<string> Missing = new SortedSet<string>();
 
         [MenuItem("Project Z/Use Recorded Sounds")]
         private static void Run()
         {
             AssetDatabase.Refresh();
-            var bank = new SerializedObject(
-                PrototypeSetup.LoadOrCreate<SoundBank>(PrototypeSetup.SoundBankPath));
+            Missing.Clear();
 
-            AudioClip[] footsteps = LoadFolder(FootstepFolder);
-            Replace(bank, "footstep", footsteps);
+            var bank = PrototypeSetup.LoadOrCreate<SoundBank>(PrototypeSetup.SoundBankPath);
+            Replace(bank, "footstep", LoadFolder("Footsteps"));
+            Replace(bank, "zombieHit", LoadFolder("Punch"));
+            Replace(bank, "playerHurt", LoadFolder("Hurt"));
+            Replace(bank, "playerDeath", LoadFolder("Death"));
 
             // The files are only numbered. Short ones suit an attack, long ones a groan, and the rest a death.
-            AudioClip[] zombies = LoadFolder(ZombieFolder);
+            AudioClip[] zombies = LoadFolder("Zombies");
             int third = zombies.Length / 3;
             Replace(bank, "zombieAttack", zombies.Take(third).ToArray());
             Replace(bank, "zombieDeath", zombies.Skip(third).Take(third).ToArray());
             Replace(bank, "zombieGroan", zombies.Skip(third * 2).ToArray());
 
-            bank.ApplyModifiedPropertiesWithoutUndo();
-            AssetDatabase.SaveAssets();
-            Debug.Log($"Project Z: using {footsteps.Length} recorded footsteps and {zombies.Length} zombie sounds. " +
-                "To move a sound to another group, edit Configs/Sounds.");
-        }
-
-        /// <summary>All sounds of a folder, shortest first. None when the folder does not exist.</summary>
-        private static AudioClip[] LoadFolder(string folder)
-        {
-            if (!AssetDatabase.IsValidFolder(folder)) return Array.Empty<AudioClip>();
-            return AssetDatabase.FindAssets("t:AudioClip", new[] { folder })
-                .Select(guid => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid)))
-                .OrderBy(clip => clip.length).ToArray();
-        }
-
-        private static void Replace(SerializedObject bank, string set, AudioClip[] clips)
-        {
-            if (clips.Length == 0)
+            foreach ((string item, string pickup, string use) in Items)
             {
-                Debug.LogWarning($"Project Z: no recorded sounds for '{set}', so the current ones stay.");
-                return;
+                var config = Load<ItemConfig>(item);
+                Replace(config, "<PickupSound>k__BackingField", LoadFolder(pickup));
+                if (use != null) Replace(config, "<UseSound>k__BackingField", LoadFolder(use));
             }
 
-            SerializedProperty list = PrototypeSetup.Property(bank, set).FindPropertyRelative("clips");
+            foreach ((string recipe, string craft) in Recipes)
+            {
+                Replace(Load<RecipeConfig>(recipe), "<CraftSound>k__BackingField", LoadFolder(craft));
+            }
+
+            foreach ((string weapon, string reload) in Weapons)
+            {
+                Replace(Load<WeaponConfig>(weapon), "<ReloadSound>k__BackingField", LoadFolder(reload));
+            }
+
+            AssetDatabase.SaveAssets();
+            if (Missing.Count == 0) Debug.Log("Project Z: all recorded sounds are in use.");
+            else Debug.LogWarning($"Project Z: no recordings in Audio/{string.Join(", Audio/", Missing)}. " +
+                "Those keep their current sound. Run tools/audio/fetch_recordings.py to get them.");
+        }
+
+        private static T Load<T>(string file) where T : ScriptableObject
+        {
+            string path = $"{PrototypeSetup.Root}/Configs/{file}.asset";
+            var config = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (config == null) throw new InvalidOperationException($"{path} is missing. Run Set Up Prototype first.");
+            return config;
+        }
+
+        /// <summary>All sounds of a folder, shortest first.</summary>
+        private static AudioClip[] LoadFolder(string name)
+        {
+            string folder = $"{PrototypeSetup.Root}/Audio/{name}";
+            AudioClip[] clips = !AssetDatabase.IsValidFolder(folder)
+                ? Array.Empty<AudioClip>()
+                : AssetDatabase.FindAssets("t:AudioClip", new[] { folder })
+                    .Select(guid => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(guid)))
+                    .OrderBy(clip => clip.length).ToArray();
+            if (clips.Length == 0) Missing.Add(name);
+            return clips;
+        }
+
+        private static void Replace(Object owner, string set, AudioClip[] clips)
+        {
+            if (clips.Length == 0) return;
+            var serialized = new SerializedObject(owner);
+            SerializedProperty list = PrototypeSetup.Property(serialized, set).FindPropertyRelative("clips");
             list.arraySize = clips.Length;
             for (int i = 0; i < clips.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

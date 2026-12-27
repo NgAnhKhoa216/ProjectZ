@@ -19,7 +19,7 @@ namespace ProjectZ.Network
         private const string InputName = "ProjectZ.Input";
         private const string WorldName = "ProjectZ.World";
         private const string OwnerName = "ProjectZ.Owner";
-        private const string AttackName = "ProjectZ.Attack";
+        private const string ActionName = "ProjectZ.Action";
 
         private const float SecondsBetweenInputs = 1f / 30f;
         private const float SecondsBetweenWorlds = 1f / 20f;
@@ -119,7 +119,10 @@ namespace ProjectZ.Network
         {
             if (room == null) return;
             room.PlayerLeft -= OnPlayerLeft;
-            foreach (string message in new[] { InputName, WorldName, OwnerName, AttackName }) room.StopListening(message);
+            foreach (string message in new[] { InputName, WorldName, OwnerName, ActionName })
+            {
+                room.StopListening(message);
+            }
         }
 
         private static IEnumerable<T> Find<T>(Scene scene) =>
@@ -187,14 +190,23 @@ namespace ProjectZ.Network
             {
                 member.LastHeard = Time.time;
                 member.Character.BagFull += () => member.BagFullCount++;
-                member.Character.Weapons.Fired += (from, to) => SendAttack(new AttackMessage
+                member.Character.Weapons.Fired += (from, to) => SendAction(new ActionMessage
                 {
                     Player = member.Index,
                     FromX = from.x, FromY = from.y, FromZ = from.z,
                     ToX = to.x, ToY = to.y, ToZ = to.z
                 });
                 member.Character.Weapons.Swung += () =>
-                    SendAttack(new AttackMessage { Player = member.Index, IsSwing = true });
+                    SendAction(new ActionMessage { Player = member.Index, Kind = ActionKind.Swing });
+                member.Character.ItemUsed += item => SendAction(new ActionMessage
+                {
+                    Player = member.Index, Kind = ActionKind.UseItem, Subject = session.Catalog.IdOf(item)
+                });
+                member.Character.Crafted += recipe => SendAction(new ActionMessage
+                {
+                    Player = member.Index, Kind = ActionKind.Craft,
+                    Subject = (byte)member.Character.Recipes.ToList().IndexOf(recipe)
+                });
             }
         }
 
@@ -247,8 +259,8 @@ namespace ProjectZ.Network
             }
         }
 
-        private void SendAttack(in AttackMessage attack) =>
-            room.SendToGuests(AttackName, GameMessages.WriteAttack(attack), NetworkDelivery.ReliableSequenced);
+        private void SendAction(in ActionMessage action) =>
+            room.SendToGuests(ActionName, GameMessages.WriteAction(action), NetworkDelivery.ReliableSequenced);
 
         private WorldSnapshot DescribeWorld()
         {
@@ -344,7 +356,7 @@ namespace ProjectZ.Network
             local.Character.GetComponent<LocalPlayerInput>().IntentHandler = Predict;
             room.Listen(WorldName, OnWorld);
             room.Listen(OwnerName, OnOwner);
-            room.Listen(AttackName, OnAttack);
+            room.Listen(ActionName, OnAction);
         }
 
         private void Predict(PlayerIntent intent, float deltaTime)
@@ -510,15 +522,36 @@ namespace ProjectZ.Network
             hasOwnerState = true;
         }
 
-        private void OnAttack(ulong sender, byte[] bytes)
+        private void OnAction(ulong sender, byte[] bytes)
         {
-            if (!GameMessages.TryReadAttack(bytes, out AttackMessage attack)) return;
-            Member member = attack.Player < members.Length ? members[attack.Player] : null;
-            if (member == null) return;
+            if (!GameMessages.TryReadAction(bytes, out ActionMessage action)) return;
+            PlayerCharacter character = action.Player < members.Length ? members[action.Player]?.Character : null;
+            if (character == null) return;
 
-            if (attack.IsSwing) member.Character.Weapons.ShowSwing();
-            else member.Character.Weapons.ShowShot(new Vector3(attack.FromX, attack.FromY, attack.FromZ),
-                new Vector3(attack.ToX, attack.ToY, attack.ToZ));
+            switch (action.Kind)
+            {
+                case ActionKind.Shot:
+                    character.Weapons.ShowShot(new Vector3(action.FromX, action.FromY, action.FromZ),
+                        new Vector3(action.ToX, action.ToY, action.ToZ));
+                    break;
+
+                case ActionKind.Swing:
+                    character.Weapons.ShowSwing();
+                    break;
+
+                case ActionKind.UseItem:
+                    ItemConfig item = session.Catalog.ItemAt(action.Subject);
+                    if (item != null) character.ShowItemUsed(item);
+                    break;
+
+                case ActionKind.Craft:
+                    if (action.Subject < character.Recipes.Count)
+                    {
+                        character.ShowCrafted(character.Recipes[action.Subject]);
+                    }
+
+                    break;
+            }
         }
 
         // ---- Both ----

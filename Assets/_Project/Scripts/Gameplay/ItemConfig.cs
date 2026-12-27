@@ -12,6 +12,12 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float HungerRestored { get; private set; }
         [field: SerializeField, Min(0f)] public float ThirstRestored { get; private set; }
 
+        /// <summary>Played when it goes into the bag. Empty plays the general sound.</summary>
+        [field: SerializeField] public SoundSet PickupSound { get; private set; } = new SoundSet(0.7f, 10f);
+
+        /// <summary>Played when it is eaten, drunk, applied or equipped. Empty plays the general sound.</summary>
+        [field: SerializeField] public SoundSet UseSound { get; private set; } = new SoundSet(0.8f, 14f);
+
         /// <summary>Weapon that using this item equips, or repairs when already owned.</summary>
         [field: SerializeField] public WeaponConfig Weapon { get; private set; }
     }

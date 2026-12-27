@@ -108,6 +108,15 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Action_RoundTrip_KeepsKindAndSubject()
+        {
+            var action = new ActionMessage { Player = 2, Kind = ActionKind.UseItem, Subject = 9, ToZ = 1.5f };
+
+            Assert.That(GameMessages.TryReadAction(GameMessages.WriteAction(action), out ActionMessage read), Is.True);
+            Assert.That(read, Is.EqualTo(action));
+        }
+
+        [Test]
         public void EveryReader_RandomBytes_NeverThrows()
         {
             // Fixed seed: the same bytes every run.
@@ -115,7 +124,7 @@ namespace ProjectZ.Tests
             byte[][] samples =
             {
                 GameMessages.WriteWorld(CreateWorld(3)), GameMessages.WriteInput(InputMessage.Idle),
-                GameMessages.WriteAttack(new AttackMessage())
+                GameMessages.WriteAction(new ActionMessage())
             };
             for (int i = 0; i < 3000; i++)
             {
@@ -125,7 +134,7 @@ namespace ProjectZ.Tests
                 {
                     GameMessages.TryReadWorld(bytes, out _);
                     GameMessages.TryReadInput(bytes, out _);
-                    GameMessages.TryReadAttack(bytes, out _);
+                    GameMessages.TryReadAction(bytes, out _);
                 });
             }
         }

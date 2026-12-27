@@ -38,6 +38,9 @@ namespace ProjectZ.Gameplay
         /// <summary>How far zombies hear a shot. Melee weapons are silent.</summary>
         [field: SerializeField, Min(0f)] public float NoiseRange { get; private set; } = 22f;
 
+        /// <summary>Played when a reload starts. Empty plays the general sound.</summary>
+        [field: SerializeField] public SoundSet ReloadSound { get; private set; } = new SoundSet(0.8f, 14f);
+
         /// <summary>Item used up by reloading. None means unlimited spare rounds.</summary>
         [field: SerializeField] public ItemConfig Ammo { get; private set; }
 

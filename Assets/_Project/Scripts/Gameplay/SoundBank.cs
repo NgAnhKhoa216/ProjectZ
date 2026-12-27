@@ -26,6 +26,9 @@ namespace ProjectZ.Gameplay
             this.range = range;
         }
 
+        /// <summary>This set, or the other one when this has no clips.</summary>
+        public SoundSet Or(SoundSet other) => clips.Length > 0 ? this : other;
+
         /// <summary>Null when the set is empty.</summary>
         public AudioClip Pick() => clips.Length == 0 ? null : clips[Random.Range(0, clips.Length)];
     }

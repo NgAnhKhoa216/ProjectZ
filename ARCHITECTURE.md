@@ -26,8 +26,9 @@ The town is plain data in `TownLayout`. `TownBuilder` turns it into `Town.unity`
 loot box and spawn point can be reached. To change the map, edit the layout, delete the scene and run the setup menu.
 Hand edits in the scene are kept until then, but the tests do not see them.
 
-`GameAudio` plays every sound by watching players and zombies, never by being called. That is why it needs no network
-messages: a guest's copies raise the same events. `GameHud` only reads the game too.
+`GameAudio` plays every sound by watching players and zombies, never by being called. A guest's copies raise the same
+events: most from snapshots, and shots, swings, used items and crafting from `ActionMessage`. Items, recipes and
+weapons carry their own sounds, and the `SoundBank` holds the rest. `GameHud` only reads the game too.
 
 A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first day. A new type
 that only differs in numbers and looks needs no code.

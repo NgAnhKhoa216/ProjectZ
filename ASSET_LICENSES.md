@@ -2,11 +2,24 @@
 
 Everything in the game that was not made for it. Check the licence and add a row before importing anything.
 
-| Asset | Where | Author | Licence | Source | Checked |
-|---|---|---|---|---|---|
-| Zombies Sound Pack | `Assets/_Project/Audio/Zombies` | artisticdude | CC0 1.0 | https://opengameart.org/content/zombies-sound-pack | 2026-12-27 |
-| Impact Sounds (footsteps) | `Assets/_Project/Audio/Footsteps` | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds | 2026-12-27 |
+All folders are in `Assets/_Project/Audio`. `tools/audio/fetch_recordings.py` fills them. All checked on 2026-12-27.
+
+| Asset | Folders | Author | Licence | Source |
+|---|---|---|---|---|
+| Zombies Sound Pack | Zombies | artisticdude | CC0 1.0 | https://opengameart.org/content/zombies-sound-pack |
+| grunts of male death and pain | Hurt, Death | thebardofblasphemy | CC0 1.0 | https://opengameart.org/content/grunts-male-death-and-pain |
+| 7 Eating Crunches | Eat | starninjas | CC0 1.0 | https://opengameart.org/content/7-eating-crunches |
+| Liquid Bottle Drink Set | Drink, Bottle | qubodup | CC0 1.0 | https://opengameart.org/content/liquid-bottle-drink-set |
+| Shotgun Reload Sound effects | ReloadShotgun, RackShotgun | zer0sol | CC0 1.0 | https://opengameart.org/content/shotgun-reload-sound-effects |
+| Handgun Reload Sound Effect | ReloadPistol | zer0sol | CC0 1.0 | https://opengameart.org/content/handgun-reload-sound-effect |
+| Gun Reload Sound Effects | Ammo, Magazine | bmaczero | CC0 1.0 | https://opengameart.org/content/gun-reload-sound-effects |
+| Fast Hammer SFX | Craft | themightyglider | CC0 1.0 | https://opengameart.org/content/fast-hammer-sfx |
+| Impact Sounds | Footsteps, Punch, Can, Wood, Metal | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds |
+| RPG Audio | Cloth, Bandage, Gun | Kenney | CC0 1.0 | https://kenney.nl/assets/rpg-audio |
 
 CC0 allows commercial use and needs no credit.
 
-The other sounds in `Assets/_Project/Audio` are our own, made by `tools/audio/generate_sounds.py`.
+The pain grunts were first published under the GPL. The author changed the page to CC0 in 2023 and wrote there that
+anyone may use them, also to earn money.
+
+The other sounds are our own, made by `tools/audio/generate_sounds.py`.

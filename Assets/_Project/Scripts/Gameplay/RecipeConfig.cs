@@ -21,6 +21,9 @@ namespace ProjectZ.Gameplay
         [field: SerializeField] public ItemConfig Result { get; private set; }
         [field: SerializeField, Min(1)] public int ResultCount { get; private set; } = 1;
 
+        /// <summary>Played when it is crafted. Empty is silent.</summary>
+        [field: SerializeField] public SoundSet CraftSound { get; private set; } = new SoundSet(0.8f, 16f);
+
         public IReadOnlyList<Ingredient> Ingredients => ingredients;
 
         public bool HasIngredients(Inventory<ItemConfig> inventory)

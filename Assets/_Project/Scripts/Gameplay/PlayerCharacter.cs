@@ -22,6 +22,11 @@ namespace ProjectZ.Gameplay
         /// <summary>Raised for anything zombies can hear, with the place and how far it carries.</summary>
         public event Action<Vector3, float> NoiseMade;
 
+        /// <summary>Raised when an item was used up: eaten, drunk, applied or equipped.</summary>
+        public event Action<ItemConfig> ItemUsed;
+
+        public event Action<RecipeConfig> Crafted;
+
         /// <summary>Raised when loot or a crafted item did not fit.</summary>
         public event Action BagFull;
 
@@ -128,6 +133,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Repeats the host's notice that something did not fit.</summary>
         public void MirrorBagFull() => BagFull?.Invoke();
 
+        /// <summary>Shows that the host's copy of this player used an item.</summary>
+        public void ShowItemUsed(ItemConfig item) => ItemUsed?.Invoke(item);
+
+        /// <summary>Shows that the host's copy of this player crafted something.</summary>
+        public void ShowCrafted(RecipeConfig recipe) => Crafted?.Invoke(recipe);
+
         private void OnDied()
         {
             controller.enabled = false;
@@ -210,7 +221,9 @@ namespace ProjectZ.Gameplay
                 | Hunger.Restore(item.HungerRestored)
                 | Thirst.Restore(item.ThirstRestored)
                 | (item.Weapon != null && Weapons.Acquire(item.Weapon));
-            if (used) Inventory.RemoveAt(index, 1);
+            if (!used) return;
+            Inventory.RemoveAt(index, 1);
+            ItemUsed?.Invoke(item);
         }
 
         // shortcut: destroys the stack, drop it in the world when co-op players need to trade items.
@@ -227,7 +240,8 @@ namespace ProjectZ.Gameplay
             if (index < 0 || index >= Recipes.Count) return;
 
             RecipeConfig recipe = Recipes[index];
-            if (!recipe.TryCraft(Inventory) && recipe.HasIngredients(Inventory)) BagFull?.Invoke();
+            if (recipe.TryCraft(Inventory)) Crafted?.Invoke(recipe);
+            else if (recipe.HasIngredients(Inventory)) BagFull?.Invoke();
         }
 
         private void OnLeveledUp()

@@ -95,11 +95,24 @@ namespace ProjectZ.Core.Lan
         public readonly List<WeaponState> Weapons = new List<WeaponState>();
     }
 
-    /// <summary>A shot to draw, or a swing when it has no line.</summary>
-    public struct AttackMessage
+    public enum ActionKind : byte
+    {
+        Shot,
+        Swing,
+        UseItem,
+        Craft
+    }
+
+    /// <summary>Something a player did that others can see or hear.</summary>
+    public struct ActionMessage
     {
         public byte Player;
-        public bool IsSwing;
+        public ActionKind Kind;
+
+        /// <summary>Catalog id of the used item, or place of the crafted recipe.</summary>
+        public byte Subject;
+
+        /// <summary>Line of a shot.</summary>
         public float FromX, FromY, FromZ, ToX, ToY, ToZ;
     }
 
@@ -310,29 +323,32 @@ namespace ProjectZ.Core.Lan
             return ok;
         }
 
-        public static byte[] WriteAttack(in AttackMessage message)
+        public static byte[] WriteAction(in ActionMessage message)
         {
-            AttackMessage attack = message;
-            return LanMessages.Write(LanMessages.Kind.Attack, writer =>
+            ActionMessage action = message;
+            return LanMessages.Write(LanMessages.Kind.Action, writer =>
             {
-                writer.Write(attack.Player);
-                writer.Write(attack.IsSwing);
-                writer.Write(attack.FromX);
-                writer.Write(attack.FromY);
-                writer.Write(attack.FromZ);
-                writer.Write(attack.ToX);
-                writer.Write(attack.ToY);
-                writer.Write(attack.ToZ);
+                writer.Write(action.Player);
+                writer.Write((byte)action.Kind);
+                writer.Write(action.Subject);
+                writer.Write(action.FromX);
+                writer.Write(action.FromY);
+                writer.Write(action.FromZ);
+                writer.Write(action.ToX);
+                writer.Write(action.ToY);
+                writer.Write(action.ToZ);
             });
         }
 
-        public static bool TryReadAttack(byte[] bytes, out AttackMessage attack)
+        public static bool TryReadAction(byte[] bytes, out ActionMessage action)
         {
-            var read = new AttackMessage();
-            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Attack, reader =>
+            var read = new ActionMessage();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Action, reader =>
             {
                 read.Player = reader.ReadByte();
-                read.IsSwing = reader.ReadBoolean();
+                read.Kind = (ActionKind)reader.ReadByte();
+                if (read.Kind > ActionKind.Craft) throw new FormatException("Unknown action");
+                read.Subject = reader.ReadByte();
                 read.FromX = ReadFinite(reader);
                 read.FromY = ReadFinite(reader);
                 read.FromZ = ReadFinite(reader);
@@ -340,7 +356,7 @@ namespace ProjectZ.Core.Lan
                 read.ToY = ReadFinite(reader);
                 read.ToZ = ReadFinite(reader);
             });
-            attack = read;
+            action = read;
             return ok;
         }
 
