@@ -28,6 +28,7 @@ namespace ProjectZ.Gameplay
 
         public ZombieBrain Brain { get; private set; }
         public Health Health { get; private set; }
+        public bool IsUnaware => Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search;
 
         private bool HasArrived => !agent.pathPending && agent.remainingDistance <= ArriveDistance;
 
@@ -116,11 +117,12 @@ namespace ProjectZ.Gameplay
 
         private bool CanSee(PlayerCharacter target)
         {
-            bool looksAhead = Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search;
-            if (looksAhead)
+            // Once it has noticed someone, neither its back nor crouching hides them. Only walls do.
+            if (IsUnaware)
             {
                 Vector3 offset = target.transform.position - transform.position;
                 offset.y = 0f;
+                if (offset.magnitude > config.DetectRange * target.DetectFactor) return false;
                 if (Vector3.Angle(transform.forward, offset) > config.ViewDegrees * 0.5f) return false;
             }
 

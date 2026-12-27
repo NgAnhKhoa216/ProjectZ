@@ -19,6 +19,15 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 900f;
         [field: SerializeField, Min(0f)] public float InteractRange { get; private set; } = 2f;
 
+        [field: Header("Crouching")]
+        [field: SerializeField, Range(0.1f, 1f)] public float CrouchSpeedMultiplier { get; private set; } = 0.5f;
+
+        /// <summary>Body height while crouching, as a part of the standing height.</summary>
+        [field: SerializeField, Range(0.4f, 1f)] public float CrouchHeight { get; private set; } = 0.7f;
+
+        /// <summary>How far zombies notice a crouching player, as a part of their normal range.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float CrouchDetectFactor { get; private set; } = 0.5f;
+
         [field: Header("Stamina")]
         [field: SerializeField, Min(1f)] public float MaxStamina { get; private set; } = 100f;
         [field: SerializeField, Min(0f)] public float StaminaDrainPerSecond { get; private set; } = 25f;

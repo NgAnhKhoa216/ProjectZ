@@ -44,7 +44,8 @@ namespace ProjectZ.UI
             {
                 $"Health {Mathf.CeilToInt(player.Health.Current)} / {Mathf.CeilToInt(player.Health.Max)}",
                 $"Stamina {Mathf.CeilToInt(player.Stamina.Current)}" +
-                $"{(player.Stamina.IsExhausted ? "  Exhausted" : "")}",
+                $"{(player.Stamina.IsExhausted ? "  Exhausted" : "")}" +
+                $"{(player.IsCrouching ? "   Crouching" : "")}",
                 $"Hunger {Mathf.CeilToInt(player.Hunger.Current)}{(player.Hunger.IsEmpty ? "  Starving" : "")}",
                 $"Thirst {Mathf.CeilToInt(player.Thirst.Current)}{(player.Thirst.IsEmpty ? "  Dehydrated" : "")}",
                 DescribeWeapon(player.Weapons),
@@ -99,7 +100,7 @@ namespace ProjectZ.UI
             const float rowHeight = 34f;
             float left = width - panelWidth - 24f;
             GUI.Box(new Rect(left, 20f, panelWidth, 52f + player.Recipes.Count * rowHeight),
-                "Crafting   Tab next, F craft, C close", slot);
+                "Crafting   Tab next, F craft, E close", slot);
             for (int i = 0; i < player.Recipes.Count; i++)
             {
                 RecipeConfig recipe = player.Recipes[i];

@@ -31,6 +31,12 @@ namespace ProjectZ.Gameplay
         public Experience Experience { get; private set; }
         public IReadOnlyList<RecipeConfig> Recipes => config.Recipes;
         public Vector3 ShotOrigin => shotOrigin.position;
+        public bool IsCrouching { get; private set; }
+
+        /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
+        public float DetectFactor => IsCrouching ? config.CrouchDetectFactor : 1f;
+
+        public bool IsUnaware => false;
 
         /// <summary>Closest container in reach that still holds something, or null.</summary>
         public LootContainer ReachableLoot { get; private set; }
@@ -59,6 +65,7 @@ namespace ProjectZ.Gameplay
             TickNeeds(deltaTime);
             if (Health.IsDead) return;
 
+            SetCrouching(intent.Crouch);
             Move(intent, deltaTime);
 
             ReachableLoot = FindReachableLoot();
@@ -79,12 +86,20 @@ namespace ProjectZ.Gameplay
             if (Thirst.IsEmpty) Health.TakeDamage(config.DehydratedDamagePerSecond * deltaTime);
         }
 
+        private void SetCrouching(bool isCrouching)
+        {
+            if (IsCrouching == isCrouching) return;
+            IsCrouching = isCrouching;
+            // Lowers the collider and the point zombies look for too, so low cover hides a crouching player.
+            transform.localScale = new Vector3(1f, isCrouching ? config.CrouchHeight : 1f, 1f);
+        }
+
         private void Move(in PlayerIntent intent, float deltaTime)
         {
             // Clamped here, not in the input code: an intent from the network is not trusted.
             Vector3 move = Vector3.ClampMagnitude(new Vector3(intent.Move.x, 0f, intent.Move.z), 1f);
-            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && move != Vector3.zero);
-            float speed = config.MoveSpeed * (sprinting ? config.SprintMultiplier : 1f);
+            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && move != Vector3.zero);
+            float speed = config.MoveSpeed * (sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier : 1f);
             controller.Move((move * speed + Physics.gravity) * deltaTime);
 
             sprintNoiseLeft -= deltaTime;

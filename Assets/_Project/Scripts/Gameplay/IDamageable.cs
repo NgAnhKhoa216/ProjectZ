@@ -4,5 +4,8 @@ namespace ProjectZ.Gameplay
     public interface IDamageable
     {
         void TakeDamage(float amount);
+
+        /// <summary>Has not noticed anyone, so a sneak attack works on it.</summary>
+        bool IsUnaware { get; }
     }
 }

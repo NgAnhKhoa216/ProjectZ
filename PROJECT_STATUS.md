@@ -45,7 +45,8 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Codex review of `fd0832c..cfd862e` | No actionable defects |
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
-| Phase 4 step 1 in Unity | Not run |
+| Phase 4 step 1 in Unity | Menu works, reported by the project owner. Joining between two computers not confirmed yet |
+| Crouch, sneak attack and crosshair in Unity | Not run |
 | Performance | Not measured |
 
 ## Known limitations

@@ -21,9 +21,12 @@ plus 2-4 player LAN co-op. The current state is in [PROJECT_STATUS.md](PROJECT_S
 After pulling an update, run **Project Z > Set Up Prototype** again. It adds new assets and scene objects and keeps
 yours.
 
-Controls: WASD to move, Shift to sprint, mouse to aim, left button to fire, R to reload, E to search a loot box,
-1-8 to use an item, X+number to throw a stack away, Q or the mouse wheel to switch weapons, C to open crafting
-(Tab picks a recipe, F crafts it), and Enter to restart after death.
+Controls: WASD to move, Shift to sprint, C to crouch, mouse to aim, left button to attack, R to reload, E to search a
+loot box in reach or else open crafting (Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to throw a
+stack away, Q or the mouse wheel to switch weapons, and on the death screen Enter to restart or Esc for the menu.
+
+Crouching halves how far zombies notice you. A crouching knife or bat hit on a zombie that has not noticed you does 4
+times the damage.
 
 ## Test
 

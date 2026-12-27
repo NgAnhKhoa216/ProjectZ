@@ -41,6 +41,9 @@ namespace ProjectZ.Gameplay
         [field: Header("Melee")]
         [field: SerializeField, Range(0f, 360f)] public float ArcDegrees { get; private set; } = 90f;
 
+        /// <summary>Damage factor for a crouching attacker against a target that has not noticed anyone.</summary>
+        [field: SerializeField, Min(1f)] public float SneakMultiplier { get; private set; } = 4f;
+
         /// <summary>Hits until it breaks. 0 means it never breaks.</summary>
         [field: SerializeField, Min(0)] public int MaxHits { get; private set; }
     }

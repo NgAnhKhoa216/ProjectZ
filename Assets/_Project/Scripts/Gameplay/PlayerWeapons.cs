@@ -141,7 +141,7 @@ namespace ProjectZ.Gameplay
             melee.Tick(deltaTime);
             if (!intent.Fire || !melee.TrySwing()) return;
 
-            if (HitEverythingInArc(Current.Config)) melee.RegisterHit();
+            if (HitEverythingInArc(Current.Config, intent.Crouch)) melee.RegisterHit();
             Swung?.Invoke();
             if (!melee.IsBroken) return;
 
@@ -149,7 +149,7 @@ namespace ProjectZ.Gameplay
             currentIndex = 0;
         }
 
-        private bool HitEverythingInArc(WeaponConfig config)
+        private bool HitEverythingInArc(WeaponConfig config, bool isSneaking)
         {
             bool hitAny = false;
             int count = Physics.OverlapSphereNonAlloc(shotOrigin.position, config.Range, inReach,
@@ -169,7 +169,8 @@ namespace ProjectZ.Gameplay
                 if (Physics.Linecast(shotOrigin.position, other.bounds.center, Physics.DefaultRaycastLayers,
                         QueryTriggerInteraction.Ignore)) continue;
 
-                target.TakeDamage(config.Damage * DamageMultiplier);
+                float sneak = isSneaking && target.IsUnaware ? config.SneakMultiplier : 1f;
+                target.TakeDamage(config.Damage * DamageMultiplier * sneak);
                 hitAny = true;
             }
 
