@@ -10,6 +10,7 @@ namespace ProjectZ.UI
     {
         private const float ReferenceHeight = 720f;
         private const float NoticeSeconds = 2.5f;
+        private const int MinSlotFontSize = 9;
 
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
@@ -151,6 +152,16 @@ namespace ProjectZ.UI
             }
         }
 
+        /// <summary>A box whose text gets smaller until it fits the width.</summary>
+        private void DrawFitted(Rect box, string text)
+        {
+            var content = new GUIContent(text);
+            int normalSize = slot.fontSize;
+            while (slot.fontSize > MinSlotFontSize && slot.CalcSize(content).x > box.width) slot.fontSize--;
+            GUI.Box(box, content, slot);
+            slot.fontSize = normalSize;
+        }
+
         private void DrawInventory(float width)
         {
             const float slotWidth = 120f;
@@ -160,8 +171,8 @@ namespace ProjectZ.UI
             {
                 string text = slots[i].IsEmpty
                     ? $"{i + 1}\n-"
-                    : $"{i + 1}\n{slots[i].Item.DisplayName} x{slots[i].Count}";
-                GUI.Box(new Rect(left + i * slotWidth, ReferenceHeight - 76f, slotWidth - 6f, 56f), text, slot);
+                    : $"{i + 1}   x{slots[i].Count}\n{slots[i].Item.DisplayName}";
+                DrawFitted(new Rect(left + i * slotWidth, ReferenceHeight - 76f, slotWidth - 6f, 56f), text);
             }
         }
     }

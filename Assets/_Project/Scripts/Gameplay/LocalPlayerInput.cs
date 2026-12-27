@@ -9,6 +9,8 @@ namespace ProjectZ.Gameplay
     [RequireComponent(typeof(PlayerCharacter))]
     public sealed class LocalPlayerInput : MonoBehaviour
     {
+        private const float SecondsBetweenGuards = 2f;
+
         [SerializeField] private Camera viewCamera;
         [SerializeField] private GameSession session;
 
@@ -26,6 +28,7 @@ namespace ProjectZ.Gameplay
         private InputAction discard;
         private InputAction crouch;
         private bool isCrouching;
+        private float untilGuard;
         private InputAction nextWeapon;
         private InputAction scrollWeapon;
 
@@ -88,6 +91,14 @@ namespace ProjectZ.Gameplay
         {
             foreach (InputAction action in actions) action.Disable();
             Crosshair.Hide();
+            TypingToolGuard.Disable();
+        }
+
+        // Other programs get their typing tool back at once.
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            untilGuard = 0f;
+            if (!hasFocus) TypingToolGuard.Disable();
         }
 
         private void OnDestroy()
@@ -97,6 +108,13 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
+            untilGuard -= Time.unscaledDeltaTime;
+            if (untilGuard <= 0f && Application.isFocused)
+            {
+                untilGuard = SecondsBetweenGuards;
+                TypingToolGuard.Enable();
+            }
+
             if (session.IsOver)
             {
                 if (restart.WasPressedThisFrame()) session.Restart();

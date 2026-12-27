@@ -40,7 +40,7 @@ combat, loot, crafting, death and restart, and leaving as guest and as host.
 | Windows | Windows | Not run |
 | Linux | Linux | Not run |
 
-Code audit for platform differences (paths, file name case, system calls, number formats, byte order): nothing found.
+Code audit for platform differences (paths, file name case, system calls, number formats, byte order): nothing found. `TypingToolGuard` is the only Windows-only code since then.
 Save compatibility comes with saves in Phase 7.
 
 ## Test results
@@ -72,6 +72,8 @@ Save compatibility comes with saves in Phase 7.
 - Items cannot be moved between slots, and throwing a stack away destroys it.
 - No rifle yet. More weapons are Phase 6.
 - In co-op a dead player stays dead until the host restarts. There is no way to leave mid-game except by dying.
+- On Windows a keyboard hook keeps UniKey away from letters and digits while playing. Another program with a hotkey on
+  a plain letter or digit may not notice it during play. Not tested on Windows yet.
 - The menu has no Continue or Settings yet. They come with Phase 7.
 - Loot and need numbers are first guesses and need playtesting.
 - Graphics are primitives. There is no audio or animation. Keyboard and mouse only.
