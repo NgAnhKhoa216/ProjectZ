@@ -19,3 +19,4 @@ MonoBehaviour:
   <MagazineSize>k__BackingField: 12
   <SecondsBetweenShots>k__BackingField: 0.25
   <ReloadSeconds>k__BackingField: 1.4
+  <Ammo>k__BackingField: {fileID: 11400000, guid: 9b3fd2f20512353b995b25dd65783898, type: 2}
