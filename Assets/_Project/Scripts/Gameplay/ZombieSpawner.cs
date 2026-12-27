@@ -81,7 +81,7 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        /// <summary>A random point in range, or else the closest one that is not too near. Null if all are too near.</summary>
+        /// <summary>A random point in range, or else the closest one that is not too near, or else null.</summary>
         private Transform PickSpawnPoint()
         {
             Transform closest = null;

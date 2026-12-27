@@ -35,7 +35,7 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Antigravity review of `4af5811..d70f2ff` | 1 finding confirmed and fixed: a breakable first weapon would crash the game, now refused at start |
 | Phase 3 step 1 in Unity | Works, reported by the project owner |
 | Codex review of `fd0832c..cfd862e` | No actionable defects |
-| Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in the southwest corner |
+| Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Playtest result not reported yet |
 | Performance | Not measured |
 
