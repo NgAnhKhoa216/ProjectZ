@@ -12,6 +12,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e2c891dab0d466026b48396de53ec64a, type: 3}
   m_Name: PrototypeSpawns
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.SpawnConfig
+  nightPressure: 1.6
+  pressurePerDay: 0.25
+  maxAliveLimit: 40
+  entries:
+  - prefab: {fileID: 7628785917555751073, guid: d19d72b3ee7aa70448cc1afc5ddecbc0, type: 3}
+    weight: 10
+    firstDay: 1
+  - prefab: {fileID: 1197901901109894730, guid: 751c40fc7d9fbd234b7fc458acb0c4d5, type: 3}
+    weight: 4
+    firstDay: 1
+  - prefab: {fileID: 2415317370257878464, guid: 07e6dc5c2614bbd45b968fbcf316a4a4, type: 3}
+    weight: 2
+    firstDay: 2
+  - prefab: {fileID: 3853036120839865021, guid: 133557d0407978787ad0e4e7036c8a94, type: 3}
+    weight: 1
+    firstDay: 2
   <SecondsBetweenSpawns>k__BackingField: 3
   <MaxAlive>k__BackingField: 12
   <MinPlayerDistance>k__BackingField: 10

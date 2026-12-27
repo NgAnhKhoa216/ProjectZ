@@ -1016,7 +1016,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ZombieSpawner
   config: {fileID: 11400000, guid: 8e07351dffe10b0b7ac1f536ac0a4e45, type: 2}
-  zombiePrefab: {fileID: 7628785917555751073, guid: d19d72b3ee7aa70448cc1afc5ddecbc0, type: 3}
   session: {fileID: 1552465825}
   spawnPoints:
   - {fileID: 1307517483}
@@ -2870,6 +2869,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.GameSession
   players:
   - {fileID: 279275967}
+  dayConfig: {fileID: 11400000, guid: e057c9ddf7fc51839b5bc986d9193471, type: 2}
 --- !u!4 &1552465826
 Transform:
   m_ObjectHideFlags: 0
@@ -3038,6 +3038,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1808881657}
   - component: {fileID: 1808881656}
+  - component: {fileID: 1808881658}
   m_Layer: 0
   m_Name: Moon
   m_TagString: Untagged
@@ -3125,6 +3126,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1808881658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1808881655}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8cf8649e5c8cda6f83012ab333a5824, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.DayNightLighting
+  session: {fileID: 1552465825}
+  viewCamera: {fileID: 1385836390}
 --- !u!1 &1835278736
 GameObject:
   m_ObjectHideFlags: 0
