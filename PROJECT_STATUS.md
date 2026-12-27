@@ -73,7 +73,9 @@ Save compatibility comes with saves in Phase 7.
 - No rifle yet. More weapons are Phase 6.
 - In co-op a dead player stays dead until the host restarts. There is no way to leave mid-game except by dying.
 - On Windows a keyboard hook keeps UniKey away from letters and digits while playing. Another program with a hotkey on
-  a plain letter or digit may not notice it during play. Not tested on Windows yet.
+  a plain letter or digit may not notice it during play. Works, reported by the project owner.
+- KDE's Shake Cursor draws a huge arrow over the game when the mouse moves fast. Turning it off in System Settings works.
+  Whether keeping the mouse inside the window also stops it is not known yet.
 - The menu has no Continue or Settings yet. They come with Phase 7.
 - Loot and need numbers are first guesses and need playtesting.
 - Graphics are primitives. There is no audio or animation. Keyboard and mouse only.

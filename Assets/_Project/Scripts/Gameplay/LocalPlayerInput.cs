@@ -99,7 +99,7 @@ namespace ProjectZ.Gameplay
         {
             untilGuard = 0f;
             if (!hasFocus) TypingToolGuard.Disable();
-            // Some desktops show the pointer again after switching windows.
+            // Some desktops show the pointer again, and let the mouse go, after switching windows.
             else if (enabled) Crosshair.Show();
         }
 

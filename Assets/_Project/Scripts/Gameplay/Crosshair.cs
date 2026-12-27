@@ -15,11 +15,21 @@ namespace ProjectZ.Gameplay
 
         private static Texture2D texture;
 
-        /// <summary>Hides the normal pointer. Draw must then be called from OnGUI.</summary>
-        public static void Show() => Cursor.visible = false;
+        /// <summary>
+        /// Hides the normal pointer and keeps the mouse inside the window. Draw must then be called from OnGUI.
+        /// </summary>
+        public static void Show()
+        {
+            Cursor.visible = false;
+            Cursor.lockState = CursorLockMode.Confined;
+        }
 
-        /// <summary>Brings the normal pointer back.</summary>
-        public static void Hide() => Cursor.visible = true;
+        /// <summary>Brings the normal pointer back and lets the mouse go.</summary>
+        public static void Hide()
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
 
         /// <summary>
         /// Draws it by hand, because Linux desktops can ignore an image given to Cursor.SetCursor.
