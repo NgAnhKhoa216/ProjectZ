@@ -13,15 +13,16 @@ namespace ProjectZ.Gameplay
 
         private Vector3 velocity;
 
-        private void Start() => transform.position = Goal();
+        private void Start() => transform.SetPositionAndRotation(Goal(), Rotation);
 
-        private void LateUpdate() =>
-            transform.position = Vector3.SmoothDamp(transform.position, Goal(), ref velocity, smoothSeconds);
-
-        private Vector3 Goal()
+        private void LateUpdate()
         {
-            transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
-            return target.position - transform.forward * distance;
+            transform.rotation = Rotation;
+            transform.position = Vector3.SmoothDamp(transform.position, Goal(), ref velocity, smoothSeconds);
         }
+
+        private Quaternion Rotation => Quaternion.Euler(pitch, yaw, 0f);
+
+        private Vector3 Goal() => target.position - Rotation * Vector3.forward * distance;
     }
 }

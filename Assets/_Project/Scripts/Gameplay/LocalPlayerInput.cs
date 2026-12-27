@@ -15,6 +15,7 @@ namespace ProjectZ.Gameplay
         private InputAction point;
         private InputAction fire;
         private InputAction reload;
+        private InputAction restart;
 
         private void Awake()
         {
@@ -28,6 +29,9 @@ namespace ProjectZ.Gameplay
             point = new InputAction("Point", InputActionType.Value, "<Mouse>/position");
             fire = new InputAction("Fire", InputActionType.Button, "<Mouse>/leftButton");
             reload = new InputAction("Reload", InputActionType.Button, "<Keyboard>/r");
+
+            // Not R: a reload tapped at the moment of death would skip the death screen.
+            restart = new InputAction("Restart", InputActionType.Button, "<Keyboard>/enter");
         }
 
         private void OnEnable()
@@ -36,6 +40,7 @@ namespace ProjectZ.Gameplay
             point.Enable();
             fire.Enable();
             reload.Enable();
+            restart.Enable();
         }
 
         private void OnDisable()
@@ -44,6 +49,7 @@ namespace ProjectZ.Gameplay
             point.Disable();
             fire.Disable();
             reload.Disable();
+            restart.Disable();
         }
 
         private void OnDestroy()
@@ -52,13 +58,14 @@ namespace ProjectZ.Gameplay
             point.Dispose();
             fire.Dispose();
             reload.Dispose();
+            restart.Dispose();
         }
 
         private void Update()
         {
             if (session.IsOver)
             {
-                if (reload.WasPressedThisFrame()) session.Restart();
+                if (restart.WasPressedThisFrame()) session.Restart();
                 return;
             }
 
