@@ -29,5 +29,13 @@ namespace ProjectZ.Core
             if (IsDead) Died?.Invoke();
             return true;
         }
+
+        /// <summary>Returns false when nothing changed: a non-positive amount, full health, or dead.</summary>
+        public bool Heal(float amount)
+        {
+            if (IsDead || !(amount > 0f) || Current >= Max) return false;
+            Current = Math.Min(Max, Current + amount);
+            return true;
+        }
     }
 }

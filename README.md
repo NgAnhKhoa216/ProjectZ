@@ -17,7 +17,11 @@ plus 2-4 player LAN co-op. The current state is in [PROJECT_STATUS.md](PROJECT_S
 4. Restart the editor once, open `Assets/_Project/Scenes/Prototype.unity`, and press Play.
 5. Commit what Unity generated: `.meta` files, `ProjectSettings/`, `Packages/packages-lock.json` and the new assets.
 
-Controls: WASD to move, mouse to aim, left button to fire, R to reload, and Enter to restart after death.
+After pulling an update, run **Project Z > Set Up Prototype** again. It adds new assets and scene objects and keeps
+yours.
+
+Controls: WASD to move, Shift to sprint, mouse to aim, left button to fire, R to reload, E to search a loot box,
+1-8 to use an item, and Enter to restart after death.
 
 ## Test
 

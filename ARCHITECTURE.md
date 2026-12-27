@@ -6,7 +6,7 @@ Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
 
 | Assembly | Responsibility | Depends on |
 |---|---|---|
-| `ProjectZ.Core` | Rules without Unity: health, gun timing, zombie decisions | nothing (`noEngineReferences`) |
+| `ProjectZ.Core` | Rules without Unity: health, stamina, needs, inventory, gun timing, zombie decisions | nothing (`noEngineReferences`) |
 | `ProjectZ.Gameplay` | Scene components and ScriptableObject configs | Core, Input System |
 | `ProjectZ.UI` | HUD. Reads gameplay; gameplay never references it | Core, Gameplay |
 | `ProjectZ.Editor` | Prototype setup and builds | all of the above, URP |
@@ -17,6 +17,9 @@ Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
 `LocalPlayerInput` reads devices and makes a `PlayerIntent`. `PlayerCharacter.Simulate` applies it to movement,
 aim and the gun. A shot calls `IDamageable.TakeDamage`. `ZombieController` senses the world, `ZombieBrain`
 decides, and the controller moves and attacks. `GameSession` owns the player list, kills and game over.
+
+Items are `ItemConfig` assets, and an inventory slot refers to one directly. Saves and network messages will need
+a stable ID per item: add it with whichever comes first, Phase 4 or Phase 7.
 
 All tuning lives in assets under `Assets/_Project/Configs/`.
 

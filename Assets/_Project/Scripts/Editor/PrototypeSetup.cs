@@ -13,7 +13,7 @@ namespace ProjectZ.Editor
 {
     /// <summary>
     /// Creates the assets only the editor can write: URP settings, configs, zombie prefab and scene.
-    /// Safe to run again: an asset that exists is kept. Delete one to have it rebuilt.
+    /// Safe to run again after an update: it adds what is missing and keeps what exists.
     /// </summary>
     public static class PrototypeSetup
     {
@@ -36,10 +36,12 @@ namespace ProjectZ.Editor
             ConfigureUrp();
             LoadOrCreateZombiePrefab();
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
+            LoadOrCreateLoot();
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
 
-            if (!Application.isBatchMode) EditorSceneManager.OpenScene(ScenePath);
+            EditorSceneManager.OpenScene(ScenePath);
+            AddLootToScene();
             Debug.Log("Project Z: prototype is set up. If input does not respond, restart the editor once.");
         }
 
@@ -144,6 +146,94 @@ namespace ProjectZ.Editor
                 Child(spawner.transform, "West", new Vector3(-17f, 0f, 0f)));
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
+            {
+                throw new InvalidOperationException($"Could not save {ScenePath}");
+            }
+        }
+
+        /// <summary>Creates the items, points the pistol at its ammo, and returns the loot table.</summary>
+        private static LootTable LoadOrCreateLoot()
+        {
+            string path = $"{Root}/Configs/PrototypeLoot.asset";
+            ItemConfig ammo = LoadOrCreateItem("PistolAmmo", "9mm", 48, 0f, 0f, 0f);
+            ItemConfig bandage = LoadOrCreateItem("Bandage", "Bandage", 5, 35f, 0f, 0f);
+            ItemConfig food = LoadOrCreateItem("CannedFood", "Canned food", 5, 0f, 45f, 0f);
+            ItemConfig water = LoadOrCreateItem("WaterBottle", "Water", 5, 0f, 0f, 45f);
+
+            var pistol = LoadOrCreate<WeaponConfig>($"{Root}/Configs/Pistol.asset");
+            if (pistol.Ammo == null) Set(pistol, "<Ammo>k__BackingField", ammo);
+
+            var table = AssetDatabase.LoadAssetAtPath<LootTable>(path);
+            if (table != null) return table;
+
+            table = LoadOrCreate<LootTable>(path);
+            var serialized = new SerializedObject(table);
+            SerializedProperty entries = Property(serialized, "entries");
+            entries.arraySize = 4;
+            // Six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
+            Entry(entries, 0, ammo, 0.8f, 12, 24);
+            Entry(entries, 1, bandage, 0.25f, 1, 1);
+            Entry(entries, 2, food, 0.25f, 1, 1);
+            Entry(entries, 3, water, 0.35f, 1, 1);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return table;
+        }
+
+        private static void Entry(SerializedProperty entries, int index, ItemConfig item, float chance,
+            int min, int max)
+        {
+            SerializedProperty entry = entries.GetArrayElementAtIndex(index);
+            entry.FindPropertyRelative("item").objectReferenceValue = item;
+            entry.FindPropertyRelative("chance").floatValue = chance;
+            entry.FindPropertyRelative("min").intValue = min;
+            entry.FindPropertyRelative("max").intValue = max;
+        }
+
+        private static ItemConfig LoadOrCreateItem(string file, string displayName, int maxStack,
+            float health, float hunger, float thirst)
+        {
+            string path = $"{Root}/Configs/{file}.asset";
+            var item = AssetDatabase.LoadAssetAtPath<ItemConfig>(path);
+            if (item != null) return item;
+
+            item = LoadOrCreate<ItemConfig>(path);
+            var serialized = new SerializedObject(item);
+            Property(serialized, "<DisplayName>k__BackingField").stringValue = displayName;
+            Property(serialized, "<MaxStack>k__BackingField").intValue = maxStack;
+            Property(serialized, "<HealthRestored>k__BackingField").floatValue = health;
+            Property(serialized, "<HungerRestored>k__BackingField").floatValue = hunger;
+            Property(serialized, "<ThirstRestored>k__BackingField").floatValue = thirst;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return item;
+        }
+
+        /// <summary>Adds the loot boxes to the open scene, once.</summary>
+        private static void AddLootToScene()
+        {
+            GameObject arena = GameObject.Find("Arena");
+            if (arena == null) throw new InvalidOperationException($"{ScenePath} has no 'Arena' object");
+            if (arena.transform.Find("Loot") != null) return;
+
+            Transform parent = Child(arena.transform, "Loot", Vector3.zero);
+            LootTable table = LoadOrCreateLoot();
+            Material material = CreateMaterial("Loot", Color.white);
+            var spots = new[]
+            {
+                new Vector3(10f, 0.4f, 10.5f), new Vector3(-10f, 0.4f, 7.2f), new Vector3(-7.2f, 0.4f, -10f),
+                new Vector3(16.5f, 0.4f, -16.5f), new Vector3(-16.5f, 0.4f, 15f), new Vector3(-17f, 0.4f, -15f)
+            };
+            foreach (Vector3 spot in spots)
+            {
+                GameObject box = Shape(PrimitiveType.Cube, parent, "Loot Box", spot,
+                    new Vector3(1.1f, 0.8f, 0.8f), material, true);
+                var container = box.AddComponent<LootContainer>();
+                Set(container, "table", table);
+                Set(container, "body", box.GetComponent<Renderer>());
+            }
+
+            var scene = EditorSceneManager.GetActiveScene();
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
             {
                 throw new InvalidOperationException($"Could not save {ScenePath}");
             }

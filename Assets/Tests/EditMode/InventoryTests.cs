@@ -1,0 +1,85 @@
+using System;
+using NUnit.Framework;
+using ProjectZ.Core;
+
+namespace ProjectZ.Tests
+{
+    public sealed class InventoryTests
+    {
+        private const string Ammo = "ammo";
+        private const string Food = "food";
+        private const int MaxStack = 10;
+
+        private static Inventory<string> Create(int slots) => new Inventory<string>(slots, _ => MaxStack);
+
+        [Test]
+        public void Add_OverOneStack_SpillsIntoNextSlot()
+        {
+            Inventory<string> bag = Create(2);
+
+            Assert.That(bag.Add(Ammo, MaxStack + 3), Is.Zero);
+            Assert.That(bag.Slots[0].Count, Is.EqualTo(MaxStack));
+            Assert.That(bag.Slots[1].Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Add_StackExistsAfterEmptySlot_FillsTheStackFirst()
+        {
+            Inventory<string> bag = Create(2);
+            bag.Add(Food, 1);
+            bag.Add(Ammo, 1);
+            bag.RemoveAt(0, 1);
+
+            bag.Add(Ammo, 1);
+
+            Assert.That(bag.Slots[0].IsEmpty, Is.True);
+            Assert.That(bag.Slots[1].Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Add_Full_ReturnsWhatDidNotFitAndKeepsOtherItems()
+        {
+            Inventory<string> bag = Create(2);
+            bag.Add(Food, 1);
+
+            Assert.That(bag.Add(Ammo, MaxStack + 4), Is.EqualTo(4));
+            Assert.That(bag.Count(Ammo), Is.EqualTo(MaxStack));
+            Assert.That(bag.Count(Food), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Take_AcrossStacks_ReturnsOnlyWhatExists()
+        {
+            Inventory<string> bag = Create(3);
+            bag.Add(Food, 1);
+            bag.Add(Ammo, MaxStack + 2);
+
+            Assert.That(bag.Take(Ammo, 5), Is.EqualTo(5));
+            Assert.That(bag.Count(Ammo), Is.EqualTo(MaxStack - 3));
+            Assert.That(bag.Take(Ammo, 100), Is.EqualTo(MaxStack - 3));
+            Assert.That(bag.Take(Ammo, 1), Is.Zero);
+            Assert.That(bag.Count(Food), Is.EqualTo(1));
+        }
+
+        [TestCase(-5)]
+        [TestCase(0)]
+        public void AddAndTake_NotPositive_ChangeNothing(int count)
+        {
+            Inventory<string> bag = Create(1);
+            bag.Add(Ammo, 2);
+
+            Assert.That(bag.Add(Ammo, count), Is.Zero);
+            Assert.That(bag.Take(Ammo, count), Is.Zero);
+            Assert.That(bag.Count(Ammo), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RemoveAt_MoreThanHeld_Throws()
+        {
+            Inventory<string> bag = Create(1);
+            bag.Add(Ammo, 1);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => bag.RemoveAt(0, 2));
+        }
+    }
+}

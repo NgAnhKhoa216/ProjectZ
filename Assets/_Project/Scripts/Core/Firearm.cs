@@ -24,15 +24,17 @@ namespace ProjectZ.Core
 
         public int MagazineSize { get; }
         public int Rounds { get; private set; }
+        public int MissingRounds => MagazineSize - Rounds;
         public bool IsReloading => reloadLeft > 0f;
 
-        public void Tick(float deltaTime)
+        /// <summary>Returns true on the one tick where a reload ends. The owner then calls Load.</summary>
+        public bool Tick(float deltaTime)
         {
             cooldown = Math.Max(0f, cooldown - deltaTime);
-            if (!IsReloading) return;
+            if (!IsReloading) return false;
 
             reloadLeft -= deltaTime;
-            if (reloadLeft <= 0f) Rounds = MagazineSize;
+            return reloadLeft <= 0f;
         }
 
         /// <summary>Uses one round. Returns false while cooling down, reloading or empty.</summary>
@@ -45,13 +47,20 @@ namespace ProjectZ.Core
             return true;
         }
 
-        /// <summary>Starts a reload. Returns false when already reloading or full.</summary>
-        public bool TryReload()
+        /// <summary>Starts a reload. Returns false when already reloading, full, or out of spare rounds.</summary>
+        public bool TryReload(int spareRounds)
         {
-            if (IsReloading || Rounds == MagazineSize) return false;
+            if (IsReloading || MissingRounds == 0 || spareRounds < 1) return false;
 
             reloadLeft = reloadSeconds;
             return true;
+        }
+
+        /// <summary>Puts rounds in the magazine.</summary>
+        public void Load(int rounds)
+        {
+            if (rounds < 0 || rounds > MissingRounds) throw new ArgumentOutOfRangeException(nameof(rounds));
+            Rounds += rounds;
         }
     }
 }

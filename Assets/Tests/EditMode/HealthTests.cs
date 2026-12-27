@@ -42,6 +42,27 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Heal_AboveMax_ClampsAndReportsNoChangeWhenFull()
+        {
+            var health = new Health(100f);
+            health.TakeDamage(10f);
+
+            Assert.That(health.Heal(50f), Is.True);
+            Assert.That(health.Current, Is.EqualTo(100f));
+            Assert.That(health.Heal(50f), Is.False);
+        }
+
+        [Test]
+        public void Heal_Dead_DoesNotRevive()
+        {
+            var health = new Health(10f);
+            health.TakeDamage(10f);
+
+            Assert.That(health.Heal(5f), Is.False);
+            Assert.That(health.IsDead, Is.True);
+        }
+
+        [Test]
         public void Constructor_NonPositiveMax_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new Health(0f));

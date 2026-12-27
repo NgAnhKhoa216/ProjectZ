@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 using ProjectZ.Core;
 
@@ -46,24 +47,40 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void TryReload_Empty_BlocksFireThenRefills()
+        public void TryReload_Empty_BlocksFireUntilLoaded()
         {
             Firearm gun = CreateEmpty();
 
-            Assert.That(gun.TryReload(), Is.True);
-            gun.Tick(ReloadTime * 0.5f);
+            Assert.That(gun.TryReload(MagazineSize), Is.True);
+            Assert.That(gun.Tick(ReloadTime * 0.5f), Is.False);
             Assert.That(gun.IsReloading, Is.True);
             Assert.That(gun.TryFire(), Is.False);
 
-            gun.Tick(ReloadTime * 0.5f);
+            Assert.That(gun.Tick(ReloadTime * 0.5f), Is.True);
+            Assert.That(gun.Tick(ReloadTime), Is.False);
             Assert.That(gun.IsReloading, Is.False);
-            Assert.That(gun.Rounds, Is.EqualTo(MagazineSize));
+
+            gun.Load(1);
+            Assert.That(gun.Rounds, Is.EqualTo(1));
+            Assert.That(gun.TryFire(), Is.True);
         }
 
         [Test]
         public void TryReload_FullMagazine_IsRejected()
         {
-            Assert.That(Create().TryReload(), Is.False);
+            Assert.That(Create().TryReload(MagazineSize), Is.False);
+        }
+
+        [Test]
+        public void TryReload_NoSpareRounds_IsRejected()
+        {
+            Assert.That(CreateEmpty().TryReload(0), Is.False);
+        }
+
+        [Test]
+        public void Load_MoreThanFits_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => Create().Load(1));
         }
     }
 }

@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using ProjectZ.Core;
+using UnityEngine;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>A searchable box. In co-op only the host rolls and hands out its contents.</summary>
+    [RequireComponent(typeof(Collider))]
+    public sealed class LootContainer : MonoBehaviour
+    {
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
+        [SerializeField] private LootTable table;
+        [SerializeField] private Renderer body;
+        [SerializeField] private Color filled = new Color(0.75f, 0.6f, 0.2f);
+        [SerializeField] private Color emptied = new Color(0.22f, 0.2f, 0.17f);
+
+        private readonly List<ItemStack<ItemConfig>> contents = new List<ItemStack<ItemConfig>>();
+        private float restockLeft;
+
+        public bool IsEmpty => contents.Count == 0;
+
+        private void Start() => Restock();
+
+        private void Update()
+        {
+            if (!IsEmpty || table.RestockSeconds <= 0f) return;
+            restockLeft -= Time.deltaTime;
+            if (restockLeft <= 0f) Restock();
+        }
+
+        /// <summary>Moves everything that fits into the inventory. The rest stays here.</summary>
+        public void TakeAll(Inventory<ItemConfig> inventory)
+        {
+            for (int i = contents.Count - 1; i >= 0; i--)
+            {
+                int left = inventory.Add(contents[i].Item, contents[i].Count);
+                if (left == 0) contents.RemoveAt(i);
+                else contents[i] = new ItemStack<ItemConfig>(contents[i].Item, left);
+            }
+
+            if (IsEmpty) restockLeft = table.RestockSeconds;
+            Paint();
+        }
+
+        private void Restock()
+        {
+            foreach (LootTable.Entry entry in table.Entries)
+            {
+                if (Random.value > entry.chance) continue;
+                contents.Add(new ItemStack<ItemConfig>(entry.item, Random.Range(entry.min, entry.max + 1)));
+            }
+
+            // Every roll can miss. Then it counts as emptied and tries again later.
+            restockLeft = table.RestockSeconds;
+            Paint();
+        }
+
+        private void Paint()
+        {
+            var block = new MaterialPropertyBlock();
+            block.SetColor(BaseColor, IsEmpty ? emptied : filled);
+            body.SetPropertyBlock(block);
+        }
+    }
+}

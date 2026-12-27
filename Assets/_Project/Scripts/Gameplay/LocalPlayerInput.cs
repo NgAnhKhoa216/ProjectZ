@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -10,55 +11,60 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Camera viewCamera;
         [SerializeField] private GameSession session;
 
+        private readonly List<InputAction> actions = new List<InputAction>();
+        private readonly InputAction[] useSlot = new InputAction[8];
         private PlayerCharacter character;
         private InputAction move;
         private InputAction point;
         private InputAction fire;
         private InputAction reload;
         private InputAction restart;
+        private InputAction sprint;
+        private InputAction interact;
 
         private void Awake()
         {
             character = GetComponent<PlayerCharacter>();
-            move = new InputAction("Move", InputActionType.Value);
+            move = Add("Move", InputActionType.Value);
             move.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/w")
                 .With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a")
                 .With("Right", "<Keyboard>/d");
-            point = new InputAction("Point", InputActionType.Value, "<Mouse>/position");
-            fire = new InputAction("Fire", InputActionType.Button, "<Mouse>/leftButton");
-            reload = new InputAction("Reload", InputActionType.Button, "<Keyboard>/r");
+            point = Add("Point", InputActionType.Value, "<Mouse>/position");
+            fire = Add("Fire", InputActionType.Button, "<Mouse>/leftButton");
+            reload = Add("Reload", InputActionType.Button, "<Keyboard>/r");
 
             // Not R: a reload tapped at the moment of death would skip the death screen.
-            restart = new InputAction("Restart", InputActionType.Button, "<Keyboard>/enter");
+            restart = Add("Restart", InputActionType.Button, "<Keyboard>/enter");
+            sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
+            interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
+            for (int i = 0; i < useSlot.Length; i++)
+            {
+                useSlot[i] = Add($"Use Slot {i + 1}", InputActionType.Button, $"<Keyboard>/{i + 1}");
+            }
+        }
+
+        private InputAction Add(string name, InputActionType type, string binding = null)
+        {
+            var action = new InputAction(name, type, binding);
+            actions.Add(action);
+            return action;
         }
 
         private void OnEnable()
         {
-            move.Enable();
-            point.Enable();
-            fire.Enable();
-            reload.Enable();
-            restart.Enable();
+            foreach (InputAction action in actions) action.Enable();
         }
 
         private void OnDisable()
         {
-            move.Disable();
-            point.Disable();
-            fire.Disable();
-            reload.Disable();
-            restart.Disable();
+            foreach (InputAction action in actions) action.Disable();
         }
 
         private void OnDestroy()
         {
-            move.Dispose();
-            point.Dispose();
-            fire.Dispose();
-            reload.Dispose();
-            restart.Dispose();
+            foreach (InputAction action in actions) action.Dispose();
         }
 
         private void Update()
@@ -73,9 +79,27 @@ namespace ProjectZ.Gameplay
             Quaternion cameraYaw = Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f);
             Vector3 worldMove = cameraYaw * new Vector3(stick.x, 0f, stick.y);
 
-            character.Simulate(
-                new PlayerIntent(worldMove, ReadAimPoint(), fire.IsPressed(), reload.WasPressedThisFrame()),
-                Time.deltaTime);
+            var intent = new PlayerIntent
+            {
+                Move = worldMove,
+                AimPoint = ReadAimPoint(),
+                Sprint = sprint.IsPressed(),
+                Fire = fire.IsPressed(),
+                Reload = reload.WasPressedThisFrame(),
+                Interact = interact.WasPressedThisFrame(),
+                UseSlot = ReadUseSlot()
+            };
+            character.Simulate(intent, Time.deltaTime);
+        }
+
+        private int? ReadUseSlot()
+        {
+            for (int i = 0; i < useSlot.Length; i++)
+            {
+                if (useSlot[i].WasPressedThisFrame()) return i;
+            }
+
+            return null;
         }
 
         /// <summary>The cursor on the plane shots travel in, so what is under the cursor is what gets hit.</summary>

@@ -1,39 +1,38 @@
 # Project Status
 
-**Current phase:** Phase 1, Playable Prototype. The prototype runs in the Unity editor. Both milestone
-reviews are done. Unity tests and builds are still open.
+**Current phase:** Phase 2, Core Survival. Step 1 is written and needs a playtest in Unity.
 
-## Implemented
+## Phase 1, Playable Prototype: complete
 
-- Player movement relative to the camera, mouse aim, 3/4 follow camera
-- Pistol: fire rate, spread, magazine, reload (unlimited spare ammunition until Phase 2)
-- One zombie type: sight, chase, readable wind-up attack that can be dodged, death
-- Spawner, health, death, restart, prototype HUD
-- Test arena, URP setup, Windows and Linux build menus
+Movement, aim, camera, pistol, one zombie type, spawner, health, death, restart, test arena, builds.
+Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
+
+## Phase 2
+
+| Step | Content | State |
+|---|---|---|
+| 1. Scavenge and survive | Sprint and stamina, hunger, thirst, 8-slot inventory, loot boxes, finite ammo, food, water, bandages | Written, not run in Unity |
+| 2. Fight and craft | Melee, more guns, weapon switching, crafting, basic progression | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 | 19 passed, 0 failed |
-| Compile and setup menu in Unity 6000.3.26f1 on Linux | Works, reported by the project owner |
-| Play mode: move, aim, shoot, reload, zombies chase and hit, restart | Works, reported by the project owner |
-| EditMode tests inside Unity | Not run |
-| Codex review of `4af5811` | No actionable defects |
-| Antigravity review of `4af5811` | 1 bug confirmed and fixed: R restarted right after death, now Enter. Camera code tidied |
-| Restart with Enter, in Unity | Not run |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 | 35 passed, 0 failed |
+| Type check against Unity 2021.1 assemblies, with stubs for Input System and URP | Compiles |
+| Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
+| Phase 2 step 1 in Unity | Not run |
 | Performance | Not measured |
-| Windows and Linux builds | Not run |
 
 ## Known limitations
 
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
-- Graphics are primitives. There is no audio or animation.
-- Keyboard and mouse only.
+- Items cannot be dropped or moved between slots.
+- Loot and need numbers are first guesses and need playtesting.
+- Graphics are primitives. There is no audio or animation. Keyboard and mouse only.
 
 ## Next tasks
 
-1. Run the EditMode tests in Unity. Tune the config assets.
-2. Build for Windows and Linux.
-3. Close Phase 1 when both pass.
-4. Phase 2: inventory, looting, ammunition, stamina and sprint, hunger and thirst, crafting.
+1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and playtest step 1.
+2. Commit the generated files, then tune the assets in `Assets/_Project/Configs/`.
+3. Build step 2, then have Antigravity and Codex review Phase 2.
