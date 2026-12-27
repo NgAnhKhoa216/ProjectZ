@@ -78,6 +78,18 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void CancelReload_NeverCompletes()
+        {
+            Firearm gun = CreateEmpty();
+            gun.TryReload(MagazineSize);
+
+            gun.CancelReload();
+
+            Assert.That(gun.IsReloading, Is.False);
+            Assert.That(gun.Tick(ReloadTime), Is.False);
+        }
+
+        [Test]
         public void Load_MoreThanFits_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => Create().Load(1));

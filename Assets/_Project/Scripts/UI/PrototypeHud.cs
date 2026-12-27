@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using ProjectZ.Gameplay;
 using UnityEngine;
 
 namespace ProjectZ.UI
 {
-    /// <summary>Vitals, ammo, inventory, kills and the death message.</summary>
+    /// <summary>Vitals, weapon, inventory, crafting, level and the death message.</summary>
     // shortcut: IMGUI needs no assets but allocates every frame, replace with UI Toolkit in Phase 6.
     public sealed class PrototypeHud : MonoBehaviour
     {
@@ -12,10 +13,14 @@ namespace ProjectZ.UI
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
 
+        private LocalPlayerInput input;
         private GUIStyle label;
         private GUIStyle title;
         private GUIStyle prompt;
         private GUIStyle slot;
+        private GUIStyle row;
+
+        private void Awake() => input = player.GetComponent<LocalPlayerInput>();
 
         private void OnGUI()
         {
@@ -23,21 +28,22 @@ namespace ProjectZ.UI
             title ??= new GUIStyle(GUI.skin.label) { fontSize = 44, alignment = TextAnchor.MiddleCenter };
             prompt ??= new GUIStyle(GUI.skin.label) { fontSize = 24, alignment = TextAnchor.MiddleCenter };
             slot ??= new GUIStyle(GUI.skin.box) { fontSize = 15 };
+            row ??= new GUIStyle(GUI.skin.label) { fontSize = 17 };
 
             float scale = Screen.height / ReferenceHeight;
             float width = Screen.width / scale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
 
-            GUI.Label(new Rect(24f, 20f, 400f, 32f), $"Kills {session.Kills}", label);
-            string rounds = player.Gun.IsReloading ? "Reloading" : player.Gun.Rounds.ToString();
-            string spare = player.SpareRounds?.ToString() ?? "unlimited";
+            GUI.Label(new Rect(24f, 20f, 500f, 32f), $"Level {player.Experience.Level}   " +
+                $"{player.Experience.Points} / {player.Experience.PointsToNextLevel} XP   Kills {session.Kills}", label);
             string[] lines =
             {
-                $"Health {Mathf.CeilToInt(player.Health.Current)}",
-                $"Stamina {Mathf.CeilToInt(player.Stamina.Current)}{(player.Stamina.IsExhausted ? "  Exhausted" : "")}",
+                $"Health {Mathf.CeilToInt(player.Health.Current)} / {Mathf.CeilToInt(player.Health.Max)}",
+                $"Stamina {Mathf.CeilToInt(player.Stamina.Current)}" +
+                $"{(player.Stamina.IsExhausted ? "  Exhausted" : "")}",
                 $"Hunger {Mathf.CeilToInt(player.Hunger.Current)}{(player.Hunger.IsEmpty ? "  Starving" : "")}",
                 $"Thirst {Mathf.CeilToInt(player.Thirst.Current)}{(player.Thirst.IsEmpty ? "  Dehydrated" : "")}",
-                $"{player.Weapon.DisplayName} {rounds} / {spare}"
+                DescribeWeapon(player.Weapons)
             };
             for (int i = 0; i < lines.Length; i++)
             {
@@ -45,6 +51,7 @@ namespace ProjectZ.UI
             }
 
             DrawInventory(width);
+            if (input.IsCraftingOpen && !session.IsOver) DrawCrafting(width);
 
             if (session.IsOver)
             {
@@ -54,6 +61,43 @@ namespace ProjectZ.UI
             {
                 GUI.Label(new Rect(0f, ReferenceHeight * 0.6f, width, 40f), "E  Search", prompt);
             }
+        }
+
+        private static string DescribeWeapon(PlayerWeapons weapons)
+        {
+            OwnedWeapon current = weapons.Current;
+            string name = current.Config.DisplayName;
+            if (current.Melee != null)
+            {
+                return current.Melee.CanBreak ? $"{name}  {current.Melee.HitsLeft} hits left" : name;
+            }
+
+            string rounds = current.Gun.IsReloading ? "Reloading" : current.Gun.Rounds.ToString();
+            return $"{name} {rounds} / {weapons.SpareRounds?.ToString() ?? "unlimited"}";
+        }
+
+        private void DrawCrafting(float width)
+        {
+            const float panelWidth = 460f;
+            const float rowHeight = 34f;
+            float left = width - panelWidth - 24f;
+            GUI.Box(new Rect(left, 20f, panelWidth, 52f + player.Recipes.Count * rowHeight),
+                "Crafting   C to close", slot);
+            for (int i = 0; i < player.Recipes.Count; i++)
+            {
+                RecipeConfig recipe = player.Recipes[i];
+                var cost = new List<string>();
+                foreach (RecipeConfig.Ingredient part in recipe.Ingredients)
+                {
+                    cost.Add($"{player.Inventory.Count(part.item)}/{part.count} {part.item.DisplayName}");
+                }
+
+                GUI.color = recipe.HasIngredients(player.Inventory) ? Color.white : Color.gray;
+                GUI.Label(new Rect(left + 14f, 58f + i * rowHeight, panelWidth - 28f, rowHeight),
+                    $"{i + 1}  {recipe.Result.DisplayName} x{recipe.ResultCount}   {string.Join(", ", cost)}", row);
+            }
+
+            GUI.color = Color.white;
         }
 
         private void DrawInventory(float width)

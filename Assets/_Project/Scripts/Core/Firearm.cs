@@ -56,6 +56,9 @@ namespace ProjectZ.Core
             return true;
         }
 
+        /// <summary>Drops a reload in progress, for example when switching weapons.</summary>
+        public void CancelReload() => reloadLeft = 0f;
+
         /// <summary>Puts rounds in the magazine.</summary>
         public void Load(int rounds)
         {

@@ -12,7 +12,7 @@ namespace ProjectZ.Gameplay
         [SerializeField] private GameSession session;
 
         private readonly List<InputAction> actions = new List<InputAction>();
-        private readonly InputAction[] useSlot = new InputAction[8];
+        private readonly InputAction[] numbers = new InputAction[8];
         private PlayerCharacter character;
         private InputAction move;
         private InputAction point;
@@ -21,6 +21,13 @@ namespace ProjectZ.Gameplay
         private InputAction restart;
         private InputAction sprint;
         private InputAction interact;
+        private InputAction discard;
+        private InputAction toggleCrafting;
+        private InputAction nextWeapon;
+        private InputAction scrollWeapon;
+
+        /// <summary>While open, number keys craft instead of using items.</summary>
+        public bool IsCraftingOpen { get; private set; }
 
         private void Awake()
         {
@@ -39,9 +46,14 @@ namespace ProjectZ.Gameplay
             restart = Add("Restart", InputActionType.Button, "<Keyboard>/enter");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
-            for (int i = 0; i < useSlot.Length; i++)
+            // Not Ctrl: Ctrl+number switches editor windows in Play mode.
+            discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
+            toggleCrafting = Add("Crafting", InputActionType.Button, "<Keyboard>/c");
+            nextWeapon = Add("Next Weapon", InputActionType.Button, "<Keyboard>/q");
+            scrollWeapon = Add("Scroll Weapon", InputActionType.Value, "<Mouse>/scroll/y");
+            for (int i = 0; i < numbers.Length; i++)
             {
-                useSlot[i] = Add($"Use Slot {i + 1}", InputActionType.Button, $"<Keyboard>/{i + 1}");
+                numbers[i] = Add($"Number {i + 1}", InputActionType.Button, $"<Keyboard>/{i + 1}");
             }
         }
 
@@ -75,6 +87,10 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            if (toggleCrafting.WasPressedThisFrame()) IsCraftingOpen = !IsCraftingOpen;
+            int? number = ReadNumber();
+            bool discarding = discard.IsPressed();
+
             Vector2 stick = move.ReadValue<Vector2>();
             Quaternion cameraYaw = Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f);
             Vector3 worldMove = cameraYaw * new Vector3(stick.x, 0f, stick.y);
@@ -87,16 +103,27 @@ namespace ProjectZ.Gameplay
                 Fire = fire.IsPressed(),
                 Reload = reload.WasPressedThisFrame(),
                 Interact = interact.WasPressedThisFrame(),
-                UseSlot = ReadUseSlot()
+                UseSlot = IsCraftingOpen || discarding ? null : number,
+                DiscardSlot = !IsCraftingOpen && discarding ? number : null,
+                Craft = IsCraftingOpen ? number : null,
+                SwitchWeapon = ReadSwitchWeapon()
             };
             character.Simulate(intent, Time.deltaTime);
         }
 
-        private int? ReadUseSlot()
+        private int ReadSwitchWeapon()
         {
-            for (int i = 0; i < useSlot.Length; i++)
+            if (nextWeapon.WasPressedThisFrame()) return 1;
+
+            float scroll = scrollWeapon.ReadValue<float>();
+            return scroll > 0f ? 1 : scroll < 0f ? -1 : 0;
+        }
+
+        private int? ReadNumber()
+        {
+            for (int i = 0; i < numbers.Length; i++)
             {
-                if (useSlot[i].WasPressedThisFrame()) return i;
+                if (numbers[i].WasPressedThisFrame()) return i;
             }
 
             return null;

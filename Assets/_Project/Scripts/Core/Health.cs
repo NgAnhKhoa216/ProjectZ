@@ -15,7 +15,7 @@ namespace ProjectZ.Core
         public event Action<float> Damaged;
         public event Action Died;
 
-        public float Max { get; }
+        public float Max { get; private set; }
         public float Current { get; private set; }
         public bool IsDead => Current <= 0f;
 
@@ -28,6 +28,14 @@ namespace ProjectZ.Core
             Damaged?.Invoke(amount);
             if (IsDead) Died?.Invoke();
             return true;
+        }
+
+        /// <summary>Raises the maximum and heals by the same amount. Does nothing to the dead.</summary>
+        public void RaiseMax(float amount)
+        {
+            if (IsDead || !(amount > 0f)) return;
+            Max += amount;
+            Current += amount;
         }
 
         /// <summary>Returns false when nothing changed: a non-positive amount, full health, or dead.</summary>

@@ -73,6 +73,41 @@ namespace ProjectZ.Tests
             Assert.That(bag.Count(Ammo), Is.EqualTo(2));
         }
 
+        private static ItemStack<string>[] Cost(string item, int count) => new[] { new ItemStack<string>(item, count) };
+
+        [Test]
+        public void TryExchange_Affordable_PaysAndUsesFreedSlot()
+        {
+            Inventory<string> bag = Create(1);
+            bag.Add(Food, 2);
+
+            Assert.That(bag.TryExchange(Cost(Food, 2), Ammo, 3), Is.True);
+            Assert.That(bag.Count(Food), Is.Zero);
+            Assert.That(bag.Count(Ammo), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void TryExchange_SecondIngredientMissing_ChangesNothing()
+        {
+            Inventory<string> bag = Create(2);
+            bag.Add(Food, 2);
+            var cost = new[] { new ItemStack<string>(Food, 1), new ItemStack<string>(Ammo, 1) };
+
+            Assert.That(bag.TryExchange(cost, "bat", 1), Is.False);
+            Assert.That(bag.Count(Food), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TryExchange_ResultDoesNotFit_ChangesNothing()
+        {
+            Inventory<string> bag = Create(1);
+            bag.Add(Food, 2);
+
+            Assert.That(bag.TryExchange(Cost(Food, 1), Ammo, 1), Is.False);
+            Assert.That(bag.Count(Food), Is.EqualTo(2));
+            Assert.That(bag.Count(Ammo), Is.Zero);
+        }
+
         [Test]
         public void RemoveAt_MoreThanHeld_Throws()
         {

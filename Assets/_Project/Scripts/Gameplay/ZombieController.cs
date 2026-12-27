@@ -83,7 +83,7 @@ namespace ProjectZ.Gameplay
             Brain.Kill();
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;
-            session.AddKill();
+            session.AddKill(config.Experience);
             // shortcut: Destroy instead of a pool, add pooling when profiling shows spawn spikes.
             Destroy(gameObject, config.CorpseSeconds);
         }

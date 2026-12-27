@@ -1,10 +1,10 @@
-using System;
+using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
 {
-    /// <summary>One survivor: applies a <see cref="PlayerIntent"/> to movement, gun, needs and inventory.</summary>
+    /// <summary>One survivor: applies a <see cref="PlayerIntent"/> to movement, weapons, needs and inventory.</summary>
     [RequireComponent(typeof(CharacterController))]
     public sealed class PlayerCharacter : MonoBehaviour, IDamageable
     {
@@ -17,20 +17,15 @@ namespace ProjectZ.Gameplay
         private readonly Collider[] nearby = new Collider[16];
         private CharacterController controller;
 
-        /// <summary>Raised per shot with its start and end point.</summary>
-        public event Action<Vector3, Vector3> Fired;
-
         public Health Health { get; private set; }
         public Stamina Stamina { get; private set; }
         public Need Hunger { get; private set; }
         public Need Thirst { get; private set; }
         public Inventory<ItemConfig> Inventory { get; private set; }
-        public Firearm Gun { get; private set; }
-        public WeaponConfig Weapon => weapon;
+        public PlayerWeapons Weapons { get; private set; }
+        public Experience Experience { get; private set; }
+        public IReadOnlyList<RecipeConfig> Recipes => config.Recipes;
         public Vector3 ShotOrigin => shotOrigin.position;
-
-        /// <summary>Rounds left in the inventory, or null when the gun needs no ammo item.</summary>
-        public int? SpareRounds => weapon.Ammo == null ? (int?)null : Inventory.Count(weapon.Ammo);
 
         /// <summary>Closest container in reach that still holds something, or null.</summary>
         public LootContainer ReachableLoot { get; private set; }
@@ -44,8 +39,12 @@ namespace ProjectZ.Gameplay
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
             Thirst = new Need(config.MaxThirst, config.SecondsToDehydrate);
             Inventory = new Inventory<ItemConfig>(config.InventorySlots, item => item.MaxStack);
-            Gun = new Firearm(weapon.MagazineSize, weapon.SecondsBetweenShots, weapon.ReloadSeconds);
             if (weapon.Ammo != null) Inventory.Add(weapon.Ammo, config.StartingRounds);
+
+            Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, weapon);
+            if (config.StartingMelee != null) Weapons.Acquire(config.StartingMelee, equip: false);
+            Experience = new Experience(config.FirstLevelCost, config.LevelCostGrowth);
+            Experience.LeveledUp += OnLeveledUp;
         }
 
         /// <summary>Advances this character by one tick.</summary>
@@ -59,15 +58,9 @@ namespace ProjectZ.Gameplay
             ReachableLoot = FindReachableLoot();
             if (intent.Interact && ReachableLoot != null) ReachableLoot.TakeAll(Inventory);
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value);
-
-            int spare = SpareRounds ?? Gun.MagazineSize;
-            if (Gun.Tick(deltaTime))
-            {
-                Gun.Load(weapon.Ammo == null ? Gun.MissingRounds : Inventory.Take(weapon.Ammo, Gun.MissingRounds));
-            }
-
-            if (intent.Reload || Gun.Rounds == 0) Gun.TryReload(spare);
-            if (intent.Fire && Gun.TryFire()) Shoot();
+            if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
+            if (intent.Craft.HasValue) Craft(intent.Craft.Value);
+            Weapons.Tick(intent, deltaTime);
         }
 
         public void TakeDamage(float amount) => Health.TakeDamage(amount);
@@ -122,32 +115,35 @@ namespace ProjectZ.Gameplay
 
         private void UseSlot(int index)
         {
-            if (index < 0 || index >= Inventory.Slots.Count || Inventory.Slots[index].IsEmpty) return;
+            if (!IsFilledSlot(index)) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
             // Single | on purpose: every effect must run. An item that would change nothing is kept.
             bool used = Health.Heal(item.HealthRestored)
                 | Hunger.Restore(item.HungerRestored)
-                | Thirst.Restore(item.ThirstRestored);
+                | Thirst.Restore(item.ThirstRestored)
+                | (item.Weapon != null && Weapons.Acquire(item.Weapon));
             if (used) Inventory.RemoveAt(index, 1);
         }
 
-        private void Shoot()
+        // shortcut: destroys the stack, drop it in the world when co-op players need to trade items.
+        private void DiscardSlot(int index)
         {
-            float spread = UnityEngine.Random.Range(-weapon.SpreadDegrees, weapon.SpreadDegrees);
-            Vector3 origin = ShotOrigin;
-            Vector3 direction = Quaternion.Euler(0f, spread, 0f) * transform.forward;
-            Vector3 end = origin + direction * weapon.Range;
+            if (IsFilledSlot(index)) Inventory.RemoveAt(index, Inventory.Slots[index].Count);
+        }
 
-            // All layers: characters sit on Ignore Raycast, which the default mask skips.
-            if (Physics.Raycast(origin, direction, out RaycastHit hit, weapon.Range, Physics.AllLayers,
-                    QueryTriggerInteraction.Ignore))
-            {
-                end = hit.point;
-                hit.collider.GetComponentInParent<IDamageable>()?.TakeDamage(weapon.Damage);
-            }
+        private bool IsFilledSlot(int index) =>
+            index >= 0 && index < Inventory.Slots.Count && !Inventory.Slots[index].IsEmpty;
 
-            Fired?.Invoke(origin, end);
+        private void Craft(int index)
+        {
+            if (index >= 0 && index < Recipes.Count) Recipes[index].TryCraft(Inventory);
+        }
+
+        private void OnLeveledUp()
+        {
+            Health.RaiseMax(config.HealthPerLevel);
+            Weapons.DamageMultiplier += config.DamageBonusPerLevel;
         }
     }
 }

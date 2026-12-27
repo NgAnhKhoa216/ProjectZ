@@ -25,7 +25,15 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        public void AddKill() => Kills++;
+        /// <summary>Counts a kill. Every living player gets the full experience, so nobody races for kills.</summary>
+        public void AddKill(int experience)
+        {
+            Kills++;
+            foreach (PlayerCharacter player in players)
+            {
+                if (!player.Health.IsDead) player.Experience.Add(experience);
+            }
+        }
 
         public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 

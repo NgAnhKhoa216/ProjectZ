@@ -21,7 +21,8 @@ After pulling an update, run **Project Z > Set Up Prototype** again. It adds new
 yours.
 
 Controls: WASD to move, Shift to sprint, mouse to aim, left button to fire, R to reload, E to search a loot box,
-1-8 to use an item, and Enter to restart after death.
+1-8 to use an item, X+number to throw a stack away, Q or the mouse wheel to switch weapons, C to open crafting
+(then a number to craft), and Enter to restart after death.
 
 ## Test
 

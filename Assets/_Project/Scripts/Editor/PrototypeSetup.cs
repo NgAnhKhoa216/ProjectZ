@@ -36,12 +36,14 @@ namespace ProjectZ.Editor
             ConfigureUrp();
             LoadOrCreateZombiePrefab();
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
-            LoadOrCreateLoot();
+            CreateContent();
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(ScenePath);
             AddLootToScene();
+            AddWeaponViewToScene();
+            SaveOpenScene();
             Debug.Log("Project Z: prototype is set up. If input does not respond, restart the editor once.");
         }
 
@@ -151,60 +153,113 @@ namespace ProjectZ.Editor
             }
         }
 
-        /// <summary>Creates the items, points the pistol at its ammo, and returns the loot table.</summary>
-        private static LootTable LoadOrCreateLoot()
+        /// <summary>Creates items, weapons, recipes and loot, and links them to the player and the pistol.</summary>
+        private static void CreateContent()
         {
-            string path = $"{Root}/Configs/PrototypeLoot.asset";
-            ItemConfig ammo = LoadOrCreateItem("PistolAmmo", "9mm", 48, 0f, 0f, 0f);
-            ItemConfig bandage = LoadOrCreateItem("Bandage", "Bandage", 5, 35f, 0f, 0f);
-            ItemConfig food = LoadOrCreateItem("CannedFood", "Canned food", 5, 0f, 45f, 0f);
-            ItemConfig water = LoadOrCreateItem("WaterBottle", "Water", 5, 0f, 0f, 45f);
+            ItemConfig ammo = Item("PistolAmmo", ("DisplayName", "9mm"), ("MaxStack", 48));
+            ItemConfig shells = Item("ShotgunShells", ("DisplayName", "Shells"), ("MaxStack", 24));
+            ItemConfig bandage = Item("Bandage", ("DisplayName", "Bandage"), ("HealthRestored", 35f));
+            ItemConfig food = Item("CannedFood", ("DisplayName", "Canned food"), ("HungerRestored", 45f));
+            ItemConfig water = Item("WaterBottle", ("DisplayName", "Water"), ("ThirstRestored", 45f));
+            ItemConfig cloth = Item("Cloth", ("DisplayName", "Cloth"), ("MaxStack", 10));
+            ItemConfig wood = Item("Wood", ("DisplayName", "Wood"), ("MaxStack", 10));
+            ItemConfig scrap = Item("Scrap", ("DisplayName", "Scrap"), ("MaxStack", 10));
 
             var pistol = LoadOrCreate<WeaponConfig>($"{Root}/Configs/Pistol.asset");
             if (pistol.Ammo == null) Set(pistol, "<Ammo>k__BackingField", ammo);
 
-            var table = AssetDatabase.LoadAssetAtPath<LootTable>(path);
-            if (table != null) return table;
+            WeaponConfig knife = Weapon("Knife", ("DisplayName", "Knife"), ("Kind", (int)WeaponKind.Melee),
+                ("Damage", 25f), ("Range", 1.5f), ("SecondsBetweenShots", 0.45f), ("ArcDegrees", 60f),
+                ("ModelSize", new Vector3(0.04f, 0.08f, 0.35f)));
+            WeaponConfig bat = Weapon("SpikedBat", ("DisplayName", "Spiked bat"), ("Kind", (int)WeaponKind.Melee),
+                ("Damage", 55f), ("Range", 1.9f), ("SecondsBetweenShots", 0.75f), ("ArcDegrees", 120f),
+                ("MaxHits", 25), ("ModelSize", new Vector3(0.1f, 0.1f, 0.9f)));
+            WeaponConfig shotgun = Weapon("Shotgun", ("DisplayName", "Shotgun"), ("Damage", 16f), ("Range", 12f),
+                ("SecondsBetweenShots", 0.85f), ("SpreadDegrees", 9f), ("Pellets", 7), ("MagazineSize", 5),
+                ("ReloadSeconds", 2.2f), ("Ammo", shells), ("ModelSize", new Vector3(0.1f, 0.14f, 0.9f)));
+            WeaponConfig smg = Weapon("Smg", ("DisplayName", "SMG"), ("Damage", 18f), ("Range", 18f),
+                ("SecondsBetweenShots", 0.09f), ("SpreadDegrees", 5f), ("MagazineSize", 30),
+                ("ReloadSeconds", 1.8f), ("Ammo", ammo), ("ModelSize", new Vector3(0.1f, 0.2f, 0.6f)));
 
-            table = LoadOrCreate<LootTable>(path);
-            var serialized = new SerializedObject(table);
-            SerializedProperty entries = Property(serialized, "entries");
-            entries.arraySize = 4;
+            ItemConfig batItem = Item("SpikedBatItem", ("DisplayName", "Spiked bat"), ("MaxStack", 1), ("Weapon", bat));
+            ItemConfig shotgunItem = Item("ShotgunItem",
+                ("DisplayName", "Shotgun"), ("MaxStack", 1), ("Weapon", shotgun));
+            ItemConfig smgItem = Item("SmgItem", ("DisplayName", "SMG"), ("MaxStack", 1), ("Weapon", smg));
+
+            var player = LoadOrCreate<PlayerConfig>($"{Root}/Configs/Player.asset");
+            if (player.StartingMelee == null) Set(player, "<StartingMelee>k__BackingField", knife);
+            if (player.Recipes.Count == 0)
+            {
+                Set(player, "recipes",
+                    Recipe("BandageRecipe", bandage, 1, (cloth, 2)),
+                    Recipe("SpikedBatRecipe", batItem, 1, (wood, 2), (scrap, 1)),
+                    Recipe("PistolAmmoRecipe", ammo, 10, (scrap, 2)),
+                    Recipe("ShellsRecipe", shells, 4, (scrap, 2)));
+            }
+
             // Six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
-            Entry(entries, 0, ammo, 0.8f, 12, 24);
-            Entry(entries, 1, bandage, 0.25f, 1, 1);
-            Entry(entries, 2, food, 0.25f, 1, 1);
-            Entry(entries, 3, water, 0.35f, 1, 1);
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return table;
+            LootTable table = LoadLootTable();
+            AddLoot(table, ammo, 0.8f, 12, 24);
+            AddLoot(table, bandage, 0.25f, 1, 1);
+            AddLoot(table, food, 0.25f, 1, 1);
+            AddLoot(table, water, 0.35f, 1, 1);
+            AddLoot(table, shells, 0.25f, 4, 8);
+            AddLoot(table, cloth, 0.4f, 1, 2);
+            AddLoot(table, wood, 0.35f, 1, 2);
+            AddLoot(table, scrap, 0.4f, 1, 2);
+            AddLoot(table, shotgunItem, 0.08f, 1, 1);
+            AddLoot(table, smgItem, 0.05f, 1, 1);
         }
 
-        private static void Entry(SerializedProperty entries, int index, ItemConfig item, float chance,
-            int min, int max)
+        private static LootTable LoadLootTable() => LoadOrCreate<LootTable>($"{Root}/Configs/PrototypeLoot.asset");
+
+        /// <summary>Adds an entry unless the table already lists the item.</summary>
+        private static void AddLoot(LootTable table, ItemConfig item, float chance, int min, int max)
         {
-            SerializedProperty entry = entries.GetArrayElementAtIndex(index);
+            foreach (LootTable.Entry existing in table.Entries)
+            {
+                if (existing.item == item) return;
+            }
+
+            var serialized = new SerializedObject(table);
+            SerializedProperty entry = Append(Property(serialized, "entries"));
             entry.FindPropertyRelative("item").objectReferenceValue = item;
             entry.FindPropertyRelative("chance").floatValue = chance;
             entry.FindPropertyRelative("min").intValue = min;
             entry.FindPropertyRelative("max").intValue = max;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static ItemConfig LoadOrCreateItem(string file, string displayName, int maxStack,
-            float health, float hunger, float thirst)
+        private static ItemConfig Item(string file, params (string Name, object Value)[] values) =>
+            LoadOrCreate<ItemConfig>($"{Root}/Configs/{file}.asset", values);
+
+        private static WeaponConfig Weapon(string file, params (string Name, object Value)[] values) =>
+            LoadOrCreate<WeaponConfig>($"{Root}/Configs/{file}.asset", values);
+
+        private static RecipeConfig Recipe(string file, ItemConfig result, int count,
+            params (ItemConfig Item, int Count)[] cost)
         {
             string path = $"{Root}/Configs/{file}.asset";
-            var item = AssetDatabase.LoadAssetAtPath<ItemConfig>(path);
-            if (item != null) return item;
+            var existing = AssetDatabase.LoadAssetAtPath<RecipeConfig>(path);
+            if (existing != null) return existing;
 
-            item = LoadOrCreate<ItemConfig>(path);
-            var serialized = new SerializedObject(item);
-            Property(serialized, "<DisplayName>k__BackingField").stringValue = displayName;
-            Property(serialized, "<MaxStack>k__BackingField").intValue = maxStack;
-            Property(serialized, "<HealthRestored>k__BackingField").floatValue = health;
-            Property(serialized, "<HungerRestored>k__BackingField").floatValue = hunger;
-            Property(serialized, "<ThirstRestored>k__BackingField").floatValue = thirst;
+            var recipe = LoadOrCreate<RecipeConfig>(path, ("Result", result), ("ResultCount", count));
+            var serialized = new SerializedObject(recipe);
+            foreach ((ItemConfig item, int needed) in cost)
+            {
+                SerializedProperty part = Append(Property(serialized, "ingredients"));
+                part.FindPropertyRelative("item").objectReferenceValue = item;
+                part.FindPropertyRelative("count").intValue = needed;
+            }
+
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            return item;
+            return recipe;
+        }
+
+        private static SerializedProperty Append(SerializedProperty array)
+        {
+            array.arraySize++;
+            return array.GetArrayElementAtIndex(array.arraySize - 1);
         }
 
         /// <summary>Adds the loot boxes to the open scene, once.</summary>
@@ -215,7 +270,7 @@ namespace ProjectZ.Editor
             if (arena.transform.Find("Loot") != null) return;
 
             Transform parent = Child(arena.transform, "Loot", Vector3.zero);
-            LootTable table = LoadOrCreateLoot();
+            LootTable table = LoadLootTable();
             Material material = CreateMaterial("Loot", Color.white);
             var spots = new[]
             {
@@ -230,7 +285,22 @@ namespace ProjectZ.Editor
                 Set(container, "table", table);
                 Set(container, "body", box.GetComponent<Renderer>());
             }
+        }
 
+        /// <summary>Makes the gun box in the player's hand follow the current weapon, once.</summary>
+        private static void AddWeaponViewToScene()
+        {
+            GameObject player = GameObject.Find("Player");
+            Transform model = player == null ? null : player.transform.Find("Gun");
+            if (model == null) throw new InvalidOperationException($"{ScenePath} has no 'Player/Gun' object");
+            if (model.GetComponent<WeaponView>() == null)
+            {
+                Set(model.gameObject.AddComponent<WeaponView>(), "character", player.GetComponent<PlayerCharacter>());
+            }
+        }
+
+        private static void SaveOpenScene()
+        {
             var scene = EditorSceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene))
@@ -376,13 +446,32 @@ namespace ProjectZ.Editor
             return material;
         }
 
-        private static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        /// <summary>Loads the asset, or creates it with the given auto-property values.</summary>
+        private static T LoadOrCreate<T>(string path, params (string Name, object Value)[] values)
+            where T : ScriptableObject
         {
             var asset = AssetDatabase.LoadAssetAtPath<T>(path);
             if (asset != null) return asset;
 
             asset = ScriptableObject.CreateInstance<T>();
             AssetDatabase.CreateAsset(asset, path);
+
+            var serialized = new SerializedObject(asset);
+            foreach ((string name, object value) in values)
+            {
+                SerializedProperty property = Property(serialized, $"<{name}>k__BackingField");
+                switch (value)
+                {
+                    case int number: property.intValue = number; break;
+                    case float number: property.floatValue = number; break;
+                    case string text: property.stringValue = text; break;
+                    case Vector3 vector: property.vector3Value = vector; break;
+                    case Object reference: property.objectReferenceValue = reference; break;
+                    default: throw new ArgumentException($"Unsupported value for {name} in {path}");
+                }
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             return asset;
         }
 

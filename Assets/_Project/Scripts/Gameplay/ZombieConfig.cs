@@ -17,6 +17,7 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float WindupSeconds { get; private set; } = 0.5f;
         [field: SerializeField, Min(0f)] public float RecoverSeconds { get; private set; } = 0.8f;
         [field: SerializeField, Min(0f)] public float CorpseSeconds { get; private set; } = 6f;
+        [field: SerializeField, Min(0)] public int Experience { get; private set; } = 10;
 
         public ZombieTuning ToTuning() => new ZombieTuning(
             DetectRange, LoseTargetSeconds, AttackRange, AttackReach, WindupSeconds, RecoverSeconds);

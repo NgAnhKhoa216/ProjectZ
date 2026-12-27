@@ -53,6 +53,18 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void RaiseMax_Hurt_RaisesBothByTheSameAmount()
+        {
+            var health = new Health(100f);
+            health.TakeDamage(40f);
+
+            health.RaiseMax(10f);
+
+            Assert.That(health.Max, Is.EqualTo(110f));
+            Assert.That(health.Current, Is.EqualTo(70f));
+        }
+
+        [Test]
         public void Heal_Dead_DoesNotRevive()
         {
             var health = new Health(10f);

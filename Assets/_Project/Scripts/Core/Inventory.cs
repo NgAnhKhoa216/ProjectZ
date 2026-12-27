@@ -77,6 +77,21 @@ namespace ProjectZ.Core
             slots[index] = count == slot.Count ? default : new ItemStack<T>(slot.Item, slot.Count - count);
         }
 
+        /// <summary>
+        /// Trades the cost for the result. Changes nothing and returns false when an ingredient is
+        /// missing or the result does not fit in the space the ingredients free up.
+        /// </summary>
+        public bool TryExchange(IReadOnlyList<ItemStack<T>> cost, T result, int resultCount)
+        {
+            var before = (ItemStack<T>[])slots.Clone();
+            bool paid = true;
+            foreach (ItemStack<T> part in cost) paid &= Take(part.Item, part.Count) == part.Count;
+            if (paid && Add(result, resultCount) == 0) return true;
+
+            before.CopyTo(slots, 0);
+            return false;
+        }
+
         private int Fill(T item, int left, bool onlyEmptySlots)
         {
             for (int i = 0; i < slots.Length && left > 0; i++)

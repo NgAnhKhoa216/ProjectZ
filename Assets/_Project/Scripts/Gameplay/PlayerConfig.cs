@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -29,5 +31,18 @@ namespace ProjectZ.Gameplay
         [field: Header("Inventory")]
         [field: SerializeField, Range(1, 8)] public int InventorySlots { get; private set; } = 8;
         [field: SerializeField, Min(0)] public int StartingRounds { get; private set; } = 24;
+
+        /// <summary>Carried next to the pistol. Use one that never breaks, so running dry is survivable.</summary>
+        [field: SerializeField] public WeaponConfig StartingMelee { get; private set; }
+
+        [SerializeField] private RecipeConfig[] recipes = Array.Empty<RecipeConfig>();
+
+        [field: Header("Progression")]
+        [field: SerializeField, Min(1)] public int FirstLevelCost { get; private set; } = 50;
+        [field: SerializeField, Min(1f)] public float LevelCostGrowth { get; private set; } = 1.4f;
+        [field: SerializeField, Min(0f)] public float HealthPerLevel { get; private set; } = 5f;
+        [field: SerializeField, Min(0f)] public float DamageBonusPerLevel { get; private set; } = 0.05f;
+
+        public IReadOnlyList<RecipeConfig> Recipes => recipes;
     }
 }

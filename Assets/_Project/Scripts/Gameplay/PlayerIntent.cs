@@ -19,5 +19,14 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Inventory slot to use, or null for none.</summary>
         public int? UseSlot { get; set; }
+
+        /// <summary>Inventory slot to throw away, or null for none.</summary>
+        public int? DiscardSlot { get; set; }
+
+        /// <summary>Recipe to craft, or null for none.</summary>
+        public int? Craft { get; set; }
+
+        /// <summary>Positive for the next weapon, negative for the previous, 0 to keep the current one.</summary>
+        public int SwitchWeapon { get; set; }
     }
 }
