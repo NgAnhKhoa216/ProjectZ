@@ -17,4 +17,15 @@ MonoBehaviour:
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <PickupSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: e2b4932bdac6b1b28823eeffcde4fca1, type: 3}
+    volume: 0.7
+    range: 10
+    pitchVariation: 0.08
+  <UseSound>k__BackingField:
+    clips: []
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}

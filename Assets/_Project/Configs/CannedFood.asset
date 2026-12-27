@@ -17,3 +17,26 @@ MonoBehaviour:
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 45
   <ThirstRestored>k__BackingField: 0
+  <PickupSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 281338ae9e4db4f7292c3a0e63fc98f8, type: 3}
+    - {fileID: 8300000, guid: bec017329f5faef8783ad59529a71dc6, type: 3}
+    - {fileID: 8300000, guid: 7b53c67ce9551ff1cbe860ba42474ec4, type: 3}
+    - {fileID: 8300000, guid: 3f6d3e1b7237eb82fbf9860392bbb156, type: 3}
+    - {fileID: 8300000, guid: 460f57c7f9f88bd58a767f3af1cf6c26, type: 3}
+    volume: 0.7
+    range: 10
+    pitchVariation: 0.08
+  <UseSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: d08d0348c69b9afc2b3ccd3321adf193, type: 3}
+    - {fileID: 8300000, guid: c8d9deb34412d09b480ad1c6fd8251ba, type: 3}
+    - {fileID: 8300000, guid: cc1c34cf108d49c2790480da9b6d95fa, type: 3}
+    - {fileID: 8300000, guid: 37c8d0f044388cf0182eb932d8ebd37e, type: 3}
+    - {fileID: 8300000, guid: f3f26fd4052a827ca9a4fc824edb2494, type: 3}
+    - {fileID: 8300000, guid: 870d3056d132dd9e3a7004c258216f47, type: 3}
+    - {fileID: 8300000, guid: 360705d486de93344a1455f601e7e1ba, type: 3}
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
+  <Weapon>k__BackingField: {fileID: 0}

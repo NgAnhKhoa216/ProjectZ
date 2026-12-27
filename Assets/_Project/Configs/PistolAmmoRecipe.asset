@@ -17,3 +17,9 @@ MonoBehaviour:
     count: 2
   <Result>k__BackingField: {fileID: 11400000, guid: 9b3fd2f20512353b995b25dd65783898, type: 2}
   <ResultCount>k__BackingField: 10
+  <CraftSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 1fc37cd22af904802bb9759d1d8b4986, type: 3}
+    volume: 0.8
+    range: 16
+    pitchVariation: 0.08

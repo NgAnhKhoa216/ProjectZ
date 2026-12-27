@@ -17,3 +17,42 @@ MonoBehaviour:
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 45
+  <PickupSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: b0dfb08a0e202e615a9763eb12f8474d, type: 3}
+    - {fileID: 8300000, guid: 103d0632f802395298c876823230a185, type: 3}
+    - {fileID: 8300000, guid: afb27cd759bece1c5a43bf5d266307d5, type: 3}
+    - {fileID: 8300000, guid: dce5ca91e2eaabfb0a9fae3b91a05ff6, type: 3}
+    - {fileID: 8300000, guid: c1b64d4167c757e71a9a2ba9cedd0dd5, type: 3}
+    - {fileID: 8300000, guid: 147c089c9ef8d228c9aecb99d5a1fa31, type: 3}
+    - {fileID: 8300000, guid: 1c1dbeae62698af3399ce50394d4abbe, type: 3}
+    - {fileID: 8300000, guid: 5dbc8373c1363305682f4c6f4ec06d92, type: 3}
+    - {fileID: 8300000, guid: 62ceb6f5b485904288b19d2ef92d03bd, type: 3}
+    - {fileID: 8300000, guid: 96ced6fdb369ad111a64a1b0913e2fac, type: 3}
+    - {fileID: 8300000, guid: 30f1a3bdf2fcf95bf8780bf9c0a1942c, type: 3}
+    - {fileID: 8300000, guid: 82c7ab527550d765c95e25f3bc196ae5, type: 3}
+    - {fileID: 8300000, guid: 6c9ccfb8101ccb598ace1266b1e35684, type: 3}
+    - {fileID: 8300000, guid: 413d32907a02c7f29a04dd0f61d31c8c, type: 3}
+    - {fileID: 8300000, guid: 721f203cce2ab7ab69a758d87559763e, type: 3}
+    - {fileID: 8300000, guid: 86c0148dfffb1a31f892622c38cae0b5, type: 3}
+    - {fileID: 8300000, guid: 3426608f643fd238aa2840457284bd4a, type: 3}
+    - {fileID: 8300000, guid: 672e3fbe5666621a6b07d3e8e490cea0, type: 3}
+    - {fileID: 8300000, guid: 582340f60eb4f5383be9833f30a6cdd8, type: 3}
+    - {fileID: 8300000, guid: 73ab87e73deeffceabb822989254ee3e, type: 3}
+    - {fileID: 8300000, guid: f7b6a582c1b612d2abbc321c3af59d2f, type: 3}
+    - {fileID: 8300000, guid: 162fcf85bd6066b469f2086d22ff6d74, type: 3}
+    - {fileID: 8300000, guid: 6ad6adcd313e662398304fc487582e72, type: 3}
+    volume: 0.7
+    range: 10
+    pitchVariation: 0.08
+  <UseSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: bf8472e6eed4c4caa94eb4f2f67f76ae, type: 3}
+    - {fileID: 8300000, guid: b30db03f0917fa37f8bc33954c116ace, type: 3}
+    - {fileID: 8300000, guid: 36e818142345aa94bb1820e8e0986f25, type: 3}
+    - {fileID: 8300000, guid: 84a135eb1531eb078a245a00c911ca5d, type: 3}
+    - {fileID: 8300000, guid: 5a7e94f1abb2954039978ce9d7d20987, type: 3}
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
+  <Weapon>k__BackingField: {fileID: 0}

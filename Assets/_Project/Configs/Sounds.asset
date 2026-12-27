@@ -1,0 +1,144 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 266a485e4413aed8cbcc73773a654cf4, type: 3}
+  m_Name: Sounds
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.SoundBank
+  weapon:
+    clips: []
+    volume: 0.9
+    range: 60
+    pitchVariation: 0.08
+  zombieHit:
+    clips:
+    - {fileID: 8300000, guid: 9e1d165da9c250514bf364729b511ff5, type: 3}
+    - {fileID: 8300000, guid: 81ded5c7c93a8b50ea016f28401c7c64, type: 3}
+    - {fileID: 8300000, guid: 280159ed5381d59a0b9ded1a303b8f22, type: 3}
+    - {fileID: 8300000, guid: 73964c489c4e998b1b7d43ea3534fb97, type: 3}
+    - {fileID: 8300000, guid: ed6af9458c082451988c602416b0185a, type: 3}
+    volume: 0.7
+    range: 25
+    pitchVariation: 0.08
+  reload:
+    clips:
+    - {fileID: 8300000, guid: 73bddfc6fce55301ab658366c6da895b, type: 3}
+    volume: 0.7
+    range: 12
+    pitchVariation: 0.08
+  footstep:
+    clips:
+    - {fileID: 8300000, guid: 751d77c9c41715b4aa48f6a0c204d514, type: 3}
+    - {fileID: 8300000, guid: 93cd283641a1993a99095a5d1a6f25e7, type: 3}
+    - {fileID: 8300000, guid: b418daf52447c7c05a4c1e5435a68b59, type: 3}
+    - {fileID: 8300000, guid: 64e844b008c76606d8d0ab995a704b07, type: 3}
+    - {fileID: 8300000, guid: 6760c26a598ad194fbf84920cc798245, type: 3}
+    volume: 0.45
+    range: 16
+    pitchVariation: 0.08
+  playerHurt:
+    clips:
+    - {fileID: 8300000, guid: b1dc067402cd9b3e4b35f32e2715afec, type: 3}
+    - {fileID: 8300000, guid: 3a553bf89a0c6c2a6b58c7aba422116a, type: 3}
+    - {fileID: 8300000, guid: 6656a13b4283d472e8852497e562e665, type: 3}
+    - {fileID: 8300000, guid: 0a84f363b5addf872ad761318c5fd643, type: 3}
+    - {fileID: 8300000, guid: da1cbd8ffe3f26e6cac6d3ec6d305a59, type: 3}
+    - {fileID: 8300000, guid: 66e6553b86e01dac2954aafe2c05ca25, type: 3}
+    - {fileID: 8300000, guid: fa2229a4bd7c27802939f45b97fe5558, type: 3}
+    - {fileID: 8300000, guid: 622290e532a7bd0c9a4b7c90f0cb3c32, type: 3}
+    - {fileID: 8300000, guid: 342bcc43b9cdddf25b14d8b1f45a0952, type: 3}
+    - {fileID: 8300000, guid: 4155f9478166765b8ab1494c8a46e846, type: 3}
+    - {fileID: 8300000, guid: 8daa73ae0264ee46e8853c00ad7df771, type: 3}
+    - {fileID: 8300000, guid: 78ed94048ef40865e9c6b9c4013a3b5a, type: 3}
+    - {fileID: 8300000, guid: 7cce00ba0490baff7b375c86c56f6505, type: 3}
+    volume: 0.8
+    range: 25
+    pitchVariation: 0.08
+  playerDeath:
+    clips:
+    - {fileID: 8300000, guid: 10752b5ac675abd5eaf993ca294411b6, type: 3}
+    volume: 0.9
+    range: 40
+    pitchVariation: 0.08
+  pickup:
+    clips:
+    - {fileID: 8300000, guid: 7d46e406e407e7a0c9858e393b500588, type: 3}
+    volume: 0.6
+    range: 10
+    pitchVariation: 0.08
+  use:
+    clips:
+    - {fileID: 8300000, guid: 8a950e6abfc59e4c8b6dbaa75de7ff4a, type: 3}
+    volume: 0.6
+    range: 10
+    pitchVariation: 0.08
+  levelUp:
+    clips:
+    - {fileID: 8300000, guid: 9ff2749a736cbb278ae050f1c82833db, type: 3}
+    volume: 0.6
+    range: 10
+    pitchVariation: 0.08
+  zombieGroan:
+    clips:
+    - {fileID: 8300000, guid: 2aedcccace4d8a9b586cd329bd7d26da, type: 3}
+    - {fileID: 8300000, guid: 765fb2d62007f2700b0c66b6ff8d6ad7, type: 3}
+    - {fileID: 8300000, guid: cc166f434985a5ed2ba024c9f4943f78, type: 3}
+    - {fileID: 8300000, guid: 03f15bf8c4914b90d8ded9418c157f83, type: 3}
+    - {fileID: 8300000, guid: c70ac800106ce1c0aae41808446d52d9, type: 3}
+    - {fileID: 8300000, guid: 6a8886bda10478cb6b17db6fe2887001, type: 3}
+    - {fileID: 8300000, guid: 1ea941f416c57c339ab7bfe69a731d52, type: 3}
+    - {fileID: 8300000, guid: 06269feca8b04d7caa60742747b178ed, type: 3}
+    volume: 0.55
+    range: 24
+    pitchVariation: 0.08
+  zombieAttack:
+    clips:
+    - {fileID: 8300000, guid: ac668fdaaf56ecb518d6abff9f52d201, type: 3}
+    - {fileID: 8300000, guid: 2720167e1b5bf2528a953ea9d4e1e920, type: 3}
+    - {fileID: 8300000, guid: c7ee61bfe28d47d189b60dd1c9e7fe33, type: 3}
+    - {fileID: 8300000, guid: efef30de2dc59d5b89b71753d876fe7c, type: 3}
+    - {fileID: 8300000, guid: 7956a9d50a0c9d9dc93ca726bc0bc2d0, type: 3}
+    - {fileID: 8300000, guid: 00fdd8e7e94844652bb38ba713bd3c30, type: 3}
+    - {fileID: 8300000, guid: 08589e5332079aa459b6eb4f0c9a1d84, type: 3}
+    - {fileID: 8300000, guid: 42ad4138626dfd49285890020a3cbc84, type: 3}
+    volume: 0.8
+    range: 25
+    pitchVariation: 0.08
+  zombieDeath:
+    clips:
+    - {fileID: 8300000, guid: cda0fc8fa05fb120dbb116883cb654b3, type: 3}
+    - {fileID: 8300000, guid: 9d9113b0d9548a4ac847203197fca687, type: 3}
+    - {fileID: 8300000, guid: 9758c9f1fb18b46beb3e14d4f028abfc, type: 3}
+    - {fileID: 8300000, guid: 69176a3180764b167a3ac6ad8c1fb67c, type: 3}
+    - {fileID: 8300000, guid: 39316cf7de108c4c7883cda5ed6bf821, type: 3}
+    - {fileID: 8300000, guid: d9f1c5bb95e1236619b5806e06f2306f, type: 3}
+    - {fileID: 8300000, guid: fd0ed6139b6a44037a383a73a33b9f2f, type: 3}
+    - {fileID: 8300000, guid: 519af8b99432c2eccb8dad16f62c01de, type: 3}
+    volume: 0.7
+    range: 30
+    pitchVariation: 0.08
+  zombieScream:
+    clips:
+    - {fileID: 8300000, guid: b2e39b29d67d573358da20826e10eecd, type: 3}
+    volume: 1
+    range: 70
+    pitchVariation: 0.08
+  musicCalm: {fileID: 8300000, guid: 43a4b9d2ecbbdb18f9798f6bee44ef79, type: 3}
+  musicDanger: {fileID: 8300000, guid: fc673c062d2dccc0bbefcfe7e7c104b1, type: 3}
+  ambienceDay: {fileID: 8300000, guid: e0adf94aa6f8c01aca23fe94d5de2d8d, type: 3}
+  ambienceNight: {fileID: 8300000, guid: 3e317c28e0ba5774e9f8b37712c3cc83, type: 3}
+  musicVolume: 0.35
+  ambienceVolume: 0.45
+  zombiesForFullDanger: 4
+  dangerRange: 22
+  musicFadeSeconds: 2.5
+  metresPerStep: 1.7
+  minSecondsBetweenGroans: 1.2
+  maxSecondsBetweenGroans: 4

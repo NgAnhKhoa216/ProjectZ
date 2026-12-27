@@ -17,11 +17,24 @@ MonoBehaviour:
   <Damage>k__BackingField: 16
   <Range>k__BackingField: 12
   <SecondsBetweenShots>k__BackingField: 0.85
+  <AttackSound>k__BackingField: {fileID: 8300000, guid: b8cfe37358f174d81950e692d9e3de95, type: 3}
   <ModelSize>k__BackingField: {x: 0.1, y: 0.14, z: 0.9}
   <SpreadDegrees>k__BackingField: 9
   <Pellets>k__BackingField: 7
   <MagazineSize>k__BackingField: 5
   <ReloadSeconds>k__BackingField: 2.2
+  <NoiseRange>k__BackingField: 22
+  <ReloadSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 074a2c50cd81e7a69b2cd097d89fd324, type: 3}
+    - {fileID: 8300000, guid: e943cc253ee7ee8cd8377efdd680bb27, type: 3}
+    - {fileID: 8300000, guid: 76bc07b1b77b86a2d9f5a91caef64789, type: 3}
+    - {fileID: 8300000, guid: 6f561b1b79e01f8a890b09472790998e, type: 3}
+    - {fileID: 8300000, guid: 24f5d32d4267892ff9c0d730b174f832, type: 3}
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
   <Ammo>k__BackingField: {fileID: 11400000, guid: 060c77a1b3fbc8194b617276a5d95d5d, type: 2}
   <ArcDegrees>k__BackingField: 90
+  <SneakMultiplier>k__BackingField: 4
   <MaxHits>k__BackingField: 0
