@@ -73,6 +73,8 @@ Save compatibility comes with saves in Phase 7.
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
+| Codex review of `9e63a58..9c2f521` | 1 finding confirmed and fixed: a horde could contain a member without a type, which stopped the horde with an error |
+| Antigravity review of `9e63a58..9c2f521` | The same finding, and Mono crash dumps in the project folder, now ignored by git |
 | Codex review of `d5f50df..43b927d` | 1 finding, rejected: Netcode does ask for approval of the host itself, so its name is known |
 | Antigravity review of `d5f50df..43b927d` | 2 findings confirmed and fixed: correction against a wall, and a guard for more than 64 loot boxes |
 | Phase 4 step 2 in Unity | Works, reported by the project owner |
