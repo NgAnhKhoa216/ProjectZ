@@ -27,7 +27,12 @@ namespace ProjectZ.Editor
             ("Scrap", "Metal", null),
             ("SpikedBatItem", "Wood", "Wood"),
             ("ShotgunItem", "Gun", "RackShotgun"),
-            ("SmgItem", "Gun", "Magazine")
+            ("SmgItem", "Gun", "Magazine"),
+            ("RifleAmmo", "Ammo", null),
+            ("FirstAidKit", "Cloth", "Bandage"),
+            ("HuntingRifleItem", "Gun", "Magazine"),
+            ("AssaultRifleItem", "Gun", "Magazine"),
+            ("MacheteItem", "Metal", "Metal")
         };
 
         private static readonly (string Recipe, string Craft)[] Recipes =
@@ -35,14 +40,18 @@ namespace ProjectZ.Editor
             ("BandageRecipe", "Cloth"),
             ("SpikedBatRecipe", "Craft"),
             ("PistolAmmoRecipe", "Craft"),
-            ("ShellsRecipe", "Craft")
+            ("ShellsRecipe", "Craft"),
+            ("RifleAmmoRecipe", "Craft"),
+            ("FirstAidKitRecipe", "Cloth")
         };
 
         private static readonly (string Weapon, string Reload)[] Weapons =
         {
             ("Pistol", "ReloadPistol"),
             ("Smg", "ReloadPistol"),
-            ("Shotgun", "ReloadShotgun")
+            ("Shotgun", "ReloadShotgun"),
+            ("HuntingRifle", "ReloadPistol"),
+            ("AssaultRifle", "ReloadPistol")
         };
 
         private static readonly SortedSet<string> Missing = new SortedSet<string>();

@@ -15,6 +15,9 @@ namespace ProjectZ.Gameplay
             public ZombieController prefab;
             [Min(0f)] public float weight;
             [Min(1)] public int firstDay;
+            public bool nightOnly;
+
+            public bool AppearsAt(int day, bool isNight) => weight > 0f && firstDay <= day && (isNight || !nightOnly);
         }
 
         [SerializeField, Min(0.1f)] private float nightPressure = 1.6f;
@@ -39,20 +42,20 @@ namespace ProjectZ.Gameplay
         public int MaxAliveAt(DayClock clock) =>
             Mathf.Min(maxAliveLimit, Mathf.RoundToInt(MaxAlive * PressureAt(clock)));
 
-        /// <summary>Weighted random pick among the types that appear by this day, or null when there is none.</summary>
-        public ZombieController PickPrefab(int day)
+        /// <summary>Weighted random pick among the types that appear then, or null when there is none.</summary>
+        public ZombieController PickPrefab(int day, bool isNight)
         {
             float total = 0f;
             foreach (Entry entry in entries)
             {
-                if (entry.firstDay <= day) total += entry.weight;
+                if (entry.AppearsAt(day, isNight)) total += entry.weight;
             }
 
             float roll = Random.value * total;
             ZombieController picked = null;
             foreach (Entry entry in entries)
             {
-                if (entry.firstDay > day || entry.weight <= 0f) continue;
+                if (!entry.AppearsAt(day, isNight)) continue;
                 picked = entry.prefab;
                 roll -= entry.weight;
                 if (roll <= 0f) break;

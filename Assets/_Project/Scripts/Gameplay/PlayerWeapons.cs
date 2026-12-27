@@ -158,6 +158,7 @@ namespace ProjectZ.Gameplay
             Vector3 origin = shotOrigin.position;
             Vector3 direction = Quaternion.Euler(0f, spread, 0f) * owner.forward;
             Vector3 start = origin;
+            int passes = config.Pierce;
             Vector3 end = origin + direction * config.Range;
 
             // All layers: characters sit on Ignore Raycast, which the default mask skips.
@@ -172,8 +173,14 @@ namespace ProjectZ.Gameplay
                     continue;
                 }
 
-                end = hit.point;
                 target?.TakeDamage(config.Damage * DamageMultiplier);
+                if (target != null && passes-- > 0)
+                {
+                    start = hit.point + direction * 0.05f;
+                    continue;
+                }
+
+                end = hit.point;
                 break;
             }
 

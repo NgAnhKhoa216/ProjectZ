@@ -1,6 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 6, Game Content and Presentation. Step 1 works. Step 2 is written and needs a playtest.
+**Current phase:** Phase 6, Game Content and Presentation. Steps 1 and 2 work. Step 3 is written and needs a
+playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -48,15 +49,15 @@ Save compatibility comes with saves in Phase 7.
 | Step | Content | State |
 |---|---|---|
 | 1. Sound and HUD | 32 original sounds, calm and danger music, day and night ambience, new HUD with bars, slots and damage flash | Works, reported by the project owner. Recordings replace the poor generated sounds, and every item has its own. Works, reported by the project owner |
-| 2. Building and defence | Barricade, wooden wall, spike trap, repair, take down, zombies break through | Written, not run in Unity |
-| 3. Content | More weapons, more zombies, better maps | Not started |
+| 2. Building and defence | Barricade, wooden wall, spike trap, repair, take down, zombies break through | Works, reported by the project owner |
+| 3. Content | Hunting rifle, assault rifle, machete, first aid kit, bloater, stalker, five new places on a 140 x 140 m map, windows in houses | Written, not run in Unity |
 | 4. Look | Models, animations, effects | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 120 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 122 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -77,11 +78,10 @@ Save compatibility comes with saves in Phase 7.
 
 ## Known limitations
 
-- The town has doorways but no windows, so there are none to barricade.
+- Zombies cannot climb through windows, so those need no barricade.
 - Structures have no doors: players take a piece down to pass.
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
 - Items cannot be moved between slots, and throwing a stack away destroys it.
-- No rifle yet. More weapons are Phase 6.
 - In co-op a dead player stays dead until the host restarts. There is no way to leave mid-game except by dying.
 - On Windows a keyboard hook keeps UniKey away from letters and digits while playing. Another program with a hotkey on
   a plain letter or digit may not notice it during play. Works, reported by the project owner.
@@ -93,6 +93,6 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype** and **Use Recorded Sounds** again, and playtest building.
+1. In Unity, run **Project Z > Rebuild Town**, then **Use Recorded Sounds**, and playtest the new content.
 2. Have Antigravity and Codex review `9e63a58..HEAD`.
-3. Phase 6 step 3: more weapons, zombies and places.
+3. Phase 6 step 4: models, animations and effects.

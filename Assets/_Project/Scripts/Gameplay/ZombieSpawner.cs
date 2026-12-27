@@ -9,6 +9,9 @@ namespace ProjectZ.Gameplay
     /// <summary>Creates zombies at fixed points near the players and passes noises on to the living ones.</summary>
     public sealed class ZombieSpawner : MonoBehaviour
     {
+        /// <summary>Keeps a snapshot, which also holds corpses, within one network packet.</summary>
+        private const int MaxTotal = 60;
+
         [SerializeField] private SpawnConfig config;
         [SerializeField] private GameSession session;
         [SerializeField] private Transform[] spawnPoints;
@@ -17,6 +20,9 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Transform[] startPoints = new Transform[0];
 
         private readonly List<ZombieController> alive = new List<ZombieController>();
+
+        // Those that waited in the buildings from the start. They stay, however far the players go.
+        private readonly HashSet<ZombieController> residents = new HashSet<ZombieController>();
         private readonly List<ZombieController> spawned = new List<ZombieController>();
         private float timer;
         private ushort lastId;
@@ -36,7 +42,7 @@ namespace ProjectZ.Gameplay
 
         private void Start()
         {
-            if (config.PickPrefab(int.MaxValue) == null)
+            if (config.PickPrefab(int.MaxValue, true) == null)
             {
                 Debug.LogError("No zombies to spawn. Run the menu Project Z > Set Up Prototype.", config);
                 enabled = false;
@@ -44,7 +50,11 @@ namespace ProjectZ.Gameplay
             }
 
             foreach (PlayerCharacter player in session.Players) player.NoiseMade += OnNoise;
-            foreach (Transform point in startPoints) Spawn(point);
+            foreach (Transform point in startPoints)
+            {
+                ZombieController resident = Spawn(point);
+                if (resident != null) residents.Add(resident);
+            }
         }
 
         private void Update()
@@ -54,18 +64,31 @@ namespace ProjectZ.Gameplay
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             RemoveFarIdleZombies();
-            if (alive.Count >= config.MaxAliveAt(session.Clock)) return;
+            if (alive.Count >= MaxTotal || CountNearPlayers() >= config.MaxAliveAt(session.Clock)) return;
 
             timer = config.SecondsBetweenSpawnsAt(session.Clock);
             Transform point = PickSpawnPoint();
             if (point != null) Spawn(point);
         }
 
+        // Zombies waiting at the other end of the town must not keep new ones from coming here.
+        private int CountNearPlayers()
+        {
+            int count = 0;
+            foreach (ZombieController zombie in alive)
+            {
+                session.FindNearestLivingPlayer(zombie.transform.position, out float distance);
+                if (distance <= config.MaxPlayerDistance) count++;
+            }
+
+            return count;
+        }
+
         private void RemoveFarIdleZombies()
         {
             for (int i = alive.Count - 1; i >= 0; i--)
             {
-                if (alive[i].Brain.State != ZombieState.Idle) continue;
+                if (alive[i].Brain.State != ZombieState.Idle || residents.Contains(alive[i])) continue;
                 session.FindNearestLivingPlayer(alive[i].transform.position, out float distance);
                 if (distance <= config.DespawnDistance) continue;
                 Destroy(alive[i].gameObject);
@@ -73,11 +96,11 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private void Spawn(Transform point)
+        private ZombieController Spawn(Transform point)
         {
-            // Null when every type first appears on a later day.
-            ZombieController prefab = config.PickPrefab(session.Clock.Day);
-            if (prefab == null) return;
+            // Null when no type appears at this time.
+            ZombieController prefab = config.PickPrefab(session.Clock.Day, session.Clock.IsNight);
+            if (prefab == null) return null;
 
             ZombieController zombie = Instantiate(prefab, point.position, point.rotation, transform);
             zombie.Initialize(session, ++lastId, config.TypeOf(prefab));
@@ -90,6 +113,7 @@ namespace ProjectZ.Gameplay
             // By day zombies wander in. At night they head for the players.
             PlayerCharacter target = session.FindNearestLivingPlayer(point.position, out _);
             if (session.Clock.IsNight && target != null) zombie.Hear(target.transform.position);
+            return zombie;
         }
 
         /// <summary>From now on it creates nothing by itself. Call before its Start.</summary>

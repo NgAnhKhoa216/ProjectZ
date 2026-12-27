@@ -150,7 +150,8 @@ namespace ProjectZ.Gameplay
             {
                 Vector3 position = zombie.transform.position;
                 bool wasUnaware = from == ZombieState.Idle || from == ZombieState.Search;
-                if (to == ZombieState.Dead) Play(bank.zombieDeath, position);
+                SoundSet end = zombie.BurstRange > 0f ? bank.zombieBurst : bank.zombieDeath;
+                if (to == ZombieState.Dead) Play(end, position);
                 else if (to == ZombieState.Windup) Play(bank.zombieAttack, position);
                 else if (to == ZombieState.Chase && wasUnaware && zombie.IsScreamer) Play(bank.zombieScream, position);
             };
@@ -198,7 +199,7 @@ namespace ProjectZ.Gameplay
             foreach (ZombieController zombie in spawner.Spawned)
             {
                 float distance = Vector3.Distance(zombie.transform.position, transform.position);
-                if (zombie.Health.IsDead || distance > bank.zombieGroan.range) continue;
+                if (zombie.IsSilent || zombie.Health.IsDead || distance > bank.zombieGroan.range) continue;
                 if (Random.Range(0, ++seen) == 0) picked = zombie;
             }
 

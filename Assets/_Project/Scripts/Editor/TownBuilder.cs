@@ -17,6 +17,19 @@ namespace ProjectZ.Editor
         private const float LootHeight = 0.8f;
         private const float RoofThickness = 0.2f;
 
+        /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
+        [MenuItem("Project Z/Rebuild Town")]
+        private static void Rebuild()
+        {
+            if (!EditorUtility.DisplayDialog("Rebuild Town", "This makes the Town scene again from the town plan. " +
+                    "Anything you added to that scene by hand is lost.", "Rebuild", "Cancel")) return;
+
+            // Not while it is open: a missing scene file would leave the editor with an unsaved copy.
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            AssetDatabase.DeleteAsset(ScenePath);
+            Run();
+        }
+
         /// <summary>Opens the town, building it first when it does not exist. Delete the scene to rebuild it.</summary>
         internal static void CreateIfMissing()
         {
@@ -61,15 +74,32 @@ namespace ProjectZ.Editor
             Fill(Place.Warehouse, (scrap, 0.8f, 2, 4), (wood, 0.7f, 1, 3), (ammo, 0.25f, 8, 16), (shells, 0.2f, 2, 6));
             Fill(Place.Checkpoint, (ammo, 0.9f, 15, 30), (shells, 0.6f, 4, 10), (shotgun, 0.3f, 1, 1),
                 (smg, 0.2f, 1, 1), (bandage, 0.25f, 1, 1));
+        }
 
-            void Fill(Place place, params (ItemConfig Item, float Chance, int Min, int Max)[] entries)
+        /// <summary>The outer places. They hold what the middle of the town does not.</summary>
+        internal static void CreateOuterLootTables(ItemConfig ammo, ItemConfig shells, ItemConfig rifleAmmo,
+            ItemConfig bandage, ItemConfig firstAid, ItemConfig food, ItemConfig water, ItemConfig cloth,
+            ItemConfig wood, ItemConfig scrap, ItemConfig shotgun, ItemConfig smg, ItemConfig rifle,
+            ItemConfig assault, ItemConfig machete)
+        {
+            Fill(Place.GasStation, (food, 0.5f, 1, 2), (water, 0.6f, 1, 2), (scrap, 0.6f, 1, 3), (cloth, 0.3f, 1, 2));
+            Fill(Place.Police, (ammo, 0.8f, 12, 24), (shells, 0.5f, 4, 8), (shotgun, 0.3f, 1, 1), (smg, 0.2f, 1, 1),
+                (bandage, 0.3f, 1, 1));
+            Fill(Place.Farm, (food, 0.5f, 1, 2), (wood, 0.7f, 2, 4), (machete, 0.3f, 1, 1), (rifle, 0.2f, 1, 1),
+                (rifleAmmo, 0.4f, 4, 8), (water, 0.3f, 1, 1));
+            Fill(Place.Camp, (rifleAmmo, 0.9f, 10, 20), (assault, 0.25f, 1, 1), (rifle, 0.25f, 1, 1),
+                (firstAid, 0.5f, 1, 1), (food, 0.3f, 1, 1), (scrap, 0.4f, 1, 3));
+            Fill(Place.School, (food, 0.4f, 1, 1), (water, 0.4f, 1, 1), (cloth, 0.6f, 1, 3), (bandage, 0.35f, 1, 1),
+                (firstAid, 0.15f, 1, 1), (wood, 0.4f, 1, 2));
+        }
+
+        private static void Fill(Place place, params (ItemConfig Item, float Chance, int Min, int Max)[] entries)
+        {
+            var table = LoadOrCreate<LootTable>(LootTablePath(place), ("RestockSeconds", 600f));
+            if (table.Entries.Count > 0) return;
+            foreach ((ItemConfig item, float chance, int min, int max) in entries)
             {
-                var table = LoadOrCreate<LootTable>(LootTablePath(place), ("RestockSeconds", 600f));
-                if (table.Entries.Count > 0) return;
-                foreach ((ItemConfig item, float chance, int min, int max) in entries)
-                {
-                    AddLoot(table, item, chance, min, max);
-                }
+                AddLoot(table, item, chance, min, max);
             }
         }
 

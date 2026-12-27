@@ -49,6 +49,14 @@ def shot(seconds, crack, thump, tail, brightness):
     return np.tanh(s * 1.6)
 
 
+def burst():
+    t = times(1.1)
+    boom = sweep(t, 130, 38, 0.06) * decay(t, 0.22) * 2 + band(noise(1.1), 60, 900) * decay(t, 0.12) * 2
+    drops = band(noise(1.1), 700, 3000) * decay(np.maximum(t - 0.08, 0), 0.25) * np.interp(
+        t, np.linspace(0, 1.1, 60), rng.random(60) ** 3)
+    return np.tanh(boom + drops * 1.4)
+
+
 def click(at, seconds, low, high, strength):
     t = times(seconds) - at
     on = t >= 0
@@ -227,6 +235,11 @@ def main():
     save(folder, "MusicDanger", danger(), 0.7, LOOP_RATE)
     save(folder, "AmbienceDay", wind(150, 900, 4), 0.4, LOOP_RATE)
     save(folder, "AmbienceNight", night(), 0.4, LOOP_RATE)
+
+    # Add new sounds at the end. The random numbers run on, so the ones above stay the same.
+    save(folder, "Rifle", shot(0.7, 0.045, 60, 0.17, 6000), 0.95)
+    save(folder, "AssaultRifle", shot(0.38, 0.028, 78, 0.08, 7500), 0.82)
+    save(folder, "Burst", burst(), 0.95)
 
 
 if __name__ == "__main__":

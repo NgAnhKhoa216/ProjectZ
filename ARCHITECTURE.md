@@ -23,8 +23,8 @@ Noise: players raise `NoiseMade` for shots and sprinting, and a screamer raises 
 each one to the living zombies in range. A noise makes a zombie search a place; only sight or a hit makes it chase.
 
 The town is plain data in `TownLayout`. `TownBuilder` turns it into `Town.unity`, and `TownLayoutTests` proves that every
-loot box and spawn point can be reached. To change the map, edit the layout, delete the scene and run the setup menu.
-Hand edits in the scene are kept until then, but the tests do not see them.
+loot box and spawn point can be reached. To change the map, edit the layout and run **Project Z > Rebuild Town**.
+Hand edits in the scene are lost then, and the tests do not see them.
 
 `GameAudio` plays every sound by watching players and zombies, never by being called. A guest's copies raise the same
 events: most from snapshots, and shots, swings, used items and crafting from `ActionMessage`. Items, recipes and

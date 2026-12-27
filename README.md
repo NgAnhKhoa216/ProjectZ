@@ -19,7 +19,8 @@ plus 2-4 player LAN co-op. The current state is in [PROJECT_STATUS.md](PROJECT_S
 5. Commit what Unity generated: `.meta` files, `ProjectSettings/`, `Packages/packages-lock.json` and the new assets.
 
 After pulling an update, run **Project Z > Set Up Prototype** again. It adds new assets and scene objects and keeps
-yours.
+yours. When the town itself changed, run **Project Z > Rebuild Town** instead: it does the same and makes the Town
+scene again.
 
 Controls: WASD to move, Shift to sprint, C to crouch, mouse to aim, left button to attack, R to reload, E to search a
 loot box in reach or else open crafting (Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to throw a

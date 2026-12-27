@@ -52,6 +52,10 @@ namespace ProjectZ.Gameplay
         }
 
         public bool IsScreamer => config.ScreamRange > 0f;
+        public bool IsSilent => config.IsSilent;
+
+        /// <summary>How far it bursts when it dies. 0 when it does not.</summary>
+        public float BurstRange => config.BurstRange;
 
         /// <summary>Unique in this game, to match a zombie on the host with the one a guest sees.</summary>
         public ushort Id { get; private set; }
@@ -225,8 +229,31 @@ namespace ProjectZ.Gameplay
             GetComponent<Collider>().enabled = false;
             if (isReplica) return;
             session.AddKill(config.Experience);
+            if (config.BurstRange > 0f) Burst();
             // shortcut: Destroy instead of a pool, add pooling when profiling shows spawn spikes.
             Destroy(gameObject, config.CorpseSeconds);
+        }
+
+        private void Burst()
+        {
+            // A new array, because another bloater in range bursts while this loop runs.
+            Collider[] reached = Physics.OverlapSphere(transform.position, config.BurstRange, Physics.AllLayers,
+                QueryTriggerInteraction.Ignore);
+            foreach (Collider other in reached)
+            {
+                // An earlier one in this loop may have destroyed or killed it.
+                if (other == null || !other.enabled) continue;
+                if (other.TryGetComponent(out Structure structure))
+                {
+                    structure.GetComponentInParent<StructureManager>().Damage(structure, config.BurstDamage);
+                    continue;
+                }
+
+                var target = other.GetComponentInParent<IDamageable>();
+                if (target == null || Physics.Linecast(eyes.position, other.bounds.center,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                target.TakeDamage(config.BurstDamage);
+            }
         }
 
         private void OnDrawGizmosSelected()

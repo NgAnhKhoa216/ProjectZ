@@ -32,6 +32,9 @@ namespace ProjectZ.Gameplay
         [field: Header("Gun")]
         [field: SerializeField, Range(0f, 45f)] public float SpreadDegrees { get; private set; } = 2f;
         [field: SerializeField, Min(1)] public int Pellets { get; private set; } = 1;
+        /// <summary>Zombies a bullet passes through before it stops in the next one.</summary>
+        [field: SerializeField, Min(0)] public int Pierce { get; private set; }
+
         [field: SerializeField, Min(1)] public int MagazineSize { get; private set; } = 12;
         [field: SerializeField, Min(0.01f)] public float ReloadSeconds { get; private set; } = 1.4f;
 

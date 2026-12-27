@@ -49,6 +49,22 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void SpawnPoints_AreNeverOnTopOfThePlayerStart()
+        {
+            Assert.That(Town.SpawnPoints.All(spot => spot.X * spot.X + spot.Z * spot.Z > 100f), Is.True);
+        }
+
+        [Test]
+        public void Blocks_StayInsideTheTown()
+        {
+            foreach (Block block in Town.Blocks.Where(block => block.Kind != BlockKind.Fence))
+            {
+                Assert.That(Math.Abs(block.X) + block.Width / 2f, Is.LessThan(TownLayout.HalfSize), $"{block.Kind}");
+                Assert.That(Math.Abs(block.Z) + block.Depth / 2f, Is.LessThan(TownLayout.HalfSize), $"{block.Kind}");
+            }
+        }
+
+        [Test]
         public void Loot_FitsInANetworkSnapshot()
         {
             Assert.That(Town.Loot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));

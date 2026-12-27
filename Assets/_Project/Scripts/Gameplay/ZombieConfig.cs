@@ -31,6 +31,15 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float WindupSeconds { get; private set; } = 0.5f;
         [field: SerializeField, Min(0f)] public float RecoverSeconds { get; private set; } = 0.8f;
 
+        [field: Header("Special")]
+        /// <summary>It bursts when it dies and hurts everything this near. 0 means it does not.</summary>
+        [field: SerializeField, Min(0f)] public float BurstRange { get; private set; }
+
+        [field: SerializeField, Min(0f)] public float BurstDamage { get; private set; }
+
+        /// <summary>It never groans, so only its attack gives it away.</summary>
+        [field: SerializeField] public bool IsSilent { get; private set; }
+
         [field: Header("Wandering and searching")]
         [field: SerializeField, Min(0f)] public float WanderRadius { get; private set; } = 7f;
         [field: SerializeField, Range(0f, 1f)] public float WanderSpeedFactor { get; private set; } = 0.4f;

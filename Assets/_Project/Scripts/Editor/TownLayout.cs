@@ -19,7 +19,12 @@ namespace ProjectZ.Editor
         Market,
         Clinic,
         Warehouse,
-        Checkpoint
+        Checkpoint,
+        GasStation,
+        Police,
+        Farm,
+        Camp,
+        School
     }
 
     /// <summary>A solid box standing on the ground.</summary>
@@ -63,13 +68,16 @@ namespace ProjectZ.Editor
     public sealed class TownLayout
     {
         /// <summary>Distance from the centre to each edge.</summary>
-        public const float HalfSize = 50f;
+        public const float HalfSize = 70f;
 
         public const float LootWidth = 1.1f;
         public const float LootDepth = 0.8f;
 
         private const float WallThickness = 0.3f;
         private const float WallHeight = 2.6f;
+
+        /// <summary>Low enough to shoot over, and too high for zombies to climb.</summary>
+        private const float SillHeight = 0.95f;
 
         private readonly List<Block> blocks = new List<Block>();
         private readonly List<Block> roofs = new List<Block>();
@@ -84,6 +92,12 @@ namespace ProjectZ.Editor
             AddWarehouse();
             AddCheckpoint();
             AddStreets();
+            AddGasStation();
+            AddPoliceStation();
+            AddFarm();
+            AddCamp();
+            AddSchool();
+            AddForest();
         }
 
         private enum Side
@@ -92,6 +106,26 @@ namespace ProjectZ.Editor
             South,
             East,
             West
+        }
+
+        /// <summary>A gap in one side of a building. Each side has at most one.</summary>
+        private readonly struct Opening
+        {
+            public Opening(Side side, float offset, float width, bool isWindow)
+            {
+                Side = side;
+                Offset = offset;
+                Width = width;
+                IsWindow = isWindow;
+            }
+
+            public Side Side { get; }
+
+            /// <summary>Distance from the middle of the side.</summary>
+            public float Offset { get; }
+
+            public float Width { get; }
+            public bool IsWindow { get; }
         }
 
         public IReadOnlyList<Block> Blocks => blocks;
@@ -105,9 +139,12 @@ namespace ProjectZ.Editor
         public IReadOnlyList<Spot> SpawnPoints { get; } = new[]
         {
             new Spot(0f, 46f), new Spot(0f, -46f), new Spot(-46f, 0f), new Spot(35f, 0f),
-            new Spot(44f, 41f), new Spot(-45f, -42f), new Spot(44f, -42f), new Spot(-46f, 24f),
+            new Spot(44f, 43f), new Spot(-47f, -42f), new Spot(44f, -42f), new Spot(-46f, 26f),
             new Spot(-26f, 24f), new Spot(20f, 10f), new Spot(-9f, -12f), new Spot(8f, -26f),
-            new Spot(-26f, 3f), new Spot(7f, 28f), new Spot(-26f, 43f), new Spot(-6f, -34f)
+            new Spot(-26f, 3f), new Spot(7f, 28f), new Spot(-26f, 43f), new Spot(-6f, -34f),
+            new Spot(0f, 66f), new Spot(-65f, 0f), new Spot(0f, -66f), new Spot(65f, 0f),
+            new Spot(-62f, 42f), new Spot(-34f, 60f), new Spot(64f, 40f), new Spot(63f, -36f),
+            new Spot(38f, -60f), new Spot(-50f, -60f), new Spot(-62f, -8f), new Spot(65f, 66f)
         };
 
         /// <summary>Where a zombie already waits when the game starts.</summary>
@@ -116,7 +153,10 @@ namespace ProjectZ.Editor
             new Spot(25.5f, 21f), new Spot(20.5f, 30f), new Spot(35.5f, 26f),
             new Spot(20f, -30f), new Spot(32f, -30f), new Spot(20f, -21f),
             new Spot(-36f, -30f), new Spot(-20f, -22f),
-            new Spot(-39f, 35f), new Spot(-13f, 34f), new Spot(-39f, 13f)
+            new Spot(-39f, 35f), new Spot(-13f, 34f), new Spot(-39f, 13f),
+            new Spot(18f, 58f), new Spot(-61f, 11f), new Spot(-55f, 17f), new Spot(-20f, -60f),
+            new Spot(20f, -60f), new Spot(57f, 11f), new Spot(57f, -11f), new Spot(60f, 3f),
+            new Spot(38f, 62f), new Spot(50f, 57f)
         };
 
         private void AddEdges()
@@ -128,7 +168,7 @@ namespace ProjectZ.Editor
             blocks.Add(new Block(BlockKind.Fence, -HalfSize - 0.5f, 0f, 1f, length, 3f));
 
             // Trees along the fence, uneven but the same every time. The road ends stay open.
-            for (int i = -7; i <= 7; i++)
+            for (int i = -10; i <= 10; i++)
             {
                 if (i == 0) continue;
                 float along = i * 6.4f + (i % 3) * 0.7f;
@@ -142,28 +182,31 @@ namespace ProjectZ.Editor
 
         private void AddHomes()
         {
-            AddBuilding(-36f, 34f, 12f, 10f, (Side.South, 2f, 2f));
+            AddBuilding(-36f, 34f, 12f, 10f, Door(Side.South, 2f, 2f), Window(Side.East, 1f, 2f));
             AddWall(-36f, 36f, WallThickness, 6f);
             AddLoot(Place.Home, -41f, 38f);
             AddLoot(Place.Home, -31.5f, 38f);
 
-            AddBuilding(-16f, 34f, 12f, 10f, (Side.South, -2f, 2f), (Side.North, 3f, 2f));
+            AddBuilding(-16f, 34f, 12f, 10f, Door(Side.South, -2f, 2f), Door(Side.North, 3f, 2f),
+                Window(Side.East, 1f, 2f));
             AddWall(-19f, 34f, 6f, WallThickness);
             AddLoot(Place.Home, -21f, 38f);
             AddLoot(Place.Home, -11f, 30.5f);
 
-            AddBuilding(-36f, 14f, 12f, 10f, (Side.North, 2f, 2f), (Side.East, 0f, 2f));
+            AddBuilding(-36f, 14f, 12f, 10f, Door(Side.North, 2f, 2f), Door(Side.East, 0f, 2f),
+                Window(Side.West, 2f, 2f));
             AddWall(-36f, 12f, WallThickness, 6f);
             AddLoot(Place.Home, -41f, 10f);
             AddLoot(Place.Home, -31.5f, 10f);
 
-            AddBuilding(-15f, 13f, 10f, 8f, (Side.South, 0f, 2f));
+            AddBuilding(-15f, 13f, 10f, 8f, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f),
+                Window(Side.West, 0f, 2f));
             AddLoot(Place.Home, -19f, 16f);
         }
 
         private void AddMarket()
         {
-            AddBuilding(26f, 28f, 28f, 20f, (Side.South, -6f, 4f), (Side.North, 8f, 2f));
+            AddBuilding(26f, 28f, 28f, 20f, Door(Side.South, -6f, 4f), Door(Side.North, 8f, 2f));
             for (int i = 0; i < 4; i++) blocks.Add(new Block(BlockKind.Shelf, 18f + i * 5f, 29f, 1.2f, 9f, 1.7f));
 
             AddLoot(Place.Market, 13.2f, 37f);
@@ -176,7 +219,7 @@ namespace ProjectZ.Editor
 
         private void AddClinic()
         {
-            AddBuilding(26f, -26f, 26f, 18f, (Side.North, 0f, 3f), (Side.East, 4f, 2f));
+            AddBuilding(26f, -26f, 26f, 18f, Door(Side.North, 0f, 3f), Door(Side.East, 4f, 2f));
             // Two back rooms, each behind its own door.
             AddWall(15.5f, -26f, 5f, WallThickness);
             AddWall(26f, -26f, 12f, WallThickness);
@@ -192,7 +235,7 @@ namespace ProjectZ.Editor
 
         private void AddWarehouse()
         {
-            AddBuilding(-28f, -27f, 28f, 20f, (Side.North, 6f, 4f), (Side.East, -4f, 4f));
+            AddBuilding(-28f, -27f, 28f, 20f, Door(Side.North, 6f, 4f), Door(Side.East, -4f, 4f));
             blocks.Add(new Block(BlockKind.Crate, -35f, -24f, 4f, 2.5f, 2f));
             blocks.Add(new Block(BlockKind.Crate, -33f, -33f, 2.5f, 4f, 2f));
             blocks.Add(new Block(BlockKind.Crate, -25f, -30f, 5f, 2.5f, 2f));
@@ -211,13 +254,108 @@ namespace ProjectZ.Editor
             blocks.Add(new Block(BlockKind.Barrier, 38f, -5.5f, 0.8f, 6f, 1f));
             blocks.Add(new Block(BlockKind.Barrier, 32f, 2.5f, 0.8f, 3f, 1f));
 
-            AddBuilding(43f, 9f, 8f, 6f, (Side.South, 0f, 2f));
+            AddBuilding(43f, 9f, 8f, 6f, Door(Side.South, 0f, 2f));
             AddLoot(Place.Checkpoint, 40f, 11f);
             AddLoot(Place.Checkpoint, 46f, 11f);
 
-            AddBuilding(43f, -9f, 8f, 6f, (Side.North, 0f, 2f));
+            AddBuilding(43f, -9f, 8f, 6f, Door(Side.North, 0f, 2f));
             AddLoot(Place.Checkpoint, 40f, -11f);
             AddLoot(Place.Checkpoint, 46f, -11f);
+        }
+
+        private void AddGasStation()
+        {
+            AddBuilding(18f, 60f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.South, 0f, 4f));
+            blocks.Add(new Block(BlockKind.Shelf, 18f, 62f, 5f, 1.2f, 1.7f));
+            blocks.Add(new Block(BlockKind.Barrier, 8f, 57f, 0.8f, 2f, 1.4f));
+            blocks.Add(new Block(BlockKind.Barrier, 8f, 63f, 0.8f, 2f, 1.4f));
+            AddCar(5.6f, 57f, false);
+            AddLoot(Place.GasStation, 23f, 63.5f);
+            AddLoot(Place.GasStation, 23f, 56.7f);
+            AddLoot(Place.GasStation, 13.2f, 63.5f);
+        }
+
+        private void AddPoliceStation()
+        {
+            AddBuilding(-58f, 14f, 16f, 14f, Door(Side.South, 3f, 2f), Window(Side.East, 2f, 2f),
+                Window(Side.North, -3f, 2f));
+            AddWall(-62.5f, 14f, 7f, WallThickness);
+            AddWall(-53f, 14f, 6f, WallThickness);
+            AddLoot(Place.Police, -65f, 20f);
+            AddLoot(Place.Police, -57f, 20f);
+            AddLoot(Place.Police, -51f, 20f);
+            AddLoot(Place.Police, -65f, 8f);
+            AddCar(-54f, 4f, true);
+        }
+
+        private void AddFarm()
+        {
+            // The barn, then the farmhouse, then a fenced field.
+            AddBuilding(-18f, -60f, 18f, 12f, Door(Side.East, 0f, 4f), Door(Side.West, 0f, 2f));
+            blocks.Add(new Block(BlockKind.Crate, -19f, -56f, 5f, 2f, 1.8f));
+            blocks.Add(new Block(BlockKind.Crate, -15f, -64.5f, 4f, 1.8f, 1.8f));
+            AddLoot(Place.Farm, -25.8f, -65f);
+            AddLoot(Place.Farm, -25.8f, -55.2f);
+            AddLoot(Place.Farm, -10.5f, -65f);
+
+            AddBuilding(18f, -60f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.North, 0f, 2f),
+                Window(Side.East, 0f, 2f));
+            AddLoot(Place.Farm, 23f, -63.5f);
+            AddLoot(Place.Farm, 23f, -56.7f);
+
+            blocks.Add(new Block(BlockKind.Fence, 44f, -53f, 24f, 0.2f, 1.1f));
+            blocks.Add(new Block(BlockKind.Fence, 56f, -59f, 0.2f, 12f, 1.1f));
+        }
+
+        private void AddCamp()
+        {
+            blocks.Add(new Block(BlockKind.Barrier, 52f, 5f, 0.8f, 5f, 1f));
+            blocks.Add(new Block(BlockKind.Barrier, 52f, -5f, 0.8f, 5f, 1f));
+            blocks.Add(new Block(BlockKind.Crate, 63f, 4.5f, 2f, 2f, 1.3f));
+
+            AddBuilding(59f, 11f, 12f, 7f, Door(Side.South, 0f, 2f));
+            AddLoot(Place.Camp, 54f, 13.5f);
+            AddLoot(Place.Camp, 64f, 13.5f);
+
+            AddBuilding(59f, -11f, 12f, 7f, Door(Side.North, 0f, 2f));
+            AddLoot(Place.Camp, 54f, -13.5f);
+            AddLoot(Place.Camp, 64f, -13.5f);
+        }
+
+        private void AddSchool()
+        {
+            // A corridor along the south side and two classrooms.
+            AddBuilding(44f, 60f, 26f, 14f, Door(Side.South, 0f, 3f), Door(Side.East, -5f, 2f),
+                Window(Side.North, 0f, 6f), Window(Side.West, 2f, 2f));
+            AddWall(34f, 57f, 6f, WallThickness);
+            AddWall(44f, 57f, 10f, WallThickness);
+            AddWall(54f, 57f, 6f, WallThickness);
+            AddWall(44f, 62f, WallThickness, 10f);
+            AddLoot(Place.School, 32f, 66f);
+            AddLoot(Place.School, 42f, 65f);
+            AddLoot(Place.School, 46.5f, 65f);
+            AddLoot(Place.School, 56f, 66f);
+        }
+
+        private void AddForest()
+        {
+            // The southwest corner. Uneven, but the same every time.
+            for (int i = 0; i < 4; i++)
+            {
+                for (int j = 0; j < 5; j++)
+                {
+                    AddTree(-64f + i * 4.6f + j % 2 * 1.7f, -22f - j * 5.3f - i % 2 * 1.9f);
+                }
+            }
+
+            foreach ((float x, float z) in new[]
+            {
+                (-52f, 34f), (-56f, 48f), (-44f, 52f), (-20f, 54f), (-10f, 60f), (55f, 30f), (60f, 24f), (52f, -24f),
+                (60f, -46f), (32f, -46f), (8f, -52f), (-38f, -46f), (62f, 50f), (28f, 48f), (-48f, 8f)
+            })
+            {
+                AddTree(x, z);
+            }
         }
 
         private void AddStreets()
@@ -239,35 +377,40 @@ namespace ProjectZ.Editor
             AddTree(-26f, 14f);
         }
 
-        private void AddBuilding(float x, float z, float width, float depth,
-            params (Side Side, float Offset, float Width)[] doors)
+        private static Opening Door(Side side, float offset, float width) => new Opening(side, offset, width, false);
+
+        private static Opening Window(Side side, float offset, float width) => new Opening(side, offset, width, true);
+
+        private void AddBuilding(float x, float z, float width, float depth, params Opening[] openings)
         {
-            AddWallWithDoors(Side.North, x, z + depth / 2f, width, true, doors);
-            AddWallWithDoors(Side.South, x, z - depth / 2f, width, true, doors);
-            AddWallWithDoors(Side.East, x + width / 2f, z, depth, false, doors);
-            AddWallWithDoors(Side.West, x - width / 2f, z, depth, false, doors);
+            AddSide(Side.North, x, z + depth / 2f, width, true, openings);
+            AddSide(Side.South, x, z - depth / 2f, width, true, openings);
+            AddSide(Side.East, x + width / 2f, z, depth, false, openings);
+            AddSide(Side.West, x - width / 2f, z, depth, false, openings);
             roofs.Add(new Block(BlockKind.Wall, x, z, width + WallThickness, depth + WallThickness, WallHeight));
         }
 
-        private void AddWallWithDoors(Side side, float x, float z, float length, bool alongX,
-            (Side Side, float Offset, float Width)[] doors)
+        private void AddSide(Side side, float x, float z, float length, bool alongX, Opening[] openings)
         {
-            // At most one door per side.
             float start = -length / 2f;
-            foreach ((Side doorSide, float offset, float width) in doors)
+            foreach (Opening opening in openings)
             {
-                if (doorSide != side) continue;
-                AddPart(start, offset - width / 2f);
-                start = offset + width / 2f;
+                if (opening.Side != side) continue;
+                float from = opening.Offset - opening.Width / 2f;
+                float to = opening.Offset + opening.Width / 2f;
+                AddPart(start, from, WallHeight);
+                if (opening.IsWindow) AddPart(from, to, SillHeight);
+                start = to;
             }
 
-            AddPart(start, length / 2f);
+            AddPart(start, length / 2f, WallHeight);
 
-            void AddPart(float from, float to)
+            void AddPart(float from, float to, float height)
             {
                 float middle = (from + to) / 2f;
-                if (alongX) AddWall(x + middle, z, to - from, WallThickness);
-                else AddWall(x, z + middle, WallThickness, to - from);
+                blocks.Add(alongX
+                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height)
+                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height));
             }
         }
 

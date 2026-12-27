@@ -18,9 +18,14 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Color hit = Color.white;
         [SerializeField] private float hitFlashSeconds = 0.08f;
 
+        [Tooltip("Shown for a moment when it bursts. Only for types that do.")]
+        [SerializeField] private Transform burst;
+        [SerializeField, Min(0.05f)] private float burstSeconds = 0.25f;
+
         private ZombieController zombie;
         private MaterialPropertyBlock block;
         private float flashLeft;
+        private float burstLeft;
 
         private void Start()
         {
@@ -33,9 +38,20 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
+            ShowBurst();
             if (flashLeft <= 0f) return;
             flashLeft -= Time.deltaTime;
             if (flashLeft <= 0f) Paint();
+        }
+
+        private void ShowBurst()
+        {
+            if (burstLeft <= 0f) return;
+            burstLeft -= Time.deltaTime;
+            // Its parent is scaled, and a sphere is 1 metre wide.
+            float width = 2f * zombie.BurstRange / transform.localScale.x;
+            burst.localScale = Vector3.one * (width * (1f - Mathf.Clamp01(burstLeft / burstSeconds)));
+            if (burstLeft <= 0f) burst.gameObject.SetActive(false);
         }
 
         private void OnDamaged(float amount)
@@ -46,7 +62,17 @@ namespace ProjectZ.Gameplay
 
         private void OnStateChanged(ZombieState from, ZombieState to)
         {
-            if (to == ZombieState.Dead) body.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            if (to == ZombieState.Dead)
+            {
+                body.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                if (burst != null)
+                {
+                    body.gameObject.SetActive(false);
+                    burst.gameObject.SetActive(true);
+                    burstLeft = burstSeconds;
+                }
+            }
+
             Paint();
         }
 

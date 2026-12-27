@@ -28,7 +28,7 @@ namespace ProjectZ.Editor
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 
         [MenuItem("Project Z/Set Up Prototype")]
-        public static void Run()
+        internal static void Run()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
@@ -94,7 +94,7 @@ namespace ProjectZ.Editor
             GraphicsSettings.defaultRenderPipeline = urp;
         }
 
-        /// <summary>Creates the zombie types and lists them in each spawn config that is still empty.</summary>
+        /// <summary>Creates the zombie types and adds those that a spawn config does not list yet.</summary>
         private static void CreateZombies()
         {
             // Materials and prefabs that exist are kept, so the standard zombie stays as it was tuned.
@@ -112,6 +112,14 @@ namespace ProjectZ.Editor
                 $"{Root}/Configs/TankZombie.asset", ("MaxHealth", 450f), ("MoveSpeed", 1.9f), ("AttackDamage", 40f),
                 ("AttackRange", 1.9f), ("AttackReach", 2.6f), ("WindupSeconds", 0.9f), ("RecoverSeconds", 1.4f),
                 ("Experience", 50)), 1.45f, new Color(0.3f, 0.25f, 0.35f));
+            ZombieController bloater = ZombiePrefab("Bloater", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/BloaterZombie.asset", ("MaxHealth", 130f), ("MoveSpeed", 2.1f),
+                ("AttackDamage", 12f), ("BurstRange", 3.2f), ("BurstDamage", 45f), ("Experience", 25)),
+                1.2f, new Color(0.55f, 0.6f, 0.2f));
+            ZombieController stalker = ZombiePrefab("Stalker", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/StalkerZombie.asset", ("MaxHealth", 80f), ("MoveSpeed", 4.6f), ("DetectRange", 22f),
+                ("ViewDegrees", 360f), ("AttackDamage", 22f), ("WindupSeconds", 0.35f), ("IsSilent", true),
+                ("Experience", 30)), 0.95f, new Color(0.13f, 0.13f, 0.16f));
 
             FillSpawns(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
             FillSpawns(LoadOrCreate<SpawnConfig>(TownBuilder.SpawnConfigPath,
@@ -121,22 +129,31 @@ namespace ProjectZ.Editor
             {
                 var spawns = new SerializedObject(config);
                 SerializedProperty entries = Property(spawns, "entries");
-                if (entries.arraySize > 0) return;
-
                 AddSpawn(entries, standard, 10f, 1);
                 AddSpawn(entries, runner, 4f, 1);
                 AddSpawn(entries, screamer, 2f, 2);
                 AddSpawn(entries, tank, 1f, 2);
+                AddSpawn(entries, bloater, 2f, 2);
+                AddSpawn(entries, stalker, 2.5f, 2, true);
                 spawns.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
-        private static void AddSpawn(SerializedProperty entries, ZombieController prefab, float weight, int firstDay)
+        private static void AddSpawn(SerializedProperty entries, ZombieController prefab, float weight, int firstDay,
+            bool nightOnly = false)
         {
+            // At the end, because the place in the list is the type in network messages.
+            for (int i = 0; i < entries.arraySize; i++)
+            {
+                SerializedProperty listed = entries.GetArrayElementAtIndex(i).FindPropertyRelative("prefab");
+                if (listed.objectReferenceValue == prefab) return;
+            }
+
             SerializedProperty entry = Append(entries);
             entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
             entry.FindPropertyRelative("weight").floatValue = weight;
             entry.FindPropertyRelative("firstDay").intValue = firstDay;
+            entry.FindPropertyRelative("nightOnly").boolValue = nightOnly;
         }
 
         private static ZombieController ZombiePrefab(string name, ZombieConfig config, float scale, Color color)
@@ -172,6 +189,14 @@ namespace ProjectZ.Editor
             Set(view, "bodyRenderer", torso.GetComponent<Renderer>());
             var serialized = new SerializedObject(view);
             Property(serialized, "normal").colorValue = color;
+            if (config.BurstRange > 0f)
+            {
+                GameObject burst = Shape(PrimitiveType.Sphere, root.transform, "Burst", Vector3.up * 0.8f, Vector3.zero,
+                    CreateMaterial("Burst", new Color(0.65f, 0.7f, 0.2f), "Universal Render Pipeline/Unlit"), false);
+                burst.SetActive(false);
+                Property(serialized, "burst").objectReferenceValue = burst.transform;
+            }
+
             serialized.ApplyModifiedPropertiesWithoutUndo();
             root.transform.localScale = Vector3.one * scale;
 
@@ -227,6 +252,27 @@ namespace ProjectZ.Editor
                 ("DisplayName", "Shotgun"), ("MaxStack", 1), ("Weapon", shotgun));
             ItemConfig smgItem = Item("SmgItem", ("DisplayName", "SMG"), ("MaxStack", 1), ("Weapon", smg));
 
+            ItemConfig rifleAmmo = Item("RifleAmmo", ("DisplayName", "Rifle rounds"), ("MaxStack", 40));
+            ItemConfig firstAid = Item("FirstAidKit",
+                ("DisplayName", "First aid kit"), ("MaxStack", 2), ("HealthRestored", 100f));
+            WeaponConfig rifle = Weapon("HuntingRifle", ("DisplayName", "Hunting rifle"), ("Damage", 110f),
+                ("Range", 40f), ("SecondsBetweenShots", 1.1f), ("SpreadDegrees", 0.3f), ("Pierce", 2),
+                ("MagazineSize", 5), ("ReloadSeconds", 2.6f), ("NoiseRange", 35f), ("Ammo", rifleAmmo),
+                ("ModelSize", new Vector3(0.09f, 0.13f, 1.15f)));
+            WeaponConfig assault = Weapon("AssaultRifle", ("DisplayName", "Assault rifle"), ("Damage", 34f),
+                ("Range", 28f), ("SecondsBetweenShots", 0.12f), ("SpreadDegrees", 3f), ("MagazineSize", 30),
+                ("ReloadSeconds", 2.1f), ("NoiseRange", 30f), ("Ammo", rifleAmmo),
+                ("ModelSize", new Vector3(0.1f, 0.2f, 0.85f)));
+            WeaponConfig machete = Weapon("Machete", ("DisplayName", "Machete"), ("Kind", (int)WeaponKind.Melee),
+                ("Damage", 45f), ("Range", 1.7f), ("SecondsBetweenShots", 0.5f), ("ArcDegrees", 90f),
+                ("MaxHits", 40), ("ModelSize", new Vector3(0.03f, 0.1f, 0.65f)));
+            ItemConfig rifleItem = Item("HuntingRifleItem",
+                ("DisplayName", "Hunting rifle"), ("MaxStack", 1), ("Weapon", rifle));
+            ItemConfig assaultItem = Item("AssaultRifleItem",
+                ("DisplayName", "Assault rifle"), ("MaxStack", 1), ("Weapon", assault));
+            ItemConfig macheteItem = Item("MacheteItem",
+                ("DisplayName", "Machete"), ("MaxStack", 1), ("Weapon", machete));
+
             var player = LoadOrCreate<PlayerConfig>($"{Root}/Configs/Player.asset");
             if (player.StartingMelee == null) Set(player, "<StartingMelee>k__BackingField", knife);
             if (player.Recipes.Count == 0)
@@ -238,10 +284,15 @@ namespace ProjectZ.Editor
                     Recipe("ShellsRecipe", shells, 4, (scrap, 2)));
             }
 
+            AddRecipe(player, Recipe("RifleAmmoRecipe", rifleAmmo, 5, (scrap, 3)));
+            AddRecipe(player, Recipe("FirstAidKitRecipe", firstAid, 1, (bandage, 2), (cloth, 2)));
+
             CreateZombies();
 
             // Loot: six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
             TownBuilder.CreateLootTables(ammo, shells, bandage, food, water, cloth, wood, scrap, shotgunItem, smgItem);
+            TownBuilder.CreateOuterLootTables(ammo, shells, rifleAmmo, bandage, firstAid, food, water, cloth, wood,
+                scrap, shotgunItem, smgItem, rifleItem, assaultItem, macheteItem);
 
             LootTable table = LoadLootTable();
             AddLoot(table, ammo, 0.8f, 12, 24);
@@ -254,6 +305,19 @@ namespace ProjectZ.Editor
             AddLoot(table, scrap, 0.4f, 1, 2);
             AddLoot(table, shotgunItem, 0.08f, 1, 1);
             AddLoot(table, smgItem, 0.05f, 1, 1);
+        }
+
+        /// <summary>Adds a recipe at the end, unless the player already knows it.</summary>
+        private static void AddRecipe(PlayerConfig player, RecipeConfig recipe)
+        {
+            foreach (RecipeConfig known in player.Recipes)
+            {
+                if (known == recipe) return;
+            }
+
+            var serialized = new SerializedObject(player);
+            Append(Property(serialized, "recipes")).objectReferenceValue = recipe;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static LootTable LoadLootTable() => LoadOrCreate<LootTable>($"{Root}/Configs/PrototypeLoot.asset");
@@ -509,6 +573,7 @@ namespace ProjectZ.Editor
             FillSet("zombieAttack", "ZombieAttack1", "ZombieAttack2", "ZombieAttack3");
             FillSet("zombieDeath", "ZombieDeath1", "ZombieDeath2");
             FillSet("zombieScream", "ZombieScream");
+            FillSet("zombieBurst", "Burst");
             FillSet("structureWork", "Hit1", "Hit2");
             FillSet("structureHit", "Hit2", "Hit3");
             FillSet("structureBreak", "Hit1", "Hit3");
@@ -523,6 +588,9 @@ namespace ProjectZ.Editor
             FillWeapon("Smg", "Smg");
             FillWeapon("Knife", "Swing");
             FillWeapon("SpikedBat", "Swing");
+            FillWeapon("Machete", "Swing");
+            FillWeapon("HuntingRifle", "Rifle");
+            FillWeapon("AssaultRifle", "AssaultRifle");
 
             void FillSet(string field, params string[] sounds)
             {

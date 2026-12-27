@@ -58,7 +58,8 @@ namespace ProjectZ.Gameplay
             if (isReplica || session.IsOver) return;
             for (int i = structures.Count - 1; i >= 0; i--)
             {
-                if (structures[i].Config.IsTrap) RunTrap(structures[i]);
+                // A trap can make a zombie burst, which can destroy several structures at once.
+                if (i < structures.Count && structures[i].Config.IsTrap) RunTrap(structures[i]);
             }
         }
 
