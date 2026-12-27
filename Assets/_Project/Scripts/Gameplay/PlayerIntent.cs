@@ -14,6 +14,7 @@ namespace ProjectZ.Gameplay
         public Vector3 AimPoint { get; set; }
         public bool Sprint { get; set; }
         public bool Crouch { get; set; }
+        public bool Light { get; set; }
         public bool Fire { get; set; }
         public bool Reload { get; set; }
         public bool Interact { get; set; }

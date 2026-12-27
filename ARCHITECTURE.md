@@ -35,7 +35,10 @@ and carries it out on the host. The walkable area knows nothing of structures on
 and have to break through, instead of walking to the nearest spot behind a solid wall. A new piece needs a
 `StructureConfig`, a prefab, and a place in the manager's list.
 
-A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first day. A new type
+Danger follows the highest player level: `SpawnConfig` turns it into how many zombies come, which types, and how large
+the hordes are. Changed numbers reach existing assets once through `Rebalance` in the setup menu, guarded by a version.
+
+A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first level. A new type
 that only differs in numbers and looks needs no code.
 
 `PlayerWeapons` owns a player's weapons and does all hits. Weapons do not sit in the inventory: using a weapon item

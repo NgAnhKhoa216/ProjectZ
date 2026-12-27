@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
+using UnityEngine.AI;
 using Random = UnityEngine.Random;
 
 namespace ProjectZ.Gameplay
@@ -11,6 +12,11 @@ namespace ProjectZ.Gameplay
     {
         /// <summary>Keeps a snapshot, which also holds corpses, within one network packet.</summary>
         private const int MaxTotal = 60;
+
+        /// <summary>One in this many members of a horde is of another type, if the level allows one.</summary>
+        private const int HordeMix = 6;
+
+        private const float HordeRadius = 5f;
 
         [SerializeField] private SpawnConfig config;
         [SerializeField] private GameSession session;
@@ -25,6 +31,7 @@ namespace ProjectZ.Gameplay
         private readonly HashSet<ZombieController> residents = new HashSet<ZombieController>();
         private readonly List<ZombieController> spawned = new List<ZombieController>();
         private float timer;
+        private float untilHorde;
         private ushort lastId;
 
         /// <summary>Raised for every new zombie, on the host and on guests.</summary>
@@ -49,6 +56,8 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            timer = config.FirstSpawnDelay;
+            untilHorde = Random.Range(config.MinSecondsBetweenHordes, config.MaxSecondsBetweenHordes);
             foreach (PlayerCharacter player in session.Players) player.NoiseMade += OnNoise;
             foreach (Transform point in startPoints)
             {
@@ -61,14 +70,49 @@ namespace ProjectZ.Gameplay
         {
             if (session.IsOver) return;
 
+            int level = session.TeamLevel;
+            bool isNight = session.Clock.IsNight;
+            TickHorde(level);
+
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             RemoveFarIdleZombies();
-            if (alive.Count >= MaxTotal || CountNearPlayers() >= config.MaxAliveAt(session.Clock)) return;
+            if (alive.Count >= MaxTotal || CountNearPlayers() >= config.MaxAliveAt(level, isNight)) return;
 
-            timer = config.SecondsBetweenSpawnsAt(session.Clock);
+            timer = config.SecondsBetweenSpawnsAt(level, isNight);
             Transform point = PickSpawnPoint();
             if (point != null) Spawn(point);
+        }
+
+        /// <summary>From time to time a crowd sets out for the place where a player is right now.</summary>
+        private void TickHorde(int level)
+        {
+            if (level < config.FirstHordeLevel) return;
+            untilHorde -= Time.deltaTime;
+            if (untilHorde > 0f) return;
+
+            untilHorde = Random.Range(config.MinSecondsBetweenHordes, config.MaxSecondsBetweenHordes);
+            Transform origin = PickSpawnPoint();
+            int size = Mathf.Min(config.HordeSizeAt(level), MaxTotal - alive.Count);
+            if (origin == null || size <= 0) return;
+
+            PlayerCharacter target = session.FindNearestLivingPlayer(origin.position, out _);
+            for (int i = 0; i < size; i++)
+            {
+                Vector2 offset = Random.insideUnitCircle * HordeRadius;
+                Vector3 wanted = origin.position + new Vector3(offset.x, 0f, offset.y);
+                Vector3 place = NavMesh.SamplePosition(wanted, out NavMeshHit hit, 2f, NavMesh.AllAreas)
+                    ? hit.position
+                    : origin.position;
+                ZombieController prefab = i % HordeMix == HordeMix - 1
+                    ? config.PickPrefab(level, session.Clock.IsNight)
+                    : config.CommonPrefab;
+                Create(prefab, place, origin.rotation).Hear(target.transform.position);
+            }
+
+            Vector3 from = origin.position - target.transform.position;
+            int direction = Mathf.RoundToInt(Mathf.Atan2(from.x, from.z) * Mathf.Rad2Deg / 45f);
+            session.AnnounceHorde((byte)((direction + 8) % 8));
         }
 
         // Zombies waiting at the other end of the town must not keep new ones from coming here.
@@ -99,16 +143,10 @@ namespace ProjectZ.Gameplay
         private ZombieController Spawn(Transform point)
         {
             // Null when no type appears at this time.
-            ZombieController prefab = config.PickPrefab(session.Clock.Day, session.Clock.IsNight);
+            ZombieController prefab = config.PickPrefab(session.TeamLevel, session.Clock.IsNight);
             if (prefab == null) return null;
 
-            ZombieController zombie = Instantiate(prefab, point.position, point.rotation, transform);
-            zombie.Initialize(session, ++lastId, config.TypeOf(prefab));
-            zombie.Screamed += OnNoise;
-            zombie.Health.Died += () => alive.Remove(zombie);
-            alive.Add(zombie);
-            spawned.Add(zombie);
-            ZombieCreated?.Invoke(zombie);
+            ZombieController zombie = Create(prefab, point.position, point.rotation);
 
             // By day zombies wander in. At night they head for the players.
             PlayerCharacter target = session.FindNearestLivingPlayer(point.position, out _);
@@ -128,6 +166,18 @@ namespace ProjectZ.Gameplay
             ZombieController zombie = Instantiate(prefab, position, rotation, transform);
             zombie.Initialize(session, id, type);
             zombie.BecomeReplica();
+            spawned.Add(zombie);
+            ZombieCreated?.Invoke(zombie);
+            return zombie;
+        }
+
+        private ZombieController Create(ZombieController prefab, Vector3 position, Quaternion rotation)
+        {
+            ZombieController zombie = Instantiate(prefab, position, rotation, transform);
+            zombie.Initialize(session, ++lastId, config.TypeOf(prefab));
+            zombie.Screamed += OnNoise;
+            zombie.Health.Died += () => alive.Remove(zombie);
+            alive.Add(zombie);
             spawned.Add(zombie);
             ZombieCreated?.Invoke(zombie);
             return zombie;

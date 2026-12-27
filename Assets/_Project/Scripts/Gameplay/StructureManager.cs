@@ -11,6 +11,10 @@ namespace ProjectZ.Gameplay
     /// </summary>
     public sealed class StructureManager : MonoBehaviour
     {
+        /// <summary>Directions a piece can face.</summary>
+        public const int Turns = 8;
+
+        private const float DegreesPerTurn = 360f / Turns;
         private const float GridSize = 0.5f;
 
         /// <summary>Lets a barricade touch the walls beside a door without counting as overlapping.</summary>
@@ -66,7 +70,7 @@ namespace ProjectZ.Gameplay
         public static float Snap(float value) => Mathf.Round(value / GridSize) * GridSize;
 
         /// <summary>Whether this player could build it there. Does not look at the cost.</summary>
-        public bool CanPlace(PlayerCharacter builder, byte type, float x, float z, bool isTurned)
+        public bool CanPlace(PlayerCharacter builder, byte type, float x, float z, byte turn)
         {
             if (type >= types.Length || structures.Count >= GameMessages.MaxStructures) return false;
 
@@ -76,7 +80,7 @@ namespace ProjectZ.Gameplay
             Vector3 size = types[type].Size;
             var half = new Vector3(size.x / 2f - Tolerance, (size.y - GroundClearance) / 2f, size.z / 2f - Tolerance);
             Vector3 center = place + Vector3.up * (GroundClearance + half.y);
-            Quaternion rotation = RotationOf(isTurned);
+            Quaternion rotation = RotationOf(turn);
 
             // Triggers count, because traps are triggers. All layers: nobody may be walled in.
             bool isTaken = Physics.CheckBox(center, half, rotation, Physics.AllLayers, QueryTriggerInteraction.Collide);
@@ -107,9 +111,9 @@ namespace ProjectZ.Gameplay
         {
             if (order.Action == BuildAction.Place)
             {
-                if (!CanPlace(builder, order.Type, order.X, order.Z, order.IsTurned)) return;
+                if (!CanPlace(builder, order.Type, order.X, order.Z, order.Turn)) return;
                 if (!types[order.Type].TryPay(builder.Inventory)) return;
-                Structure placed = Create(++lastId, order.Type, Snap(order.X), Snap(order.Z), order.IsTurned);
+                Structure placed = Create(++lastId, order.Type, Snap(order.X), Snap(order.Z), order.Turn);
                 Worked?.Invoke(placed.transform.position);
                 Version++;
                 return;
@@ -165,7 +169,7 @@ namespace ProjectZ.Gameplay
                 if (state.Type >= types.Length) continue;
                 Structure structure = structures.Find(other => other.Id == state.Id);
                 bool isNew = structure == null;
-                if (isNew) structure = Create(state.Id, state.Type, state.X, state.Z, state.IsTurned);
+                if (isNew) structure = Create(state.Id, state.Type, state.X, state.Z, state.Turn);
 
                 float before = structure.Health.Current;
                 structure.Health.Mirror(state.Health * structure.Health.Max, structure.Health.Max);
@@ -175,7 +179,7 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        public static Quaternion RotationOf(bool isTurned) => Quaternion.Euler(0f, isTurned ? 90f : 0f, 0f);
+        public static Quaternion RotationOf(byte turn) => Quaternion.Euler(0f, turn * DegreesPerTurn, 0f);
 
         private bool IsInRange(PlayerCharacter builder, Vector3 place)
         {
@@ -184,11 +188,11 @@ namespace ProjectZ.Gameplay
             return offset.magnitude <= buildRange;
         }
 
-        private Structure Create(ushort id, byte type, float x, float z, bool isTurned)
+        private Structure Create(ushort id, byte type, float x, float z, byte turn)
         {
             Structure structure = Instantiate(
-                types[type].Prefab, new Vector3(x, 0f, z), RotationOf(isTurned), transform);
-            structure.Initialize(id, type, types[type], isTurned);
+                types[type].Prefab, new Vector3(x, 0f, z), RotationOf(turn), transform);
+            structure.Initialize(id, type, types[type], turn);
             structures.Add(structure);
             return structure;
         }

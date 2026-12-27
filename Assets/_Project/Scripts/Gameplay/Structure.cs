@@ -21,16 +21,18 @@ namespace ProjectZ.Gameplay
         public byte Type { get; private set; }
 
         public StructureConfig Config { get; private set; }
-        public bool IsTurned { get; private set; }
+
+        /// <summary>Steps of 45 degrees.</summary>
+        public byte Turn { get; private set; }
         public Health Health { get; private set; }
 
         /// <summary>Must be called once, right after it is created.</summary>
-        public void Initialize(ushort id, byte type, StructureConfig config, bool isTurned)
+        public void Initialize(ushort id, byte type, StructureConfig config, byte turn)
         {
             Id = id;
             Type = type;
             Config = config;
-            IsTurned = isTurned;
+            Turn = turn;
             Health = new Health(config.MaxHealth);
             Paint();
         }

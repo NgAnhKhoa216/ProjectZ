@@ -84,6 +84,7 @@ namespace ProjectZ.Network
             public Vector3 Position;
             public Quaternion Rotation;
             public bool IsCrouching;
+            public bool IsLightOn = true;
         }
 
         private sealed class ZombieReplica
@@ -285,7 +286,7 @@ namespace ProjectZ.Network
                 Type = structure.Type,
                 X = structure.transform.position.x,
                 Z = structure.transform.position.z,
-                IsTurned = structure.IsTurned,
+                Turn = structure.Turn,
                 Health = structure.Health.Current / structure.Health.Max
             }).ToArray();
             room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableSequenced);
@@ -298,7 +299,8 @@ namespace ProjectZ.Network
         {
             var world = new WorldSnapshot
             {
-                Tick = ++tick, Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills
+                Tick = ++tick, Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills,
+                Hordes = session.Hordes, HordeDirection = session.HordeDirection
             };
             for (int i = 0; i < containers.Length; i++)
             {
@@ -319,6 +321,7 @@ namespace ProjectZ.Network
                     Z = position.z,
                     Yaw = character.transform.eulerAngles.y,
                     IsCrouching = character.IsCrouching,
+                    IsLightOn = character.IsLightOn,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
                     Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
@@ -420,7 +423,7 @@ namespace ProjectZ.Network
                 if (member == null || member == local) continue;
                 Transform body = member.Character.transform;
                 member.Character.MirrorPose(Follow(body.position, member.Position, share),
-                    Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching);
+                    Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn);
             }
 
             foreach (ZombieReplica replica in zombies.Values)
@@ -440,6 +443,7 @@ namespace ProjectZ.Network
             if (!GameMessages.TryReadWorld(bytes, out WorldSnapshot world) || world.Tick <= tick) return;
             tick = world.Tick;
             session.Mirror(world.Day, world.Hour, world.Kills);
+            session.MirrorHorde(world.Hordes, world.HordeDirection);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot & (1UL << i)) != 0);
             ApplyPlayers(world.Players);
             ApplyZombies(world.Zombies);
@@ -468,6 +472,7 @@ namespace ProjectZ.Network
 
                 member.Rotation = Quaternion.Euler(0f, player.Yaw, 0f);
                 member.IsCrouching = player.IsCrouching;
+                member.IsLightOn = player.IsLightOn;
                 WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
                 if (weapon != null && weapon != member.Character.Weapons.Current.Config)
                 {
@@ -604,6 +609,7 @@ namespace ProjectZ.Network
             AimZ = intent.AimPoint.z,
             Sprint = intent.Sprint,
             Crouch = intent.Crouch,
+            Light = intent.Light,
             Fire = intent.Fire,
             Reload = intent.Reload,
             Interact = intent.Interact,
@@ -615,7 +621,7 @@ namespace ProjectZ.Network
             BuildType = intent.Build?.Type ?? 0,
             BuildX = intent.Build?.X ?? 0f,
             BuildZ = intent.Build?.Z ?? 0f,
-            BuildTurned = intent.Build?.IsTurned ?? false,
+            BuildTurn = intent.Build?.Turn ?? 0,
             BuildTarget = intent.Build?.Target ?? 0
         };
 
@@ -625,6 +631,7 @@ namespace ProjectZ.Network
             AimPoint = new Vector3(input.AimX, input.AimY, input.AimZ),
             Sprint = input.Sprint,
             Crouch = input.Crouch,
+            Light = input.Light,
             Fire = input.Fire,
             Reload = input.Reload,
             Interact = input.Interact,
@@ -640,7 +647,7 @@ namespace ProjectZ.Network
             switch (input.Build)
             {
                 case BuildAction.Place:
-                    return BuildOrder.Place(input.BuildType, input.BuildX, input.BuildZ, input.BuildTurned);
+                    return BuildOrder.Place(input.BuildType, input.BuildX, input.BuildZ, input.BuildTurn);
                 case BuildAction.Repair: return BuildOrder.Repair(input.BuildTarget);
                 case BuildAction.TakeDown: return BuildOrder.TakeDown(input.BuildTarget);
                 default: return null;

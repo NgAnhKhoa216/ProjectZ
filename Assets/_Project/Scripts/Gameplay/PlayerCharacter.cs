@@ -17,6 +17,7 @@ namespace ProjectZ.Gameplay
 
         private readonly Collider[] nearby = new Collider[16];
         private CharacterController controller;
+        private Light flashlight;
         private float sprintNoiseLeft;
 
         /// <summary>Raised for anything zombies can hear, with the place and how far it carries.</summary>
@@ -40,6 +41,7 @@ namespace ProjectZ.Gameplay
         public IReadOnlyList<RecipeConfig> Recipes => config.Recipes;
         public Vector3 ShotOrigin => shotOrigin.position;
         public bool IsCrouching { get; private set; }
+        public bool IsLightOn => flashlight.enabled;
 
         /// <summary>What this player can build on. Set by the manager itself. Null in a scene without one.</summary>
         public StructureManager Structures { get; set; }
@@ -58,6 +60,7 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            flashlight = GetComponentInChildren<Light>();
             Health = new Health(config.MaxHealth);
             Health.Died += OnDied;
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
@@ -81,6 +84,7 @@ namespace ProjectZ.Gameplay
             if (Health.IsDead) return;
 
             SetCrouching(intent.Crouch);
+            flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
 
             ReachableLoot = FindReachableLoot();
@@ -104,6 +108,7 @@ namespace ProjectZ.Gameplay
         {
             if (Health.IsDead) return;
             SetCrouching(intent.Crouch);
+            flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
             ReachableLoot = FindReachableLoot();
         }
@@ -127,10 +132,11 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Copies the host's pose of a teammate.</summary>
-        public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching)
+        public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching, bool isLightOn)
         {
             if (Health.IsDead) return;
             SetCrouching(isCrouching);
+            flashlight.enabled = isLightOn;
             transform.SetPositionAndRotation(position, rotation);
         }
 

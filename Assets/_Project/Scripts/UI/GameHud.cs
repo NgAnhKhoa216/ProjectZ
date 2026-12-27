@@ -13,6 +13,7 @@ namespace ProjectZ.UI
     {
         private const float SecondsBetweenRefreshes = 0.05f;
         private const float NoticeSeconds = 2.5f;
+        private const float HordeNoticeSeconds = 7f;
         private const float HurtFadeSeconds = 0.6f;
 
         /// <summary>Smaller losses, such as hunger, would keep the screen red all the time.</summary>
@@ -27,6 +28,11 @@ namespace ProjectZ.UI
         private static readonly Color HungerColor = new Color(0.55f, 0.34f, 0.16f);
         private static readonly Color ThirstColor = new Color(0.2f, 0.4f, 0.58f);
         private static readonly Color ExperienceColor = new Color(0.35f, 0.45f, 0.3f);
+
+        private static readonly string[] ScreenDirections =
+        {
+            "top", "top right", "right", "bottom right", "bottom", "bottom left", "left", "top left"
+        };
 
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
@@ -77,7 +83,9 @@ namespace ProjectZ.UI
             crafting.style.width = 330f;
             root.Add(end = CreateEnd());
 
-            player.BagFull += () => ShowNotice("Bag is full");
+            player.BagFull += () => ShowNotice("Bag is full", NoticeSeconds);
+            session.HordeComing += direction =>
+                ShowNotice($"A horde is coming from the {DescribeDirection(direction)}", HordeNoticeSeconds);
             player.Health.Damaged += amount =>
             {
                 if (amount >= VisibleDamage) hurtLeft = HurtFadeSeconds;
@@ -338,7 +346,7 @@ namespace ProjectZ.UI
                     type.CanAfford(player.Inventory)));
             }
 
-            string help = "Click  build     Tab  next     R  turn     B  close";
+            string help = "Click  build     Tab  next     Wheel  turn     B  close";
             if (mode.Target != null)
             {
                 Health state = mode.Target.Health;
@@ -375,10 +383,17 @@ namespace ProjectZ.UI
             return row;
         }
 
-        private void ShowNotice(string text)
+        private void ShowNotice(string text, float seconds)
         {
             notice.text = text;
-            noticeUntil = Time.time + NoticeSeconds;
+            noticeUntil = Time.time + seconds;
+        }
+
+        /// <summary>As seen on the screen, because the camera looks at the town from a corner.</summary>
+        private static string DescribeDirection(int direction)
+        {
+            int cameraTurn = Mathf.RoundToInt(Camera.main.transform.eulerAngles.y / 45f);
+            return ScreenDirections[(direction - cameraTurn + 16) % 8];
         }
 
         private void RefreshMessages()

@@ -15,7 +15,7 @@ namespace ProjectZ.Gameplay
         private readonly PlayerCharacter player;
         private Structure preview;
         private byte previewType;
-        private bool isTurned;
+        private byte turn;
         private Vector3 place;
 
         public BuildMode(PlayerCharacter player) => this.player = player;
@@ -49,7 +49,9 @@ namespace ProjectZ.Gameplay
 
         public void SelectNext() => Selected = (byte)((Selected + 1) % Structures.Types.Count);
 
-        public void Turn() => isTurned = !isTurned;
+        /// <summary>Turns the piece by a number of steps, negative for the other way.</summary>
+        public void Turn(int steps) =>
+            turn = (byte)((turn + steps % StructureManager.Turns + StructureManager.Turns) % StructureManager.Turns);
 
         /// <summary>Follows the cursor. Call every frame while open.</summary>
         /// <param name="ground">The point on the ground under the cursor.</param>
@@ -58,7 +60,7 @@ namespace ProjectZ.Gameplay
             place = new Vector3(StructureManager.Snap(ground.x), 0f, StructureManager.Snap(ground.z));
             Target = Structures.FindAt(player, ground);
             CanPlace = Target == null && Structures.Types[Selected].CanAfford(player.Inventory)
-                && Structures.CanPlace(player, Selected, place.x, place.z, isTurned);
+                && Structures.CanPlace(player, Selected, place.x, place.z, turn);
             ShowPreview();
         }
 
@@ -66,7 +68,7 @@ namespace ProjectZ.Gameplay
         public BuildOrder? Click()
         {
             if (Target != null) return BuildOrder.Repair(Target.Id);
-            return CanPlace ? BuildOrder.Place(Selected, place.x, place.z, isTurned) : (BuildOrder?)null;
+            return CanPlace ? BuildOrder.Place(Selected, place.x, place.z, turn) : (BuildOrder?)null;
         }
 
         public BuildOrder? TakeDown() => Target == null ? (BuildOrder?)null : BuildOrder.TakeDown(Target.Id);
@@ -89,7 +91,7 @@ namespace ProjectZ.Gameplay
             }
 
             preview.gameObject.SetActive(Target == null);
-            preview.transform.SetPositionAndRotation(place, StructureManager.RotationOf(isTurned));
+            preview.transform.SetPositionAndRotation(place, StructureManager.RotationOf(turn));
             preview.Tint(CanPlace ? Allowed : Refused);
         }
     }

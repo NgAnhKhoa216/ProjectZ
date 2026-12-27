@@ -10,12 +10,13 @@ namespace ProjectZ.Tests
     {
         private static WorldSnapshot CreateWorld(int zombies)
         {
-            var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, EmptyLoot = 1UL << 40 };
+            var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, EmptyLoot = 1UL << 40, Hordes = 2,
+                HordeDirection = 7 };
             for (byte i = 0; i < LanProtocol.MaxPlayers; i++)
             {
                 world.Players.Add(new PlayerSnapshot
                 {
-                    Index = i, Sequence = 77, X = 1.5f, Y = 0.1f, Z = -48.25f, Yaw = 90f, IsCrouching = true,
+                    Index = i, Sequence = 77, X = 1.5f, Y = 0.1f, Z = -48.25f, Yaw = 90f, IsCrouching = true, IsLightOn = true,
                     Health = 60f, MaxHealth = 105f, Weapon = 2
                 });
             }
@@ -42,6 +43,9 @@ namespace ProjectZ.Tests
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
             Assert.That(read.EmptyLoot, Is.EqualTo(1UL << 40));
+            Assert.That(read.Hordes, Is.EqualTo(2));
+            Assert.That(read.HordeDirection, Is.EqualTo(7));
+            Assert.That(read.Players[1].IsLightOn, Is.True);
             Assert.That(read.Players.Count, Is.EqualTo(LanProtocol.MaxPlayers));
             Assert.That(read.Players[1].Yaw, Is.EqualTo(90f).Within(1f));
             Assert.That(read.Players[1].Z, Is.EqualTo(-48.25f));
@@ -66,9 +70,9 @@ namespace ProjectZ.Tests
         {
             var input = new InputMessage
             {
-                Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Fire = true,
+                Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Light = true, Fire = true,
                 Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
-                Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurned = true,
+                Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurn = 3,
                 BuildTarget = 700
             };
 
@@ -117,7 +121,7 @@ namespace ProjectZ.Tests
             for (int i = 0; i < GameMessages.MaxStructures; i++)
             {
                 structures.Add(new StructureState { Id = (ushort)(i + 900), Type = 1, X = -34.5f, Z = 29f,
-                    IsTurned = true, Health = 1f });
+                    Turn = 5, Health = 1f });
             }
 
             byte[] bytes = GameMessages.WriteStructures(structures);

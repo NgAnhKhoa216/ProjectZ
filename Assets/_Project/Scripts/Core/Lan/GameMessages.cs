@@ -21,15 +21,15 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
         public float MoveX, MoveZ;
         public float AimX, AimY, AimZ;
-        public bool Sprint, Crouch, Fire, Reload, Interact;
+        public bool Sprint, Crouch, Light, Fire, Reload, Interact;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
 
         public BuildAction Build;
 
-        /// <summary>What to place, where, and whether turned by 90 degrees.</summary>
+        /// <summary>What to place, where, and turned by how many steps of 45 degrees.</summary>
         public byte BuildType;
         public float BuildX, BuildZ;
-        public bool BuildTurned;
+        public byte BuildTurn;
 
         /// <summary>Which structure to repair or take down.</summary>
         public ushort BuildTarget;
@@ -47,7 +47,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
 
         public float X, Y, Z, Yaw;
-        public bool IsCrouching;
+        public bool IsCrouching, IsLightOn;
         public float Health, MaxHealth;
 
         /// <summary>Catalog id of the weapon in hand.</summary>
@@ -73,6 +73,9 @@ namespace ProjectZ.Core.Lan
         public int Day = 1;
         public float Hour;
         public int Kills;
+
+        /// <summary>Goes up with every horde, which comes from this direction in steps of 45 degrees.</summary>
+        public byte Hordes, HordeDirection;
 
         /// <summary>One bit per loot box, set when it is empty.</summary>
         public ulong EmptyLoot;
@@ -119,7 +122,9 @@ namespace ProjectZ.Core.Lan
         public ushort Id;
         public byte Type;
         public float X, Z;
-        public bool IsTurned;
+
+        /// <summary>Steps of 45 degrees.</summary>
+        public byte Turn;
 
         /// <summary>From 0 to 1.</summary>
         public float Health;
@@ -173,7 +178,8 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.AimY);
                 writer.Write(input.AimZ);
                 writer.Write((byte)((input.Sprint ? 1 : 0) | (input.Crouch ? 2 : 0) | (input.Fire ? 4 : 0)
-                    | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)));
+                    | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)
+                    | (input.Light ? 32 : 0)));
                 writer.Write(input.UseSlot);
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
@@ -182,7 +188,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.BuildType);
                 writer.Write(input.BuildX);
                 writer.Write(input.BuildZ);
-                writer.Write(input.BuildTurned);
+                writer.Write(input.BuildTurn);
                 writer.Write(input.BuildTarget);
             });
         }
@@ -204,6 +210,7 @@ namespace ProjectZ.Core.Lan
                 read.Fire = (flags & 4) != 0;
                 read.Reload = (flags & 8) != 0;
                 read.Interact = (flags & 16) != 0;
+                read.Light = (flags & 32) != 0;
                 read.UseSlot = reader.ReadSByte();
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
@@ -213,7 +220,7 @@ namespace ProjectZ.Core.Lan
                 read.BuildType = reader.ReadByte();
                 read.BuildX = ReadFinite(reader);
                 read.BuildZ = ReadFinite(reader);
-                read.BuildTurned = reader.ReadBoolean();
+                read.BuildTurn = reader.ReadByte();
                 read.BuildTarget = reader.ReadUInt16();
             });
             input = ok ? read : InputMessage.Idle;
@@ -227,6 +234,8 @@ namespace ProjectZ.Core.Lan
             writer.Write(world.Hour);
             writer.Write(world.Kills);
             writer.Write(world.EmptyLoot);
+            writer.Write(world.Hordes);
+            writer.Write(world.HordeDirection);
 
             writer.Write((byte)world.Players.Count);
             foreach (PlayerSnapshot player in world.Players)
@@ -238,6 +247,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Z);
                 writer.Write(PackYaw(player.Yaw));
                 writer.Write(player.IsCrouching);
+                writer.Write(player.IsLightOn);
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -268,6 +278,8 @@ namespace ProjectZ.Core.Lan
                 read.Hour = ReadFinite(reader);
                 read.Kills = reader.ReadInt32();
                 read.EmptyLoot = reader.ReadUInt64();
+                read.Hordes = reader.ReadByte();
+                read.HordeDirection = reader.ReadByte();
 
                 int players = ReadCount(reader, LanProtocol.MaxPlayers);
                 for (int i = 0; i < players; i++)
@@ -281,6 +293,7 @@ namespace ProjectZ.Core.Lan
                         Z = ReadFinite(reader),
                         Yaw = reader.ReadByte() / YawSteps,
                         IsCrouching = reader.ReadBoolean(),
+                        IsLightOn = reader.ReadBoolean(),
                         Health = ReadFinite(reader),
                         MaxHealth = ReadFinite(reader),
                         Weapon = reader.ReadByte()
@@ -378,7 +391,7 @@ namespace ProjectZ.Core.Lan
                     writer.Write(structure.Type);
                     writer.Write((short)Math.Round(structure.X * CentimetresPerMetre));
                     writer.Write((short)Math.Round(structure.Z * CentimetresPerMetre));
-                    writer.Write(structure.IsTurned);
+                    writer.Write(structure.Turn);
                     writer.Write(PackShare(structure.Health));
                 }
             });
@@ -397,7 +410,7 @@ namespace ProjectZ.Core.Lan
                         Type = reader.ReadByte(),
                         X = reader.ReadInt16() / CentimetresPerMetre,
                         Z = reader.ReadInt16() / CentimetresPerMetre,
-                        IsTurned = reader.ReadBoolean(),
+                        Turn = reader.ReadByte(),
                         Health = reader.ReadByte() / 255f
                     });
                 }

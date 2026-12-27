@@ -24,9 +24,9 @@ scene again.
 
 Controls: WASD to move, Shift to sprint, C to crouch, mouse to aim, left button to attack, R to reload, E to search a
 loot box in reach or else open crafting (Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to throw a
-stack away, Q or the mouse wheel to switch weapons, B to build, and on the death screen Enter to restart or Esc for the menu.
+stack away, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 
-In build mode: Tab picks a piece, R turns it, a click places it or repairs the one under the cursor for 1 wood, and F
+In build mode: Tab picks a piece, the mouse wheel or R turns it in steps of 45 degrees, a click places it or repairs the one under the cursor for 1 wood, and F
 takes it down for half the material. Zombies always take the shortest way and break what stands there.
 
 Crouching halves how far zombies notice you. A crouching knife or bat hit on a zombie that has not noticed you does 4

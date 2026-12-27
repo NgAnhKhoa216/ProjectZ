@@ -80,9 +80,12 @@ namespace ProjectZ.Tests
             InputMessage hold = Input(4);
             hold.Fire = true;
             hold.MoveX = 1f;
+            hold.Light = true;
             buffer.Add(hold);
 
             buffer.Release();
+
+            Assert.That(buffer.Take().Light, Is.True);
 
             Assert.That(buffer.Take().Fire, Is.False);
             Assert.That(buffer.Take().MoveX, Is.Zero);

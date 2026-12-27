@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 6, Game Content and Presentation. Steps 1 and 2 work. Step 3 is written and needs a
-playtest.
+**Current phase:** Phase 6, Game Content and Presentation. Steps 1 and 2 work. Steps 3 and 4 are written and
+need a playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -50,8 +50,11 @@ Save compatibility comes with saves in Phase 7.
 |---|---|---|
 | 1. Sound and HUD | 32 original sounds, calm and danger music, day and night ambience, new HUD with bars, slots and damage flash | Works, reported by the project owner. Recordings replace the poor generated sounds, and every item has its own. Works, reported by the project owner |
 | 2. Building and defence | Barricade, wooden wall, spike trap, repair, take down, zombies break through | Works, reported by the project owner |
-| 3. Content | Hunting rifle, assault rifle, machete, first aid kit, bloater, stalker, five new places on a 140 x 140 m map, windows in houses | Written, not run in Unity |
-| 4. Look | Models, animations, effects | Not started |
+| 3. Content | Hunting rifle, assault rifle, machete, first aid kit, bloater, stalker, five new places on a 140 x 140 m map, windows in houses | Played by the project owner: too many and too fast zombies, changed in step 4 |
+| 4. Pace and hordes | Slow but deadly zombies, danger by player level, hordes, quiet start, flashlight switch, 8 build directions | Written, not run in Unity |
+| 5. Animals | Deer, wolves and bears, normal and infected, each in fitting places | Not started |
+| 6. Height | Jumping, climbing on crates and cars, outside stairs, upper floors | Not started |
+| 7. Look | Models, animations, effects | Not started |
 
 ## Test results
 
@@ -93,6 +96,7 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Rebuild Town**, then **Use Recorded Sounds**, and playtest the new content.
-2. Have Antigravity and Codex review `9e63a58..HEAD`.
-3. Phase 6 step 4: models, animations and effects.
+1. In Unity, run **Project Z > Set Up Prototype** (or **Rebuild Town** if the new town is not there yet) and playtest
+   the pace and the hordes.
+2. Phase 6 step 5: animals.
+3. Have Antigravity and Codex review `9e63a58..HEAD`.

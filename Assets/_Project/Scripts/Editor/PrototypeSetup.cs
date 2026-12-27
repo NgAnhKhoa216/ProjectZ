@@ -24,6 +24,9 @@ namespace ProjectZ.Editor
         private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap" };
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
+        /// <summary>Raise it when Rebalance gets new numbers.</summary>
+        private const int BalanceVersion = 1;
+
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 
@@ -129,17 +132,70 @@ namespace ProjectZ.Editor
             {
                 var spawns = new SerializedObject(config);
                 SerializedProperty entries = Property(spawns, "entries");
-                AddSpawn(entries, standard, 10f, 1);
-                AddSpawn(entries, runner, 4f, 1);
-                AddSpawn(entries, screamer, 2f, 2);
-                AddSpawn(entries, tank, 1f, 2);
-                AddSpawn(entries, bloater, 2f, 2);
-                AddSpawn(entries, stalker, 2.5f, 2, true);
+                AddSpawn(entries, standard, 12f, 1);
+                AddSpawn(entries, runner, 4f, 5);
+                AddSpawn(entries, screamer, 2f, 4);
+                AddSpawn(entries, tank, 1f, 7);
+                AddSpawn(entries, bloater, 2f, 3);
+                AddSpawn(entries, stalker, 2.5f, 6, true);
                 spawns.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            Rebalance();
+        }
+
+        /// <summary>
+        /// Slow but deadly zombies, few at first and more with every level. Replaces the numbers of an
+        /// older balance once, and leaves later changes made by hand alone.
+        /// </summary>
+        private static void Rebalance()
+        {
+            var town = LoadOrCreate<SpawnConfig>(TownBuilder.SpawnConfigPath);
+            if (Property(new SerializedObject(town), "balanceVersion").intValue >= BalanceVersion) return;
+
+            Zombie("Standard", ("MoveSpeed", 1.15f), ("AttackDamage", 34f), ("WindupSeconds", 0.6f));
+            Zombie("Runner", ("MoveSpeed", 3.3f), ("AttackDamage", 18f));
+            Zombie("Screamer", ("MoveSpeed", 1.2f), ("AttackDamage", 15f));
+            Zombie("Tank", ("MoveSpeed", 1f), ("AttackDamage", 70f));
+            Zombie("Bloater", ("MoveSpeed", 0.9f), ("AttackDamage", 20f), ("BurstDamage", 55f));
+            Zombie("Stalker", ("MoveSpeed", 3.4f), ("AttackDamage", 35f));
+            Spawns(town, 8, 9f);
+            Spawns(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"), 6, 7f);
+
+            void Zombie(string name, params (string, object)[] values)
+            {
+                var config = LoadOrCreate<ZombieConfig>($"{Root}/Configs/{name}Zombie.asset");
+                Assign(config, values);
+                Assign(config, ("LoseTargetSeconds", 8f), ("SearchSeconds", 10f), ("WanderSpeedFactor", 0.6f));
+            }
+
+            void Spawns(SpawnConfig config, int maxAlive, float seconds)
+            {
+                Assign(config, ("MaxAlive", maxAlive), ("SecondsBetweenSpawns", seconds));
+                var serialized = new SerializedObject(config);
+                Property(serialized, "nightPressure").floatValue = 1.5f;
+                Property(serialized, "balanceVersion").intValue = BalanceVersion;
+                SerializedProperty entries = Property(serialized, "entries");
+                foreach ((string prefab, float weight, int level) in new[]
+                {
+                    ("Zombie", 12f, 1), ("Bloater", 2f, 3), ("Screamer", 2f, 4), ("Runner", 4f, 5),
+                    ("Stalker", 2.5f, 6), ("Tank", 1f, 7)
+                })
+                {
+                    for (int i = 0; i < entries.arraySize; i++)
+                    {
+                        SerializedProperty entry = entries.GetArrayElementAtIndex(i);
+                        if (entry.FindPropertyRelative("prefab").objectReferenceValue.name != prefab) continue;
+                        entry.FindPropertyRelative("weight").floatValue = weight;
+                        entry.FindPropertyRelative("firstLevel").intValue = level;
+                    }
+                }
+
+                serialized.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
-        private static void AddSpawn(SerializedProperty entries, ZombieController prefab, float weight, int firstDay,
+        private static void AddSpawn(SerializedProperty entries, ZombieController prefab, float weight, int firstLevel,
             bool nightOnly = false)
         {
             // At the end, because the place in the list is the type in network messages.
@@ -152,7 +208,7 @@ namespace ProjectZ.Editor
             SerializedProperty entry = Append(entries);
             entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
             entry.FindPropertyRelative("weight").floatValue = weight;
-            entry.FindPropertyRelative("firstDay").intValue = firstDay;
+            entry.FindPropertyRelative("firstLevel").intValue = firstLevel;
             entry.FindPropertyRelative("nightOnly").boolValue = nightOnly;
         }
 
@@ -851,16 +907,9 @@ namespace ProjectZ.Editor
             return material;
         }
 
-        /// <summary>Loads the asset, or creates it with the given auto-property values.</summary>
-        internal static T LoadOrCreate<T>(string path, params (string Name, object Value)[] values)
-            where T : ScriptableObject
+        /// <summary>Sets auto-properties by name.</summary>
+        private static void Assign(ScriptableObject asset, params (string Name, object Value)[] values)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
-            if (asset != null) return asset;
-
-            asset = ScriptableObject.CreateInstance<T>();
-            AssetDatabase.CreateAsset(asset, path);
-
             var serialized = new SerializedObject(asset);
             foreach ((string name, object value) in values)
             {
@@ -873,11 +922,24 @@ namespace ProjectZ.Editor
                     case string text: property.stringValue = text; break;
                     case Vector3 vector: property.vector3Value = vector; break;
                     case Object reference: property.objectReferenceValue = reference; break;
-                    default: throw new ArgumentException($"Unsupported value for {name} in {path}");
+                    default: throw new ArgumentException($"Unsupported value for {name} in {asset.name}");
                 }
             }
 
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Loads the asset, or creates it with the given auto-property values.</summary>
+        internal static T LoadOrCreate<T>(string path, params (string Name, object Value)[] values)
+            where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
+
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+
+            Assign(asset, values);
             return asset;
         }
 

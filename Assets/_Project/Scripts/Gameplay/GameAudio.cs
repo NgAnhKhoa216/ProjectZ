@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
@@ -14,6 +15,8 @@ namespace ProjectZ.Gameplay
     {
         private const int VoiceCount = 24;
         private const float EarHeight = 1.6f;
+        private const int HordeVoices = 9;
+        private const float HordeDistance = 9f;
 
         /// <summary>Smaller losses, such as hunger, hurt all the time and make no sound.</summary>
         private const float AudibleDamage = 1f;
@@ -65,6 +68,7 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             foreach (PlayerCharacter player in session.Players) Watch(player);
+            session.HordeComing += direction => StartCoroutine(PlayHorde(direction));
             structures.Worked += position => Play(bank.structureWork, position);
             structures.Hit += position => Play(bank.structureHit, position);
             structures.Broke += position => Play(bank.structureBreak, position);
@@ -165,6 +169,18 @@ namespace ProjectZ.Gameplay
             PlayGroans();
             NoticeLocalChanges();
             MixLoops();
+        }
+
+        /// <summary>Many voices from where the horde comes, close enough to be heard at once.</summary>
+        private IEnumerator PlayHorde(int direction)
+        {
+            Vector3 offset = Quaternion.Euler(0f, direction * 45f, 0f) * Vector3.forward * HordeDistance;
+            for (int i = 0; i < HordeVoices; i++)
+            {
+                Vector3 spread = Random.insideUnitSphere * 5f;
+                Play(bank.zombieGroan, transform.position + offset + spread, null, 1.6f);
+                yield return new WaitForSeconds(Random.Range(0.15f, 0.45f));
+            }
         }
 
         private void PlayFootsteps()

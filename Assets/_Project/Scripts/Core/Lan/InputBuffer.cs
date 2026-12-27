@@ -29,7 +29,7 @@ namespace ProjectZ.Core.Lan
                 merged.BuildType = previous.BuildType;
                 merged.BuildX = previous.BuildX;
                 merged.BuildZ = previous.BuildZ;
-                merged.BuildTurned = previous.BuildTurned;
+                merged.BuildTurn = previous.BuildTurn;
                 merged.BuildTarget = previous.BuildTarget;
             }
 
@@ -54,9 +54,11 @@ namespace ProjectZ.Core.Lan
         /// <summary>Lets go of everything, for a player who went silent.</summary>
         public void Release()
         {
-            uint sequence = LastSequence;
+            // The light is a switch, not a held key.
+            bool light = merged.Light;
             merged = InputMessage.Idle;
-            merged.Sequence = sequence;
+            merged.Sequence = LastSequence;
+            merged.Light = light;
             isFireHeld = false;
         }
     }

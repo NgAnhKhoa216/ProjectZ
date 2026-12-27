@@ -28,6 +28,7 @@ namespace ProjectZ.Gameplay
         private InputAction discard;
         private InputAction crouch;
         private bool isCrouching;
+        private bool isLightOn = true;
         private float untilGuard;
         private InputAction nextWeapon;
         private InputAction scrollWeapon;
@@ -148,6 +149,10 @@ namespace ProjectZ.Gameplay
             else if (IsCraftingOpen && BuildMode.IsOpen) BuildMode.Close();
             BuildOrder? order = BuildMode.IsOpen ? ReadBuildOrder() : null;
 
+            // The same key crafts and takes down while one of the panels is open.
+            bool hasPanel = IsCraftingOpen || BuildMode.IsOpen;
+            if (craft.WasPressedThisFrame() && !hasPanel) isLightOn = !isLightOn;
+
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
             if (sprint.IsPressed()) isCrouching = false;
 
@@ -169,6 +174,7 @@ namespace ProjectZ.Gameplay
                 AimPoint = ReadAimPoint(),
                 Sprint = sprint.IsPressed(),
                 Crouch = isCrouching,
+                Light = isLightOn,
                 Fire = fire.IsPressed() && !BuildMode.IsOpen,
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,
                 Interact = searching,
@@ -176,7 +182,8 @@ namespace ProjectZ.Gameplay
                 DiscardSlot = discarding ? number : null,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 Build = order,
-                SwitchWeapon = ReadSwitchWeapon()
+                // The wheel turns the piece in build mode.
+                SwitchWeapon = BuildMode.IsOpen ? 0 : ReadSwitchWeapon()
             };
             if (IntentHandler != null) IntentHandler(intent, Time.deltaTime);
             else character.Simulate(intent, Time.deltaTime);
@@ -185,7 +192,8 @@ namespace ProjectZ.Gameplay
         private BuildOrder? ReadBuildOrder()
         {
             if (nextRecipe.WasPressedThisFrame()) BuildMode.SelectNext();
-            if (reload.WasPressedThisFrame()) BuildMode.Turn();
+            if (reload.WasPressedThisFrame()) BuildMode.Turn(1);
+            BuildMode.Turn(ReadScroll());
 
             BuildMode.Aim(ReadCursorAt(0f));
             if (craft.WasPressedThisFrame()) return BuildMode.TakeDown();
@@ -194,8 +202,11 @@ namespace ProjectZ.Gameplay
 
         private int ReadSwitchWeapon()
         {
-            if (nextWeapon.WasPressedThisFrame()) return 1;
+            return nextWeapon.WasPressedThisFrame() ? 1 : ReadScroll();
+        }
 
+        private int ReadScroll()
+        {
             float scroll = scrollWeapon.ReadValue<float>();
             return scroll > 0f ? 1 : scroll < 0f ? -1 : 0;
         }

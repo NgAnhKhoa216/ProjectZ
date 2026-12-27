@@ -52,6 +52,41 @@ namespace ProjectZ.Gameplay
             if (!IsOver && !IsReplica) Clock.Tick(Time.deltaTime);
         }
 
+        /// <summary>The highest level in the team, which sets how dangerous the town is.</summary>
+        public int TeamLevel
+        {
+            get
+            {
+                int level = 1;
+                foreach (PlayerCharacter player in players) level = Mathf.Max(level, player.Experience.Level);
+                return level;
+            }
+        }
+
+        /// <summary>Raised when a horde sets out, with the direction it comes from in steps of 45 degrees.</summary>
+        public event Action<int> HordeComing;
+
+        /// <summary>Hordes so far, and where the last one came from.</summary>
+        public byte Hordes { get; private set; }
+
+        public byte HordeDirection { get; private set; }
+
+        public void AnnounceHorde(byte direction)
+        {
+            Hordes++;
+            HordeDirection = direction;
+            HordeComing?.Invoke(direction);
+        }
+
+        /// <summary>Repeats the host's announcement, once per horde.</summary>
+        public void MirrorHorde(byte count, byte direction)
+        {
+            if (count == Hordes) return;
+            Hordes = count;
+            HordeDirection = direction;
+            HordeComing?.Invoke(direction);
+        }
+
         public void AddPlayer(PlayerCharacter player) => players.Add(player);
 
         public void RemovePlayer(PlayerCharacter player) => players.Remove(player);
