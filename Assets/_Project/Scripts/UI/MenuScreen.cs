@@ -18,6 +18,7 @@ namespace ProjectZ.UI
         private static readonly Color ButtonColor = new Color(0.24f, 0.26f, 0.25f);
         private static readonly Color AccentColor = new Color(0.55f, 0.2f, 0.13f);
         private static readonly Color TextColor = new Color(0.88f, 0.86f, 0.8f);
+        private static readonly Color InputTextColor = new Color(0.1f, 0.1f, 0.1f);
         private static readonly Color WarningColor = new Color(0.95f, 0.7f, 0.35f);
 
         [SerializeField] private RoomSession session;
@@ -214,6 +215,8 @@ namespace ProjectZ.UI
             field.style.fontSize = 17;
             field.style.marginTop = 4f;
             field.labelElement.style.color = TextColor;
+            // The theme's input box is light, so the menu's light text would be unreadable in it.
+            field.Q(TextField.textInputUssName).style.color = InputTextColor;
             return field;
         }
 
