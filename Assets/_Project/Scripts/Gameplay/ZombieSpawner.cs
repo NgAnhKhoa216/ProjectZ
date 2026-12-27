@@ -96,7 +96,7 @@ namespace ProjectZ.Gameplay
             untilHorde = Random.Range(config.MinSecondsBetweenHordes, config.MaxSecondsBetweenHordes);
             Transform origin = PickSpawnPoint();
             int size = Mathf.Min(config.HordeSizeAt(level), MaxTotal - alive.Count);
-            if (origin == null || size <= 0) return;
+            if (origin == null || size <= 0 || config.CommonPrefab == null) return;
 
             PlayerCharacter target = session.FindNearestLivingPlayer(origin.position, out _);
             for (int i = 0; i < size; i++)
@@ -108,7 +108,9 @@ namespace ProjectZ.Gameplay
                     : origin.position;
                 ZombieController prefab = i % HordeMix == HordeMix - 1
                     ? config.PickPrefab(level, session.Clock.IsNight)
-                    : config.CommonPrefab;
+                    : null;
+                // Also when no other type appears at this level and time.
+                if (prefab == null) prefab = config.CommonPrefab;
                 Create(prefab, place, origin.rotation, alive).Hear(target.transform.position);
             }
 
