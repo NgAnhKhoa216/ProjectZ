@@ -109,6 +109,9 @@ namespace ProjectZ.Core.Lan
         /// <summary>Keeps a snapshot within one unreliable packet.</summary>
         public const int MaxZombies = 85;
 
+        /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
+        public const int MaxLootBoxes = 64;
+
         private const float CentimetresPerMetre = 100f;
         private const float YawSteps = 256f / 360f;
 

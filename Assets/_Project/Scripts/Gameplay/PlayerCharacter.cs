@@ -99,10 +99,12 @@ namespace ProjectZ.Gameplay
             ReachableLoot = FindReachableLoot();
         }
 
-        /// <summary>Shifts the character a little, without passing through walls.</summary>
-        public void Nudge(Vector3 offset)
+        /// <summary>Shifts the character a little, but not through walls. Returns how far it really went.</summary>
+        public Vector3 Nudge(Vector3 offset)
         {
+            Vector3 before = transform.position;
             if (!Health.IsDead) controller.Move(offset);
+            return transform.position - before;
         }
 
         /// <summary>Puts the character somewhere else.</summary>
