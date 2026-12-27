@@ -14,4 +14,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.PlayerConfig
   <MaxHealth>k__BackingField: 100
   <MoveSpeed>k__BackingField: 4.5
+  <SprintMultiplier>k__BackingField: 1.5
   <TurnDegreesPerSecond>k__BackingField: 900
+  <InteractRange>k__BackingField: 2
+  <MaxStamina>k__BackingField: 100
+  <StaminaDrainPerSecond>k__BackingField: 25
+  <StaminaRegenPerSecond>k__BackingField: 18
+  <StaminaRecoverThreshold>k__BackingField: 25
+  <MaxHunger>k__BackingField: 100
+  <SecondsToStarve>k__BackingField: 360
+  <StarvingDamagePerSecond>k__BackingField: 1
+  <MaxThirst>k__BackingField: 100
+  <SecondsToDehydrate>k__BackingField: 240
+  <DehydratedDamagePerSecond>k__BackingField: 2
+  <InventorySlots>k__BackingField: 8
+  <StartingRounds>k__BackingField: 24
+  <StartingMelee>k__BackingField: {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
+  recipes:
+  - {fileID: 11400000, guid: b82a4e396ba0c5b8a99e13fb01d5d3b5, type: 2}
+  - {fileID: 11400000, guid: ec850e559b9af0aaa8ff3398a0d2e4cc, type: 2}
+  - {fileID: 11400000, guid: 071ff2f26b57d336291303bb15de6fe8, type: 2}
+  - {fileID: 11400000, guid: c7a881b1155582886ae1275fb3ed2511, type: 2}
+  <FirstLevelCost>k__BackingField: 50
+  <LevelCostGrowth>k__BackingField: 1.4
+  <HealthPerLevel>k__BackingField: 5
+  <DamageBonusPerLevel>k__BackingField: 0.05

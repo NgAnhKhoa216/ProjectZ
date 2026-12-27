@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0db1f9b14b7d2a22c886bcf8cb72a3da, type: 3}
+  m_Name: ShotgunShells
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
+  <DisplayName>k__BackingField: Shells
+  <MaxStack>k__BackingField: 24
+  <HealthRestored>k__BackingField: 0
+  <HungerRestored>k__BackingField: 0
+  <ThirstRestored>k__BackingField: 0
+  <Weapon>k__BackingField: {fileID: 0}
