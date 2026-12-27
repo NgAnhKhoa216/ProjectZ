@@ -9,21 +9,31 @@ namespace ProjectZ.Gameplay
         private const float Middle = (Size - 1) / 2f;
         private const float ArmStart = 5f;
         private const float ArmEnd = 13f;
+        private const float ReferenceHeight = 1080f;
 
         private static readonly Color32 Edge = new Color32(0, 0, 0, 200);
 
         private static Texture2D texture;
 
-        public static void Show()
-        {
-            if (texture == null) texture = Draw();
-            Cursor.SetCursor(texture, new Vector2(Size / 2f, Size / 2f), CursorMode.Auto);
-        }
+        /// <summary>Hides the normal pointer. Draw must then be called from OnGUI.</summary>
+        public static void Show() => Cursor.visible = false;
 
         /// <summary>Brings the normal pointer back.</summary>
-        public static void Hide() => Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+        public static void Hide() => Cursor.visible = true;
 
-        private static Texture2D Draw()
+        /// <summary>
+        /// Draws it by hand, because Linux desktops can ignore an image given to Cursor.SetCursor.
+        /// The position is in screen pixels, counted from the bottom.
+        /// </summary>
+        public static void Draw(Vector2 position)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (texture == null) texture = CreateTexture();
+            float size = Size * Mathf.Max(1f, Screen.height / ReferenceHeight);
+            GUI.DrawTexture(new Rect(position.x - size / 2f, Screen.height - position.y - size / 2f, size, size), texture);
+        }
+
+        private static Texture2D CreateTexture()
         {
             var pixels = new Color32[Size * Size];
             for (int i = 0; i < pixels.Length; i++)
@@ -34,7 +44,6 @@ namespace ProjectZ.Gameplay
                 else if (IsOnShape(x, y, 1f)) pixels[i] = Edge;
             }
 
-            // Pointers need this format, without mipmaps.
             var result = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
             result.SetPixels32(pixels);
             result.Apply();

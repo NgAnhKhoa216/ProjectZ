@@ -99,6 +99,15 @@ namespace ProjectZ.Gameplay
         {
             untilGuard = 0f;
             if (!hasFocus) TypingToolGuard.Disable();
+            // Some desktops show the pointer again after switching windows.
+            else if (enabled) Crosshair.Show();
+        }
+
+        private void OnGUI()
+        {
+            // In front of the HUD.
+            GUI.depth = -1;
+            Crosshair.Draw(point.ReadValue<Vector2>());
         }
 
         private void OnDestroy()
