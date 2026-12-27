@@ -36,6 +36,10 @@ namespace ProjectZ.UI
 
             GUI.Label(new Rect(24f, 20f, 500f, 32f), $"Level {player.Experience.Level}   " +
                 $"{player.Experience.Points} / {player.Experience.PointsToNextLevel} XP   Kills {session.Kills}", label);
+            int minutes = Mathf.FloorToInt(session.Clock.Hour * 60f);
+            GUI.Label(new Rect(24f, 50f, 500f, 32f),
+                $"Day {session.Clock.Day}   {minutes / 60:00}:{minutes % 60:00}{(session.Clock.IsNight ? "   Night" : "")}",
+                label);
             string[] lines =
             {
                 $"Health {Mathf.CeilToInt(player.Health.Current)} / {Mathf.CeilToInt(player.Health.Max)}",

@@ -48,6 +48,9 @@ namespace ProjectZ.Gameplay
 
         public event Action Swung;
 
+        /// <summary>Raised once per shot with how far it is heard.</summary>
+        public event Action<float> ShotHeard;
+
         public IReadOnlyList<OwnedWeapon> Owned => owned;
         public OwnedWeapon Current => owned[currentIndex];
         public float DamageMultiplier { get; set; } = 1f;
@@ -106,6 +109,7 @@ namespace ProjectZ.Gameplay
             if (!intent.Fire || !gun.TryFire()) return;
 
             for (int i = 0; i < Current.Config.Pellets; i++) ShootPellet(Current.Config);
+            ShotHeard?.Invoke(Current.Config.NoiseRange);
         }
 
         private void ShootPellet(WeaponConfig config)

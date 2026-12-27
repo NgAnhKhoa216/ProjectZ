@@ -34,7 +34,6 @@ namespace ProjectZ.Editor
 
             ConfigurePlayer();
             ConfigureUrp();
-            LoadOrCreateZombiePrefab();
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
             CreateContent();
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -43,6 +42,7 @@ namespace ProjectZ.Editor
             EditorSceneManager.OpenScene(ScenePath);
             AddLootToScene();
             AddWeaponViewToScene();
+            AddDayNightToScene();
             SaveOpenScene();
             Debug.Log("Project Z: prototype is set up. If input does not respond, restart the editor once.");
         }
@@ -79,13 +79,51 @@ namespace ProjectZ.Editor
             GraphicsSettings.defaultRenderPipeline = urp;
         }
 
-        private static ZombieController LoadOrCreateZombiePrefab()
+        /// <summary>Creates the zombie types and lists them in the spawn config, unless it lists some already.</summary>
+        private static void CreateZombies()
         {
-            string path = $"{Root}/Prefabs/Zombie.prefab";
+            // Materials and prefabs that exist are kept, so the standard zombie stays as it was tuned.
+            ZombieController standard = ZombiePrefab("Zombie", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/StandardZombie.asset"), 1f, new Color(0.35f, 0.45f, 0.3f));
+            ZombieController runner = ZombiePrefab("Runner", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/RunnerZombie.asset", ("MaxHealth", 55f), ("MoveSpeed", 5.2f), ("DetectRange", 16f),
+                ("AttackDamage", 9f), ("WindupSeconds", 0.35f), ("RecoverSeconds", 0.6f), ("Experience", 15)),
+                0.85f, new Color(0.65f, 0.6f, 0.25f));
+            ZombieController screamer = ZombiePrefab("Screamer", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/ScreamerZombie.asset", ("MaxHealth", 70f), ("MoveSpeed", 2.4f), ("DetectRange", 18f),
+                ("ScreamRange", 30f), ("AttackDamage", 8f), ("Experience", 20)),
+                0.95f, new Color(0.6f, 0.65f, 0.75f));
+            ZombieController tank = ZombiePrefab("Tank", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/TankZombie.asset", ("MaxHealth", 450f), ("MoveSpeed", 1.9f), ("AttackDamage", 40f),
+                ("AttackRange", 1.9f), ("AttackReach", 2.6f), ("WindupSeconds", 0.9f), ("RecoverSeconds", 1.4f),
+                ("Experience", 50)), 1.45f, new Color(0.3f, 0.25f, 0.35f));
+
+            var spawns = new SerializedObject(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
+            SerializedProperty entries = Property(spawns, "entries");
+            if (entries.arraySize > 0) return;
+
+            AddSpawn(entries, standard, 10f, 1);
+            AddSpawn(entries, runner, 4f, 1);
+            AddSpawn(entries, screamer, 2f, 2);
+            AddSpawn(entries, tank, 1f, 2);
+            spawns.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AddSpawn(SerializedProperty entries, ZombieController prefab, float weight, int firstDay)
+        {
+            SerializedProperty entry = Append(entries);
+            entry.FindPropertyRelative("prefab").objectReferenceValue = prefab;
+            entry.FindPropertyRelative("weight").floatValue = weight;
+            entry.FindPropertyRelative("firstDay").intValue = firstDay;
+        }
+
+        private static ZombieController ZombiePrefab(string name, ZombieConfig config, float scale, Color color)
+        {
+            string path = $"{Root}/Prefabs/{name}.prefab";
             var existing = AssetDatabase.LoadAssetAtPath<ZombieController>(path);
             if (existing != null) return existing;
 
-            var root = new GameObject("Zombie") { layer = CharacterLayer };
+            var root = new GameObject(name) { layer = CharacterLayer };
             var capsule = root.AddComponent<CapsuleCollider>();
             capsule.center = Vector3.up * 0.9f;
             capsule.height = 1.8f;
@@ -105,11 +143,15 @@ namespace ProjectZ.Editor
                 new Vector3(0f, 1.25f, 0.5f), new Vector3(0.6f, 0.12f, 0.6f), material, false);
 
             var controller = root.AddComponent<ZombieController>();
-            Set(controller, "config", LoadOrCreate<ZombieConfig>($"{Root}/Configs/StandardZombie.asset"));
+            Set(controller, "config", config);
             Set(controller, "eyes", Child(root.transform, "Eyes", Vector3.up * 1.6f));
             var view = root.AddComponent<ZombieView>();
             Set(view, "body", body);
             Set(view, "bodyRenderer", torso.GetComponent<Renderer>());
+            var serialized = new SerializedObject(view);
+            Property(serialized, "normal").colorValue = color;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            root.transform.localScale = Vector3.one * scale;
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
@@ -138,8 +180,6 @@ namespace ProjectZ.Editor
 
             var spawner = new GameObject("Zombie Spawner").AddComponent<ZombieSpawner>();
             Set(spawner, "config", LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
-            // Loaded here, not passed in: opening a new scene can unload assets nothing references yet.
-            Set(spawner, "zombiePrefab", LoadOrCreateZombiePrefab());
             Set(spawner, "session", session);
             Set(spawner, "spawnPoints",
                 Child(spawner.transform, "North", new Vector3(0f, 0f, 17f)),
@@ -197,7 +237,9 @@ namespace ProjectZ.Editor
                     Recipe("ShellsRecipe", shells, 4, (scrap, 2)));
             }
 
-            // Six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
+            CreateZombies();
+
+            // Loot: six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
             LootTable table = LoadLootTable();
             AddLoot(table, ammo, 0.8f, 12, 24);
             AddLoot(table, bandage, 0.25f, 1, 1);
@@ -297,6 +339,27 @@ namespace ProjectZ.Editor
             {
                 Set(model.gameObject.AddComponent<WeaponView>(), "character", player.GetComponent<PlayerCharacter>());
             }
+        }
+
+        /// <summary>Starts the day/night cycle on the scene's directional light, once.</summary>
+        private static void AddDayNightToScene()
+        {
+            GameObject light = GameObject.Find("Moon");
+            GameObject owner = GameObject.Find("Game Session");
+            GameObject camera = GameObject.Find("Main Camera");
+            if (light == null || owner == null || camera == null)
+            {
+                throw new InvalidOperationException(
+                    $"{ScenePath} needs objects named 'Moon', 'Game Session' and 'Main Camera'");
+            }
+
+            if (light.GetComponent<DayNightLighting>() != null) return;
+
+            var session = owner.GetComponent<GameSession>();
+            Set(session, "dayConfig", LoadOrCreate<DayConfig>($"{Root}/Configs/PrototypeDay.asset"));
+            var lighting = light.AddComponent<DayNightLighting>();
+            Set(lighting, "session", session);
+            Set(lighting, "viewCamera", camera.GetComponent<Camera>());
         }
 
         private static void SaveOpenScene()

@@ -1,6 +1,8 @@
+using System;
 using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.AI;
+using Random = UnityEngine.Random;
 
 namespace ProjectZ.Gameplay
 {
@@ -9,6 +11,7 @@ namespace ProjectZ.Gameplay
     public sealed class ZombieController : MonoBehaviour, IDamageable
     {
         private const float RepathDistance = 0.25f;
+        private const float ArriveDistance = 0.6f;
 
         [SerializeField] private ZombieConfig config;
         [SerializeField] private Transform eyes;
@@ -17,14 +20,20 @@ namespace ProjectZ.Gameplay
         private NavMeshAgent agent;
         private GameSession session;
         private Vector3 lastKnownTarget;
+        private Vector3 searchCenter;
+        private float wanderPause;
+
+        /// <summary>Raised when it screams, with the place and how far it carries.</summary>
+        public event Action<Vector3, float> Screamed;
 
         public ZombieBrain Brain { get; private set; }
         public Health Health { get; private set; }
 
+        private bool HasArrived => !agent.pathPending && agent.remainingDistance <= ArriveDistance;
+
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
-            agent.speed = config.MoveSpeed;
             Brain = new ZombieBrain(config.ToTuning());
             Brain.StateChanged += OnStateChanged;
             Health = new Health(config.MaxHealth);
@@ -42,40 +51,96 @@ namespace ProjectZ.Gameplay
             bool visible = target != null && CanSee(target);
             if (visible) lastKnownTarget = target.transform.position;
 
-            if (Brain.Tick(Time.deltaTime, distance, visible)) target.TakeDamage(config.AttackDamage);
-
-            bool chasing = Brain.State == ZombieState.Chase;
-            agent.isStopped = !chasing;
-            if (chasing && (agent.destination - lastKnownTarget).sqrMagnitude > RepathDistance * RepathDistance)
-            {
-                agent.SetDestination(lastKnownTarget);
-            }
+            if (Brain.Tick(Time.deltaTime, distance, visible, HasArrived)) target.TakeDamage(config.AttackDamage);
+            Move();
         }
 
         public void TakeDamage(float amount)
         {
             if (!Health.TakeDamage(amount) || Health.IsDead) return;
 
-            Hunt();
-        }
-
-        /// <summary>Sends the zombie after the nearest player, seen or not: on spawn and when shot.</summary>
-        public void Hunt()
-        {
+            // Being hit gives the attacker's position away.
             PlayerCharacter target = session.FindNearestLivingPlayer(transform.position, out _);
             if (target == null) return;
-
             lastKnownTarget = target.transform.position;
             Brain.Alert();
         }
 
-        // The default mask skips Ignore Raycast, where characters are, so only the world blocks sight.
-        private bool CanSee(PlayerCharacter target) => !Physics.Linecast(
-            eyes.position, target.ShotOrigin, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        /// <summary>Tells the zombie about a noise. It goes to look unless it already has a target.</summary>
+        public void Hear(Vector3 position)
+        {
+            if (!Brain.Hear()) return;
+            searchCenter = position;
+            GoTo(position);
+        }
+
+        private void Move()
+        {
+            agent.isStopped = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover;
+            agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f);
+
+            switch (Brain.State)
+            {
+                case ZombieState.Chase:
+                    GoTo(lastKnownTarget);
+                    break;
+
+                case ZombieState.Search:
+                    if (HasArrived) GoToRandomPointNear(searchCenter);
+                    break;
+
+                case ZombieState.Idle:
+                    if (!HasArrived) break;
+                    wanderPause -= Time.deltaTime;
+                    if (wanderPause > 0f) break;
+                    wanderPause = Random.Range(0f, config.MaxWanderPause);
+                    GoToRandomPointNear(transform.position);
+                    break;
+            }
+        }
+
+        private void GoTo(Vector3 position)
+        {
+            if ((agent.destination - position).sqrMagnitude > RepathDistance * RepathDistance)
+            {
+                agent.SetDestination(position);
+            }
+        }
+
+        private void GoToRandomPointNear(Vector3 center)
+        {
+            Vector2 offset = Random.insideUnitCircle * config.WanderRadius;
+            var wanted = new Vector3(center.x + offset.x, center.y, center.z + offset.y);
+            if (NavMesh.SamplePosition(wanted, out NavMeshHit hit, 2f, NavMesh.AllAreas)) GoTo(hit.position);
+        }
+
+        private bool CanSee(PlayerCharacter target)
+        {
+            bool looksAhead = Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search;
+            if (looksAhead)
+            {
+                Vector3 offset = target.transform.position - transform.position;
+                offset.y = 0f;
+                if (Vector3.Angle(transform.forward, offset) > config.ViewDegrees * 0.5f) return false;
+            }
+
+            // The default mask skips Ignore Raycast, where characters are, so only the world blocks sight.
+            return !Physics.Linecast(
+                eyes.position, target.ShotOrigin, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        }
 
         private void OnStateChanged(ZombieState from, ZombieState to)
         {
             if (logTransitions) Debug.Log($"{name}: {from} -> {to}", this);
+
+            if (from == ZombieState.Chase && to == ZombieState.Search)
+            {
+                searchCenter = lastKnownTarget;
+                GoTo(searchCenter);
+            }
+
+            bool foundTarget = to == ZombieState.Chase && (from == ZombieState.Idle || from == ZombieState.Search);
+            if (foundTarget && config.ScreamRange > 0f) Screamed?.Invoke(lastKnownTarget, config.ScreamRange);
         }
 
         private void OnDied()
@@ -95,6 +160,9 @@ namespace ProjectZ.Gameplay
             Gizmos.DrawWireSphere(transform.position, config.DetectRange);
             Gizmos.color = Color.red;
             Gizmos.DrawWireSphere(transform.position, config.AttackReach);
+            if (Brain == null || Brain.State != ZombieState.Search) return;
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawLine(transform.position, searchCenter);
         }
     }
 }

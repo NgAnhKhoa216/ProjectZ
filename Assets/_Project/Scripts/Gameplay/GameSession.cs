@@ -1,16 +1,20 @@
 using System.Collections.Generic;
+using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace ProjectZ.Gameplay
 {
-    /// <summary>State of one run: who is playing, the kill count, and whether everyone is dead.</summary>
+    /// <summary>State of one run: who is playing, the time, the kill count, and whether everyone is dead.</summary>
     public sealed class GameSession : MonoBehaviour
     {
         [SerializeField] private List<PlayerCharacter> players = new List<PlayerCharacter>();
+        [SerializeField] private DayConfig dayConfig;
 
         public IReadOnlyList<PlayerCharacter> Players => players;
         public int Kills { get; private set; }
+        public DayConfig DayConfig => dayConfig;
+        public DayClock Clock { get; private set; }
 
         public bool IsOver
         {
@@ -23,6 +27,17 @@ namespace ProjectZ.Gameplay
 
                 return true;
             }
+        }
+
+        private void Awake()
+        {
+            if (dayConfig == null) dayConfig = ScriptableObject.CreateInstance<DayConfig>();
+            Clock = dayConfig.CreateClock();
+        }
+
+        private void Update()
+        {
+            if (!IsOver) Clock.Tick(Time.deltaTime);
         }
 
         /// <summary>Counts a kill. Every living player gets the full experience, so nobody races for kills.</summary>

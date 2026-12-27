@@ -32,6 +32,9 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(1)] public int MagazineSize { get; private set; } = 12;
         [field: SerializeField, Min(0.01f)] public float ReloadSeconds { get; private set; } = 1.4f;
 
+        /// <summary>How far zombies hear a shot. Melee weapons are silent.</summary>
+        [field: SerializeField, Min(0f)] public float NoiseRange { get; private set; } = 22f;
+
         /// <summary>Item used up by reloading. None means unlimited spare rounds.</summary>
         [field: SerializeField] public ItemConfig Ammo { get; private set; }
 

@@ -5,6 +5,7 @@ namespace ProjectZ.Core
     public enum ZombieState
     {
         Idle,
+        Search,
         Chase,
         Windup,
         Recover,
@@ -14,11 +15,12 @@ namespace ProjectZ.Core
     /// <summary>Tunable numbers for <see cref="ZombieBrain"/>.</summary>
     public readonly struct ZombieTuning
     {
-        public ZombieTuning(float detectRange, float loseTargetSeconds, float attackRange, float attackReach,
-            float windupSeconds, float recoverSeconds)
+        public ZombieTuning(float detectRange, float loseTargetSeconds, float searchSeconds, float attackRange,
+            float attackReach, float windupSeconds, float recoverSeconds)
         {
             DetectRange = detectRange;
             LoseTargetSeconds = loseTargetSeconds;
+            SearchSeconds = searchSeconds;
             AttackRange = attackRange;
             AttackReach = attackReach;
             WindupSeconds = windupSeconds;
@@ -27,6 +29,9 @@ namespace ProjectZ.Core
 
         public float DetectRange { get; }
         public float LoseTargetSeconds { get; }
+
+        /// <summary>How long it looks around after reaching a noise or the last place a target was seen.</summary>
+        public float SearchSeconds { get; }
 
         /// <summary>Distance at which a swing starts.</summary>
         public float AttackRange { get; }
@@ -40,8 +45,9 @@ namespace ProjectZ.Core
 
     /// <summary>
     /// Zombie decisions, without movement or physics.
-    /// Idle to Chase: target seen in range, or Alert.
-    /// Chase to Windup: target visible in attack range. Chase to Idle: target unseen for too long.
+    /// Idle or Search to Chase: target seen in range, or Alert. Idle to Search: Hear.
+    /// Search to Idle: looked around long enough after getting there.
+    /// Chase to Windup: target visible in attack range. Chase to Search: target unseen for too long.
     /// Windup to Recover: swing finished, hit or miss. Recover to Chase: pause over.
     /// Any state to Dead: Kill.
     /// </summary>
@@ -57,12 +63,27 @@ namespace ProjectZ.Core
         public ZombieState State { get; private set; }
 
         /// <summary>Advances the brain. Returns true on the one tick where a swing connects.</summary>
-        public bool Tick(float deltaTime, float targetDistance, bool targetVisible)
+        /// <param name="deltaTime">Seconds since the last tick.</param>
+        /// <param name="targetDistance">Distance to the nearest target.</param>
+        /// <param name="targetVisible">Whether that target can be seen.</param>
+        /// <param name="reachedSearchArea">Whether the walk to the searched place is over.</param>
+        public bool Tick(float deltaTime, float targetDistance, bool targetVisible, bool reachedSearchArea)
         {
             switch (State)
             {
                 case ZombieState.Idle:
-                    if (targetVisible && targetDistance <= tuning.DetectRange) Enter(ZombieState.Chase);
+                    if (Detects(targetDistance, targetVisible)) Enter(ZombieState.Chase);
+                    return false;
+
+                case ZombieState.Search:
+                    if (Detects(targetDistance, targetVisible))
+                    {
+                        Enter(ZombieState.Chase);
+                        return false;
+                    }
+
+                    if (reachedSearchArea) timer -= deltaTime;
+                    if (timer <= 0f) Enter(ZombieState.Idle);
                     return false;
 
                 case ZombieState.Chase:
@@ -74,7 +95,7 @@ namespace ProjectZ.Core
                     }
 
                     timer -= deltaTime;
-                    if (timer <= 0f) Enter(ZombieState.Idle);
+                    if (timer <= 0f) Enter(ZombieState.Search);
                     return false;
 
                 case ZombieState.Windup:
@@ -93,10 +114,19 @@ namespace ProjectZ.Core
             }
         }
 
-        /// <summary>Makes an idle zombie hunt, for example after it is shot from out of sight.</summary>
+        /// <summary>Makes a zombie that has no target hunt at once, for example when it is shot.</summary>
         public void Alert()
         {
-            if (State == ZombieState.Idle) Enter(ZombieState.Chase);
+            if (State == ZombieState.Idle || State == ZombieState.Search) Enter(ZombieState.Chase);
+        }
+
+        /// <summary>Reports a noise. Returns true when the zombie will go and look.</summary>
+        public bool Hear()
+        {
+            if (State == ZombieState.Idle) Enter(ZombieState.Search);
+            else if (State == ZombieState.Search) timer = tuning.SearchSeconds;
+            else return false;
+            return true;
         }
 
         public void Kill()
@@ -104,12 +134,15 @@ namespace ProjectZ.Core
             if (State != ZombieState.Dead) Enter(ZombieState.Dead);
         }
 
+        private bool Detects(float distance, bool visible) => visible && distance <= tuning.DetectRange;
+
         private void Enter(ZombieState next)
         {
             ZombieState previous = State;
             State = next;
             timer = next switch
             {
+                ZombieState.Search => tuning.SearchSeconds,
                 ZombieState.Chase => tuning.LoseTargetSeconds,
                 ZombieState.Windup => tuning.WindupSeconds,
                 ZombieState.Recover => tuning.RecoverSeconds,

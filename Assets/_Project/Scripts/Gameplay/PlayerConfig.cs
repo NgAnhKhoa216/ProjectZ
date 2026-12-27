@@ -11,6 +11,11 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(1f)] public float MaxHealth { get; private set; } = 100f;
         [field: SerializeField, Min(0f)] public float MoveSpeed { get; private set; } = 4.5f;
         [field: SerializeField, Min(1f)] public float SprintMultiplier { get; private set; } = 1.5f;
+
+        /// <summary>How far zombies hear sprinting. Walking is silent.</summary>
+        [field: SerializeField, Min(0f)] public float SprintNoiseRange { get; private set; } = 8f;
+        [field: SerializeField, Min(0.1f)] public float SecondsBetweenSprintNoises { get; private set; } = 0.5f;
+
         [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 900f;
         [field: SerializeField, Min(0f)] public float InteractRange { get; private set; } = 2f;
 

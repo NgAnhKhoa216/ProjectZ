@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
@@ -16,6 +17,10 @@ namespace ProjectZ.Gameplay
 
         private readonly Collider[] nearby = new Collider[16];
         private CharacterController controller;
+        private float sprintNoiseLeft;
+
+        /// <summary>Raised for anything zombies can hear, with the place and how far it carries.</summary>
+        public event Action<Vector3, float> NoiseMade;
 
         public Health Health { get; private set; }
         public Stamina Stamina { get; private set; }
@@ -43,6 +48,7 @@ namespace ProjectZ.Gameplay
 
             Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, weapon);
             if (config.StartingMelee != null) Weapons.Acquire(config.StartingMelee, equip: false);
+            Weapons.ShotHeard += range => NoiseMade?.Invoke(transform.position, range);
             Experience = new Experience(config.FirstLevelCost, config.LevelCostGrowth);
             Experience.LeveledUp += OnLeveledUp;
         }
@@ -80,6 +86,13 @@ namespace ProjectZ.Gameplay
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && move != Vector3.zero);
             float speed = config.MoveSpeed * (sprinting ? config.SprintMultiplier : 1f);
             controller.Move((move * speed + Physics.gravity) * deltaTime);
+
+            sprintNoiseLeft -= deltaTime;
+            if (sprinting && sprintNoiseLeft <= 0f)
+            {
+                sprintNoiseLeft = config.SecondsBetweenSprintNoises;
+                NoiseMade?.Invoke(transform.position, config.SprintNoiseRange);
+            }
 
             Vector3 aim = intent.AimPoint - transform.position;
             aim.y = 0f;

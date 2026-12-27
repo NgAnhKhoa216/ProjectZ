@@ -6,7 +6,7 @@ Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
 
 | Assembly | Responsibility | Depends on |
 |---|---|---|
-| `ProjectZ.Core` | Rules without Unity: health, stamina, needs, inventory and crafting trades, gun and melee timing, experience, zombie decisions | nothing (`noEngineReferences`) |
+| `ProjectZ.Core` | Rules without Unity: health, stamina, needs, inventory and crafting trades, gun and melee timing, experience, day clock, zombie decisions | nothing (`noEngineReferences`) |
 | `ProjectZ.Gameplay` | Scene components and ScriptableObject configs | Core, Input System |
 | `ProjectZ.UI` | HUD. Reads gameplay; gameplay never references it | Core, Gameplay |
 | `ProjectZ.Editor` | Prototype setup and builds | all of the above, URP |
@@ -16,7 +16,13 @@ Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
 
 `LocalPlayerInput` reads devices and makes a `PlayerIntent`. `PlayerCharacter.Simulate` applies it to movement,
 aim and the gun. A shot calls `IDamageable.TakeDamage`. `ZombieController` senses the world, `ZombieBrain`
-decides, and the controller moves and attacks. `GameSession` owns the player list, kills and game over.
+decides, and the controller moves and attacks. `GameSession` owns the player list, the clock, kills and game over.
+
+Noise: players raise `NoiseMade` for shots and sprinting, and a screamer raises `Screamed`. `ZombieSpawner` passes
+each one to the living zombies in range. A noise makes a zombie search a place; only sight or a hit makes it chase.
+
+A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first day. A new type
+that only differs in numbers and looks needs no code.
 
 `PlayerWeapons` owns a player's weapons and does all hits. Weapons do not sit in the inventory: using a weapon item
 equips it, or repairs the one already owned.
