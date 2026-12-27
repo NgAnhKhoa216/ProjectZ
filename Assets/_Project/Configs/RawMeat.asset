@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0db1f9b14b7d2a22c886bcf8cb72a3da, type: 3}
+  m_Name: RawMeat
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
+  <DisplayName>k__BackingField: Raw meat
+  <MaxStack>k__BackingField: 5
+  <HealthRestored>k__BackingField: 0
+  <HungerRestored>k__BackingField: 15
+  <ThirstRestored>k__BackingField: 0
+  <PickupSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 9e1d165da9c250514bf364729b511ff5, type: 3}
+    - {fileID: 8300000, guid: 81ded5c7c93a8b50ea016f28401c7c64, type: 3}
+    - {fileID: 8300000, guid: 280159ed5381d59a0b9ded1a303b8f22, type: 3}
+    - {fileID: 8300000, guid: 73964c489c4e998b1b7d43ea3534fb97, type: 3}
+    - {fileID: 8300000, guid: ed6af9458c082451988c602416b0185a, type: 3}
+    volume: 0.7
+    range: 10
+    pitchVariation: 0.08
+  <UseSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: d08d0348c69b9afc2b3ccd3321adf193, type: 3}
+    - {fileID: 8300000, guid: c8d9deb34412d09b480ad1c6fd8251ba, type: 3}
+    - {fileID: 8300000, guid: cc1c34cf108d49c2790480da9b6d95fa, type: 3}
+    - {fileID: 8300000, guid: 37c8d0f044388cf0182eb932d8ebd37e, type: 3}
+    - {fileID: 8300000, guid: f3f26fd4052a827ca9a4fc824edb2494, type: 3}
+    - {fileID: 8300000, guid: 870d3056d132dd9e3a7004c258216f47, type: 3}
+    - {fileID: 8300000, guid: 360705d486de93344a1455f601e7e1ba, type: 3}
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
+  <Weapon>k__BackingField: {fileID: 0}

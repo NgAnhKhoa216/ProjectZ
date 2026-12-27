@@ -40,6 +40,13 @@ MonoBehaviour:
     weight: 2.5
     firstLevel: 6
     nightOnly: 1
+  animals:
+  - {fileID: 163103739113348209, guid: 36a16d336eac4ac78841fe728c413095, type: 3}
+  - {fileID: 5760295299554979918, guid: 7a56386f43cb46e5d820ff0140217b80, type: 3}
+  - {fileID: 4163831050281328914, guid: bc92ce3ecb15be9bba61695bb197ed08, type: 3}
+  - {fileID: 6604694372158432127, guid: c06772dbbaf9def2ab2d8b8533a594b8, type: 3}
+  - {fileID: 6370772440448407487, guid: aeba6beca154cdbadb479a2da74bd21c, type: 3}
+  - {fileID: 4989835057768553663, guid: b1f6c0067e78e594182f3f9283391485, type: 3}
   <SecondsBetweenSpawns>k__BackingField: 7
   <MaxAlive>k__BackingField: 6
   <MinPlayerDistance>k__BackingField: 10

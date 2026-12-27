@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c17ce2cea568748d3bce100dff37f68d, type: 3}
+  m_Name: InfectedDeerAnimal
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ZombieConfig
+  <Kind>k__BackingField: 0
+  <MaxHealth>k__BackingField: 90
+  <MoveSpeed>k__BackingField: 3
+  <CorpseSeconds>k__BackingField: 6
+  <Experience>k__BackingField: 10
+  <DetectRange>k__BackingField: 14
+  <ViewDegrees>k__BackingField: 200
+  <LoseTargetSeconds>k__BackingField: 5
+  <SearchSeconds>k__BackingField: 8
+  <ScreamRange>k__BackingField: 0
+  <AttackDamage>k__BackingField: 22
+  <AttackRange>k__BackingField: 1.4
+  <AttackReach>k__BackingField: 1.8
+  <WindupSeconds>k__BackingField: 0.5
+  <RecoverSeconds>k__BackingField: 0.8
+  <BurstRange>k__BackingField: 0
+  <BurstDamage>k__BackingField: 0
+  <IsSilent>k__BackingField: 0
+  <Voice>k__BackingField:
+    clips: []
+    volume: 0.9
+    range: 30
+    pitchVariation: 0.08
+  <Meat>k__BackingField: {fileID: 0}
+  <MeatCount>k__BackingField: 0
+  <WanderRadius>k__BackingField: 7
+  <WanderSpeedFactor>k__BackingField: 0.4
+  <MaxWanderPause>k__BackingField: 5
