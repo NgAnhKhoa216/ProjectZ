@@ -1,6 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 4, LAN Multiplayer. Step 1 is written and needs a test on two computers.
+**Current phase:** Phase 4, LAN Multiplayer. Step 1 works. Step 2 is written and needs a test on two
+computers.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -25,17 +26,17 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 | Step | Content | State |
 |---|---|---|
-| 1. Room and lobby | Main menu, 6-digit room codes, LAN discovery, joining by address, lobby with names and ready, clear error messages | Written, not run in Unity |
-| 2. Playing together | Start for everyone, synced players, zombies, combat, loot and day, no friendly fire, disconnects during play | Not started |
+| 1. Room and lobby | Main menu, 6-digit room codes, LAN discovery, joining by address, lobby with names and ready, clear error messages | Works, reported by the project owner |
+| 2. Playing together | Start for everyone, synced players, zombies, combat, loot and day, no friendly fire, disconnects during play | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 91 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 106 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Two physical computers, Windows and Linux in all four combinations | Not run |
-| Type check against Unity 2021.1 assemblies, with stubs for Input System and URP | Compiles |
+| Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
 | Phase 2 step 1 in Unity | Works, reported by the project owner |
 | Phase 2 step 2 in Unity | 2 bugs found: number keys crafted instead of using slots while the panel was open; the item of an owned weapon did not equip it. Fixed, and works in a retest |
@@ -45,8 +46,9 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Codex review of `fd0832c..cfd862e` | No actionable defects |
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
-| Phase 4 step 1 in Unity | Menu works, reported by the project owner. Joining between two computers not confirmed yet |
-| Crouch, sneak attack and crosshair in Unity | Not run |
+| Phase 4 step 1 in Unity | Works, reported by the project owner |
+| Phase 4 step 2 in Unity | Not run |
+| Crouch, sneak attack and crosshair in Unity | Works, reported by the project owner |
 | Performance | Not measured |
 
 ## Known limitations
@@ -54,12 +56,13 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
 - Items cannot be moved between slots, and throwing a stack away destroys it.
 - No rifle yet. More weapons are Phase 6.
+- In co-op a dead player stays dead until the host restarts. There is no way to leave mid-game except by dying.
 - The menu has no Continue or Settings yet. They come with Phase 7.
 - Loot and need numbers are first guesses and need playtesting.
 - Graphics are primitives. There is no audio or animation. Keyboard and mouse only.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and test the lobby on two computers.
-2. Build Phase 4 step 2.
-3. Have Antigravity and Codex review Phase 4.
+1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and play together on two computers.
+2. Have Antigravity and Codex review Phase 4.
+3. Phase 5: all four Windows and Linux combinations.

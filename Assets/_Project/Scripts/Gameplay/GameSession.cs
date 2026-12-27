@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
@@ -10,11 +11,22 @@ namespace ProjectZ.Gameplay
     {
         [SerializeField] private List<PlayerCharacter> players = new List<PlayerCharacter>();
         [SerializeField] private DayConfig dayConfig;
+        [SerializeField] private ContentCatalog catalog;
 
         public IReadOnlyList<PlayerCharacter> Players => players;
         public int Kills { get; private set; }
         public DayConfig DayConfig => dayConfig;
         public DayClock Clock { get; private set; }
+        public ContentCatalog Catalog => catalog;
+
+        /// <summary>True on a guest's computer, where the host's game is only shown.</summary>
+        public bool IsReplica { get; private set; }
+
+        /// <summary>Set in co-op, where only the host can restart. Null restarts this scene.</summary>
+        public Action RestartHandler { get; set; }
+
+        /// <summary>Set in co-op, where leaving also closes the connection. Null loads the menu.</summary>
+        public Action ReturnToMenuHandler { get; set; }
 
         public bool IsOver
         {
@@ -37,7 +49,21 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
-            if (!IsOver) Clock.Tick(Time.deltaTime);
+            if (!IsOver && !IsReplica) Clock.Tick(Time.deltaTime);
+        }
+
+        public void AddPlayer(PlayerCharacter player) => players.Add(player);
+
+        public void RemovePlayer(PlayerCharacter player) => players.Remove(player);
+
+        /// <summary>From now on time and kills only change through Mirror.</summary>
+        public void BecomeReplica() => IsReplica = true;
+
+        /// <summary>Copies the host's values.</summary>
+        public void Mirror(int day, float hour, int kills)
+        {
+            Clock.Mirror(day, hour);
+            Kills = kills;
         }
 
         /// <summary>Counts a kill. Every living player gets the full experience, so nobody races for kills.</summary>
@@ -50,10 +76,18 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        /// <summary>The menu is always the first scene of the build.</summary>
-        public void ReturnToMenu() => SceneManager.LoadScene(0);
+        public void ReturnToMenu()
+        {
+            if (ReturnToMenuHandler != null) ReturnToMenuHandler();
+            // The menu is always the first scene of the build.
+            else SceneManager.LoadScene(0);
+        }
 
-        public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        public void Restart()
+        {
+            if (RestartHandler != null) RestartHandler();
+            else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
 
         /// <summary>Closest living player on the ground plane, or null when none is alive.</summary>
         public PlayerCharacter FindNearestLivingPlayer(Vector3 position, out float distance)

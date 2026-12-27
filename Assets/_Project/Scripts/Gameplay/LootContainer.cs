@@ -18,7 +18,9 @@ namespace ProjectZ.Gameplay
         private readonly List<ItemStack<ItemConfig>> contents = new List<ItemStack<ItemConfig>>();
         private float restockLeft;
 
-        public bool IsEmpty => contents.Count == 0;
+        private bool? mirroredEmpty;
+
+        public bool IsEmpty => mirroredEmpty ?? contents.Count == 0;
 
         private void Start() => Restock();
 
@@ -42,6 +44,21 @@ namespace ProjectZ.Gameplay
             if (IsEmpty) restockLeft = table.RestockSeconds;
             Paint();
             return IsEmpty;
+        }
+
+        /// <summary>From now on it rolls nothing and only shows what the host reports. Call before its Start.</summary>
+        public void BecomeReplica()
+        {
+            enabled = false;
+            Mirror(true);
+        }
+
+        /// <summary>Copies whether the host's box is empty.</summary>
+        public void Mirror(bool isEmpty)
+        {
+            if (mirroredEmpty == isEmpty) return;
+            mirroredEmpty = isEmpty;
+            Paint();
         }
 
         private void Restock()

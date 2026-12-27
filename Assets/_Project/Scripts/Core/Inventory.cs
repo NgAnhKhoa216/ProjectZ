@@ -69,6 +69,10 @@ namespace ProjectZ.Core
             return taken;
         }
 
+        /// <summary>Copies one slot from the host. A count of 0 empties it.</summary>
+        public void MirrorSlot(int index, T item, int count) =>
+            slots[index] = count > 0 && item != null ? new ItemStack<T>(item, count) : default;
+
         /// <summary>Removes from one slot. The slot must hold at least that many.</summary>
         public void RemoveAt(int index, int count)
         {

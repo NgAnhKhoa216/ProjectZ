@@ -40,6 +40,9 @@ namespace ProjectZ.Core
             if (HitsLeft > 0) HitsLeft--;
         }
 
+        /// <summary>Copies the host's value.</summary>
+        public void Mirror(int hitsLeft) => HitsLeft = hitsLeft;
+
         /// <summary>Returns false when there was nothing to repair.</summary>
         public bool Repair()
         {

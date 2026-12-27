@@ -23,6 +23,13 @@ namespace ProjectZ.Core
         public int Points { get; private set; }
         public int PointsToNextLevel => (int)Math.Round(firstLevelCost * Math.Pow(growth, Level - 1));
 
+        /// <summary>Copies the host's values. Does not raise LeveledUp, because its effects are copied too.</summary>
+        public void Mirror(int level, int points)
+        {
+            Level = level;
+            Points = points;
+        }
+
         public void Add(int points)
         {
             Points += Math.Max(0, points);

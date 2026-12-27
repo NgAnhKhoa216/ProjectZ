@@ -15,7 +15,19 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Transform[] startPoints = new Transform[0];
 
         private readonly List<ZombieController> alive = new List<ZombieController>();
+        private readonly List<ZombieController> spawned = new List<ZombieController>();
         private float timer;
+        private ushort lastId;
+
+        /// <summary>Living zombies and corpses. Destroyed ones are dropped when this is read.</summary>
+        public IReadOnlyList<ZombieController> Spawned
+        {
+            get
+            {
+                spawned.RemoveAll(zombie => zombie == null);
+                return spawned;
+            }
+        }
 
         private void Start()
         {
@@ -63,14 +75,30 @@ namespace ProjectZ.Gameplay
             if (prefab == null) return;
 
             ZombieController zombie = Instantiate(prefab, point.position, point.rotation, transform);
-            zombie.Initialize(session);
+            zombie.Initialize(session, ++lastId, config.TypeOf(prefab));
             zombie.Screamed += OnNoise;
             zombie.Health.Died += () => alive.Remove(zombie);
             alive.Add(zombie);
+            spawned.Add(zombie);
 
             // By day zombies wander in. At night they head for the players.
             PlayerCharacter target = session.FindNearestLivingPlayer(point.position, out _);
             if (session.Clock.IsNight && target != null) zombie.Hear(target.transform.position);
+        }
+
+        /// <summary>From now on it creates nothing by itself. Call before its Start.</summary>
+        public void BecomeReplica() => enabled = false;
+
+        /// <summary>Creates a zombie that only shows one of the host's. Null when the type is unknown.</summary>
+        public ZombieController SpawnReplica(ushort id, byte type, Vector3 position, Quaternion rotation)
+        {
+            ZombieController prefab = config.PrefabOf(type);
+            if (prefab == null) return null;
+
+            ZombieController zombie = Instantiate(prefab, position, rotation, transform);
+            zombie.Initialize(session, id, type);
+            zombie.BecomeReplica();
+            return zombie;
         }
 
         private void OnNoise(Vector3 position, float range)

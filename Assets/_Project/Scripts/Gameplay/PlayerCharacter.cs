@@ -36,6 +36,9 @@ namespace ProjectZ.Gameplay
         public Vector3 ShotOrigin => shotOrigin.position;
         public bool IsCrouching { get; private set; }
 
+        /// <summary>Shown to teammates in co-op.</summary>
+        public string DisplayName { get; set; } = "";
+
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
         public float DetectFactor => IsCrouching ? config.CrouchDetectFactor : 1f;
 
@@ -48,6 +51,7 @@ namespace ProjectZ.Gameplay
         {
             controller = GetComponent<CharacterController>();
             Health = new Health(config.MaxHealth);
+            Health.Died += OnDied;
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
                 config.StaminaRecoverThreshold);
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
@@ -72,11 +76,60 @@ namespace ProjectZ.Gameplay
             Move(intent, deltaTime);
 
             ReachableLoot = FindReachableLoot();
-            if (intent.Interact && ReachableLoot != null && !ReachableLoot.TakeAll(Inventory)) BagFull?.Invoke();
+            if (intent.Interact && ReachableLoot != null && !ReachableLoot.TakeAll(Inventory))
+            {
+                BagFull?.Invoke();
+            }
+
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
             Weapons.Tick(intent, deltaTime);
+        }
+
+        /// <summary>
+        /// Moves at once on a guest's computer, before the host answers. Only movement: the host decides
+        /// everything else.
+        /// </summary>
+        public void PredictMovement(in PlayerIntent intent, float deltaTime)
+        {
+            if (Health.IsDead) return;
+            SetCrouching(intent.Crouch);
+            Move(intent, deltaTime);
+            ReachableLoot = FindReachableLoot();
+        }
+
+        /// <summary>Shifts the character a little, without passing through walls.</summary>
+        public void Nudge(Vector3 offset)
+        {
+            if (!Health.IsDead) controller.Move(offset);
+        }
+
+        /// <summary>Puts the character somewhere else.</summary>
+        public void Teleport(Vector3 position)
+        {
+            // The controller would otherwise overwrite the new position with its own.
+            bool wasEnabled = controller.enabled;
+            controller.enabled = false;
+            transform.position = position;
+            controller.enabled = wasEnabled;
+        }
+
+        /// <summary>Copies the host's pose of a teammate.</summary>
+        public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching)
+        {
+            if (Health.IsDead) return;
+            SetCrouching(isCrouching);
+            transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>Repeats the host's notice that something did not fit.</summary>
+        public void MirrorBagFull() => BagFull?.Invoke();
+
+        private void OnDied()
+        {
+            controller.enabled = false;
+            transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
         }
 
         public void TakeDamage(float amount) => Health.TakeDamage(amount);
@@ -102,7 +155,8 @@ namespace ProjectZ.Gameplay
             // Clamped here, not in the input code: an intent from the network is not trusted.
             Vector3 move = Vector3.ClampMagnitude(new Vector3(intent.Move.x, 0f, intent.Move.z), 1f);
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && move != Vector3.zero);
-            float speed = config.MoveSpeed * (sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier : 1f);
+            float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier : 1f;
+            float speed = config.MoveSpeed * factor;
             controller.Move((move * speed + Physics.gravity) * deltaTime);
 
             sprintNoiseLeft -= deltaTime;

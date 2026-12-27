@@ -129,6 +129,12 @@ namespace ProjectZ.Core
             return true;
         }
 
+        /// <summary>Copies the host's state. A mirrored brain is only shown, never ticked.</summary>
+        public void Mirror(ZombieState state)
+        {
+            if (State != state) Enter(state);
+        }
+
         public void Kill()
         {
             if (State != ZombieState.Dead) Enter(ZombieState.Dead);

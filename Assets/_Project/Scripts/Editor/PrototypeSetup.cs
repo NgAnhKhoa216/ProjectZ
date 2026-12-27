@@ -20,6 +20,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
+        private const string CatalogPath = Root + "/Configs/Catalog.asset";
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 
         [MenuItem("Project Z/Set Up Prototype")]
@@ -36,12 +37,14 @@ namespace ProjectZ.Editor
             ConfigureUrp();
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
             CreateContent();
+            UpdateCatalog();
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(ScenePath);
             AddLootToScene();
             AddWeaponViewToScene();
             AddDayNightToScene();
+            AddCatalogToScene();
             SaveOpenScene(ScenePath);
             TownBuilder.CreateIfMissing();
             MenuBuilder.CreateIfMissing();
@@ -356,6 +359,40 @@ namespace ProjectZ.Editor
             var lighting = light.AddComponent<DayNightLighting>();
             Set(lighting, "session", session);
             Set(lighting, "viewCamera", camera.GetComponent<Camera>());
+        }
+
+        /// <summary>Lists every item and weapon. New ones go to the end, because the order is the network id.</summary>
+        private static void UpdateCatalog()
+        {
+            var catalog = new SerializedObject(LoadOrCreate<ContentCatalog>(CatalogPath));
+            AppendMissing<ItemConfig>(Property(catalog, "items"));
+            AppendMissing<WeaponConfig>(Property(catalog, "weapons"));
+            catalog.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void AppendMissing<T>(SerializedProperty list) where T : ScriptableObject
+        {
+            string[] guids = AssetDatabase.FindAssets($"t:{typeof(T).Name}", new[] { $"{Root}/Configs" });
+            string[] paths = Array.ConvertAll(guids, AssetDatabase.GUIDToAssetPath);
+            Array.Sort(paths, StringComparer.Ordinal);
+            foreach (string path in paths)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+                bool isListed = false;
+                for (int i = 0; i < list.arraySize; i++)
+                {
+                    isListed |= list.GetArrayElementAtIndex(i).objectReferenceValue == asset;
+                }
+
+                if (!isListed) Append(list).objectReferenceValue = asset;
+            }
+        }
+
+        internal static void AddCatalogToScene()
+        {
+            GameObject owner = GameObject.Find("Game Session");
+            if (owner == null) throw new InvalidOperationException("The scene has no 'Game Session' object");
+            Set(owner.GetComponent<GameSession>(), "catalog", LoadOrCreate<ContentCatalog>(CatalogPath));
         }
 
         internal static void SaveOpenScene(string path)

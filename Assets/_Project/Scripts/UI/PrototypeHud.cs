@@ -46,6 +46,7 @@ namespace ProjectZ.UI
             GUI.Label(new Rect(24f, 50f, 500f, 32f),
                 $"Day {session.Clock.Day}   {minutes / 60:00}:{minutes % 60:00}{(session.Clock.IsNight ? "   Night" : "")}",
                 label);
+            DrawTeammates();
             string[] lines =
             {
                 $"Health {Mathf.CeilToInt(player.Health.Current)} / {Mathf.CeilToInt(player.Health.Max)}",
@@ -74,7 +75,13 @@ namespace ProjectZ.UI
 
             if (session.IsOver)
             {
-                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f), "You died\nEnter to restart, Esc for the menu", title);
+                string restart = session.IsReplica ? "Waiting for the host to restart" : "Enter to restart";
+                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f),
+                    $"You died\n{restart}, Esc for the menu", title);
+            }
+            else if (player.Health.IsDead)
+            {
+                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f), "You died\nYour team fights on", title);
             }
             else if (player.ReachableLoot != null)
             {
@@ -130,6 +137,18 @@ namespace ProjectZ.UI
             }
 
             GUI.color = Color.white;
+        }
+
+        private void DrawTeammates()
+        {
+            float top = 90f;
+            foreach (PlayerCharacter other in session.Players)
+            {
+                if (other == player) continue;
+                string health = other.Health.IsDead ? "Dead" : $"{Mathf.CeilToInt(other.Health.Current)}";
+                GUI.Label(new Rect(24f, top, 500f, 28f), $"{other.DisplayName}   {health}", row);
+                top += 26f;
+            }
         }
 
         private void DrawInventory(float width)

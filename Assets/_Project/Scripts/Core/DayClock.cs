@@ -49,6 +49,13 @@ namespace ProjectZ.Core
 
         public bool IsNight => Daylight < 0.5f;
 
+        /// <summary>Copies the host's time.</summary>
+        public void Mirror(int day, float hour)
+        {
+            Day = day;
+            Hour = hour;
+        }
+
         public void Tick(float deltaTime)
         {
             Hour += hoursPerSecond * deltaTime;

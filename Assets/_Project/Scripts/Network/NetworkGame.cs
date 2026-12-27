@@ -1,0 +1,555 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ProjectZ.Core;
+using ProjectZ.Core.Lan;
+using ProjectZ.Gameplay;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ProjectZ.Network
+{
+    /// <summary>
+    /// Runs one co-op game. The host simulates everything and sends snapshots. A guest sends its inputs,
+    /// moves its own character at once, and shows the rest as the host reports it.
+    /// </summary>
+    public sealed class NetworkGame : MonoBehaviour
+    {
+        private const string InputName = "ProjectZ.Input";
+        private const string WorldName = "ProjectZ.World";
+        private const string OwnerName = "ProjectZ.Owner";
+        private const string AttackName = "ProjectZ.Attack";
+
+        private const float SecondsBetweenInputs = 1f / 30f;
+        private const float SecondsBetweenWorlds = 1f / 20f;
+        private const float SecondsBetweenOwners = 1f / 10f;
+
+        /// <summary>A guest that is silent for this long lets go of its keys.</summary>
+        private const float SilenceSeconds = 0.5f;
+
+        /// <summary>How fast shown positions follow the last snapshot. Higher is closer but less smooth.</summary>
+        private const float FollowRate = 15f;
+
+        // Prediction errors, in metres: jump beyond the first, correct slowly beyond the second. Smaller
+        // ones while moving are only timing.
+        private const float JumpError = 2f;
+        private const float MovingError = 0.35f;
+        private const float RestingError = 0.02f;
+        private const float CorrectionShare = 0.2f;
+
+        private static readonly Color[] BodyColors =
+        {
+            new Color(0.25f, 0.4f, 0.6f), new Color(0.6f, 0.35f, 0.2f), new Color(0.3f, 0.55f, 0.3f),
+            new Color(0.55f, 0.3f, 0.55f)
+        };
+
+        private readonly Dictionary<ushort, ZombieReplica> zombies = new Dictionary<ushort, ZombieReplica>();
+        private readonly HashSet<ushort> reported = new HashSet<ushort>();
+        private readonly InputBuffer localInput = new InputBuffer();
+        private readonly PredictionHistory history = new PredictionHistory();
+
+        private RoomSession room;
+        private GameSession session;
+        private ZombieSpawner spawner;
+        private LootContainer[] containers;
+        private Member[] members;
+        private Member local;
+        private bool isHost;
+        private bool isMoving;
+        private float untilSend;
+        private float untilOwner;
+        private uint sequence;
+        private uint tick;
+        private byte bagFullCount;
+        private bool hasOwnerState;
+
+        /// <summary>One player of this game. The place in the array is the index in messages.</summary>
+        private sealed class Member
+        {
+            public ulong Id;
+            public byte Index;
+            public PlayerCharacter Character;
+            public readonly InputBuffer Input = new InputBuffer();
+            public float LastHeard;
+            public byte BagFullCount;
+            public Vector3 Position;
+            public Quaternion Rotation;
+            public bool IsCrouching;
+        }
+
+        private sealed class ZombieReplica
+        {
+            public ZombieController Zombie;
+            public Vector3 Position;
+            public Quaternion Rotation;
+        }
+
+        /// <summary>Must run after the scene's Awake and before its Start.</summary>
+        internal void Begin(RoomSession owner, Scene scene, IReadOnlyList<LobbyPlayer> players)
+        {
+            room = owner;
+            isHost = room.IsHost;
+            session = Find<GameSession>(scene).Single();
+            spawner = Find<ZombieSpawner>(scene).Single();
+            // The same order on every computer: by position, because the boxes have no other identity.
+            containers = Find<LootContainer>(scene)
+                .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ToArray();
+            if (session.Catalog == null)
+            {
+                Debug.LogError("The scene has no content catalog. Run the menu Project Z > Set Up Prototype.", session);
+                room.Leave();
+                enabled = false;
+                return;
+            }
+
+            CreateMembers(players);
+            session.ReturnToMenuHandler = room.Leave;
+            if (isHost) BeginAsHost();
+            else BeginAsGuest();
+        }
+
+        private void OnDestroy()
+        {
+            if (room == null) return;
+            room.PlayerLeft -= OnPlayerLeft;
+            foreach (string message in new[] { InputName, WorldName, OwnerName, AttackName }) room.StopListening(message);
+        }
+
+        private static IEnumerable<T> Find<T>(Scene scene) =>
+            scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>());
+
+        private void CreateMembers(IReadOnlyList<LobbyPlayer> players)
+        {
+            // The scene has one player, which is always the one at this computer. The others are copies.
+            PlayerCharacter own = session.Players[0];
+            Vector3 center = own.transform.position;
+            members = new Member[players.Count];
+            for (int i = 0; i < players.Count; i++)
+            {
+                bool isLocal = players[i].Id == room.LocalId;
+                PlayerCharacter character = isLocal ? own : CopyAsTeammate(own);
+                character.DisplayName = players[i].Name;
+                character.Teleport(center + new Vector3(i % 2 == 0 ? -1f : 1f, 0f, i < 2 ? -1f : 1f));
+                Tint(character, BodyColors[i % BodyColors.Length]);
+                members[i] = new Member
+                {
+                    Id = players[i].Id,
+                    Index = (byte)i,
+                    Character = character,
+                    Position = character.transform.position,
+                    Rotation = character.transform.rotation
+                };
+                if (isLocal) local = members[i];
+            }
+        }
+
+        private PlayerCharacter CopyAsTeammate(PlayerCharacter original)
+        {
+            PlayerCharacter copy = Instantiate(original);
+            copy.name = "Teammate";
+            DestroyImmediate(copy.GetComponent<LocalPlayerInput>());
+            // Removing the copy's input also took the crosshair away.
+            Crosshair.Show();
+            session.AddPlayer(copy);
+            return copy;
+        }
+
+        private static void Tint(PlayerCharacter character, Color color)
+        {
+            Transform body = character.transform.Find("Body");
+            if (body == null) return;
+            var block = new MaterialPropertyBlock();
+            block.SetColor("_BaseColor", color);
+            body.GetComponent<Renderer>().SetPropertyBlock(block);
+        }
+
+        private void Update()
+        {
+            if (isHost) UpdateHost();
+            else UpdateGuest();
+        }
+
+        // ---- Host ----
+
+        private void BeginAsHost()
+        {
+            session.RestartHandler = room.StartGame;
+            room.PlayerLeft += OnPlayerLeft;
+            room.Listen(InputName, OnInput);
+            foreach (Member member in members)
+            {
+                member.LastHeard = Time.time;
+                member.Character.BagFull += () => member.BagFullCount++;
+                member.Character.Weapons.Fired += (from, to) => SendAttack(new AttackMessage
+                {
+                    Player = member.Index,
+                    FromX = from.x, FromY = from.y, FromZ = from.z,
+                    ToX = to.x, ToY = to.y, ToZ = to.z
+                });
+                member.Character.Weapons.Swung += () =>
+                    SendAttack(new AttackMessage { Player = member.Index, IsSwing = true });
+            }
+        }
+
+        private void OnInput(ulong sender, byte[] bytes)
+        {
+            // The sender's id comes from Netcode, so a guest can only steer its own character.
+            Member member = Array.Find(members, other => other != null && other.Id == sender);
+            if (member == null || !GameMessages.TryReadInput(bytes, out InputMessage input)) return;
+            member.Input.Add(input);
+            member.LastHeard = Time.time;
+        }
+
+        private void OnPlayerLeft(ulong id)
+        {
+            int index = Array.FindIndex(members, member => member != null && member.Id == id);
+            if (index >= 0) RemoveMember(index);
+        }
+
+        private void RemoveMember(int index)
+        {
+            session.RemovePlayer(members[index].Character);
+            Destroy(members[index].Character.gameObject);
+            members[index] = null;
+        }
+
+        private void UpdateHost()
+        {
+            foreach (Member member in members)
+            {
+                if (member == null || member == local || session.IsOver) continue;
+                if (Time.time - member.LastHeard > SilenceSeconds) member.Input.Release();
+                member.Character.Simulate(ToIntent(member.Input.Take()), Time.deltaTime);
+            }
+
+            untilSend -= Time.deltaTime;
+            if (untilSend <= 0f)
+            {
+                untilSend = SecondsBetweenWorlds;
+                room.SendToGuests(WorldName, GameMessages.WriteWorld(DescribeWorld()), NetworkDelivery.Unreliable);
+            }
+
+            untilOwner -= Time.deltaTime;
+            if (untilOwner > 0f) return;
+            untilOwner = SecondsBetweenOwners;
+            foreach (Member member in members)
+            {
+                if (member == null || member == local) continue;
+                room.Send(OwnerName, member.Id, GameMessages.WriteOwner(DescribeOwner(member)),
+                    NetworkDelivery.ReliableSequenced);
+            }
+        }
+
+        private void SendAttack(in AttackMessage attack) =>
+            room.SendToGuests(AttackName, GameMessages.WriteAttack(attack), NetworkDelivery.ReliableSequenced);
+
+        private WorldSnapshot DescribeWorld()
+        {
+            var world = new WorldSnapshot
+            {
+                Tick = ++tick, Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills
+            };
+            for (int i = 0; i < containers.Length; i++)
+            {
+                if (containers[i].IsEmpty) world.EmptyLoot |= 1UL << i;
+            }
+
+            foreach (Member member in members)
+            {
+                if (member == null) continue;
+                PlayerCharacter character = member.Character;
+                Vector3 position = character.transform.position;
+                world.Players.Add(new PlayerSnapshot
+                {
+                    Index = member.Index,
+                    Sequence = member.Input.LastSequence,
+                    X = position.x,
+                    Y = position.y,
+                    Z = position.z,
+                    Yaw = character.transform.eulerAngles.y,
+                    IsCrouching = character.IsCrouching,
+                    Health = character.Health.Current,
+                    MaxHealth = character.Health.Max,
+                    Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
+                });
+            }
+
+            // The living first, so that only corpses are left out if there are ever too many.
+            foreach (ZombieController zombie in spawner.Spawned.OrderBy(zombie => zombie.Health.IsDead))
+            {
+                Vector3 position = zombie.transform.position;
+                world.Zombies.Add(new ZombieSnapshot
+                {
+                    Id = zombie.Id,
+                    Type = zombie.Type,
+                    X = position.x,
+                    Z = position.z,
+                    Yaw = zombie.transform.eulerAngles.y,
+                    State = zombie.Brain.State,
+                    Health = zombie.Health.Current / zombie.Health.Max
+                });
+            }
+
+            return world;
+        }
+
+        private OwnerState DescribeOwner(Member member)
+        {
+            PlayerCharacter character = member.Character;
+            var state = new OwnerState
+            {
+                Stamina = character.Stamina.Current,
+                IsExhausted = character.Stamina.IsExhausted,
+                Hunger = character.Hunger.Current,
+                Thirst = character.Thirst.Current,
+                Level = (ushort)character.Experience.Level,
+                Points = character.Experience.Points,
+                BagFullCount = member.BagFullCount
+            };
+            foreach (ItemStack<ItemConfig> slot in character.Inventory.Slots)
+            {
+                state.Slots.Add(new SlotState { Item = session.Catalog.IdOf(slot.Item), Count = (ushort)slot.Count });
+            }
+
+            for (int i = 0; i < character.Weapons.Owned.Count; i++)
+            {
+                OwnedWeapon weapon = character.Weapons.Owned[i];
+                if (weapon == character.Weapons.Current) state.CurrentWeapon = (byte)i;
+                state.Weapons.Add(new WeaponState
+                {
+                    Weapon = session.Catalog.IdOf(weapon.Config),
+                    Left = (ushort)(weapon.Gun?.Rounds ?? weapon.Melee.HitsLeft),
+                    IsReloading = weapon.Gun?.IsReloading ?? false
+                });
+            }
+
+            return state;
+        }
+
+        // ---- Guest ----
+
+        private void BeginAsGuest()
+        {
+            session.BecomeReplica();
+            session.RestartHandler = () => { };
+            spawner.BecomeReplica();
+            foreach (LootContainer container in containers) container.BecomeReplica();
+            local.Character.GetComponent<LocalPlayerInput>().IntentHandler = Predict;
+            room.Listen(WorldName, OnWorld);
+            room.Listen(OwnerName, OnOwner);
+            room.Listen(AttackName, OnAttack);
+        }
+
+        private void Predict(PlayerIntent intent, float deltaTime)
+        {
+            isMoving = intent.Move != Vector3.zero;
+            localInput.Add(ToMessage(intent));
+            local.Character.PredictMovement(intent, deltaTime);
+        }
+
+        private void UpdateGuest()
+        {
+            untilSend -= Time.deltaTime;
+            if (untilSend <= 0f)
+            {
+                untilSend = SecondsBetweenInputs;
+                InputMessage input = localInput.Take();
+                input.Sequence = ++sequence;
+                Vector3 position = local.Character.transform.position;
+                history.Record(sequence, position.x, position.z);
+                room.Send(InputName, NetworkManager.ServerClientId, GameMessages.WriteInput(input),
+                    NetworkDelivery.ReliableSequenced);
+            }
+
+            float share = 1f - Mathf.Exp(-FollowRate * Time.deltaTime);
+            foreach (Member member in members)
+            {
+                if (member == null || member == local) continue;
+                Transform body = member.Character.transform;
+                member.Character.MirrorPose(Follow(body.position, member.Position, share),
+                    Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching);
+            }
+
+            foreach (ZombieReplica replica in zombies.Values)
+            {
+                Transform body = replica.Zombie.transform;
+                body.SetPositionAndRotation(Follow(body.position, replica.Position, share),
+                    Quaternion.Slerp(body.rotation, replica.Rotation, share));
+            }
+        }
+
+        private static Vector3 Follow(Vector3 shown, Vector3 reported, float share) =>
+            (reported - shown).sqrMagnitude > JumpError * JumpError ? reported : Vector3.Lerp(shown, reported, share);
+
+        private void OnWorld(ulong sender, byte[] bytes)
+        {
+            // Snapshots can arrive late or twice.
+            if (!GameMessages.TryReadWorld(bytes, out WorldSnapshot world) || world.Tick <= tick) return;
+            tick = world.Tick;
+            session.Mirror(world.Day, world.Hour, world.Kills);
+            for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot & (1UL << i)) != 0);
+            ApplyPlayers(world.Players);
+            ApplyZombies(world.Zombies);
+        }
+
+        private void ApplyPlayers(List<PlayerSnapshot> players)
+        {
+            for (int i = 0; i < members.Length; i++)
+            {
+                if (members[i] == null || members[i] == local) continue;
+                if (!players.Exists(player => player.Index == i)) RemoveMember(i);
+            }
+
+            foreach (PlayerSnapshot player in players)
+            {
+                Member member = player.Index < members.Length ? members[player.Index] : null;
+                if (member == null) continue;
+
+                member.Character.Health.Mirror(player.Health, player.MaxHealth);
+                member.Position = new Vector3(player.X, player.Y, player.Z);
+                if (member == local)
+                {
+                    CorrectPrediction(player);
+                    continue;
+                }
+
+                member.Rotation = Quaternion.Euler(0f, player.Yaw, 0f);
+                member.IsCrouching = player.IsCrouching;
+                WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
+                if (weapon != null && weapon != member.Character.Weapons.Current.Config)
+                {
+                    member.Character.Weapons.Mirror(new[] { (weapon, 0, false) }, 0);
+                }
+            }
+        }
+
+        private void CorrectPrediction(in PlayerSnapshot player)
+        {
+            if (!history.TryGetError(player.Sequence, player.X, player.Z, out float x, out float z)) return;
+
+            var error = new Vector3(x, 0f, z);
+            if (error.magnitude > JumpError)
+            {
+                local.Character.Teleport(local.Character.transform.position + error);
+            }
+            else if (error.magnitude > (isMoving ? MovingError : RestingError))
+            {
+                error *= CorrectionShare;
+                local.Character.Nudge(error);
+            }
+            else
+            {
+                return;
+            }
+
+            history.Shift(error.x, error.z);
+        }
+
+        private void ApplyZombies(List<ZombieSnapshot> snapshots)
+        {
+            reported.Clear();
+            foreach (ZombieSnapshot snapshot in snapshots)
+            {
+                var position = new Vector3(snapshot.X, 0f, snapshot.Z);
+                Quaternion rotation = Quaternion.Euler(0f, snapshot.Yaw, 0f);
+                if (!zombies.TryGetValue(snapshot.Id, out ZombieReplica replica))
+                {
+                    // A corpse that was never seen alive is not worth creating.
+                    if (snapshot.State == ZombieState.Dead) continue;
+                    ZombieController zombie = spawner.SpawnReplica(snapshot.Id, snapshot.Type, position, rotation);
+                    if (zombie == null) continue;
+                    replica = new ZombieReplica { Zombie = zombie };
+                    zombies.Add(snapshot.Id, replica);
+                }
+
+                reported.Add(snapshot.Id);
+                replica.Position = position;
+                replica.Rotation = rotation;
+                replica.Zombie.Mirror(snapshot.State, snapshot.Health);
+            }
+
+            foreach (ushort id in zombies.Keys.Where(id => !reported.Contains(id)).ToArray())
+            {
+                Destroy(zombies[id].Zombie.gameObject);
+                zombies.Remove(id);
+            }
+        }
+
+        private void OnOwner(ulong sender, byte[] bytes)
+        {
+            if (!GameMessages.TryReadOwner(bytes, out OwnerState state)) return;
+
+            var weapons = new List<(WeaponConfig, int, bool)>();
+            foreach (WeaponState weapon in state.Weapons)
+            {
+                WeaponConfig config = session.Catalog.WeaponAt(weapon.Weapon);
+                if (config == null) return;
+                weapons.Add((config, weapon.Left, weapon.IsReloading));
+            }
+
+            PlayerCharacter character = local.Character;
+            character.Weapons.Mirror(weapons, state.CurrentWeapon);
+            character.Stamina.Mirror(state.Stamina, state.IsExhausted);
+            character.Hunger.Mirror(state.Hunger);
+            character.Thirst.Mirror(state.Thirst);
+            character.Experience.Mirror(state.Level, state.Points);
+            for (int i = 0; i < Mathf.Min(state.Slots.Count, character.Inventory.Slots.Count); i++)
+            {
+                character.Inventory.MirrorSlot(i, session.Catalog.ItemAt(state.Slots[i].Item), state.Slots[i].Count);
+            }
+
+            if (hasOwnerState && state.BagFullCount != bagFullCount) character.MirrorBagFull();
+            bagFullCount = state.BagFullCount;
+            hasOwnerState = true;
+        }
+
+        private void OnAttack(ulong sender, byte[] bytes)
+        {
+            if (!GameMessages.TryReadAttack(bytes, out AttackMessage attack)) return;
+            Member member = attack.Player < members.Length ? members[attack.Player] : null;
+            if (member == null) return;
+
+            if (attack.IsSwing) member.Character.Weapons.ShowSwing();
+            else member.Character.Weapons.ShowShot(new Vector3(attack.FromX, attack.FromY, attack.FromZ),
+                new Vector3(attack.ToX, attack.ToY, attack.ToZ));
+        }
+
+        // ---- Both ----
+
+        private static InputMessage ToMessage(in PlayerIntent intent) => new InputMessage
+        {
+            MoveX = intent.Move.x,
+            MoveZ = intent.Move.z,
+            AimX = intent.AimPoint.x,
+            AimY = intent.AimPoint.y,
+            AimZ = intent.AimPoint.z,
+            Sprint = intent.Sprint,
+            Crouch = intent.Crouch,
+            Fire = intent.Fire,
+            Reload = intent.Reload,
+            Interact = intent.Interact,
+            UseSlot = (sbyte)(intent.UseSlot ?? InputMessage.None),
+            DiscardSlot = (sbyte)(intent.DiscardSlot ?? InputMessage.None),
+            Craft = (sbyte)(intent.Craft ?? InputMessage.None),
+            SwitchWeapon = (sbyte)intent.SwitchWeapon
+        };
+
+        private static PlayerIntent ToIntent(in InputMessage input) => new PlayerIntent
+        {
+            Move = new Vector3(input.MoveX, 0f, input.MoveZ),
+            AimPoint = new Vector3(input.AimX, input.AimY, input.AimZ),
+            Sprint = input.Sprint,
+            Crouch = input.Crouch,
+            Fire = input.Fire,
+            Reload = input.Reload,
+            Interact = input.Interact,
+            UseSlot = ToNullable(input.UseSlot),
+            DiscardSlot = ToNullable(input.DiscardSlot),
+            Craft = ToNullable(input.Craft),
+            SwitchWeapon = input.SwitchWeapon
+        };
+
+        private static int? ToNullable(sbyte value) => value == InputMessage.None ? (int?)null : value;
+    }
+}

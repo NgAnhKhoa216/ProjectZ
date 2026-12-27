@@ -61,6 +61,12 @@ namespace ProjectZ.Gameplay
             return picked;
         }
 
+        /// <summary>The number of a type, the same on every computer.</summary>
+        public byte TypeOf(ZombieController prefab) => (byte)Array.FindIndex(entries, entry => entry.prefab == prefab);
+
+        /// <summary>Null when there is no such type.</summary>
+        public ZombieController PrefabOf(byte type) => type < entries.Length ? entries[type].prefab : null;
+
         private float PressureAt(DayClock clock) =>
             (1f + pressurePerDay * (clock.Day - 1)) * (clock.IsNight ? nightPressure : 1f);
     }

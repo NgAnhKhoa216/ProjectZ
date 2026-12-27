@@ -48,13 +48,13 @@ Use `BuildWindows` for the Windows build.
 
 ## LAN multiplayer
 
-The menu can create a room, find it by its 6-digit code or by address, and show a lobby. Playing together is the next
-step and not in yet.
+Up to 4 players. The host runs the game. When everyone is ready, the host starts it, and only the host can restart it.
 
 To test, both computers need the same build and the same network.
 
 1. On the first computer choose LAN Co-op, then Create Room. The lobby shows the code and the address.
 2. On the second, enter the code and choose Join by Code. If that fails, use Join by Address.
+3. Everyone chooses Ready, then the host chooses Start Game.
 
 The host must accept incoming UDP on ports 7777 (game) and 47777 (finding rooms). On Windows, allow the game on private
 networks when the firewall asks. On Linux with ufw, on the host:

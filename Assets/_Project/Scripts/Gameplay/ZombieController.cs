@@ -41,8 +41,36 @@ namespace ProjectZ.Gameplay
             Health.Died += OnDied;
         }
 
+        /// <summary>Unique in this game, to match a zombie on the host with the one a guest sees.</summary>
+        public ushort Id { get; private set; }
+
+        /// <summary>Its number in the spawn config.</summary>
+        public byte Type { get; private set; }
+
+        private bool isReplica;
+
         /// <summary>Must be called once, right after the zombie is created.</summary>
-        public void Initialize(GameSession owner) => session = owner;
+        public void Initialize(GameSession owner, ushort id, byte type)
+        {
+            session = owner;
+            Id = id;
+            Type = type;
+        }
+
+        /// <summary>From now on it does not think or walk. It only shows what the host reports.</summary>
+        public void BecomeReplica()
+        {
+            isReplica = true;
+            enabled = false;
+            agent.enabled = false;
+        }
+
+        /// <summary>Copies the host's state. Health is a part of the maximum, from 0 to 1.</summary>
+        public void Mirror(ZombieState state, float health)
+        {
+            Health.Mirror(health * config.MaxHealth, config.MaxHealth);
+            Brain.Mirror(state);
+        }
 
         private void Update()
         {
@@ -133,6 +161,7 @@ namespace ProjectZ.Gameplay
 
         private void OnStateChanged(ZombieState from, ZombieState to)
         {
+            if (isReplica) return;
             if (logTransitions) Debug.Log($"{name}: {from} -> {to}", this);
 
             if (from == ZombieState.Chase && to == ZombieState.Search)
@@ -150,6 +179,7 @@ namespace ProjectZ.Gameplay
             Brain.Kill();
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;
+            if (isReplica) return;
             session.AddKill(config.Experience);
             // shortcut: Destroy instead of a pool, add pooling when profiling shows spawn spikes.
             Destroy(gameObject, config.CorpseSeconds);

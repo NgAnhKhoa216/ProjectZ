@@ -82,6 +82,41 @@ namespace ProjectZ.Gameplay
             return true;
         }
 
+        /// <summary>Copies the host's weapons. Left is the rounds in the magazine or the hits until it breaks.</summary>
+        public void Mirror(IReadOnlyList<(WeaponConfig Config, int Left, bool IsReloading)> weapons, int current)
+        {
+            owned.RemoveAll(weapon => !Contains(weapons, weapon.Config));
+            for (int i = 0; i < weapons.Count; i++)
+            {
+                WeaponConfig config = weapons[i].Config;
+                int index = owned.FindIndex(weapon => weapon.Config == config);
+                OwnedWeapon weapon = index >= 0 ? owned[index] : new OwnedWeapon(config);
+                if (index >= 0) owned.RemoveAt(index);
+                owned.Insert(i, weapon);
+                weapon.Gun?.Mirror(weapons[i].Left, weapons[i].IsReloading);
+                weapon.Melee?.Mirror(weapons[i].Left);
+            }
+
+            currentIndex = current;
+        }
+
+        /// <summary>Shows a shot that the host decided.</summary>
+        public void ShowShot(Vector3 from, Vector3 to) => Fired?.Invoke(from, to);
+
+        /// <summary>Shows a swing that the host decided.</summary>
+        public void ShowSwing() => Swung?.Invoke();
+
+        private static bool Contains(IReadOnlyList<(WeaponConfig Config, int Left, bool IsReloading)> weapons,
+            WeaponConfig config)
+        {
+            foreach ((WeaponConfig other, int _, bool _) in weapons)
+            {
+                if (other == config) return true;
+            }
+
+            return false;
+        }
+
         public void Tick(in PlayerIntent intent, float deltaTime)
         {
             if (intent.SwitchWeapon != 0)
@@ -122,14 +157,24 @@ namespace ProjectZ.Gameplay
             float spread = Random.Range(-config.SpreadDegrees, config.SpreadDegrees);
             Vector3 origin = shotOrigin.position;
             Vector3 direction = Quaternion.Euler(0f, spread, 0f) * owner.forward;
+            Vector3 start = origin;
             Vector3 end = origin + direction * config.Range;
 
             // All layers: characters sit on Ignore Raycast, which the default mask skips.
-            if (Physics.Raycast(origin, direction, out RaycastHit hit, config.Range, Physics.AllLayers,
-                    QueryTriggerInteraction.Ignore))
+            while (Physics.Raycast(start, direction, out RaycastHit hit, Vector3.Distance(start, end),
+                       Physics.AllLayers, QueryTriggerInteraction.Ignore))
             {
+                var target = hit.collider.GetComponentInParent<IDamageable>();
+                if (target is PlayerCharacter)
+                {
+                    // No friendly fire: go on from just inside the teammate, where a ray no longer hits them.
+                    start = hit.point + direction * 0.05f;
+                    continue;
+                }
+
                 end = hit.point;
-                hit.collider.GetComponentInParent<IDamageable>()?.TakeDamage(config.Damage * DamageMultiplier);
+                target?.TakeDamage(config.Damage * DamageMultiplier);
+                break;
             }
 
             Fired?.Invoke(origin, end);
@@ -157,9 +202,9 @@ namespace ProjectZ.Gameplay
             for (int i = 0; i < count; i++)
             {
                 Collider other = inReach[i];
-                if (other.transform.IsChildOf(owner)) continue;
                 var target = other.GetComponentInParent<IDamageable>();
-                if (target == null) continue;
+                // Neither the attacker nor teammates.
+                if (target == null || target is PlayerCharacter) continue;
 
                 Vector3 offset = other.bounds.center - owner.position;
                 offset.y = 0f;

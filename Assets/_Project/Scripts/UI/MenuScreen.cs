@@ -40,6 +40,7 @@ namespace ProjectZ.UI
         private Label addressLabel;
         private Button cancelButton;
         private Button readyButton;
+        private Button startButton;
         private bool isLanOpen;
 
         // After RoomSession.Awake, and once the document has its root.
@@ -54,6 +55,8 @@ namespace ProjectZ.UI
             root.Add(lanPage = CreateLanPage());
             root.Add(lobbyPage = CreateLobbyPage());
 
+            // A game that just ended left a message there.
+            isLanOpen = session.Message.Length > 0;
             session.Changed += Refresh;
             Refresh();
         }
@@ -107,9 +110,7 @@ namespace ProjectZ.UI
             page.Add(lobbyMessage = Text("", 16));
             lobbyMessage.style.color = WarningColor;
             page.Add(readyButton = TextButton("Ready", ToggleReady, true));
-            Button start = TextButton("Start Game (next update)", () => { });
-            start.SetEnabled(false);
-            page.Add(start);
+            page.Add(startButton = TextButton("", session.StartGame));
             page.Add(TextButton("Leave Room", session.Leave));
             return page;
         }
@@ -143,6 +144,9 @@ namespace ProjectZ.UI
                 : "";
             lobbyMessage.text = session.Message;
             readyButton.text = IsLocalReady() ? "Not Ready" : "Ready";
+            startButton.text = !session.IsHost ? "Waiting for the host"
+                : session.CanStartGame ? "Start Game" : "Start Game (everyone must be ready)";
+            startButton.SetEnabled(session.CanStartGame);
 
             playerList.Clear();
             foreach (LobbyPlayer player in session.Players)

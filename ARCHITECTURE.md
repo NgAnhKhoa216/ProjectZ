@@ -8,7 +8,7 @@ Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
 |---|---|---|
 | `ProjectZ.Core` | Rules without Unity: health, stamina, needs, inventory and crafting trades, gun and melee timing, experience, day clock, zombie decisions | nothing (`noEngineReferences`) |
 | `ProjectZ.Gameplay` | Scene components and ScriptableObject configs | Core, Input System |
-| `ProjectZ.Network` | LAN room and lobby | Core, Netcode |
+| `ProjectZ.Network` | LAN room, lobby and co-op game | Core, Gameplay, Netcode |
 | `ProjectZ.UI` | HUD, menu and lobby. Reads gameplay; gameplay never references it | Core, Gameplay, Network |
 | `ProjectZ.Editor` | Prototype setup and builds | all of the above, URP |
 | `ProjectZ.Tests.EditMode` | NUnit tests of Core | Core |
@@ -32,8 +32,7 @@ that only differs in numbers and looks needs no code.
 `PlayerWeapons` owns a player's weapons and does all hits. Weapons do not sit in the inventory: using a weapon item
 equips it, or repairs the one already owned.
 
-Items are `ItemConfig` assets, and an inventory slot refers to one directly. Saves and network messages will need
-a stable ID per item: add it with whichever comes first, Phase 4 or Phase 7.
+Items are `ItemConfig` assets, and an inventory slot refers to one directly. `ContentCatalog` gives each a number.
 
 All tuning lives in assets under `Assets/_Project/Configs/`.
 
@@ -49,16 +48,20 @@ versions: raise `LanProtocol.Version` whenever a message changes. Discovery only
 host keeps the lobby and sends all of it on every change. A client can only ask to change its own ready state.
 Gameplay does not reference this assembly.
 
-Synced gameplay is Phase 4 step 2. Players will not be able to hurt each other.
+`NetworkGame` runs a co-op game. Every computer loads the town itself. The scene's player is the local one, and
+teammates are copies of it.
 
-What gameplay already does for this:
+- **Host:** simulates everything. Guests' inputs go through the same `PlayerCharacter.Simulate` as its own. It sends a
+  `WorldSnapshot` 20 times a second, unreliable and within one packet, and each guest's own bag, weapons and needs as
+  `OwnerState` 10 times a second.
+- **Guest:** sends its input 30 times a second. `InputBuffer` makes sure that a quick tap is neither lost nor counted
+  twice. It moves its own character at once, and `PredictionHistory` compares that with the host's answer for the same
+  input. Zombies, loot and teammates only show what the host reports, through the `Mirror` methods.
+- Items and weapons travel as their place in `ContentCatalog`. Only add at its end.
+- Players cannot hurt each other. Nobody can join a running game.
 
-- `PlayerIntent` holds wishes, never results. A client can send it, and the host runs `Simulate`.
-- `Simulate` clamps input itself, because network input is not trusted.
-- Zombies choose among a list of players, not one global player.
-
-Not solved yet: client movement prediction. Host-run movement adds a round trip of delay for clients. That is
-small on a LAN, so measure it in Phase 4 before adding prediction.
+These are our own messages over Netcode, not network objects. That keeps the format and the prediction testable without
+Unity, at the cost of writing the smoothing ourselves. `GameMessages.MaxZombies` keeps a snapshot within one packet.
 
 ## Save data (planned, Phase 7)
 

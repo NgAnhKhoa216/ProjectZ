@@ -1,0 +1,133 @@
+using System;
+using NUnit.Framework;
+using ProjectZ.Core;
+using ProjectZ.Core.Lan;
+
+namespace ProjectZ.Tests
+{
+    public sealed class GameMessagesTests
+    {
+        private static WorldSnapshot CreateWorld(int zombies)
+        {
+            var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, EmptyLoot = 1UL << 40 };
+            for (byte i = 0; i < LanProtocol.MaxPlayers; i++)
+            {
+                world.Players.Add(new PlayerSnapshot
+                {
+                    Index = i, Sequence = 77, X = 1.5f, Y = 0.1f, Z = -48.25f, Yaw = 90f, IsCrouching = true,
+                    Health = 60f, MaxHealth = 105f, Weapon = 2
+                });
+            }
+
+            for (int i = 0; i < zombies; i++)
+            {
+                world.Zombies.Add(new ZombieSnapshot
+                {
+                    Id = (ushort)i, Type = 1, X = -49.87f, Z = 12.34f, Yaw = 270f, State = ZombieState.Windup,
+                    Health = 0.001f
+                });
+            }
+
+            return world;
+        }
+
+        [Test]
+        public void World_RoundTrip_KeepsValuesToTheCentimetre()
+        {
+            Assert.That(GameMessages.TryReadWorld(GameMessages.WriteWorld(CreateWorld(2)), out WorldSnapshot read), Is.True);
+
+            Assert.That(read.Tick, Is.EqualTo(9));
+            Assert.That(read.Day, Is.EqualTo(3));
+            Assert.That(read.Hour, Is.EqualTo(21.5f));
+            Assert.That(read.Kills, Is.EqualTo(12));
+            Assert.That(read.EmptyLoot, Is.EqualTo(1UL << 40));
+            Assert.That(read.Players.Count, Is.EqualTo(LanProtocol.MaxPlayers));
+            Assert.That(read.Players[1].Yaw, Is.EqualTo(90f).Within(1f));
+            Assert.That(read.Players[1].Z, Is.EqualTo(-48.25f));
+            Assert.That(read.Players[1].IsCrouching, Is.True);
+            Assert.That(read.Zombies[1].X, Is.EqualTo(-49.87f).Within(0.006f));
+            Assert.That(read.Zombies[1].State, Is.EqualTo(ZombieState.Windup));
+            Assert.That(read.Zombies[1].Health, Is.GreaterThan(0f), "barely alive must not look dead");
+        }
+
+        [Test]
+        public void World_TooManyZombies_StaysWithinOnePacket()
+        {
+            byte[] bytes = GameMessages.WriteWorld(CreateWorld(GameMessages.MaxZombies + 50));
+
+            Assert.That(bytes.Length, Is.LessThan(1200));
+            Assert.That(GameMessages.TryReadWorld(bytes, out WorldSnapshot read), Is.True);
+            Assert.That(read.Zombies.Count, Is.EqualTo(GameMessages.MaxZombies));
+        }
+
+        [Test]
+        public void Input_RoundTrip_KeepsEveryField()
+        {
+            var input = new InputMessage
+            {
+                Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Fire = true,
+                Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1
+            };
+
+            Assert.That(GameMessages.TryReadInput(GameMessages.WriteInput(input), out InputMessage read), Is.True);
+            Assert.That(read, Is.EqualTo(input));
+        }
+
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void Input_NotFinite_IsRejected(float bad)
+        {
+            InputMessage input = InputMessage.Idle;
+            input.MoveX = bad;
+
+            Assert.That(GameMessages.TryReadInput(GameMessages.WriteInput(input), out _), Is.False);
+        }
+
+        [Test]
+        public void Owner_RoundTrip_KeepsSlotsAndWeapons()
+        {
+            var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
+                Points = 33, BagFullCount = 2, CurrentWeapon = 1 };
+            state.Slots.Add(new SlotState { Item = 3, Count = 48 });
+            state.Slots.Add(new SlotState());
+            state.Weapons.Add(new WeaponState { Weapon = 1, Left = 12 });
+            state.Weapons.Add(new WeaponState { Weapon = 2, Left = 5, IsReloading = true });
+
+            Assert.That(GameMessages.TryReadOwner(GameMessages.WriteOwner(state), out OwnerState read), Is.True);
+            Assert.That(read.Slots, Is.EqualTo(state.Slots));
+            Assert.That(read.Weapons, Is.EqualTo(state.Weapons));
+            Assert.That(read.CurrentWeapon, Is.EqualTo(1));
+            Assert.That(read.Level, Is.EqualTo(4));
+            Assert.That(read.IsExhausted, Is.True);
+        }
+
+        [Test]
+        public void Owner_CurrentWeaponDoesNotExist_IsRejected()
+        {
+            Assert.That(GameMessages.TryReadOwner(GameMessages.WriteOwner(new OwnerState()), out _), Is.False);
+        }
+
+        [Test]
+        public void EveryReader_RandomBytes_NeverThrows()
+        {
+            // Fixed seed: the same bytes every run.
+            var random = new Random(2);
+            byte[][] samples =
+            {
+                GameMessages.WriteWorld(CreateWorld(3)), GameMessages.WriteInput(InputMessage.Idle),
+                GameMessages.WriteAttack(new AttackMessage())
+            };
+            for (int i = 0; i < 3000; i++)
+            {
+                byte[] bytes = (byte[])samples[i % samples.Length].Clone();
+                for (int j = 7; j < bytes.Length; j++) bytes[j] = (byte)random.Next(256);
+                Assert.DoesNotThrow(() =>
+                {
+                    GameMessages.TryReadWorld(bytes, out _);
+                    GameMessages.TryReadInput(bytes, out _);
+                    GameMessages.TryReadAttack(bytes, out _);
+                });
+            }
+        }
+    }
+}

@@ -59,6 +59,13 @@ namespace ProjectZ.Core
         /// <summary>Drops a reload in progress, for example when switching weapons.</summary>
         public void CancelReload() => reloadLeft = 0f;
 
+        /// <summary>Copies the host's values. A mirrored gun is only shown, never ticked.</summary>
+        public void Mirror(int rounds, bool isReloading)
+        {
+            Rounds = rounds;
+            reloadLeft = isReloading ? reloadSeconds : 0f;
+        }
+
         /// <summary>Puts rounds in the magazine.</summary>
         public void Load(int rounds)
         {

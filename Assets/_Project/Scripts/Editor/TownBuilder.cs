@@ -23,6 +23,8 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
             {
                 EditorSceneManager.OpenScene(ScenePath);
+                AddCatalogToScene();
+                SaveOpenScene(ScenePath);
                 return;
             }
 
@@ -46,6 +48,7 @@ namespace ProjectZ.Editor
 
             AddWeaponViewToScene();
             AddDayNightToScene();
+            AddCatalogToScene();
             SaveOpenScene(ScenePath);
         }
 

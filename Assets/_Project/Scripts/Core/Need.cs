@@ -22,6 +22,9 @@ namespace ProjectZ.Core
 
         public void Tick(float deltaTime) => Current = Math.Max(0f, Current - drainPerSecond * deltaTime);
 
+        /// <summary>Copies the host's value.</summary>
+        public void Mirror(float current) => Current = current;
+
         /// <summary>Returns false when nothing changed: a non-positive amount, or already full.</summary>
         public bool Restore(float amount)
         {

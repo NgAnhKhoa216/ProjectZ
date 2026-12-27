@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -35,6 +36,9 @@ namespace ProjectZ.Gameplay
         public bool IsCraftingOpen { get; private set; }
 
         public int SelectedRecipe { get; private set; }
+
+        /// <summary>Set on a guest's computer, where the host simulates the character. Null does it here.</summary>
+        public Action<PlayerIntent, float> IntentHandler { get; set; }
 
         private void Awake()
         {
@@ -134,7 +138,8 @@ namespace ProjectZ.Gameplay
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 SwitchWeapon = ReadSwitchWeapon()
             };
-            character.Simulate(intent, Time.deltaTime);
+            if (IntentHandler != null) IntentHandler(intent, Time.deltaTime);
+            else character.Simulate(intent, Time.deltaTime);
         }
 
         private int ReadSwitchWeapon()

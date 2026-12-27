@@ -30,6 +30,17 @@ namespace ProjectZ.Core
             return true;
         }
 
+        /// <summary>Copies the host's values. Raises the same events a local change would.</summary>
+        public void Mirror(float current, float max)
+        {
+            bool wasDead = IsDead;
+            float lost = Current - current;
+            Max = max;
+            Current = Math.Max(0f, current);
+            if (lost > 0f) Damaged?.Invoke(lost);
+            if (IsDead && !wasDead) Died?.Invoke();
+        }
+
         /// <summary>Raises the maximum and heals by the same amount. Does nothing to the dead.</summary>
         public void RaiseMax(float amount)
         {

@@ -9,7 +9,7 @@ namespace ProjectZ.Core.Lan
     public static class LanProtocol
     {
         /// <summary>Raise it whenever a message changes, so different versions refuse each other clearly.</summary>
-        public const ushort Version = 1;
+        public const ushort Version = 2;
 
         public const int MaxPlayers = 4;
         public const ushort GamePort = 7777;
@@ -53,12 +53,17 @@ namespace ProjectZ.Core.Lan
     {
         private const uint Magic = 0x4E4C5A50; // "PZLN"
 
-        private enum Kind : byte
+        internal enum Kind : byte
         {
             RoomQuery = 1,
             RoomReply = 2,
             JoinRequest = 3,
-            Lobby = 4
+            Lobby = 4,
+            StartGame = 5,
+            Input = 6,
+            World = 7,
+            Owner = 8,
+            Attack = 9
         }
 
         public static byte[] WriteRoomQuery(string code) => Write(Kind.RoomQuery, writer => writer.Write(code));
@@ -107,7 +112,19 @@ namespace ProjectZ.Core.Lan
             return ok;
         }
 
-        public static byte[] WriteLobby(IReadOnlyList<LobbyPlayer> players) => Write(Kind.Lobby, writer =>
+        public static byte[] WriteLobby(IReadOnlyList<LobbyPlayer> players) => WritePlayers(Kind.Lobby, players);
+
+        public static bool TryReadLobby(byte[] bytes, out List<LobbyPlayer> players) =>
+            TryReadPlayers(bytes, Kind.Lobby, out players);
+
+        /// <summary>The players of the game that starts now. Their order gives everyone's index.</summary>
+        public static byte[] WriteStartGame(IReadOnlyList<LobbyPlayer> players) =>
+            WritePlayers(Kind.StartGame, players);
+
+        public static bool TryReadStartGame(byte[] bytes, out List<LobbyPlayer> players) =>
+            TryReadPlayers(bytes, Kind.StartGame, out players);
+
+        private static byte[] WritePlayers(Kind kind, IReadOnlyList<LobbyPlayer> players) => Write(kind, writer =>
         {
             writer.Write((byte)players.Count);
             foreach (LobbyPlayer player in players)
@@ -119,10 +136,10 @@ namespace ProjectZ.Core.Lan
             }
         });
 
-        public static bool TryReadLobby(byte[] bytes, out List<LobbyPlayer> players)
+        private static bool TryReadPlayers(byte[] bytes, Kind kind, out List<LobbyPlayer> players)
         {
             var read = new List<LobbyPlayer>();
-            bool ok = TryRead(bytes, Kind.Lobby, reader =>
+            bool ok = TryRead(bytes, kind, reader =>
             {
                 int count = reader.ReadByte();
                 if (count > LanProtocol.MaxPlayers) throw new FormatException("Too many players");
@@ -136,7 +153,7 @@ namespace ProjectZ.Core.Lan
             return ok;
         }
 
-        private static byte[] Write(Kind kind, Action<BinaryWriter> body)
+        internal static byte[] Write(Kind kind, Action<BinaryWriter> body)
         {
             var stream = new MemoryStream();
             using (var writer = new BinaryWriter(stream, Encoding.UTF8))
@@ -150,7 +167,7 @@ namespace ProjectZ.Core.Lan
             return stream.ToArray();
         }
 
-        private static bool TryRead(byte[] bytes, Kind kind, Action<BinaryReader> body)
+        internal static bool TryRead(byte[] bytes, Kind kind, Action<BinaryReader> body)
         {
             if (bytes == null) return false;
             try

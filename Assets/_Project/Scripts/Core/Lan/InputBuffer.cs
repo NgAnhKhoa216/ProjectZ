@@ -1,0 +1,52 @@
+namespace ProjectZ.Core.Lan
+{
+    /// <summary>
+    /// Collects inputs between two reads. Held keys keep their latest value, and a key press is kept
+    /// until it has been read once, so a quick tap is never lost and never counts twice.
+    /// </summary>
+    public sealed class InputBuffer
+    {
+        private InputMessage merged = InputMessage.Idle;
+        private bool isFireHeld;
+
+        public uint LastSequence { get; private set; }
+
+        public void Add(in InputMessage input)
+        {
+            InputMessage previous = merged;
+            merged = input;
+            isFireHeld = input.Fire;
+            merged.Fire |= previous.Fire;
+            merged.Reload |= previous.Reload;
+            merged.Interact |= previous.Interact;
+            if (input.UseSlot == InputMessage.None) merged.UseSlot = previous.UseSlot;
+            if (input.DiscardSlot == InputMessage.None) merged.DiscardSlot = previous.DiscardSlot;
+            if (input.Craft == InputMessage.None) merged.Craft = previous.Craft;
+            if (input.SwitchWeapon == 0) merged.SwitchWeapon = previous.SwitchWeapon;
+            LastSequence = input.Sequence;
+        }
+
+        /// <summary>Returns the collected input and forgets the key presses, but not the held keys.</summary>
+        public InputMessage Take()
+        {
+            InputMessage result = merged;
+            merged.Fire = isFireHeld;
+            merged.Reload = false;
+            merged.Interact = false;
+            merged.UseSlot = InputMessage.None;
+            merged.DiscardSlot = InputMessage.None;
+            merged.Craft = InputMessage.None;
+            merged.SwitchWeapon = 0;
+            return result;
+        }
+
+        /// <summary>Lets go of everything, for a player who went silent.</summary>
+        public void Release()
+        {
+            uint sequence = LastSequence;
+            merged = InputMessage.Idle;
+            merged.Sequence = sequence;
+            isFireHeld = false;
+        }
+    }
+}

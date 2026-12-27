@@ -30,15 +30,21 @@ namespace ProjectZ.Network
     {
         private const string LobbyMessage = "ProjectZ.Lobby";
         private const string ReadyMessage = "ProjectZ.Ready";
+        private const string StartMessage = "ProjectZ.Start";
 
         // Sent as the reason when the host turns someone away. They are shown as they are.
         private const string ReasonFull = "The room is full.";
         private const string ReasonVersion = "The host runs a different version of the game.";
         private const string ReasonClosed = "The host closed the room.";
+        private const string ReasonStarted = "The game has already started.";
+
+        // Carries the reason a game ended over to the menu, where a new RoomSession shows it.
+        private static string messageForMenu = "";
 
         [SerializeField, Min(0.5f)] private float searchSeconds = 4f;
         [SerializeField, Min(0.1f)] private float duplicateCheckSeconds = 0.6f;
         [SerializeField, Min(1)] private int connectAttempts = 6;
+        [SerializeField] private string gameScene = "Town";
 
         private readonly List<LobbyPlayer> players = new List<LobbyPlayer>();
         private readonly Dictionary<ulong, string> approvedNames = new Dictionary<ulong, string>();
@@ -49,9 +55,14 @@ namespace ProjectZ.Network
         private RoomSearch activeSearch;
         private long roomId;
         private string endMessage;
+        private List<LobbyPlayer> gamePlayers;
+        private bool isPlaying;
 
         /// <summary>Raised when anything shown in the menu may have changed.</summary>
         public event Action Changed;
+
+        /// <summary>Raised on the host when a guest left.</summary>
+        public event Action<ulong> PlayerLeft;
 
         public RoomState State { get; private set; }
 
@@ -76,12 +87,14 @@ namespace ProjectZ.Network
             network.NetworkConfig ??= new NetworkConfig();
             network.NetworkConfig.NetworkTransport = transport;
             network.NetworkConfig.ConnectionApproval = true;
-            // The lobby has nothing to load. Phase 4 step 2 turns this on to load the town for everyone.
+            // Every computer loads the scene itself when the game starts, so Netcode has nothing to manage.
             network.NetworkConfig.EnableSceneManagement = false;
             network.ConnectionApprovalCallback = Approve;
             network.OnClientConnectedCallback += OnConnected;
             network.OnClientDisconnectCallback += OnDisconnected;
             network.OnClientStopped += OnStopped;
+            Message = messageForMenu;
+            messageForMenu = "";
         }
 
         // Netcode marks its object to survive scene changes. The lobby belongs to the menu, and a second one
@@ -94,6 +107,7 @@ namespace ProjectZ.Network
         {
             beacon?.Dispose();
             activeSearch?.Dispose();
+            SceneManager.sceneLoaded -= OnSceneLoaded;
             if (network == null) return;
             network.OnClientConnectedCallback -= OnConnected;
             network.OnClientDisconnectCallback -= OnDisconnected;
@@ -144,12 +158,67 @@ namespace ProjectZ.Network
                 return;
             }
 
-            using (var writer = new FastBufferWriter(1, Allocator.Temp))
+            Send(ReadyMessage, NetworkManager.ServerClientId, new[] { isReady ? (byte)1 : (byte)0 },
+                NetworkDelivery.ReliableSequenced);
+        }
+
+        public bool CanStartGame => State == RoomState.InRoom && IsHost && players.All(player => player.IsReady);
+
+        /// <summary>Starts the game for everyone, or starts it over. Only the host can.</summary>
+        public void StartGame()
+        {
+            if (!IsHost || (!isPlaying && !CanStartGame)) return;
+            var starting = new List<LobbyPlayer>(players);
+            SendToGuests(StartMessage, LanMessages.WriteStartGame(starting), NetworkDelivery.ReliableSequenced);
+            LoadGame(starting);
+        }
+
+        /// <summary>Calls the handler with the sender's id and the bytes.</summary>
+        internal void Listen(string message, Action<ulong, byte[]> handler) =>
+            network.CustomMessagingManager.RegisterNamedMessageHandler(
+                message, (sender, reader) => handler(sender, ReadAll(reader)));
+
+        internal void StopListening(string message) =>
+            network.CustomMessagingManager?.UnregisterNamedMessageHandler(message);
+
+        internal void SendToGuests(string message, byte[] bytes, NetworkDelivery delivery)
+        {
+            foreach (LobbyPlayer player in players)
             {
-                writer.WriteByteSafe(isReady ? (byte)1 : (byte)0);
-                network.CustomMessagingManager.SendNamedMessage(
-                    ReadyMessage, NetworkManager.ServerClientId, writer);
+                if (!player.IsHost) Send(message, player.Id, bytes, delivery);
             }
+        }
+
+        internal void Send(string message, ulong receiver, byte[] bytes, NetworkDelivery delivery)
+        {
+            // Netcode still reports disconnects while it shuts down, when it can no longer send.
+            if (network.CustomMessagingManager == null || network.ShutdownInProgress) return;
+            using (var writer = new FastBufferWriter(bytes.Length, Allocator.Temp))
+            {
+                writer.WriteBytesSafe(bytes);
+                network.CustomMessagingManager.SendNamedMessage(message, receiver, writer, delivery);
+            }
+        }
+
+        private void LoadGame(List<LobbyPlayer> starting)
+        {
+            gamePlayers = starting;
+            isPlaying = true;
+            DontDestroyOnLoad(gameObject);
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneManager.LoadScene(gameScene);
+        }
+
+        // Runs after the scene's Awake and before its Start, which is when a game can still become a replica.
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            // The connection may have ended while the scene was loading.
+            if (!isPlaying) return;
+            var game = new GameObject("Network Game");
+            SceneManager.MoveGameObjectToScene(game, scene);
+            game.AddComponent<NetworkGame>().Begin(this, scene, gamePlayers);
         }
 
         /// <summary>Leaves the room, or cancels a search or a connection attempt.</summary>
@@ -198,7 +267,7 @@ namespace ProjectZ.Network
                 yield break;
             }
 
-            network.CustomMessagingManager.RegisterNamedMessageHandler(ReadyMessage, OnReadyMessage);
+            Listen(ReadyMessage, OnReadyMessage);
             string warning = "";
             try
             {
@@ -221,8 +290,9 @@ namespace ProjectZ.Network
             search = null;
             if (FoundRooms.Count == 0)
             {
-                SetState(RoomState.Offline, $"Room {code} was not found. Check the code, that both computers are on "
-                    + "the same network, and that the host's firewall allows the game. You can also join by address.");
+                SetState(RoomState.Offline, $"Room {code} was not found. Check the code, that both computers have the "
+                    + "same version and network, and that the host's firewall allows the game. You can also join by "
+                    + "address.");
             }
             else if (FoundRooms.Count > 1)
             {
@@ -274,7 +344,8 @@ namespace ProjectZ.Network
                 return;
             }
 
-            network.CustomMessagingManager.RegisterNamedMessageHandler(LobbyMessage, OnLobbyMessage);
+            Listen(LobbyMessage, OnLobbyMessage);
+            Listen(StartMessage, OnStartMessage);
         }
 
         private RoomInfo DescribeRoom() => new RoomInfo
@@ -293,6 +364,10 @@ namespace ProjectZ.Network
             if (!LanMessages.TryReadJoinRequest(request.Payload, out string playerName))
             {
                 response.Reason = ReasonVersion;
+            }
+            else if (isPlaying)
+            {
+                response.Reason = ReasonStarted;
             }
             else if (approvedNames.Count >= LanProtocol.MaxPlayers)
             {
@@ -324,13 +399,16 @@ namespace ProjectZ.Network
             if (network.IsServer)
             {
                 approvedNames.Remove(id);
-                if (players.RemoveAll(player => player.Id == id) > 0) SendLobby();
+                if (players.RemoveAll(player => player.Id == id) == 0) return;
+                SendLobby();
+                PlayerLeft?.Invoke(id);
                 return;
             }
 
             // Netcode fills in its own technical text when the host gave no reason.
             string reason = network.DisconnectReason;
-            if (reason == ReasonFull || reason == ReasonVersion || reason == ReasonClosed) endMessage = reason;
+            if (reason == ReasonFull || reason == ReasonVersion || reason == ReasonClosed
+                || reason == ReasonStarted) endMessage = reason;
         }
 
         private void OnStopped(bool wasHost)
@@ -339,6 +417,15 @@ namespace ProjectZ.Network
             beacon = null;
             players.Clear();
             approvedNames.Clear();
+            if (isPlaying)
+            {
+                isPlaying = false;
+                messageForMenu = endMessage;
+                Destroy(gameObject);
+                SceneManager.LoadScene(0);
+                return;
+            }
+
             SetState(RoomState.Offline, endMessage);
         }
 
@@ -352,36 +439,27 @@ namespace ProjectZ.Network
 
         private void SendLobby()
         {
-            // Netcode still reports disconnects while it shuts down, when it can no longer send.
-            if (network.CustomMessagingManager == null) return;
-
-            byte[] bytes = LanMessages.WriteLobby(players);
-            using (var writer = new FastBufferWriter(bytes.Length, Allocator.Temp))
-            {
-                writer.WriteBytesSafe(bytes);
-                foreach (LobbyPlayer player in players)
-                {
-                    if (player.IsHost) continue;
-                    network.CustomMessagingManager.SendNamedMessage(LobbyMessage, player.Id, writer);
-                }
-            }
-
+            SendToGuests(LobbyMessage, LanMessages.WriteLobby(players), NetworkDelivery.ReliableSequenced);
             Changed?.Invoke();
         }
 
         // The sender's id comes from Netcode, so a client can only change its own state.
-        private void OnReadyMessage(ulong sender, FastBufferReader reader)
+        private void OnReadyMessage(ulong sender, byte[] bytes)
         {
-            byte[] bytes = ReadAll(reader);
-            if (bytes.Length == 1) SetReady(sender, bytes[0] == 1);
+            if (bytes.Length == 1 && !isPlaying) SetReady(sender, bytes[0] == 1);
         }
 
-        private void OnLobbyMessage(ulong sender, FastBufferReader reader)
+        private void OnLobbyMessage(ulong sender, byte[] bytes)
         {
-            if (!LanMessages.TryReadLobby(ReadAll(reader), out List<LobbyPlayer> read)) return;
+            if (!LanMessages.TryReadLobby(bytes, out List<LobbyPlayer> read)) return;
             players.Clear();
             players.AddRange(read);
             Changed?.Invoke();
+        }
+
+        private void OnStartMessage(ulong sender, byte[] bytes)
+        {
+            if (LanMessages.TryReadStartGame(bytes, out List<LobbyPlayer> starting)) LoadGame(starting);
         }
 
         private static byte[] ReadAll(FastBufferReader reader)

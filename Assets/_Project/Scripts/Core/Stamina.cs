@@ -23,6 +23,13 @@ namespace ProjectZ.Core
         public float Current { get; private set; }
         public bool IsExhausted { get; private set; }
 
+        /// <summary>Copies the host's values.</summary>
+        public void Mirror(float current, bool isExhausted)
+        {
+            Current = current;
+            IsExhausted = isExhausted;
+        }
+
         /// <summary>Drains or recovers. Returns true when this tick is a sprint.</summary>
         public bool Tick(float deltaTime, bool wantsSprint)
         {

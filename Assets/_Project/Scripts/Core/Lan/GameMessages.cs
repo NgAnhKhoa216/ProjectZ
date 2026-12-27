@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace ProjectZ.Core.Lan
+{
+    /// <summary>What a guest wants to do. It never carries results, because the host decides those.</summary>
+    public struct InputMessage
+    {
+        /// <summary>Marks a value of UseSlot, DiscardSlot or Craft as not used.</summary>
+        public const sbyte None = -1;
+
+        public uint Sequence;
+        public float MoveX, MoveZ;
+        public float AimX, AimY, AimZ;
+        public bool Sprint, Crouch, Fire, Reload, Interact;
+        public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
+
+        public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None };
+    }
+
+    /// <summary>One player as everyone sees them.</summary>
+    public struct PlayerSnapshot
+    {
+        /// <summary>Place in the list the game started with.</summary>
+        public byte Index;
+
+        /// <summary>Last input of this player that the host has used.</summary>
+        public uint Sequence;
+
+        public float X, Y, Z, Yaw;
+        public bool IsCrouching;
+        public float Health, MaxHealth;
+
+        /// <summary>Catalog id of the weapon in hand.</summary>
+        public byte Weapon;
+    }
+
+    /// <summary>One zombie, alive or lying dead.</summary>
+    public struct ZombieSnapshot
+    {
+        public ushort Id;
+        public byte Type;
+        public float X, Z, Yaw;
+        public ZombieState State;
+
+        /// <summary>From 0 to 1.</summary>
+        public float Health;
+    }
+
+    /// <summary>Everything that moves, sent many times a second. A lost one is replaced by the next.</summary>
+    public sealed class WorldSnapshot
+    {
+        public uint Tick;
+        public int Day = 1;
+        public float Hour;
+        public int Kills;
+
+        /// <summary>One bit per loot box, set when it is empty.</summary>
+        public ulong EmptyLoot;
+
+        public readonly List<PlayerSnapshot> Players = new List<PlayerSnapshot>();
+        public readonly List<ZombieSnapshot> Zombies = new List<ZombieSnapshot>();
+    }
+
+    public struct SlotState
+    {
+        public byte Item;
+        public ushort Count;
+    }
+
+    public struct WeaponState
+    {
+        public byte Weapon;
+
+        /// <summary>Rounds in the magazine, or hits until it breaks.</summary>
+        public ushort Left;
+
+        public bool IsReloading;
+    }
+
+    /// <summary>What only the player it belongs to needs to know.</summary>
+    public sealed class OwnerState
+    {
+        public float Stamina, Hunger, Thirst;
+        public bool IsExhausted;
+        public ushort Level = 1;
+        public int Points;
+
+        /// <summary>Goes up each time something did not fit in the bag.</summary>
+        public byte BagFullCount;
+
+        public byte CurrentWeapon;
+        public readonly List<SlotState> Slots = new List<SlotState>();
+        public readonly List<WeaponState> Weapons = new List<WeaponState>();
+    }
+
+    /// <summary>A shot to draw, or a swing when it has no line.</summary>
+    public struct AttackMessage
+    {
+        public byte Player;
+        public bool IsSwing;
+        public float FromX, FromY, FromZ, ToX, ToY, ToZ;
+    }
+
+    /// <summary>Writes and reads the messages of a running game, with the same guarantees as LanMessages.</summary>
+    public static class GameMessages
+    {
+        /// <summary>Keeps a snapshot within one unreliable packet.</summary>
+        public const int MaxZombies = 85;
+
+        private const float CentimetresPerMetre = 100f;
+        private const float YawSteps = 256f / 360f;
+
+        public static byte[] WriteInput(in InputMessage message)
+        {
+            InputMessage input = message;
+            return LanMessages.Write(LanMessages.Kind.Input, writer =>
+            {
+                writer.Write(input.Sequence);
+                writer.Write(input.MoveX);
+                writer.Write(input.MoveZ);
+                writer.Write(input.AimX);
+                writer.Write(input.AimY);
+                writer.Write(input.AimZ);
+                writer.Write((byte)((input.Sprint ? 1 : 0) | (input.Crouch ? 2 : 0) | (input.Fire ? 4 : 0)
+                    | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)));
+                writer.Write(input.UseSlot);
+                writer.Write(input.DiscardSlot);
+                writer.Write(input.Craft);
+                writer.Write(input.SwitchWeapon);
+            });
+        }
+
+        public static bool TryReadInput(byte[] bytes, out InputMessage input)
+        {
+            var read = new InputMessage();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Input, reader =>
+            {
+                read.Sequence = reader.ReadUInt32();
+                read.MoveX = ReadFinite(reader);
+                read.MoveZ = ReadFinite(reader);
+                read.AimX = ReadFinite(reader);
+                read.AimY = ReadFinite(reader);
+                read.AimZ = ReadFinite(reader);
+                byte flags = reader.ReadByte();
+                read.Sprint = (flags & 1) != 0;
+                read.Crouch = (flags & 2) != 0;
+                read.Fire = (flags & 4) != 0;
+                read.Reload = (flags & 8) != 0;
+                read.Interact = (flags & 16) != 0;
+                read.UseSlot = reader.ReadSByte();
+                read.DiscardSlot = reader.ReadSByte();
+                read.Craft = reader.ReadSByte();
+                read.SwitchWeapon = reader.ReadSByte();
+            });
+            input = ok ? read : InputMessage.Idle;
+            return ok;
+        }
+
+        public static byte[] WriteWorld(WorldSnapshot world) => LanMessages.Write(LanMessages.Kind.World, writer =>
+        {
+            writer.Write(world.Tick);
+            writer.Write((ushort)world.Day);
+            writer.Write(world.Hour);
+            writer.Write(world.Kills);
+            writer.Write(world.EmptyLoot);
+
+            writer.Write((byte)world.Players.Count);
+            foreach (PlayerSnapshot player in world.Players)
+            {
+                writer.Write(player.Index);
+                writer.Write(player.Sequence);
+                writer.Write(player.X);
+                writer.Write(player.Y);
+                writer.Write(player.Z);
+                writer.Write(PackYaw(player.Yaw));
+                writer.Write(player.IsCrouching);
+                writer.Write(player.Health);
+                writer.Write(player.MaxHealth);
+                writer.Write(player.Weapon);
+            }
+
+            int count = Math.Min(world.Zombies.Count, MaxZombies);
+            writer.Write((byte)count);
+            for (int i = 0; i < count; i++)
+            {
+                ZombieSnapshot zombie = world.Zombies[i];
+                writer.Write(zombie.Id);
+                writer.Write(zombie.Type);
+                writer.Write((short)Math.Round(zombie.X * CentimetresPerMetre));
+                writer.Write((short)Math.Round(zombie.Z * CentimetresPerMetre));
+                writer.Write(PackYaw(zombie.Yaw));
+                writer.Write((byte)zombie.State);
+                // Rounded up, so that a zombie that is barely alive does not look dead.
+                writer.Write((byte)Math.Ceiling(Math.Max(0f, Math.Min(1f, zombie.Health)) * 255f));
+            }
+        });
+
+        public static bool TryReadWorld(byte[] bytes, out WorldSnapshot world)
+        {
+            var read = new WorldSnapshot();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.World, reader =>
+            {
+                read.Tick = reader.ReadUInt32();
+                read.Day = Math.Max(1, (int)reader.ReadUInt16());
+                read.Hour = ReadFinite(reader);
+                read.Kills = reader.ReadInt32();
+                read.EmptyLoot = reader.ReadUInt64();
+
+                int players = ReadCount(reader, LanProtocol.MaxPlayers);
+                for (int i = 0; i < players; i++)
+                {
+                    read.Players.Add(new PlayerSnapshot
+                    {
+                        Index = reader.ReadByte(),
+                        Sequence = reader.ReadUInt32(),
+                        X = ReadFinite(reader),
+                        Y = ReadFinite(reader),
+                        Z = ReadFinite(reader),
+                        Yaw = reader.ReadByte() / YawSteps,
+                        IsCrouching = reader.ReadBoolean(),
+                        Health = ReadFinite(reader),
+                        MaxHealth = ReadFinite(reader),
+                        Weapon = reader.ReadByte()
+                    });
+                }
+
+                int zombies = ReadCount(reader, MaxZombies);
+                for (int i = 0; i < zombies; i++)
+                {
+                    read.Zombies.Add(new ZombieSnapshot
+                    {
+                        Id = reader.ReadUInt16(),
+                        Type = reader.ReadByte(),
+                        X = reader.ReadInt16() / CentimetresPerMetre,
+                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        Yaw = reader.ReadByte() / YawSteps,
+                        State = ReadState(reader),
+                        Health = reader.ReadByte() / 255f
+                    });
+                }
+            });
+            world = ok ? read : null;
+            return ok;
+        }
+
+        public static byte[] WriteOwner(OwnerState state) => LanMessages.Write(LanMessages.Kind.Owner, writer =>
+        {
+            writer.Write(state.Stamina);
+            writer.Write(state.IsExhausted);
+            writer.Write(state.Hunger);
+            writer.Write(state.Thirst);
+            writer.Write(state.Level);
+            writer.Write(state.Points);
+            writer.Write(state.BagFullCount);
+            writer.Write((byte)state.Slots.Count);
+            foreach (SlotState slot in state.Slots)
+            {
+                writer.Write(slot.Item);
+                writer.Write(slot.Count);
+            }
+
+            writer.Write(state.CurrentWeapon);
+            writer.Write((byte)state.Weapons.Count);
+            foreach (WeaponState weapon in state.Weapons)
+            {
+                writer.Write(weapon.Weapon);
+                writer.Write(weapon.Left);
+                writer.Write(weapon.IsReloading);
+            }
+        });
+
+        public static bool TryReadOwner(byte[] bytes, out OwnerState state)
+        {
+            var read = new OwnerState();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Owner, reader =>
+            {
+                read.Stamina = ReadFinite(reader);
+                read.IsExhausted = reader.ReadBoolean();
+                read.Hunger = ReadFinite(reader);
+                read.Thirst = ReadFinite(reader);
+                read.Level = reader.ReadUInt16();
+                read.Points = reader.ReadInt32();
+                read.BagFullCount = reader.ReadByte();
+                int slots = reader.ReadByte();
+                for (int i = 0; i < slots; i++)
+                {
+                    read.Slots.Add(new SlotState { Item = reader.ReadByte(), Count = reader.ReadUInt16() });
+                }
+
+                read.CurrentWeapon = reader.ReadByte();
+                int weapons = reader.ReadByte();
+                for (int i = 0; i < weapons; i++)
+                {
+                    read.Weapons.Add(new WeaponState
+                    {
+                        Weapon = reader.ReadByte(),
+                        Left = reader.ReadUInt16(),
+                        IsReloading = reader.ReadBoolean()
+                    });
+                }
+
+                if (read.CurrentWeapon >= weapons) throw new FormatException("No such weapon");
+            });
+            state = ok ? read : null;
+            return ok;
+        }
+
+        public static byte[] WriteAttack(in AttackMessage message)
+        {
+            AttackMessage attack = message;
+            return LanMessages.Write(LanMessages.Kind.Attack, writer =>
+            {
+                writer.Write(attack.Player);
+                writer.Write(attack.IsSwing);
+                writer.Write(attack.FromX);
+                writer.Write(attack.FromY);
+                writer.Write(attack.FromZ);
+                writer.Write(attack.ToX);
+                writer.Write(attack.ToY);
+                writer.Write(attack.ToZ);
+            });
+        }
+
+        public static bool TryReadAttack(byte[] bytes, out AttackMessage attack)
+        {
+            var read = new AttackMessage();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Attack, reader =>
+            {
+                read.Player = reader.ReadByte();
+                read.IsSwing = reader.ReadBoolean();
+                read.FromX = ReadFinite(reader);
+                read.FromY = ReadFinite(reader);
+                read.FromZ = ReadFinite(reader);
+                read.ToX = ReadFinite(reader);
+                read.ToY = ReadFinite(reader);
+                read.ToZ = ReadFinite(reader);
+            });
+            attack = read;
+            return ok;
+        }
+
+        private static byte PackYaw(float degrees) => (byte)((int)Math.Round(degrees * YawSteps) & 255);
+
+        /// <summary>One NaN in a position would spread through the whole simulation.</summary>
+        private static float ReadFinite(BinaryReader reader)
+        {
+            float value = reader.ReadSingle();
+            if (float.IsNaN(value) || float.IsInfinity(value)) throw new FormatException("Not a finite number");
+            return value;
+        }
+
+        private static int ReadCount(BinaryReader reader, int max)
+        {
+            int count = reader.ReadByte();
+            if (count > max) throw new FormatException("Too many entries");
+            return count;
+        }
+
+        private static ZombieState ReadState(BinaryReader reader)
+        {
+            var state = (ZombieState)reader.ReadByte();
+            if (state > ZombieState.Dead) throw new FormatException("Unknown zombie state");
+            return state;
+        }
+    }
+}
