@@ -37,6 +37,11 @@ namespace ProjectZ.Gameplay
         /// <param name="first">Always owned, so there is always a current weapon. Use one that never breaks.</param>
         public PlayerWeapons(Transform owner, Transform shotOrigin, Inventory<ItemConfig> inventory, WeaponConfig first)
         {
+            if (first.Kind == WeaponKind.Melee && first.MaxHits > 0)
+            {
+                throw new ArgumentException($"{first.name} can break, so it cannot be the first weapon", nameof(first));
+            }
+
             this.owner = owner;
             this.shotOrigin = shotOrigin;
             this.inventory = inventory;

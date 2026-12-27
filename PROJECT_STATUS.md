@@ -1,7 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 3, Zombie AI and World. Step 1 is written and needs a playtest. The Phase 2 reviews by
-Codex and Antigravity have not been done.
+**Current phase:** Phase 3, Zombie AI and World. Step 1 is written and reviewed, and needs a playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -31,7 +30,9 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
 | Phase 2 step 1 in Unity | Works, reported by the project owner |
 | Phase 2 step 2 in Unity | 2 bugs found: number keys crafted instead of using slots while the panel was open; the item of an owned weapon did not equip it. Fixed, and works in a retest |
-| Phase 3 step 1 in Unity | Not run |
+| Codex review of `4af5811..d70f2ff` | No actionable defects |
+| Antigravity review of `4af5811..d70f2ff` | 1 finding confirmed and fixed: a breakable first weapon would crash the game, now refused at start |
+| Phase 3 step 1 in Unity | Setup menu ran and its files are committed. Playtest result not reported yet |
 | Performance | Not measured |
 
 ## Known limitations
@@ -46,6 +47,5 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and playtest Phase 3 step 1.
-2. Have Antigravity and Codex review Phase 2 and Phase 3 step 1.
-3. Build Phase 3 step 2, then profile with the maximum number of zombies.
+1. Run the EditMode tests in Unity and playtest Phase 3 step 1.
+2. Build Phase 3 step 2, then profile with the maximum number of zombies.
