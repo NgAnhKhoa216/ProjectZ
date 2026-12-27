@@ -81,17 +81,25 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        /// <summary>A random point in range, or else the closest one that is not too near. Null if all are too near.</summary>
         private Transform PickSpawnPoint()
         {
+            Transform closest = null;
+            float closestDistance = float.PositiveInfinity;
             int start = Random.Range(0, spawnPoints.Length);
             for (int i = 0; i < spawnPoints.Length; i++)
             {
                 Transform point = spawnPoints[(start + i) % spawnPoints.Length];
                 session.FindNearestLivingPlayer(point.position, out float distance);
-                if (distance >= config.MinPlayerDistance && distance <= config.MaxPlayerDistance) return point;
+                if (distance < config.MinPlayerDistance) continue;
+                if (distance <= config.MaxPlayerDistance) return point;
+                if (distance >= closestDistance) continue;
+                closest = point;
+                closestDistance = distance;
             }
 
-            return null;
+            // Without this, a corner of the map with no point in range would be safe forever.
+            return closest;
         }
     }
 }
