@@ -103,6 +103,12 @@ namespace ProjectZ.Network
                 return;
             }
 
+            if (containers.Length > GameMessages.MaxLootBoxes)
+            {
+                Debug.LogError($"Only {GameMessages.MaxLootBoxes} loot boxes fit in a snapshot.", session);
+                Array.Resize(ref containers, GameMessages.MaxLootBoxes);
+            }
+
             CreateMembers(players);
             session.ReturnToMenuHandler = room.Leave;
             if (isHost) BeginAsHost();
@@ -435,8 +441,8 @@ namespace ProjectZ.Network
             }
             else if (error.magnitude > (isMoving ? MovingError : RestingError))
             {
-                error *= CorrectionShare;
-                local.Character.Nudge(error);
+                // A wall can stop it early. Remembering the full correction would hide the error that is left.
+                error = local.Character.Nudge(error * CorrectionShare);
             }
             else
             {

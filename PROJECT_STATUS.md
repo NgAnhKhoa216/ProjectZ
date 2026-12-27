@@ -33,7 +33,7 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 106 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 107 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Two physical computers, Windows and Linux in all four combinations | Not run |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
@@ -47,7 +47,9 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
-| Phase 4 step 2 in Unity | Not run |
+| Codex review of `d5f50df..43b927d` | 1 finding, rejected: Netcode does ask for approval of the host itself, so its name is known |
+| Antigravity review of `d5f50df..43b927d` | 2 findings confirmed and fixed: correction against a wall, and a guard for more than 64 loot boxes |
+| Phase 4 step 2 in Unity | Setup menu ran. Playing together not reported yet |
 | Crouch, sneak attack and crosshair in Unity | Works, reported by the project owner |
 | Performance | Not measured |
 

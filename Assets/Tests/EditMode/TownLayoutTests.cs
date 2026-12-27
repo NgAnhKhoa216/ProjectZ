@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using ProjectZ.Core.Lan;
 using ProjectZ.Editor;
 
 namespace ProjectZ.Tests
@@ -45,6 +46,12 @@ namespace ProjectZ.Tests
                     Math.Abs(block.Z - spot.Z) < (block.Depth + TownLayout.LootDepth) / 2f);
                 Assert.That(hit.Width, Is.Zero, $"{place} ({spot.X}, {spot.Z}) overlaps a {hit.Kind}");
             }
+        }
+
+        [Test]
+        public void Loot_FitsInANetworkSnapshot()
+        {
+            Assert.That(Town.Loot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
         }
 
         [Test]
