@@ -9,18 +9,24 @@ namespace ProjectZ.UI
     public sealed class PrototypeHud : MonoBehaviour
     {
         private const float ReferenceHeight = 720f;
+        private const float NoticeSeconds = 2.5f;
 
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
 
         private LocalPlayerInput input;
+        private float bagFullUntil;
         private GUIStyle label;
         private GUIStyle title;
         private GUIStyle prompt;
         private GUIStyle slot;
         private GUIStyle row;
 
-        private void Awake() => input = player.GetComponent<LocalPlayerInput>();
+        private void Awake()
+        {
+            input = player.GetComponent<LocalPlayerInput>();
+            player.BagFull += () => bagFullUntil = Time.time + NoticeSeconds;
+        }
 
         private void OnGUI()
         {
@@ -58,6 +64,13 @@ namespace ProjectZ.UI
 
             DrawInventory(width);
             if (input.IsCraftingOpen && !session.IsOver) DrawCrafting(width);
+
+            if (Time.time < bagFullUntil && !session.IsOver)
+            {
+                GUI.color = new Color(1f, 0.65f, 0.3f);
+                GUI.Label(new Rect(0f, ReferenceHeight * 0.68f, width, 40f), "Bag is full", prompt);
+                GUI.color = Color.white;
+            }
 
             if (session.IsOver)
             {

@@ -22,6 +22,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Raised for anything zombies can hear, with the place and how far it carries.</summary>
         public event Action<Vector3, float> NoiseMade;
 
+        /// <summary>Raised when loot or a crafted item did not fit.</summary>
+        public event Action BagFull;
+
         public Health Health { get; private set; }
         public Stamina Stamina { get; private set; }
         public Need Hunger { get; private set; }
@@ -69,7 +72,7 @@ namespace ProjectZ.Gameplay
             Move(intent, deltaTime);
 
             ReachableLoot = FindReachableLoot();
-            if (intent.Interact && ReachableLoot != null) ReachableLoot.TakeAll(Inventory);
+            if (intent.Interact && ReachableLoot != null && !ReachableLoot.TakeAll(Inventory)) BagFull?.Invoke();
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
@@ -165,7 +168,10 @@ namespace ProjectZ.Gameplay
 
         private void Craft(int index)
         {
-            if (index >= 0 && index < Recipes.Count) Recipes[index].TryCraft(Inventory);
+            if (index < 0 || index >= Recipes.Count) return;
+
+            RecipeConfig recipe = Recipes[index];
+            if (!recipe.TryCraft(Inventory) && recipe.HasIngredients(Inventory)) BagFull?.Invoke();
         }
 
         private void OnLeveledUp()

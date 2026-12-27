@@ -53,7 +53,6 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
 - Items cannot be moved between slots, and throwing a stack away destroys it.
-- Crafting gives no message when the bag is too full for the result.
 - No rifle yet. More weapons are Phase 6.
 - The menu has no Continue or Settings yet. They come with Phase 7.
 - Loot and need numbers are first guesses and need playtesting.

@@ -29,8 +29,8 @@ namespace ProjectZ.Gameplay
             if (restockLeft <= 0f) Restock();
         }
 
-        /// <summary>Moves everything that fits into the inventory. The rest stays here.</summary>
-        public void TakeAll(Inventory<ItemConfig> inventory)
+        /// <summary>Moves everything that fits into the inventory. Returns false when something had to stay.</summary>
+        public bool TakeAll(Inventory<ItemConfig> inventory)
         {
             for (int i = contents.Count - 1; i >= 0; i--)
             {
@@ -41,6 +41,7 @@ namespace ProjectZ.Gameplay
 
             if (IsEmpty) restockLeft = table.RestockSeconds;
             Paint();
+            return IsEmpty;
         }
 
         private void Restock()
