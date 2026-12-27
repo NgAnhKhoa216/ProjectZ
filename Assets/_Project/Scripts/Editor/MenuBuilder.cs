@@ -25,6 +25,8 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
             {
                 EditorSceneManager.OpenScene(ScenePath);
+                AddMusic();
+                SaveOpenScene(ScenePath);
                 return;
             }
 
@@ -45,10 +47,23 @@ namespace ProjectZ.Editor
             menu.AddComponent<UIDocument>().panelSettings = LoadOrCreatePanel();
             Set(menu.AddComponent<MenuScreen>(), "session", session);
 
+            AddMusic();
             SaveOpenScene(ScenePath);
         }
 
-        private static PanelSettings LoadOrCreatePanel()
+        private static void AddMusic()
+        {
+            GameObject menu = GameObject.Find("Menu");
+            if (menu == null) throw new InvalidOperationException($"{ScenePath} has no 'Menu' object");
+            if (menu.GetComponent<AudioSource>() != null) return;
+
+            var music = menu.AddComponent<AudioSource>();
+            music.clip = LoadSound("MusicCalm");
+            music.loop = true;
+            music.volume = 0.35f;
+        }
+
+        internal static PanelSettings LoadOrCreatePanel()
         {
             var panel = LoadOrCreate<PanelSettings>(PanelPath);
             var theme = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(ThemePath);

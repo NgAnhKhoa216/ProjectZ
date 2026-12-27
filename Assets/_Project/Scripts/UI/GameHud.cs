@@ -1,0 +1,358 @@
+using System.Collections.Generic;
+using System.Linq;
+using ProjectZ.Core;
+using ProjectZ.Gameplay;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ProjectZ.UI
+{
+    /// <summary>Everything shown during a game. It only reads the game and never changes it.</summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class GameHud : MonoBehaviour
+    {
+        private const float SecondsBetweenRefreshes = 0.05f;
+        private const float NoticeSeconds = 2.5f;
+        private const float HurtFadeSeconds = 0.6f;
+
+        /// <summary>Smaller losses, such as hunger, would keep the screen red all the time.</summary>
+        private const float VisibleDamage = 1f;
+
+        private const float SlotWidth = 92f;
+        private const float SlotHeight = 62f;
+        private const float Edge = 18f;
+
+        private static readonly Color HealthColor = new Color(0.62f, 0.16f, 0.13f);
+        private static readonly Color StaminaColor = new Color(0.62f, 0.55f, 0.22f);
+        private static readonly Color HungerColor = new Color(0.55f, 0.34f, 0.16f);
+        private static readonly Color ThirstColor = new Color(0.2f, 0.4f, 0.58f);
+        private static readonly Color ExperienceColor = new Color(0.35f, 0.45f, 0.3f);
+
+        [SerializeField] private GameSession session;
+        [SerializeField] private PlayerCharacter player;
+
+        private readonly List<Label> slotKeys = new List<Label>();
+        private readonly List<Label> slotNames = new List<Label>();
+        private readonly List<VisualElement> slots = new List<VisualElement>();
+        private readonly Dictionary<PlayerCharacter, StatBar> teammates = new Dictionary<PlayerCharacter, StatBar>();
+        private LocalPlayerInput input;
+        private StatBar health;
+        private StatBar stamina;
+        private StatBar hunger;
+        private StatBar thirst;
+        private StatBar experience;
+        private Label kills;
+        private Label clock;
+        private Label weaponName;
+        private Label rounds;
+        private Label owned;
+        private Label prompt;
+        private Label notice;
+        private Label endTitle;
+        private Label endHint;
+        private VisualElement end;
+        private VisualElement hurt;
+        private VisualElement team;
+        private VisualElement crafting;
+        private float untilRefresh;
+        private float noticeUntil;
+        private float hurtLeft;
+
+        private void Start()
+        {
+            input = player.GetComponent<LocalPlayerInput>();
+            VisualElement root = GetComponent<UIDocument>().rootVisualElement;
+            root.style.flexGrow = 1f;
+            root.pickingMode = PickingMode.Ignore;
+
+            root.Add(hurt = CreateHurtFrame());
+            root.Add(CreateTopLeft());
+            root.Add(CreateClock());
+            root.Add(CreateVitals());
+            root.Add(CreateWeapon());
+            root.Add(CreateSlots());
+            root.Add(CreateMessages());
+            root.Add(crafting = UiStyle.CreatePanel(12f));
+            Place(crafting, right: Edge, top: Edge);
+            crafting.style.width = 330f;
+            root.Add(end = CreateEnd());
+
+            player.BagFull += () => ShowNotice("Bag is full");
+            player.Health.Damaged += amount =>
+            {
+                if (amount >= VisibleDamage) hurtLeft = HurtFadeSeconds;
+            };
+        }
+
+        private void Update()
+        {
+            hurtLeft = Mathf.Max(0f, hurtLeft - Time.deltaTime);
+            hurt.style.opacity = hurtLeft / HurtFadeSeconds;
+
+            untilRefresh -= Time.unscaledDeltaTime;
+            if (untilRefresh > 0f) return;
+            untilRefresh = SecondsBetweenRefreshes;
+            RefreshStatus();
+            RefreshWeapon();
+            RefreshSlots();
+            RefreshTeam();
+            RefreshCrafting();
+            RefreshMessages();
+        }
+
+        // ---- Layout. Sizes are for a height of 720, which the panel scales to the screen. ----
+
+        private static void Place(VisualElement element, float? left = null, float? right = null, float? top = null,
+            float? bottom = null)
+        {
+            element.pickingMode = PickingMode.Ignore;
+            element.style.position = Position.Absolute;
+            if (left.HasValue) element.style.left = left.Value;
+            if (right.HasValue) element.style.right = right.Value;
+            if (top.HasValue) element.style.top = top.Value;
+            if (bottom.HasValue) element.style.bottom = bottom.Value;
+        }
+
+        private static VisualElement CreateHurtFrame()
+        {
+            var frame = new VisualElement();
+            Place(frame, 0f, 0f, 0f, 0f);
+            UiStyle.SetBorder(frame, 26f, new Color(0.6f, 0.05f, 0.03f, 0.55f));
+            frame.style.opacity = 0f;
+            return frame;
+        }
+
+        private VisualElement CreateTopLeft()
+        {
+            var column = new VisualElement();
+            Place(column, left: Edge, top: Edge);
+            column.style.width = 200f;
+            VisualElement panel = UiStyle.CreatePanel(8f);
+            panel.Add(experience = new StatBar("Level 1", ExperienceColor, 18f));
+            panel.Add(kills = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
+            kills.style.marginTop = 5f;
+            column.Add(panel);
+            column.Add(team = new VisualElement());
+            team.style.marginTop = 8f;
+            return column;
+        }
+
+        private VisualElement CreateClock()
+        {
+            var row = new VisualElement();
+            Place(row, left: 0f, right: 0f, top: Edge);
+            row.style.alignItems = Align.Center;
+            VisualElement panel = UiStyle.CreatePanel(7f);
+            panel.style.paddingLeft = panel.style.paddingRight = 16f;
+            panel.Add(clock = UiStyle.CreateText("", 17));
+            row.Add(panel);
+            return row;
+        }
+
+        private VisualElement CreateVitals()
+        {
+            VisualElement panel = UiStyle.CreatePanel(8f);
+            Place(panel, left: Edge, bottom: Edge);
+            panel.style.width = 200f;
+            panel.Add(health = new StatBar("Health", HealthColor, 24f));
+            panel.Add(stamina = new StatBar("Stamina", StaminaColor, 18f));
+            panel.Add(hunger = new StatBar("Food", HungerColor, 18f));
+            panel.Add(thirst = new StatBar("Water", ThirstColor, 18f));
+            return panel;
+        }
+
+        private VisualElement CreateWeapon()
+        {
+            VisualElement panel = UiStyle.CreatePanel(10f);
+            Place(panel, right: Edge, bottom: Edge);
+            panel.style.width = 196f;
+            panel.Add(weaponName = UiStyle.CreateText("", 16, TextAnchor.MiddleRight));
+            panel.Add(rounds = UiStyle.CreateText("", 30, TextAnchor.MiddleRight));
+            panel.Add(owned = UiStyle.CreateText("", 12, TextAnchor.MiddleRight));
+            owned.style.color = UiStyle.Faint;
+            return panel;
+        }
+
+        private VisualElement CreateSlots()
+        {
+            var row = new VisualElement();
+            Place(row, left: 0f, right: 0f, bottom: Edge);
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.justifyContent = Justify.Center;
+            for (int i = 0; i < player.Inventory.Slots.Count; i++)
+            {
+                VisualElement slot = UiStyle.CreatePanel(4f);
+                slot.style.width = SlotWidth;
+                slot.style.height = SlotHeight;
+                slot.style.marginLeft = slot.style.marginRight = 2f;
+                UiStyle.SetBorder(slot, 1f, new Color(1f, 1f, 1f, 0.12f));
+
+                Label key = UiStyle.CreateText("", 12, TextAnchor.MiddleLeft);
+                key.style.color = UiStyle.Faint;
+                Label itemName = UiStyle.CreateText("", 14);
+                itemName.style.flexGrow = 1f;
+                slot.Add(key);
+                slot.Add(itemName);
+                row.Add(slot);
+                slots.Add(slot);
+                slotKeys.Add(key);
+                slotNames.Add(itemName);
+            }
+
+            return row;
+        }
+
+        private VisualElement CreateMessages()
+        {
+            var column = new VisualElement();
+            Place(column, left: 0f, right: 0f, bottom: 170f);
+            column.style.alignItems = Align.Center;
+            column.Add(prompt = UiStyle.CreateText("", 20));
+            column.Add(notice = UiStyle.CreateText("", 20));
+            notice.style.color = UiStyle.Warning;
+            return column;
+        }
+
+        private VisualElement CreateEnd()
+        {
+            var cover = new VisualElement();
+            Place(cover, 0f, 0f, 0f, 0f);
+            cover.style.alignItems = Align.Center;
+            cover.style.justifyContent = Justify.Center;
+            cover.style.backgroundColor = new Color(0.08f, 0f, 0f, 0.55f);
+            cover.Add(endTitle = UiStyle.CreateText("YOU DIED", 56));
+            cover.Add(endHint = UiStyle.CreateText("", 20));
+            return cover;
+        }
+
+        // ---- Content ----
+
+        private void RefreshStatus()
+        {
+            health.Set(player.Health.Current, player.Health.Max);
+            stamina.Set(player.Stamina.Current, player.Stamina.Max,
+                player.Stamina.IsExhausted ? "exhausted" : player.IsCrouching ? "crouching" : null);
+            hunger.Set(player.Hunger.Current, player.Hunger.Max, player.Hunger.IsEmpty ? "starving" : null);
+            thirst.Set(player.Thirst.Current, player.Thirst.Max, player.Thirst.IsEmpty ? "dehydrated" : null);
+            experience.SetPlain($"Level {player.Experience.Level}", player.Experience.Points,
+                player.Experience.PointsToNextLevel);
+            kills.text = $"Kills  {session.Kills}";
+
+            int minutes = Mathf.FloorToInt(session.Clock.Hour * 60f);
+            clock.text = $"Day {session.Clock.Day}     {minutes / 60:00}:{minutes % 60:00}";
+            clock.style.color = session.Clock.IsNight ? UiStyle.Warning : UiStyle.Text;
+        }
+
+        private void RefreshWeapon()
+        {
+            OwnedWeapon current = player.Weapons.Current;
+            weaponName.text = current.Config.DisplayName;
+            if (current.Melee != null)
+            {
+                rounds.text = current.Melee.CanBreak ? $"{current.Melee.HitsLeft} hits" : "";
+            }
+            else
+            {
+                string spare = player.Weapons.SpareRounds?.ToString() ?? "-";
+                rounds.text = current.Gun.IsReloading ? "Reloading" : $"{current.Gun.Rounds} / {spare}";
+            }
+
+            rounds.style.fontSize = rounds.text.Length > 8 ? 22 : 30;
+            UiStyle.Show(rounds, rounds.text.Length > 0);
+            string others = string.Join(", ",
+                player.Weapons.Owned.Where(weapon => weapon != current).Select(weapon => weapon.Config.DisplayName));
+            owned.text = others.Length > 0 ? $"Q  {others}" : "";
+        }
+
+        private void RefreshSlots()
+        {
+            for (int i = 0; i < slots.Count; i++)
+            {
+                ItemStack<ItemConfig> stack = player.Inventory.Slots[i];
+                slotKeys[i].text = stack.IsEmpty ? $"{i + 1}" : $"{i + 1}    x{stack.Count}";
+                slotNames[i].text = stack.IsEmpty ? "" : stack.Item.DisplayName;
+                // Two words go on two lines, so only a long word needs a smaller size.
+                int longestWord = slotNames[i].text.Split(' ').Max(word => word.Length);
+                slotNames[i].style.fontSize = longestWord > 9 ? 11 : 14;
+                slots[i].style.opacity = stack.IsEmpty ? 0.5f : 1f;
+            }
+        }
+
+        private void RefreshTeam()
+        {
+            foreach (PlayerCharacter gone in teammates.Keys.Where(other => !session.Players.Contains(other)).ToList())
+            {
+                teammates[gone].RemoveFromHierarchy();
+                teammates.Remove(gone);
+            }
+
+            foreach (PlayerCharacter other in session.Players)
+            {
+                if (other == player) continue;
+                if (!teammates.TryGetValue(other, out StatBar bar))
+                {
+                    bar = new StatBar(other.DisplayName, HealthColor, 18f);
+                    teammates.Add(other, bar);
+                    team.Add(bar);
+                }
+
+                bar.Set(other.Health.Current, other.Health.Max, other.Health.IsDead ? "dead" : null);
+            }
+        }
+
+        private void RefreshCrafting()
+        {
+            bool isOpen = input.IsCraftingOpen && !player.Health.IsDead;
+            UiStyle.Show(crafting, isOpen);
+            if (!isOpen) return;
+
+            crafting.Clear();
+            crafting.Add(UiStyle.CreateText("Crafting", 20, TextAnchor.MiddleLeft));
+            for (int i = 0; i < player.Recipes.Count; i++) crafting.Add(CreateRecipe(player.Recipes[i], i));
+            Label keys = UiStyle.CreateText("Tab  next     F  craft     E  close", 13, TextAnchor.MiddleLeft);
+            keys.style.color = UiStyle.Faint;
+            keys.style.marginTop = 8f;
+            crafting.Add(keys);
+        }
+
+        private VisualElement CreateRecipe(RecipeConfig recipe, int index)
+        {
+            var row = new VisualElement();
+            row.style.marginTop = 6f;
+            row.style.paddingTop = row.style.paddingBottom = 5f;
+            row.style.paddingLeft = row.style.paddingRight = 8f;
+            UiStyle.SetCorners(row, 3f);
+            if (index == input.SelectedRecipe) row.style.backgroundColor = UiStyle.Button;
+
+            Label result = UiStyle.CreateText($"{recipe.Result.DisplayName}  x{recipe.ResultCount}", 16,
+                TextAnchor.MiddleLeft);
+            string parts = string.Join("     ", recipe.Ingredients.Select(part =>
+                $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}"));
+            Label cost = UiStyle.CreateText(parts, 13, TextAnchor.MiddleLeft);
+            cost.style.color = UiStyle.Faint;
+            row.Add(result);
+            row.Add(cost);
+            row.style.opacity = recipe.HasIngredients(player.Inventory) ? 1f : 0.5f;
+            return row;
+        }
+
+        private void ShowNotice(string text)
+        {
+            notice.text = text;
+            noticeUntil = Time.time + NoticeSeconds;
+        }
+
+        private void RefreshMessages()
+        {
+            bool isDead = player.Health.IsDead;
+            prompt.text = "E   Search";
+            UiStyle.Show(prompt, !isDead && player.ReachableLoot != null);
+            UiStyle.Show(notice, !isDead && Time.time < noticeUntil);
+
+            UiStyle.Show(end, isDead);
+            if (!session.IsOver) endHint.text = "Your team fights on";
+            else if (session.IsReplica) endHint.text = "Waiting for the host to restart      Esc   Menu";
+            else endHint.text = "Enter   Restart      Esc   Menu";
+        }
+    }
+}

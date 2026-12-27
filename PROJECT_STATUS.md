@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 5, Cross-Platform Multiplayer. Waiting for test results per combination.
+**Current phase:** Phase 6, Game Content and Presentation. Step 1 is written and needs a playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -35,13 +35,22 @@ combat, loot, crafting, death and restart, and leaving as guest and as host.
 
 | Host | Guest | Result |
 |---|---|---|
-| Linux | Windows | Not reported per combination yet |
-| Windows | Linux | Not reported per combination yet |
-| Windows | Windows | Not run |
-| Linux | Linux | Not run |
+| Linux | Windows | Works, reported by the project owner |
+| Windows | Linux | Works, reported by the project owner |
+| Windows | Windows | Not run: needs a second Windows PC |
+| Linux | Linux | Not run: needs a second Linux PC |
 
 Code audit for platform differences (paths, file name case, system calls, number formats, byte order): nothing found. `TypingToolGuard` is the only Windows-only code since then.
 Save compatibility comes with saves in Phase 7.
+
+## Phase 6
+
+| Step | Content | State |
+|---|---|---|
+| 1. Sound and HUD | 32 original sounds, calm and danger music, day and night ambience, new HUD with bars, slots and damage flash | Written, not run in Unity |
+| 2. Building and defence | Barricades, traps, repairs | Not started |
+| 3. Content | More weapons, more zombies, better maps | Not started |
+| 4. Look | Models, animations, effects | Not started |
 
 ## Test results
 
@@ -82,5 +91,5 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Fill in the Phase 5 table.
-2. Phase 6: content and presentation.
+1. In Unity, run **Project Z > Set Up Prototype** again and playtest the sound and the HUD, alone and in co-op.
+2. Phase 6 step 2: building and defence.

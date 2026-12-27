@@ -41,6 +41,8 @@ namespace ProjectZ.Gameplay
             Health.Died += OnDied;
         }
 
+        public bool IsScreamer => config.ScreamRange > 0f;
+
         /// <summary>Unique in this game, to match a zombie on the host with the one a guest sees.</summary>
         public ushort Id { get; private set; }
 

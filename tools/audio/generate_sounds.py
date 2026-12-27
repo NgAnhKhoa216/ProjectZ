@@ -1,0 +1,233 @@
+"""Makes every sound of the prototype from scratch, so none needs a licence.
+
+Usage: python3 tools/audio/generate_sounds.py [output folder]
+Needs numpy. The same seed gives the same files. Replace any WAV with a better one of the same name.
+"""
+import os
+import sys
+import wave
+
+import numpy as np
+
+RATE = 44100
+LOOP_RATE = 22050
+LOOP_SECONDS = 24
+rng = np.random.default_rng(7)
+
+
+def times(seconds, rate=RATE):
+    return np.arange(int(seconds * rate)) / rate
+
+
+def noise(seconds):
+    return rng.standard_normal(int(seconds * RATE))
+
+
+def band(signal, low, high, rate=RATE):
+    """Keeps a frequency band, with soft edges."""
+    spectrum = np.fft.rfft(signal)
+    f = np.fft.rfftfreq(len(signal), 1 / rate)
+    keep = 1 / (1 + (low / np.maximum(f, 1e-3)) ** 4) / (1 + (f / high) ** 4)
+    return np.fft.irfft(spectrum * keep, len(signal))
+
+
+def decay(t, seconds, attack=0.001):
+    return np.minimum(t / attack, 1) * np.exp(-t / seconds)
+
+
+def sweep(t, start, end, seconds):
+    """A sine that slides from one pitch to another."""
+    f = end + (start - end) * np.exp(-t / seconds)
+    return np.sin(2 * np.pi * np.cumsum(f) / RATE)
+
+
+def shot(seconds, crack, thump, tail, brightness):
+    t = times(seconds)
+    s = band(noise(seconds), 300, brightness) * decay(t, crack) * 1.6
+    s += sweep(t, thump * 3, thump, 0.03) * decay(t, crack * 2.5) * 1.3
+    s += band(noise(seconds), 80, 1400) * decay(t, tail) * 0.45
+    return np.tanh(s * 1.6)
+
+
+def click(at, seconds, low, high, strength):
+    t = times(seconds) - at
+    on = t >= 0
+    return band(noise(seconds), low, high) * np.where(on, np.exp(-np.maximum(t, 0) / 0.012), 0) * strength
+
+
+def voice(seconds, pitch, formants, breath, rough=0.0, attack=0.08, release=0.25):
+    """A throat: a buzzing source shaped by resonances. pitch maps 0..1 of the length to Hz."""
+    t = times(seconds)
+    wobble = np.interp(t, np.linspace(0, seconds, int(seconds * 18) + 2),
+                       rng.normal(0, 0.05, int(seconds * 18) + 2))
+    phase = np.cumsum(pitch(t / seconds) * (1 + wobble)) / RATE
+    source = 2 * (phase % 1) - 1 + noise(seconds) * breath
+    if rough:
+        source *= 1 - rough * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(27 + 60 * wobble) / RATE))
+    out = sum(band(source, f * 0.85, f * 1.15) * gain for f, gain in formants)
+    shape = np.minimum(t / attack, 1) * np.minimum((seconds - t) / release, 1)
+    return np.tanh(out / np.max(np.abs(out)) * 1.8) * shape
+
+
+THROAT = [(420, 1.0), (780, 0.8), (1900, 0.25), (2900, 0.12)]
+
+
+def footstep():
+    t = times(0.16)
+    heel = band(noise(0.16), 60, 420) * decay(t, 0.022) * 3
+    return heel + band(noise(0.16), 1200, 5000) * decay(np.maximum(t - 0.02, 0), 0.02) * 0.25
+
+
+def hit():
+    t = times(0.22)
+    return np.tanh(sweep(t, 190, 60, 0.03) * decay(t, 0.05) * 1.5 + band(noise(0.22), 250, 2200) * decay(t, 0.03) * 2)
+
+
+def swing():
+    t = times(0.28)
+    shape = np.sin(np.pi * np.minimum(t / 0.28, 1)) ** 3
+    return (band(noise(0.28), 500, 1500) + band(noise(0.28), 1500, 3500) * shape) * shape
+
+
+def reload():
+    return (click(0.03, 0.75, 900, 6000, 1.0) + click(0.10, 0.75, 400, 2500, 0.7)
+            + click(0.52, 0.75, 700, 5000, 1.1) + click(0.57, 0.75, 1800, 8000, 0.8))
+
+
+def rustle():
+    t = times(0.35)
+    grains = np.interp(t, np.linspace(0, 0.35, 26), rng.random(26) ** 2)
+    return band(noise(0.35), 1500, 7000) * grains * np.minimum((0.35 - t) / 0.12, 1)
+
+
+def use():
+    t = times(0.4)
+    return (sweep(t, 420, 230, 0.05) * decay(t, 0.05, 0.01)
+            + np.where(t > 0.17, sweep(np.maximum(t - 0.17, 0), 360, 190, 0.05)
+                       * decay(np.maximum(t - 0.17, 0), 0.06, 0.01), 0) + rustle_tail(t))
+
+
+def rustle_tail(t):
+    return band(noise(len(t) / RATE), 1500, 6000)[: len(t)] * decay(t, 0.12) * 0.15
+
+
+def level_up():
+    t = times(1.5)
+    out = np.zeros_like(t)
+    for i, f in enumerate([220, 277.2, 329.6, 440]):
+        late = np.maximum(t - i * 0.09, 0)
+        out += np.where(t >= i * 0.09, np.sin(2 * np.pi * f * late) + 0.3 * np.sin(4 * np.pi * f * late), 0) \
+            * decay(late, 0.45, 0.01)
+    return out
+
+
+# Loops: every part repeats a whole number of times, so the end meets the start without a click.
+
+def loop_times():
+    return times(LOOP_SECONDS, LOOP_RATE)
+
+
+def tone(f):
+    """The nearest pitch that fits the loop."""
+    return np.sin(2 * np.pi * round(f * LOOP_SECONDS) / LOOP_SECONDS * loop_times() + rng.random() * 6.28)
+
+
+def slow(cycles, low=0.0, high=1.0):
+    wave_ = 0.5 + 0.5 * np.sin(2 * np.pi * cycles / LOOP_SECONDS * loop_times() + rng.random() * 6.28)
+    return low + (high - low) * wave_
+
+
+def loop_noise(low, high):
+    # Filtering in the frequency domain treats the signal as endless, which is what a loop is.
+    return band(rng.standard_normal(LOOP_SECONDS * LOOP_RATE), low, high, LOOP_RATE)
+
+
+def norm(signal):
+    return signal / np.max(np.abs(signal))
+
+
+def calm():
+    out = tone(55) * slow(2, 0.5) + tone(55.3) * 0.7 + tone(82.4) * slow(3, 0.1, 0.7) + tone(110) * slow(5, 0, 0.35)
+    out += tone(130.8) * slow(4, 0, 0.4) + tone(220) * slow(3, 0.05, 0.35) + tone(329.6) * slow(5, 0, 0.2)
+    return out + norm(loop_noise(100, 500)) * slow(2, 0.1, 0.4)
+
+
+def danger():
+    t = loop_times()
+    beat = t % 0.6
+    pulse = np.sin(2 * np.pi * (46 * beat + 6 * (1 - np.exp(-beat / 0.03)))) * np.exp(-beat / 0.13)
+    second = (t + 0.45) % 1.2
+    pulse += 0.6 * np.sin(2 * np.pi * 58 * second) * np.exp(-second / 0.1)
+    drone = tone(55) + tone(58.3) * 0.8 + tone(116.5) * slow(6, 0, 0.5) + tone(174.6) * slow(8, 0, 0.3)
+    return pulse * 2.2 + drone * 0.5 + norm(loop_noise(150, 900)) * slow(10, 0, 0.35)
+
+
+def wind(low, high, gusts):
+    return norm(loop_noise(low, high)) * slow(gusts, 0.25) * slow(gusts + 2, 0.5)
+
+
+def night():
+    t = loop_times()
+    out = wind(70, 380, 3)
+    for f, period, offset in [(4180, 1.2, 0.1), (3920, 1.6, 0.7), (4420, 2.4, 1.3)]:
+        chirp = (t + offset) % period
+        out += np.sin(2 * np.pi * f * chirp) * (chirp < 0.28) * np.sin(np.pi * chirp / 0.04) ** 2 * 0.07
+    return out
+
+
+def save(folder, name, signal, peak, rate=RATE):
+    if rate == RATE:
+        # Ends at silence, or the cut would click.
+        fade = min(len(signal), 220)
+        signal[-fade:] *= np.linspace(1, 0, fade)
+    data = (norm(signal) * peak * 32767).astype("<i2")
+    with wave.open(os.path.join(folder, name + ".wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(data.tobytes())
+
+
+def main():
+    folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        os.path.dirname(__file__), "..", "..", "Assets", "_Project", "Audio")
+    os.makedirs(folder, exist_ok=True)
+
+    save(folder, "Pistol", shot(0.5, 0.035, 70, 0.11, 7000), 0.9)
+    save(folder, "Shotgun", shot(0.9, 0.06, 48, 0.2, 5000), 0.98)
+    save(folder, "Smg", shot(0.3, 0.022, 90, 0.06, 8500), 0.75)
+    save(folder, "Swing", swing(), 0.5)
+    save(folder, "Reload", reload(), 0.55)
+    save(folder, "Pickup", rustle(), 0.45)
+    save(folder, "Use", use(), 0.5)
+    save(folder, "LevelUp", level_up(), 0.5)
+    for i in range(1, 5):
+        save(folder, f"Footstep{i}", footstep(), 0.5)
+    for i in range(1, 4):
+        save(folder, f"Hit{i}", hit(), 0.7)
+    for i, (low, seconds) in enumerate([(72, 1.5), (88, 1.2), (64, 1.9), (80, 1.6)], 1):
+        save(folder, f"ZombieGroan{i}", voice(
+            seconds, lambda p, b=low: b * (1 + 0.35 * np.sin(np.pi * p)), THROAT, 0.35, 0.5, 0.25, 0.5), 0.55)
+    for i, low in enumerate([95, 115, 105], 1):
+        save(folder, f"ZombieAttack{i}", voice(
+            0.55, lambda p, b=low: b * (1 + 0.8 * p), THROAT, 0.6, 0.8, 0.03, 0.15), 0.75)
+    for i, low in enumerate([120, 100], 1):
+        save(folder, f"ZombieDeath{i}", voice(
+            1.1, lambda p, b=low: b * (1 - 0.55 * p), THROAT, 0.5, 0.6, 0.02, 0.6), 0.7)
+    save(folder, "ZombieScream", voice(
+        1.7, lambda p: 520 + 480 * np.sin(np.pi * np.minimum(p * 1.6, 1) / 2),
+        [(1100, 1), (2300, 0.9), (3600, 0.6)], 0.5, 0.45, 0.05, 0.5), 0.9)
+    for i, high in enumerate([165, 150], 1):
+        save(folder, f"PlayerHurt{i}", voice(
+            0.32, lambda p, b=high: b * (1.15 - 0.4 * p), [(620, 1), (1150, 0.7), (2500, 0.2)], 0.25, 0, 0.015, 0.2), 0.6)
+    save(folder, "PlayerDeath", voice(
+        1.2, lambda p: 170 * (1.1 - 0.55 * p), [(560, 1), (1000, 0.7), (2400, 0.2)], 0.4, 0.2, 0.02, 0.8), 0.7)
+
+    save(folder, "MusicCalm", calm(), 0.5, LOOP_RATE)
+    save(folder, "MusicDanger", danger(), 0.7, LOOP_RATE)
+    save(folder, "AmbienceDay", wind(150, 900, 4), 0.4, LOOP_RATE)
+    save(folder, "AmbienceNight", night(), 0.4, LOOP_RATE)
+
+
+if __name__ == "__main__":
+    main()

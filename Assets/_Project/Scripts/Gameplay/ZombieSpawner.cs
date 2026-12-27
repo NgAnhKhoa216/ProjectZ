@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace ProjectZ.Gameplay
 {
@@ -18,6 +20,9 @@ namespace ProjectZ.Gameplay
         private readonly List<ZombieController> spawned = new List<ZombieController>();
         private float timer;
         private ushort lastId;
+
+        /// <summary>Raised for every new zombie, on the host and on guests.</summary>
+        public event Action<ZombieController> ZombieCreated;
 
         /// <summary>Living zombies and corpses. Destroyed ones are dropped when this is read.</summary>
         public IReadOnlyList<ZombieController> Spawned
@@ -80,6 +85,7 @@ namespace ProjectZ.Gameplay
             zombie.Health.Died += () => alive.Remove(zombie);
             alive.Add(zombie);
             spawned.Add(zombie);
+            ZombieCreated?.Invoke(zombie);
 
             // By day zombies wander in. At night they head for the players.
             PlayerCharacter target = session.FindNearestLivingPlayer(point.position, out _);
@@ -98,6 +104,8 @@ namespace ProjectZ.Gameplay
             ZombieController zombie = Instantiate(prefab, position, rotation, transform);
             zombie.Initialize(session, id, type);
             zombie.BecomeReplica();
+            spawned.Add(zombie);
+            ZombieCreated?.Invoke(zombie);
             return zombie;
         }
 

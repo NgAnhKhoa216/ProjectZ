@@ -23,7 +23,7 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
             {
                 EditorSceneManager.OpenScene(ScenePath);
-                AddCatalogToScene();
+                CompleteOpenScene();
                 SaveOpenScene(ScenePath);
                 return;
             }
@@ -46,9 +46,7 @@ namespace ProjectZ.Editor
             Transform roofs = new GameObject("Roofs").transform;
             foreach (Block roof in layout.Roofs) CreateRoof(roofs, roof, player.transform);
 
-            AddWeaponViewToScene();
-            AddDayNightToScene();
-            AddCatalogToScene();
+            CompleteOpenScene();
             SaveOpenScene(ScenePath);
         }
 

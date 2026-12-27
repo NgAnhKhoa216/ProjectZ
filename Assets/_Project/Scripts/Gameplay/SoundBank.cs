@@ -1,0 +1,74 @@
+using System;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>Variations of one sound. One is picked at random, at a slightly random pitch.</summary>
+    [Serializable]
+    public sealed class SoundSet
+    {
+        public AudioClip[] clips = Array.Empty<AudioClip>();
+        [Range(0f, 1f)] public float volume = 1f;
+
+        [Tooltip("Metres at which it can no longer be heard.")]
+        [Min(1f)] public float range = 25f;
+
+        [Range(0f, 0.5f)] public float pitchVariation = 0.08f;
+
+        public SoundSet()
+        {
+        }
+
+        public SoundSet(float volume, float range)
+        {
+            this.volume = volume;
+            this.range = range;
+        }
+
+        /// <summary>Null when the set is empty.</summary>
+        public AudioClip Pick() => clips.Length == 0 ? null : clips[Random.Range(0, clips.Length)];
+    }
+
+    /// <summary>Every sound except the attack sounds, which belong to their weapon.</summary>
+    [CreateAssetMenu(menuName = "Project Z/Sound Bank")]
+    public sealed class SoundBank : ScriptableObject
+    {
+        [Header("Attacks")]
+        public SoundSet weapon = new SoundSet(0.9f, 60f);
+        public SoundSet zombieHit = new SoundSet(0.7f, 25f);
+        public SoundSet reload = new SoundSet(0.7f, 12f);
+
+        [Header("Player")]
+        public SoundSet footstep = new SoundSet(0.45f, 16f);
+        public SoundSet playerHurt = new SoundSet(0.8f, 25f);
+        public SoundSet playerDeath = new SoundSet(0.9f, 40f);
+        public SoundSet pickup = new SoundSet(0.6f, 10f);
+        public SoundSet use = new SoundSet(0.6f, 10f);
+        public SoundSet levelUp = new SoundSet(0.6f, 10f);
+
+        [Header("Zombies")]
+        public SoundSet zombieGroan = new SoundSet(0.55f, 24f);
+        public SoundSet zombieAttack = new SoundSet(0.8f, 25f);
+        public SoundSet zombieDeath = new SoundSet(0.7f, 30f);
+        public SoundSet zombieScream = new SoundSet(1f, 70f);
+
+        [Header("Loops")]
+        public AudioClip musicCalm;
+        public AudioClip musicDanger;
+        public AudioClip ambienceDay;
+        public AudioClip ambienceNight;
+        [Range(0f, 1f)] public float musicVolume = 0.35f;
+        [Range(0f, 1f)] public float ambienceVolume = 0.45f;
+
+        [Tooltip("This many chasing zombies nearby bring the danger music to full volume.")]
+        [Min(1)] public int zombiesForFullDanger = 4;
+        [Min(1f)] public float dangerRange = 22f;
+        [Min(0.1f)] public float musicFadeSeconds = 2.5f;
+
+        [Header("Timing")]
+        [Min(0.1f)] public float metresPerStep = 1.7f;
+        [Min(0.1f)] public float minSecondsBetweenGroans = 1.2f;
+        [Min(0.1f)] public float maxSecondsBetweenGroans = 4f;
+    }
+}

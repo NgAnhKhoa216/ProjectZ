@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
 
 namespace ProjectZ.Editor
@@ -20,6 +21,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
+        private const string SoundBankPath = Root + "/Configs/Sounds.asset";
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 
@@ -38,13 +40,12 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
             CreateContent();
             UpdateCatalog();
+            CreateSounds();
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(ScenePath);
             AddLootToScene();
-            AddWeaponViewToScene();
-            AddDayNightToScene();
-            AddCatalogToScene();
+            CompleteOpenScene();
             SaveOpenScene(ScenePath);
             TownBuilder.CreateIfMissing();
             MenuBuilder.CreateIfMissing();
@@ -328,8 +329,114 @@ namespace ProjectZ.Editor
             }
         }
 
+        /// <summary>Adds the parts that every playable scene needs and that it does not have yet.</summary>
+        internal static void CompleteOpenScene()
+        {
+            AddWeaponViewToScene();
+            AddDayNightToScene();
+            AddCatalogToScene();
+            AddHudToScene();
+            AddAudioToScene();
+        }
+
+        private static T FindInScene<T>(string objectName) where T : Component
+        {
+            GameObject found = GameObject.Find(objectName);
+            T component = found == null ? null : found.GetComponent<T>();
+            if (component == null)
+            {
+                throw new InvalidOperationException($"The scene has no '{objectName}' with a {typeof(T).Name}");
+            }
+
+            return component;
+        }
+
+        private static void AddHudToScene()
+        {
+            GameObject hud = FindInScene<Transform>("HUD").gameObject;
+            // The prototype HUD, whose script no longer exists.
+            GameObjectUtility.RemoveMonoBehavioursWithMissingScript(hud);
+            if (hud.GetComponent<GameHud>() != null) return;
+
+            hud.AddComponent<UIDocument>().panelSettings = MenuBuilder.LoadOrCreatePanel();
+            var view = hud.AddComponent<GameHud>();
+            Set(view, "session", FindInScene<GameSession>("Game Session"));
+            Set(view, "player", FindInScene<PlayerCharacter>("Player"));
+        }
+
+        private static void AddAudioToScene()
+        {
+            if (GameObject.Find("Audio") != null) return;
+
+            // The ear moves from the camera to the player.
+            var camera = FindInScene<Camera>("Main Camera");
+            Object.DestroyImmediate(camera.GetComponent<AudioListener>());
+            var audio = new GameObject("Audio").AddComponent<GameAudio>();
+            Set(audio, "bank", LoadOrCreate<SoundBank>(SoundBankPath));
+            Set(audio, "session", FindInScene<GameSession>("Game Session"));
+            Set(audio, "localPlayer", FindInScene<PlayerCharacter>("Player"));
+            Set(audio, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
+            Set(audio, "viewCamera", camera);
+        }
+
+        internal static AudioClip LoadSound(string name)
+        {
+            string path = $"{Root}/Audio/{name}.wav";
+            var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (clip == null) throw new InvalidOperationException($"Sound not found: {path}");
+            return clip;
+        }
+
+        /// <summary>Fills in the sounds that are not chosen yet.</summary>
+        private static void CreateSounds()
+        {
+            var bank = new SerializedObject(LoadOrCreate<SoundBank>(SoundBankPath));
+            FillSet("zombieHit", "Hit1", "Hit2", "Hit3");
+            FillSet("reload", "Reload");
+            FillSet("footstep", "Footstep1", "Footstep2", "Footstep3", "Footstep4");
+            FillSet("playerHurt", "PlayerHurt1", "PlayerHurt2");
+            FillSet("playerDeath", "PlayerDeath");
+            FillSet("pickup", "Pickup");
+            FillSet("use", "Use");
+            FillSet("levelUp", "LevelUp");
+            FillSet("zombieGroan", "ZombieGroan1", "ZombieGroan2", "ZombieGroan3", "ZombieGroan4");
+            FillSet("zombieAttack", "ZombieAttack1", "ZombieAttack2", "ZombieAttack3");
+            FillSet("zombieDeath", "ZombieDeath1", "ZombieDeath2");
+            FillSet("zombieScream", "ZombieScream");
+            FillLoop("musicCalm", "MusicCalm");
+            FillLoop("musicDanger", "MusicDanger");
+            FillLoop("ambienceDay", "AmbienceDay");
+            FillLoop("ambienceNight", "AmbienceNight");
+            bank.ApplyModifiedPropertiesWithoutUndo();
+
+            FillWeapon("Pistol", "Pistol");
+            FillWeapon("Shotgun", "Shotgun");
+            FillWeapon("Smg", "Smg");
+            FillWeapon("Knife", "Swing");
+            FillWeapon("SpikedBat", "Swing");
+
+            void FillSet(string field, params string[] sounds)
+            {
+                SerializedProperty clips = Property(bank, field).FindPropertyRelative("clips");
+                if (clips.arraySize > 0) return;
+                foreach (string sound in sounds) Append(clips).objectReferenceValue = LoadSound(sound);
+            }
+
+            void FillLoop(string field, string sound)
+            {
+                SerializedProperty clip = Property(bank, field);
+                if (clip.objectReferenceValue == null) clip.objectReferenceValue = LoadSound(sound);
+            }
+
+            void FillWeapon(string file, string sound)
+            {
+                var weapon = LoadOrCreate<WeaponConfig>($"{Root}/Configs/{file}.asset");
+                if (weapon.AttackSound == null) Set(weapon, "<AttackSound>k__BackingField", LoadSound(sound));
+            }
+        }
+
         /// <summary>Makes the gun box in the player's hand follow the current weapon, once.</summary>
-        internal static void AddWeaponViewToScene()
+        private static void AddWeaponViewToScene()
         {
             GameObject player = GameObject.Find("Player");
             Transform model = player == null ? null : player.transform.Find("Gun");
@@ -341,7 +448,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Starts the day/night cycle on the scene's directional light, once.</summary>
-        internal static void AddDayNightToScene()
+        private static void AddDayNightToScene()
         {
             GameObject light = GameObject.Find("Moon");
             GameObject owner = GameObject.Find("Game Session");
@@ -388,7 +495,7 @@ namespace ProjectZ.Editor
             }
         }
 
-        internal static void AddCatalogToScene()
+        private static void AddCatalogToScene()
         {
             GameObject owner = GameObject.Find("Game Session");
             if (owner == null) throw new InvalidOperationException("The scene has no 'Game Session' object");
@@ -418,9 +525,7 @@ namespace ProjectZ.Editor
             Set(input, "viewCamera", camera);
             Set(input, "session", session);
 
-            var hud = new GameObject("HUD").AddComponent<PrototypeHud>();
-            Set(hud, "session", session);
-            Set(hud, "player", player);
+            new GameObject("HUD");
 
             var spawner = new GameObject("Zombie Spawner").AddComponent<ZombieSpawner>();
             Set(spawner, "config", LoadOrCreate<SpawnConfig>(spawnConfigPath));
@@ -526,7 +631,6 @@ namespace ProjectZ.Editor
         private static Camera CreateCamera(Transform target)
         {
             var camera = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
-            camera.gameObject.AddComponent<AudioListener>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = RenderSettings.fogColor;
             camera.fieldOfView = 45f;

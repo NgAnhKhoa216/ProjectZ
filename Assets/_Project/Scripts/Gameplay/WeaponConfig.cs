@@ -23,6 +23,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Pause between shots or swings.</summary>
         [field: SerializeField, Min(0f)] public float SecondsBetweenShots { get; private set; } = 0.25f;
 
+        /// <summary>Played per shot or swing. None is silent.</summary>
+        [field: SerializeField] public AudioClip AttackSound { get; private set; }
+
         /// <summary>Size of the placeholder model in the player's hand.</summary>
         [field: SerializeField] public Vector3 ModelSize { get; private set; } = new Vector3(0.1f, 0.15f, 0.5f);
 

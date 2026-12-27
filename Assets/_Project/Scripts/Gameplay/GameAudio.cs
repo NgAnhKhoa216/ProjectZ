@@ -1,0 +1,256 @@
+using System.Collections.Generic;
+using ProjectZ.Core;
+using UnityEngine;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// Plays all sounds of a game. It only watches what can be seen on this computer, so it works the
+    /// same for the host and for guests. This object is also the ear: it follows the local player,
+    /// because the camera hangs far above.
+    /// </summary>
+    [RequireComponent(typeof(AudioListener))]
+    public sealed class GameAudio : MonoBehaviour
+    {
+        private const int VoiceCount = 24;
+        private const float EarHeight = 1.6f;
+
+        /// <summary>Smaller losses, such as hunger, hurt all the time and make no sound.</summary>
+        private const float AudibleDamage = 1f;
+
+        /// <summary>A rise of a need by this much in one frame means that something was used.</summary>
+        private const float UsedAmount = 5f;
+
+        [SerializeField] private SoundBank bank;
+        [SerializeField] private GameSession session;
+        [SerializeField] private PlayerCharacter localPlayer;
+        [SerializeField] private ZombieSpawner spawner;
+        [SerializeField] private Camera viewCamera;
+
+        private readonly AudioSource[] voices = new AudioSource[VoiceCount];
+        private readonly List<Walker> walkers = new List<Walker>();
+        private int nextVoice;
+        private AudioSource musicCalm;
+        private AudioSource musicDanger;
+        private AudioSource ambienceDay;
+        private AudioSource ambienceNight;
+        private float danger;
+        private float untilGroan;
+
+        // The local player a moment ago, to notice what changed.
+        private bool wasReloading;
+        private int lastLevel;
+        private int lastItemCount;
+        private float lastNeeds;
+
+        private sealed class Walker
+        {
+            public PlayerCharacter Character;
+            public Vector3 Position;
+            public float Walked;
+            public int ShotFrame = -1;
+        }
+
+        private void Awake()
+        {
+            for (int i = 0; i < voices.Length; i++) voices[i] = CreateSource($"Voice {i}", 1f);
+            musicCalm = CreateLoop("Music Calm", bank.musicCalm);
+            musicDanger = CreateLoop("Music Danger", bank.musicDanger);
+            ambienceDay = CreateLoop("Ambience Day", bank.ambienceDay);
+            ambienceNight = CreateLoop("Ambience Night", bank.ambienceNight);
+
+            // Before the spawner's Start, which creates the first zombies.
+            spawner.ZombieCreated += OnZombieCreated;
+        }
+
+        // Teammates have been added by now.
+        private void Start()
+        {
+            foreach (PlayerCharacter player in session.Players) Watch(player);
+            lastLevel = localPlayer.Experience.Level;
+            lastItemCount = CountItems();
+            lastNeeds = MeasureNeeds();
+        }
+
+        private AudioSource CreateSource(string sourceName, float spatialBlend)
+        {
+            var source = new GameObject(sourceName).AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = spatialBlend;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = 2f;
+            source.dopplerLevel = 0f;
+            return source;
+        }
+
+        private AudioSource CreateLoop(string sourceName, AudioClip clip)
+        {
+            AudioSource source = CreateSource(sourceName, 0f);
+            source.clip = clip;
+            source.loop = true;
+            source.volume = 0f;
+            source.Play();
+            return source;
+        }
+
+        private void Play(SoundSet set, Vector3 position, AudioClip clip = null, float volumeFactor = 1f)
+        {
+            clip = clip == null ? set.Pick() : clip;
+            if (clip == null || (position - transform.position).sqrMagnitude > set.range * set.range) return;
+
+            // The oldest voice is reused, even when it is still playing.
+            AudioSource voice = voices[nextVoice];
+            nextVoice = (nextVoice + 1) % voices.Length;
+            voice.transform.position = position;
+            voice.clip = clip;
+            voice.volume = set.volume * volumeFactor;
+            voice.maxDistance = set.range;
+            voice.pitch = 1f + Random.Range(-set.pitchVariation, set.pitchVariation);
+            voice.Play();
+        }
+
+        private void Watch(PlayerCharacter player)
+        {
+            var walker = new Walker { Character = player, Position = player.transform.position };
+            walkers.Add(walker);
+            player.Weapons.Fired += (from, to) =>
+            {
+                // A shotgun fires many pellets in one frame, but makes one sound.
+                if (walker.ShotFrame == Time.frameCount) return;
+                walker.ShotFrame = Time.frameCount;
+                PlayAttack(player);
+            };
+            player.Weapons.Swung += () => PlayAttack(player);
+            player.Health.Damaged += amount =>
+            {
+                if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
+            };
+            player.Health.Died += () => Play(bank.playerDeath, player.transform.position);
+        }
+
+        private void PlayAttack(PlayerCharacter player)
+        {
+            AudioClip clip = player.Weapons.Current.Config.AttackSound;
+            if (clip != null) Play(bank.weapon, player.transform.position, clip);
+        }
+
+        private void OnZombieCreated(ZombieController zombie)
+        {
+            int hitFrame = -1;
+            zombie.Health.Damaged += _ =>
+            {
+                // Many pellets can hit in one frame.
+                if (hitFrame == Time.frameCount) return;
+                hitFrame = Time.frameCount;
+                Play(bank.zombieHit, zombie.transform.position);
+            };
+            zombie.Brain.StateChanged += (from, to) =>
+            {
+                Vector3 position = zombie.transform.position;
+                bool wasUnaware = from == ZombieState.Idle || from == ZombieState.Search;
+                if (to == ZombieState.Dead) Play(bank.zombieDeath, position);
+                else if (to == ZombieState.Windup) Play(bank.zombieAttack, position);
+                else if (to == ZombieState.Chase && wasUnaware && zombie.IsScreamer) Play(bank.zombieScream, position);
+            };
+        }
+
+        private void LateUpdate()
+        {
+            transform.SetPositionAndRotation(localPlayer.transform.position + Vector3.up * EarHeight,
+                Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f));
+            PlayFootsteps();
+            PlayGroans();
+            NoticeLocalChanges();
+            MixLoops();
+        }
+
+        private void PlayFootsteps()
+        {
+            foreach (Walker walker in walkers)
+            {
+                // A teammate who left.
+                if (walker.Character == null) continue;
+
+                Vector3 step = walker.Character.transform.position - walker.Position;
+                step.y = 0f;
+                walker.Position = walker.Character.transform.position;
+                // Crouching is silent, and being put somewhere else is not walking.
+                if (walker.Character.IsCrouching || step.magnitude > bank.metresPerStep) continue;
+
+                walker.Walked += step.magnitude;
+                if (walker.Walked < bank.metresPerStep) continue;
+                walker.Walked = 0f;
+                Play(bank.footstep, walker.Position);
+            }
+        }
+
+        private void PlayGroans()
+        {
+            untilGroan -= Time.deltaTime;
+            if (untilGroan > 0f) return;
+            untilGroan = Random.Range(bank.minSecondsBetweenGroans, bank.maxSecondsBetweenGroans);
+
+            // Any living zombie in earshot, each with the same chance.
+            ZombieController picked = null;
+            int seen = 0;
+            foreach (ZombieController zombie in spawner.Spawned)
+            {
+                float distance = Vector3.Distance(zombie.transform.position, transform.position);
+                if (zombie.Health.IsDead || distance > bank.zombieGroan.range) continue;
+                if (Random.Range(0, ++seen) == 0) picked = zombie;
+            }
+
+            if (picked != null) Play(bank.zombieGroan, picked.transform.position);
+        }
+
+        private void NoticeLocalChanges()
+        {
+            Vector3 position = localPlayer.transform.position;
+
+            bool isReloading = localPlayer.Weapons.Current.Gun?.IsReloading ?? false;
+            if (isReloading && !wasReloading) Play(bank.reload, position);
+            wasReloading = isReloading;
+
+            if (localPlayer.Experience.Level > lastLevel) Play(bank.levelUp, position);
+            lastLevel = localPlayer.Experience.Level;
+
+            int itemCount = CountItems();
+            if (itemCount > lastItemCount) Play(bank.pickup, position);
+            lastItemCount = itemCount;
+
+            float needs = MeasureNeeds();
+            if (needs > lastNeeds + UsedAmount) Play(bank.use, position);
+            lastNeeds = needs;
+        }
+
+        private int CountItems()
+        {
+            int count = 0;
+            foreach (ItemStack<ItemConfig> slot in localPlayer.Inventory.Slots) count += slot.Count;
+            return count;
+        }
+
+        // Without the maximum, a level that raises health would sound like a bandage.
+        private float MeasureNeeds() => localPlayer.Health.Current - localPlayer.Health.Max
+            + localPlayer.Hunger.Current + localPlayer.Thirst.Current;
+
+        private void MixLoops()
+        {
+            int chasing = 0;
+            foreach (ZombieController zombie in spawner.Spawned)
+            {
+                if (zombie.IsUnaware || zombie.Health.IsDead) continue;
+                if (Vector3.Distance(zombie.transform.position, transform.position) <= bank.dangerRange) chasing++;
+            }
+
+            float wanted = Mathf.Clamp01(chasing / (float)bank.zombiesForFullDanger);
+            danger = Mathf.MoveTowards(danger, wanted, Time.deltaTime / bank.musicFadeSeconds);
+            musicCalm.volume = bank.musicVolume * (1f - danger);
+            musicDanger.volume = bank.musicVolume * danger;
+
+            float daylight = session.Clock.Daylight;
+            ambienceDay.volume = bank.ambienceVolume * daylight;
+            ambienceNight.volume = bank.ambienceVolume * (1f - daylight);
+        }
+    }
+}

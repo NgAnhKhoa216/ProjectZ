@@ -26,6 +26,9 @@ The town is plain data in `TownLayout`. `TownBuilder` turns it into `Town.unity`
 loot box and spawn point can be reached. To change the map, edit the layout, delete the scene and run the setup menu.
 Hand edits in the scene are kept until then, but the tests do not see them.
 
+`GameAudio` plays every sound by watching players and zombies, never by being called. That is why it needs no network
+messages: a guest's copies raise the same events. `GameHud` only reads the game too.
+
 A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first day. A new type
 that only differs in numbers and looks needs no code.
 
@@ -76,7 +79,8 @@ Versioned, with player progress separate from world state, stored under `Applica
 | NavMesh is built when the scene loads | Barricades can rebuild it later; no extra package | Small load cost |
 | Scene and prefab come from an editor menu | They could not be authored without the editor | Delete an asset to regenerate it |
 | Characters use the built-in Ignore Raycast layer | Zombies do not block each other's sight | Replace with own layers when more are needed |
-| HUD uses IMGUI, menus use UI Toolkit | IMGUI needs no assets, but gets no clicks with the Input System | HUD moves to UI Toolkit in Phase 6 |
+| Sounds come from `tools/audio/generate_sounds.py` | Original, so no licence to check | Less rich than recordings. Replace any WAV with one of the same name |
+| No Audio Mixer yet | Unity has no public way to create one from a script | Volumes sit in the `SoundBank` until Phase 7 adds audio options |
 
 ## Risks
 
