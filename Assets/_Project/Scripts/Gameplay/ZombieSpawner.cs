@@ -27,7 +27,7 @@ namespace ProjectZ.Gameplay
             }
 
             foreach (PlayerCharacter player in session.Players) player.NoiseMade += OnNoise;
-            foreach (Transform point in startPoints) Spawn(config.PickPrefab(session.Clock.Day), point);
+            foreach (Transform point in startPoints) Spawn(point);
         }
 
         private void Update()
@@ -40,9 +40,8 @@ namespace ProjectZ.Gameplay
             if (alive.Count >= config.MaxAliveAt(session.Clock)) return;
 
             timer = config.SecondsBetweenSpawnsAt(session.Clock);
-            ZombieController prefab = config.PickPrefab(session.Clock.Day);
             Transform point = PickSpawnPoint();
-            if (prefab != null && point != null) Spawn(prefab, point);
+            if (point != null) Spawn(point);
         }
 
         private void RemoveFarIdleZombies()
@@ -57,8 +56,12 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private void Spawn(ZombieController prefab, Transform point)
+        private void Spawn(Transform point)
         {
+            // Null when every type first appears on a later day.
+            ZombieController prefab = config.PickPrefab(session.Clock.Day);
+            if (prefab == null) return;
+
             ZombieController zombie = Instantiate(prefab, point.position, point.rotation, transform);
             zombie.Initialize(session);
             zombie.Screamed += OnNoise;
