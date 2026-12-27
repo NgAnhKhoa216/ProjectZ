@@ -33,7 +33,7 @@ namespace ProjectZ.UI
 
             if (session.IsOver)
             {
-                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f), "You died\nPress R to restart", title);
+                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f), "You died\nPress Enter to restart", title);
             }
         }
     }

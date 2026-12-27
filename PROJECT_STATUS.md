@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 1, Playable Prototype. The prototype runs in the Unity editor. Builds and milestone
-reviews are still open.
+**Current phase:** Phase 1, Playable Prototype. The prototype runs in the Unity editor. Both milestone
+reviews are done. Unity tests and builds are still open.
 
 ## Implemented
 
@@ -19,6 +19,9 @@ reviews are still open.
 | Compile and setup menu in Unity 6000.3.26f1 on Linux | Works, reported by the project owner |
 | Play mode: move, aim, shoot, reload, zombies chase and hit, restart | Works, reported by the project owner |
 | EditMode tests inside Unity | Not run |
+| Codex review of `4af5811` | No actionable defects |
+| Antigravity review of `4af5811` | 1 bug confirmed and fixed: R restarted right after death, now Enter. Camera code tidied |
+| Restart with Enter, in Unity | Not run |
 | Performance | Not measured |
 | Windows and Linux builds | Not run |
 
@@ -32,5 +35,5 @@ reviews are still open.
 
 1. Run the EditMode tests in Unity. Tune the config assets.
 2. Build for Windows and Linux.
-3. Milestone reviews by Antigravity and Codex, then close Phase 1.
+3. Close Phase 1 when both pass.
 4. Phase 2: inventory, looting, ammunition, stamina and sprint, hunger and thirst, crafting.
