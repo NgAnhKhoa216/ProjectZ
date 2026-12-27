@@ -76,11 +76,13 @@ namespace ProjectZ.Gameplay
         private void OnEnable()
         {
             foreach (InputAction action in actions) action.Enable();
+            Crosshair.Show();
         }
 
         private void OnDisable()
         {
             foreach (InputAction action in actions) action.Disable();
+            Crosshair.Hide();
         }
 
         private void OnDestroy()
