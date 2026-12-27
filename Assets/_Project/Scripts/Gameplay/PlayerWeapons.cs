@@ -48,6 +48,7 @@ namespace ProjectZ.Gameplay
 
         public event Action Swung;
 
+        public IReadOnlyList<OwnedWeapon> Owned => owned;
         public OwnedWeapon Current => owned[currentIndex];
         public float DamageMultiplier { get; set; } = 1f;
 
@@ -56,13 +57,17 @@ namespace ProjectZ.Gameplay
             Current.Config.Ammo == null ? (int?)null : inventory.Count(Current.Config.Ammo);
 
         /// <summary>
-        /// Adds a weapon, by default taking it in hand, or repairs the one already owned.
-        /// Returns false when it is owned and needs no repair.
+        /// Adds a weapon, or repairs the one already owned, and by default takes it in hand.
+        /// Returns false when it is owned and needs no repair, so the item is not used up.
         /// </summary>
         public bool Acquire(WeaponConfig config, bool equip = true)
         {
             int index = owned.FindIndex(weapon => weapon.Config == config);
-            if (index >= 0) return owned[index].Melee != null && owned[index].Melee.Repair();
+            if (index >= 0)
+            {
+                if (equip && index != currentIndex) Select(index);
+                return owned[index].Melee != null && owned[index].Melee.Repair();
+            }
 
             owned.Add(new OwnedWeapon(config));
             if (equip) Select(owned.Count - 1);

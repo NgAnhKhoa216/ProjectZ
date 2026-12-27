@@ -22,7 +22,7 @@ yours.
 
 Controls: WASD to move, Shift to sprint, mouse to aim, left button to fire, R to reload, E to search a loot box,
 1-8 to use an item, X+number to throw a stack away, Q or the mouse wheel to switch weapons, C to open crafting
-(then a number to craft), and Enter to restart after death.
+(Tab picks a recipe, F crafts it), and Enter to restart after death.
 
 ## Test
 

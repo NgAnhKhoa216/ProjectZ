@@ -43,11 +43,12 @@ namespace ProjectZ.UI
                 $"{(player.Stamina.IsExhausted ? "  Exhausted" : "")}",
                 $"Hunger {Mathf.CeilToInt(player.Hunger.Current)}{(player.Hunger.IsEmpty ? "  Starving" : "")}",
                 $"Thirst {Mathf.CeilToInt(player.Thirst.Current)}{(player.Thirst.IsEmpty ? "  Dehydrated" : "")}",
-                DescribeWeapon(player.Weapons)
+                DescribeWeapon(player.Weapons),
+                DescribeOwned(player.Weapons)
             };
             for (int i = 0; i < lines.Length; i++)
             {
-                GUI.Label(new Rect(24f, ReferenceHeight - 250f + i * 30f, 500f, 32f), lines[i], label);
+                GUI.Label(new Rect(24f, ReferenceHeight - 280f + i * 30f, 700f, 32f), lines[i], label);
             }
 
             DrawInventory(width);
@@ -76,13 +77,25 @@ namespace ProjectZ.UI
             return $"{name} {rounds} / {weapons.SpareRounds?.ToString() ?? "unlimited"}";
         }
 
+        private static string DescribeOwned(PlayerWeapons weapons)
+        {
+            var names = new List<string>();
+            foreach (OwnedWeapon weapon in weapons.Owned)
+            {
+                string name = weapon.Config.DisplayName;
+                names.Add(weapon == weapons.Current ? $"[{name}]" : name);
+            }
+
+            return $"Q  {string.Join("  ", names)}";
+        }
+
         private void DrawCrafting(float width)
         {
             const float panelWidth = 460f;
             const float rowHeight = 34f;
             float left = width - panelWidth - 24f;
             GUI.Box(new Rect(left, 20f, panelWidth, 52f + player.Recipes.Count * rowHeight),
-                "Crafting   C to close", slot);
+                "Crafting   Tab next, F craft, C close", slot);
             for (int i = 0; i < player.Recipes.Count; i++)
             {
                 RecipeConfig recipe = player.Recipes[i];
@@ -94,7 +107,8 @@ namespace ProjectZ.UI
 
                 GUI.color = recipe.HasIngredients(player.Inventory) ? Color.white : Color.gray;
                 GUI.Label(new Rect(left + 14f, 58f + i * rowHeight, panelWidth - 28f, rowHeight),
-                    $"{i + 1}  {recipe.Result.DisplayName} x{recipe.ResultCount}   {string.Join(", ", cost)}", row);
+                    $"{(i == input.SelectedRecipe ? ">" : "  ")} {recipe.Result.DisplayName} x{recipe.ResultCount}   " +
+                    string.Join(", ", cost), row);
             }
 
             GUI.color = Color.white;

@@ -26,8 +26,13 @@ namespace ProjectZ.Gameplay
         private InputAction nextWeapon;
         private InputAction scrollWeapon;
 
-        /// <summary>While open, number keys craft instead of using items.</summary>
+        private InputAction nextRecipe;
+        private InputAction craft;
+
+        /// <summary>The panel has its own keys. Number keys always mean inventory slots.</summary>
         public bool IsCraftingOpen { get; private set; }
+
+        public int SelectedRecipe { get; private set; }
 
         private void Awake()
         {
@@ -49,6 +54,8 @@ namespace ProjectZ.Gameplay
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
             discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
             toggleCrafting = Add("Crafting", InputActionType.Button, "<Keyboard>/c");
+            nextRecipe = Add("Next Recipe", InputActionType.Button, "<Keyboard>/tab");
+            craft = Add("Craft", InputActionType.Button, "<Keyboard>/f");
             nextWeapon = Add("Next Weapon", InputActionType.Button, "<Keyboard>/q");
             scrollWeapon = Add("Scroll Weapon", InputActionType.Value, "<Mouse>/scroll/y");
             for (int i = 0; i < numbers.Length; i++)
@@ -88,6 +95,11 @@ namespace ProjectZ.Gameplay
             }
 
             if (toggleCrafting.WasPressedThisFrame()) IsCraftingOpen = !IsCraftingOpen;
+            if (IsCraftingOpen && nextRecipe.WasPressedThisFrame() && character.Recipes.Count > 0)
+            {
+                SelectedRecipe = (SelectedRecipe + 1) % character.Recipes.Count;
+            }
+
             int? number = ReadNumber();
             bool discarding = discard.IsPressed();
 
@@ -103,9 +115,9 @@ namespace ProjectZ.Gameplay
                 Fire = fire.IsPressed(),
                 Reload = reload.WasPressedThisFrame(),
                 Interact = interact.WasPressedThisFrame(),
-                UseSlot = IsCraftingOpen || discarding ? null : number,
-                DiscardSlot = !IsCraftingOpen && discarding ? number : null,
-                Craft = IsCraftingOpen ? number : null,
+                UseSlot = discarding ? null : number,
+                DiscardSlot = discarding ? number : null,
+                Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 SwitchWeapon = ReadSwitchWeapon()
             };
             character.Simulate(intent, Time.deltaTime);
