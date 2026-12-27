@@ -16,7 +16,7 @@ namespace ProjectZ.Editor
         private static void Build(BuildTarget target, string path)
         {
             BuildReport report = BuildPipeline.BuildPlayer(
-                new[] { PrototypeSetup.ScenePath }, path, target, BuildOptions.None);
+                new[] { TownBuilder.ScenePath }, path, target, BuildOptions.None);
             bool succeeded = report.summary.result == BuildResult.Succeeded;
 
             if (succeeded) Debug.Log($"Project Z: built {path}");

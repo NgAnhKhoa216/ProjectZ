@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using ProjectZ.Editor;
+
+namespace ProjectZ.Tests
+{
+    /// <summary>Walks the town on a grid, keeping the distance from walls that zombies need.</summary>
+    public sealed class TownLayoutTests
+    {
+        private const float Cell = 0.25f;
+        private const float BodyRadius = 0.5f;
+        private const float LootReach = 1.5f;
+        private const int Size = (int)(TownLayout.HalfSize * 2f / Cell) + 1;
+
+        private static readonly TownLayout Town = new TownLayout();
+        private static readonly bool[,] Reachable = Walk();
+
+        [Test]
+        public void SpawnPointsAndStartingZombies_AreReachableFromThePlayerStart()
+        {
+            foreach (Spot spot in Town.SpawnPoints.Concat(Town.StartingZombies))
+            {
+                Assert.That(Reachable[ToCell(spot.X), ToCell(spot.Z)], Is.True, $"({spot.X}, {spot.Z})");
+            }
+        }
+
+        [Test]
+        public void Loot_CanBeReachedWithoutAWallInBetween()
+        {
+            foreach ((Place place, Spot spot) in Town.Loot)
+            {
+                Assert.That(CanReachLoot(spot), Is.True, $"{place} ({spot.X}, {spot.Z})");
+            }
+        }
+
+        [Test]
+        public void Loot_DoesNotOverlapAnything()
+        {
+            foreach ((Place place, Spot spot) in Town.Loot)
+            {
+                Block hit = Town.Blocks.FirstOrDefault(block =>
+                    Math.Abs(block.X - spot.X) < (block.Width + TownLayout.LootWidth) / 2f &&
+                    Math.Abs(block.Z - spot.Z) < (block.Depth + TownLayout.LootDepth) / 2f);
+                Assert.That(hit.Width, Is.Zero, $"{place} ({spot.X}, {spot.Z}) overlaps a {hit.Kind}");
+            }
+        }
+
+        [Test]
+        public void Loot_EveryPlaceHasSome()
+        {
+            foreach (Place place in Enum.GetValues(typeof(Place)))
+            {
+                Assert.That(Town.Loot.Any(entry => entry.Place == place), Is.True, place.ToString());
+            }
+        }
+
+        private static bool CanReachLoot(Spot loot)
+        {
+            int range = (int)(LootReach / Cell);
+            for (int i = -range; i <= range; i++)
+            {
+                for (int j = -range; j <= range; j++)
+                {
+                    float x = loot.X + i * Cell;
+                    float z = loot.Z + j * Cell;
+                    if (i * i + j * j > range * range) continue;
+                    if (Math.Abs(x) >= TownLayout.HalfSize || Math.Abs(z) >= TownLayout.HalfSize) continue;
+                    if (Reachable[ToCell(x), ToCell(z)] && HasClearLine(x, z, loot)) return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasClearLine(float x, float z, Spot target)
+        {
+            const int steps = 30;
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                if (IsBlocked(x + (target.X - x) * t, z + (target.Z - z) * t, 0f, false)) return false;
+            }
+
+            return true;
+        }
+
+        private static bool[,] Walk()
+        {
+            var reached = new bool[Size, Size];
+            var open = new Queue<(int, int)>();
+            Visit(ToCell(0f), ToCell(0f));
+            while (open.Count > 0)
+            {
+                (int i, int j) = open.Dequeue();
+                Visit(i + 1, j);
+                Visit(i - 1, j);
+                Visit(i, j + 1);
+                Visit(i, j - 1);
+            }
+
+            return reached;
+
+            void Visit(int i, int j)
+            {
+                if (i < 0 || j < 0 || i >= Size || j >= Size || reached[i, j]) return;
+                if (IsBlocked(ToWorld(i), ToWorld(j), BodyRadius, true)) return;
+                reached[i, j] = true;
+                open.Enqueue((i, j));
+            }
+        }
+
+        private static bool IsBlocked(float x, float z, float margin, bool includeLoot)
+        {
+            foreach (Block block in Town.Blocks)
+            {
+                if (Inside(x - block.X, z - block.Z, block.Width, block.Depth, margin)) return true;
+            }
+
+            if (!includeLoot) return false;
+            foreach ((Place _, Spot spot) in Town.Loot)
+            {
+                if (Inside(x - spot.X, z - spot.Z, TownLayout.LootWidth, TownLayout.LootDepth, margin)) return true;
+            }
+
+            return false;
+        }
+
+        private static bool Inside(float dx, float dz, float width, float depth, float margin) =>
+            Math.Abs(dx) < width / 2f + margin && Math.Abs(dz) < depth / 2f + margin;
+
+        private static int ToCell(float value) => (int)Math.Round((value + TownLayout.HalfSize) / Cell);
+
+        private static float ToWorld(int cell) => cell * Cell - TownLayout.HalfSize;
+    }
+}

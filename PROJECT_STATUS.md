@@ -1,6 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 3, Zombie AI and World. Step 1 is written and reviewed, and needs a playtest.
+**Current phase:** Phase 3, Zombie AI and World. Step 1 works and is reviewed. Step 2 is written and needs a
+playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -18,21 +19,22 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 | Step | Content | State |
 |---|---|---|
-| 1. Zombies and time | Runner, tank and screamer, wandering, hearing, searching, day/night cycle, spawns that grow by night and by day | Written, not run in Unity |
-| 2. World | Larger map with distinct places, loot by location, indoor and outdoor light | Not started |
+| 1. Zombies and time | Runner, tank and screamer, wandering, hearing, searching, day/night cycle, spawns that grow by night and by day | Works, reported by the project owner |
+| 2. World | 100 x 100 m town with homes, market, clinic, warehouse and checkpoint, loot by place, dim interiors under roofs, spawns near the player | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 | 62 passed, 0 failed |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 | 66 passed, 0 failed. Includes a walk through the town layout |
 | Type check against Unity 2021.1 assemblies, with stubs for Input System and URP | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
 | Phase 2 step 1 in Unity | Works, reported by the project owner |
 | Phase 2 step 2 in Unity | 2 bugs found: number keys crafted instead of using slots while the panel was open; the item of an owned weapon did not equip it. Fixed, and works in a retest |
 | Codex review of `4af5811..d70f2ff` | No actionable defects |
 | Antigravity review of `4af5811..d70f2ff` | 1 finding confirmed and fixed: a breakable first weapon would crash the game, now refused at start |
-| Phase 3 step 1 in Unity | Setup menu ran and its files are committed. Playtest result not reported yet |
+| Phase 3 step 1 in Unity | Works, reported by the project owner |
+| Phase 3 step 2 in Unity | Not run |
 | Performance | Not measured |
 
 ## Known limitations
@@ -47,5 +49,6 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 ## Next tasks
 
-1. Run the EditMode tests in Unity and playtest Phase 3 step 1.
-2. Build Phase 3 step 2, then profile with the maximum number of zombies.
+1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and playtest the town.
+2. Profile a night in the town with the Unity Profiler.
+3. Have Antigravity and Codex review Phase 3 step 2, then start Phase 4, LAN multiplayer.

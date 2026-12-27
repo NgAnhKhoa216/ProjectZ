@@ -21,6 +21,10 @@ decides, and the controller moves and attacks. `GameSession` owns the player lis
 Noise: players raise `NoiseMade` for shots and sprinting, and a screamer raises `Screamed`. `ZombieSpawner` passes
 each one to the living zombies in range. A noise makes a zombie search a place; only sight or a hit makes it chase.
 
+The town is plain data in `TownLayout`. `TownBuilder` turns it into `Town.unity`, and `TownLayoutTests` proves that every
+loot box and spawn point can be reached. To change the map, edit the layout, delete the scene and run the setup menu.
+Hand edits in the scene are kept until then, but the tests do not see them.
+
 A zombie type is a `ZombieConfig` plus a prefab, listed in `SpawnConfig` with a weight and a first day. A new type
 that only differs in numbers and looks needs no code.
 

@@ -1,14 +1,18 @@
 using System.Collections.Generic;
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
 {
-    /// <summary>Creates zombies at fixed points and passes noises on to the living ones.</summary>
+    /// <summary>Creates zombies at fixed points near the players and passes noises on to the living ones.</summary>
     public sealed class ZombieSpawner : MonoBehaviour
     {
         [SerializeField] private SpawnConfig config;
         [SerializeField] private GameSession session;
         [SerializeField] private Transform[] spawnPoints;
+
+        [Tooltip("One zombie waits at each of these when the game starts.")]
+        [SerializeField] private Transform[] startPoints = new Transform[0];
 
         private readonly List<ZombieController> alive = new List<ZombieController>();
         private float timer;
@@ -23,6 +27,7 @@ namespace ProjectZ.Gameplay
             }
 
             foreach (PlayerCharacter player in session.Players) player.NoiseMade += OnNoise;
+            foreach (Transform point in startPoints) Spawn(config.PickPrefab(session.Clock.Day), point);
         }
 
         private void Update()
@@ -30,12 +35,26 @@ namespace ProjectZ.Gameplay
             if (session.IsOver) return;
 
             timer -= Time.deltaTime;
-            if (timer > 0f || alive.Count >= config.MaxAliveAt(session.Clock)) return;
+            if (timer > 0f) return;
+            RemoveFarIdleZombies();
+            if (alive.Count >= config.MaxAliveAt(session.Clock)) return;
 
             timer = config.SecondsBetweenSpawnsAt(session.Clock);
             ZombieController prefab = config.PickPrefab(session.Clock.Day);
             Transform point = PickSpawnPoint();
             if (prefab != null && point != null) Spawn(prefab, point);
+        }
+
+        private void RemoveFarIdleZombies()
+        {
+            for (int i = alive.Count - 1; i >= 0; i--)
+            {
+                if (alive[i].Brain.State != ZombieState.Idle) continue;
+                session.FindNearestLivingPlayer(alive[i].transform.position, out float distance);
+                if (distance <= config.DespawnDistance) continue;
+                Destroy(alive[i].gameObject);
+                alive.RemoveAt(i);
+            }
         }
 
         private void Spawn(ZombieController prefab, Transform point)
@@ -66,7 +85,7 @@ namespace ProjectZ.Gameplay
             {
                 Transform point = spawnPoints[(start + i) % spawnPoints.Length];
                 session.FindNearestLivingPlayer(point.position, out float distance);
-                if (distance >= config.MinPlayerDistance) return point;
+                if (distance >= config.MinPlayerDistance && distance <= config.MaxPlayerDistance) return point;
             }
 
             return null;

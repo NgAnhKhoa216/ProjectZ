@@ -29,6 +29,10 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(1)] public int MaxAlive { get; private set; } = 12;
 
         [field: SerializeField, Min(0f)] public float MinPlayerDistance { get; private set; } = 10f;
+        [field: SerializeField, Min(0f)] public float MaxPlayerDistance { get; private set; } = 45f;
+
+        /// <summary>A zombie with nothing to do is removed beyond this, making room for one closer by.</summary>
+        [field: SerializeField, Min(0f)] public float DespawnDistance { get; private set; } = 75f;
 
         public float SecondsBetweenSpawnsAt(DayClock clock) => SecondsBetweenSpawns / PressureAt(clock);
 

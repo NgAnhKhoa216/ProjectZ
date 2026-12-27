@@ -19,7 +19,7 @@ namespace ProjectZ.Editor
     {
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
-        private const string Root = "Assets/_Project";
+        internal const string Root = "Assets/_Project";
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 
         [MenuItem("Project Z/Set Up Prototype")]
@@ -36,15 +36,21 @@ namespace ProjectZ.Editor
             ConfigureUrp();
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
             CreateContent();
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(ScenePath);
             AddLootToScene();
             AddWeaponViewToScene();
             AddDayNightToScene();
-            SaveOpenScene();
-            Debug.Log("Project Z: prototype is set up. If input does not respond, restart the editor once.");
+            SaveOpenScene(ScenePath);
+            TownBuilder.CreateIfMissing();
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(TownBuilder.ScenePath, true),
+                new EditorBuildSettingsScene(ScenePath, true)
+            };
+            Debug.Log("Project Z: setup is done. Press Play in the Town scene. " +
+                "If input does not respond, restart the editor once.");
         }
 
         private static void ConfigurePlayer()
@@ -79,7 +85,7 @@ namespace ProjectZ.Editor
             GraphicsSettings.defaultRenderPipeline = urp;
         }
 
-        /// <summary>Creates the zombie types and lists them in the spawn config, unless it lists some already.</summary>
+        /// <summary>Creates the zombie types and lists them in each spawn config that is still empty.</summary>
         private static void CreateZombies()
         {
             // Materials and prefabs that exist are kept, so the standard zombie stays as it was tuned.
@@ -98,15 +104,22 @@ namespace ProjectZ.Editor
                 ("AttackRange", 1.9f), ("AttackReach", 2.6f), ("WindupSeconds", 0.9f), ("RecoverSeconds", 1.4f),
                 ("Experience", 50)), 1.45f, new Color(0.3f, 0.25f, 0.35f));
 
-            var spawns = new SerializedObject(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
-            SerializedProperty entries = Property(spawns, "entries");
-            if (entries.arraySize > 0) return;
+            FillSpawns(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
+            FillSpawns(LoadOrCreate<SpawnConfig>(TownBuilder.SpawnConfigPath,
+                ("MaxAlive", 22), ("MinPlayerDistance", 22f)));
 
-            AddSpawn(entries, standard, 10f, 1);
-            AddSpawn(entries, runner, 4f, 1);
-            AddSpawn(entries, screamer, 2f, 2);
-            AddSpawn(entries, tank, 1f, 2);
-            spawns.ApplyModifiedPropertiesWithoutUndo();
+            void FillSpawns(SpawnConfig config)
+            {
+                var spawns = new SerializedObject(config);
+                SerializedProperty entries = Property(spawns, "entries");
+                if (entries.arraySize > 0) return;
+
+                AddSpawn(entries, standard, 10f, 1);
+                AddSpawn(entries, runner, 4f, 1);
+                AddSpawn(entries, screamer, 2f, 2);
+                AddSpawn(entries, tank, 1f, 2);
+                spawns.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         private static void AddSpawn(SerializedProperty entries, ZombieController prefab, float weight, int firstDay)
@@ -160,37 +173,16 @@ namespace ProjectZ.Editor
 
         private static void CreateScene()
         {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             CreateLighting();
             CreateArena();
-            PlayerCharacter player = CreatePlayer();
-
-            var session = new GameObject("Game Session").AddComponent<GameSession>();
-            Set(session, "players", player);
-
-            Camera camera = CreateCamera(player.transform);
-            var input = player.gameObject.AddComponent<LocalPlayerInput>();
-            Set(input, "viewCamera", camera);
-            Set(input, "session", session);
-
-            var hud = new GameObject("HUD").AddComponent<PrototypeHud>();
-            Set(hud, "session", session);
-            Set(hud, "player", player);
-
-            var spawner = new GameObject("Zombie Spawner").AddComponent<ZombieSpawner>();
-            Set(spawner, "config", LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
-            Set(spawner, "session", session);
-            Set(spawner, "spawnPoints",
-                Child(spawner.transform, "North", new Vector3(0f, 0f, 17f)),
-                Child(spawner.transform, "East", new Vector3(17f, 0f, 0f)),
-                Child(spawner.transform, "South", new Vector3(0f, 0f, -17f)),
-                Child(spawner.transform, "West", new Vector3(-17f, 0f, 0f)));
-
-            if (!EditorSceneManager.SaveScene(scene, ScenePath))
+            CreateGame($"{Root}/Configs/PrototypeSpawns.asset", new[]
             {
-                throw new InvalidOperationException($"Could not save {ScenePath}");
-            }
+                new Vector3(0f, 0f, 17f), new Vector3(17f, 0f, 0f), new Vector3(0f, 0f, -17f), new Vector3(-17f, 0f, 0f)
+            }, new Vector3[0]);
+
+            SaveOpenScene(ScenePath);
         }
 
         /// <summary>Creates items, weapons, recipes and loot, and links them to the player and the pistol.</summary>
@@ -240,6 +232,8 @@ namespace ProjectZ.Editor
             CreateZombies();
 
             // Loot: six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
+            TownBuilder.CreateLootTables(ammo, shells, bandage, food, water, cloth, wood, scrap, shotgunItem, smgItem);
+
             LootTable table = LoadLootTable();
             AddLoot(table, ammo, 0.8f, 12, 24);
             AddLoot(table, bandage, 0.25f, 1, 1);
@@ -256,7 +250,7 @@ namespace ProjectZ.Editor
         private static LootTable LoadLootTable() => LoadOrCreate<LootTable>($"{Root}/Configs/PrototypeLoot.asset");
 
         /// <summary>Adds an entry unless the table already lists the item.</summary>
-        private static void AddLoot(LootTable table, ItemConfig item, float chance, int min, int max)
+        internal static void AddLoot(LootTable table, ItemConfig item, float chance, int min, int max)
         {
             foreach (LootTable.Entry existing in table.Entries)
             {
@@ -272,7 +266,7 @@ namespace ProjectZ.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static ItemConfig Item(string file, params (string Name, object Value)[] values) =>
+        internal static ItemConfig Item(string file, params (string Name, object Value)[] values) =>
             LoadOrCreate<ItemConfig>($"{Root}/Configs/{file}.asset", values);
 
         private static WeaponConfig Weapon(string file, params (string Name, object Value)[] values) =>
@@ -298,7 +292,7 @@ namespace ProjectZ.Editor
             return recipe;
         }
 
-        private static SerializedProperty Append(SerializedProperty array)
+        internal static SerializedProperty Append(SerializedProperty array)
         {
             array.arraySize++;
             return array.GetArrayElementAtIndex(array.arraySize - 1);
@@ -330,7 +324,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Makes the gun box in the player's hand follow the current weapon, once.</summary>
-        private static void AddWeaponViewToScene()
+        internal static void AddWeaponViewToScene()
         {
             GameObject player = GameObject.Find("Player");
             Transform model = player == null ? null : player.transform.Find("Gun");
@@ -342,7 +336,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Starts the day/night cycle on the scene's directional light, once.</summary>
-        private static void AddDayNightToScene()
+        internal static void AddDayNightToScene()
         {
             GameObject light = GameObject.Find("Moon");
             GameObject owner = GameObject.Find("Game Session");
@@ -362,17 +356,45 @@ namespace ProjectZ.Editor
             Set(lighting, "viewCamera", camera.GetComponent<Camera>());
         }
 
-        private static void SaveOpenScene()
+        internal static void SaveOpenScene(string path)
         {
             var scene = EditorSceneManager.GetActiveScene();
             EditorSceneManager.MarkSceneDirty(scene);
-            if (!EditorSceneManager.SaveScene(scene))
+            if (!EditorSceneManager.SaveScene(scene, path))
             {
-                throw new InvalidOperationException($"Could not save {ScenePath}");
+                throw new InvalidOperationException($"Could not save {path}");
             }
         }
 
-        private static void CreateLighting()
+        /// <summary>Adds everything a playable scene needs besides its world. Returns the player.</summary>
+        internal static PlayerCharacter CreateGame(string spawnConfigPath, Vector3[] spawnPoints, Vector3[] startPoints)
+        {
+            PlayerCharacter player = CreatePlayer();
+
+            var session = new GameObject("Game Session").AddComponent<GameSession>();
+            Set(session, "players", player);
+
+            Camera camera = CreateCamera(player.transform);
+            var input = player.gameObject.AddComponent<LocalPlayerInput>();
+            Set(input, "viewCamera", camera);
+            Set(input, "session", session);
+
+            var hud = new GameObject("HUD").AddComponent<PrototypeHud>();
+            Set(hud, "session", session);
+            Set(hud, "player", player);
+
+            var spawner = new GameObject("Zombie Spawner").AddComponent<ZombieSpawner>();
+            Set(spawner, "config", LoadOrCreate<SpawnConfig>(spawnConfigPath));
+            Set(spawner, "session", session);
+            Set(spawner, "spawnPoints", Points(spawner.transform, "Spawn Point", spawnPoints));
+            Set(spawner, "startPoints", Points(spawner.transform, "Start Point", startPoints));
+            return player;
+        }
+
+        private static Object[] Points(Transform parent, string name, Vector3[] positions) =>
+            Array.ConvertAll(positions, position => (Object)Child(parent, name, position));
+
+        internal static void CreateLighting()
         {
             var moon = new GameObject("Moon").AddComponent<Light>();
             moon.type = LightType.Directional;
@@ -473,7 +495,7 @@ namespace ProjectZ.Editor
             return camera;
         }
 
-        private static Transform Child(Transform parent, string name, Vector3 localPosition)
+        internal static Transform Child(Transform parent, string name, Vector3 localPosition)
         {
             Transform child = new GameObject(name).transform;
             child.SetParent(parent, false);
@@ -481,7 +503,7 @@ namespace ProjectZ.Editor
             return child;
         }
 
-        private static GameObject Shape(PrimitiveType type, Transform parent, string name, Vector3 position,
+        internal static GameObject Shape(PrimitiveType type, Transform parent, string name, Vector3 position,
             Vector3 scale, Material material, bool solid)
         {
             GameObject shape = GameObject.CreatePrimitive(type);
@@ -494,7 +516,7 @@ namespace ProjectZ.Editor
             return shape;
         }
 
-        private static Material CreateMaterial(string name, Color color,
+        internal static Material CreateMaterial(string name, Color color,
             string shaderName = "Universal Render Pipeline/Lit")
         {
             string path = $"{Root}/Materials/{name}.mat";
@@ -510,7 +532,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Loads the asset, or creates it with the given auto-property values.</summary>
-        private static T LoadOrCreate<T>(string path, params (string Name, object Value)[] values)
+        internal static T LoadOrCreate<T>(string path, params (string Name, object Value)[] values)
             where T : ScriptableObject
         {
             var asset = AssetDatabase.LoadAssetAtPath<T>(path);
@@ -539,7 +561,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Fills a private serialized reference, or a list when the field is one.</summary>
-        private static void Set(Object target, string field, params Object[] values)
+        internal static void Set(Object target, string field, params Object[] values)
         {
             var serialized = new SerializedObject(target);
             SerializedProperty property = Property(serialized, field);
@@ -559,7 +581,7 @@ namespace ProjectZ.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static SerializedProperty Property(SerializedObject target, string name) =>
+        internal static SerializedProperty Property(SerializedObject target, string name) =>
             target.FindProperty(name)
             ?? throw new InvalidOperationException($"{target.targetObject} has no serialized field '{name}'");
     }
