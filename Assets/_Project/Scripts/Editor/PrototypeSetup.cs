@@ -21,7 +21,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
-        private const string SoundBankPath = Root + "/Configs/Sounds.asset";
+        internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 

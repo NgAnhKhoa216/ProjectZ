@@ -22,6 +22,9 @@ namespace ProjectZ.UI
             label.style.color = Text;
             label.style.whiteSpace = WhiteSpace.Normal;
             label.style.unityTextAlign = align;
+            // The theme's own spacing pushes text out of small boxes such as inventory slots.
+            label.style.marginTop = label.style.marginBottom = 0f;
+            label.style.paddingTop = label.style.paddingBottom = 0f;
             return label;
         }
 

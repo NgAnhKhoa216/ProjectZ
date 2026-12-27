@@ -47,7 +47,7 @@ Save compatibility comes with saves in Phase 7.
 
 | Step | Content | State |
 |---|---|---|
-| 1. Sound and HUD | 32 original sounds, calm and danger music, day and night ambience, new HUD with bars, slots and damage flash | Written, not run in Unity |
+| 1. Sound and HUD | 32 original sounds, calm and danger music, day and night ambience, new HUD with bars, slots and damage flash | Works, reported by the project owner. Generated zombie and footstep sounds were poor, so recordings replace them: import ready, files not added yet |
 | 2. Building and defence | Barricades, traps, repairs | Not started |
 | 3. Content | More weapons, more zombies, better maps | Not started |
 | 4. Look | Models, animations, effects | Not started |

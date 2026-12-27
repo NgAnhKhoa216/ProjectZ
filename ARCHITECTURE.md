@@ -79,7 +79,7 @@ Versioned, with player progress separate from world state, stored under `Applica
 | NavMesh is built when the scene loads | Barricades can rebuild it later; no extra package | Small load cost |
 | Scene and prefab come from an editor menu | They could not be authored without the editor | Delete an asset to regenerate it |
 | Characters use the built-in Ignore Raycast layer | Zombies do not block each other's sight | Replace with own layers when more are needed |
-| Sounds come from `tools/audio/generate_sounds.py` | Original, so no licence to check | Less rich than recordings. Replace any WAV with one of the same name |
+| Sounds come from `tools/audio/generate_sounds.py` | Original, so no licence to check | Poor for voices and footsteps. **Project Z > Use Recorded Sounds** uses CC0 recordings for those, listed in `ASSET_LICENSES.md` |
 | No Audio Mixer yet | Unity has no public way to create one from a script | Volumes sit in the `SoundBank` until Phase 7 adds audio options |
 
 ## Risks
