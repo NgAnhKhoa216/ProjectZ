@@ -32,7 +32,7 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 | 91 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 91 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Two physical computers, Windows and Linux in all four combinations | Not run |
 | Type check against Unity 2021.1 assemblies, with stubs for Input System and URP | Compiles |

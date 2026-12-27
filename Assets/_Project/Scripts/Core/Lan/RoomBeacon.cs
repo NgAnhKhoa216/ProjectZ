@@ -23,6 +23,8 @@ namespace ProjectZ.Core.Lan
             socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             try
             {
+                // Unity's Mono shares UDP ports on Linux by default, which would hide that the port is taken.
+                socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, false);
                 socket.Bind(new IPEndPoint(IPAddress.Any, port));
             }
             catch
