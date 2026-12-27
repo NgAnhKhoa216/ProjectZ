@@ -19,6 +19,7 @@ namespace ProjectZ.Gameplay
         private InputAction fire;
         private InputAction reload;
         private InputAction restart;
+        private InputAction backToMenu;
         private InputAction sprint;
         private InputAction interact;
         private InputAction discard;
@@ -49,6 +50,7 @@ namespace ProjectZ.Gameplay
 
             // Not R: a reload tapped at the moment of death would skip the death screen.
             restart = Add("Restart", InputActionType.Button, "<Keyboard>/enter");
+            backToMenu = Add("Back To Menu", InputActionType.Button, "<Keyboard>/escape");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
@@ -91,6 +93,7 @@ namespace ProjectZ.Gameplay
             if (session.IsOver)
             {
                 if (restart.WasPressedThisFrame()) session.Restart();
+                else if (backToMenu.WasPressedThisFrame()) session.ReturnToMenu();
                 return;
             }
 

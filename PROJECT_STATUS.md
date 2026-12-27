@@ -1,7 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 3, Zombie AI and World. Step 1 works and is reviewed. Step 2 is written and needs a
-playtest.
+**Current phase:** Phase 4, LAN Multiplayer. Step 1 is written and needs a test on two computers.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -20,13 +19,22 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Step | Content | State |
 |---|---|---|
 | 1. Zombies and time | Runner, tank and screamer, wandering, hearing, searching, day/night cycle, spawns that grow by night and by day | Works, reported by the project owner |
-| 2. World | 100 x 100 m town with homes, market, clinic, warehouse and checkpoint, loot by place, dim interiors under roofs, spawns near the player | Written, not run in Unity |
+| 2. World | 100 x 100 m town with homes, market, clinic, warehouse and checkpoint, loot by place, dim interiors under roofs, spawns near the player | Works, reported by the project owner |
+
+## Phase 4
+
+| Step | Content | State |
+|---|---|---|
+| 1. Room and lobby | Main menu, 6-digit room codes, LAN discovery, joining by address, lobby with names and ready, clear error messages | Written, not run in Unity |
+| 2. Playing together | Start for everyone, synced players, zombies, combat, loot and day, no friendly fire, disconnects during play | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 | 66 passed, 0 failed. Includes a walk through the town layout |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 | 91 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
+| Two physical computers, Windows and Linux in all four combinations | Not run |
 | Type check against Unity 2021.1 assemblies, with stubs for Input System and URP | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
 | Phase 2 step 1 in Unity | Works, reported by the project owner |
@@ -36,7 +44,8 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Phase 3 step 1 in Unity | Works, reported by the project owner |
 | Codex review of `fd0832c..cfd862e` | No actionable defects |
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
-| Phase 3 step 2 in Unity | Playtest result not reported yet |
+| Phase 3 step 2 in Unity | Works, reported by the project owner |
+| Phase 4 step 1 in Unity | Not run |
 | Performance | Not measured |
 
 ## Known limitations
@@ -45,12 +54,12 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 - Items cannot be moved between slots, and throwing a stack away destroys it.
 - Crafting gives no message when the bag is too full for the result.
 - No rifle yet. More weapons are Phase 6.
-- Melee and bullets can hurt other players. Decide on friendly fire in Phase 4.
+- The menu has no Continue or Settings yet. They come with Phase 7.
 - Loot and need numbers are first guesses and need playtesting.
 - Graphics are primitives. There is no audio or animation. Keyboard and mouse only.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and playtest the town.
-2. Profile a night in the town with the Unity Profiler.
-3. Have Antigravity and Codex review Phase 3 step 2, then start Phase 4, LAN multiplayer.
+1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and test the lobby on two computers.
+2. Build Phase 4 step 2.
+3. Have Antigravity and Codex review Phase 4.

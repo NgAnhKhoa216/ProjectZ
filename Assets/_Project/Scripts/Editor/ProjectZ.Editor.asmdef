@@ -4,6 +4,8 @@
   "references": [
     "ProjectZ.Core",
     "ProjectZ.Gameplay",
+    "ProjectZ.Network",
+    "Unity.Netcode.Runtime",
     "ProjectZ.UI",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime"

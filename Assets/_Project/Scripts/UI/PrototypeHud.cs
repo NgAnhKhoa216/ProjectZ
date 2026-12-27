@@ -60,7 +60,7 @@ namespace ProjectZ.UI
 
             if (session.IsOver)
             {
-                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f), "You died\nPress Enter to restart", title);
+                GUI.Label(new Rect(0f, ReferenceHeight * 0.4f, width, 120f), "You died\nEnter to restart, Esc for the menu", title);
             }
             else if (player.ReachableLoot != null)
             {

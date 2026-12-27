@@ -1,6 +1,6 @@
 {
   "name": "ProjectZ.UI",
   "rootNamespace": "ProjectZ.UI",
-  "references": ["ProjectZ.Core", "ProjectZ.Gameplay"],
+  "references": ["ProjectZ.Core", "ProjectZ.Gameplay", "ProjectZ.Network"],
   "autoReferenced": true
 }

@@ -44,12 +44,14 @@ namespace ProjectZ.Editor
             AddDayNightToScene();
             SaveOpenScene(ScenePath);
             TownBuilder.CreateIfMissing();
+            MenuBuilder.CreateIfMissing();
             EditorBuildSettings.scenes = new[]
             {
+                new EditorBuildSettingsScene(MenuBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(TownBuilder.ScenePath, true),
                 new EditorBuildSettingsScene(ScenePath, true)
             };
-            Debug.Log("Project Z: setup is done. Press Play in the Town scene. " +
+            Debug.Log("Project Z: setup is done. Press Play in the Menu scene. " +
                 "If input does not respond, restart the editor once.");
         }
 

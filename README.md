@@ -14,8 +14,8 @@ plus 2-4 player LAN co-op. The current state is in [PROJECT_STATUS.md](PROJECT_S
 1. In Unity Hub choose Add project from disk and pick this folder. The first import takes several minutes.
 2. If Unity asks to enable the new input backends, choose Yes.
 3. Run the menu **Project Z > Set Up Prototype** once. It creates the URP settings, configs, prefabs and scenes.
-4. Restart the editor once, open `Assets/_Project/Scenes/Town.unity`, and press Play. `Prototype.unity`
-   is a small arena for quick tests.
+4. Restart the editor once, open `Assets/_Project/Scenes/Menu.unity`, and press Play. `Town.unity` starts
+   the game directly, and `Prototype.unity` is a small arena for quick tests.
 5. Commit what Unity generated: `.meta` files, `ProjectSettings/`, `Packages/packages-lock.json` and the new assets.
 
 After pulling an update, run **Project Z > Set Up Prototype** again. It adds new assets and scene objects and keeps
@@ -45,7 +45,22 @@ Use `BuildWindows` for the Windows build.
 
 ## LAN multiplayer
 
-Not implemented yet. It is Phase 4, and test steps will be added here with it.
+The menu can create a room, find it by its 6-digit code or by address, and show a lobby. Playing together is the next
+step and not in yet.
+
+To test, both computers need the same build and the same network.
+
+1. On the first computer choose LAN Co-op, then Create Room. The lobby shows the code and the address.
+2. On the second, enter the code and choose Join by Code. If that fails, use Join by Address.
+
+The host must accept incoming UDP on ports 7777 (game) and 47777 (finding rooms). On Windows, allow the game on private
+networks when the firewall asks. On Linux with ufw, on the host:
+
+```bash
+sudo ufw allow 7777,47777/udp
+```
+
+Guest Wi-Fi often blocks computers from reaching each other. Use a normal network or a cable.
 
 ---
 

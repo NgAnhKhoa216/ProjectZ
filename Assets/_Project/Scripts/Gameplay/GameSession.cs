@@ -50,6 +50,9 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        /// <summary>The menu is always the first scene of the build.</summary>
+        public void ReturnToMenu() => SceneManager.LoadScene(0);
+
         public void Restart() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
         /// <summary>Closest living player on the ground plane, or null when none is alive.</summary>

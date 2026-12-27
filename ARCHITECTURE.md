@@ -8,7 +8,8 @@ Unity 6.3 LTS, URP, Input System. The repository root is the Unity project root.
 |---|---|---|
 | `ProjectZ.Core` | Rules without Unity: health, stamina, needs, inventory and crafting trades, gun and melee timing, experience, day clock, zombie decisions | nothing (`noEngineReferences`) |
 | `ProjectZ.Gameplay` | Scene components and ScriptableObject configs | Core, Input System |
-| `ProjectZ.UI` | HUD. Reads gameplay; gameplay never references it | Core, Gameplay |
+| `ProjectZ.Network` | LAN room and lobby | Core, Netcode |
+| `ProjectZ.UI` | HUD, menu and lobby. Reads gameplay; gameplay never references it | Core, Gameplay, Network |
 | `ProjectZ.Editor` | Prototype setup and builds | all of the above, URP |
 | `ProjectZ.Tests.EditMode` | NUnit tests of Core | Core |
 
@@ -36,12 +37,21 @@ a stable ID per item: add it with whichever comes first, Phase 4 or Phase 7.
 
 All tuning lives in assets under `Assets/_Project/Configs/`.
 
-## Networking (planned, Phase 4)
+## Networking
 
-Netcode for GameObjects over Unity Transport, with the host authoritative. UDP broadcast is for discovery only,
-and gameplay code must not know about it.
+Netcode for GameObjects 2.14 over Unity Transport, with the host authoritative.
 
-What Phase 1 already does for this:
+`ProjectZ.Core.Lan` is plain C#. `RoomBeacon` lets the host answer UDP searches for its code, `RoomSearch` asks every
+network adapter, and `LanMessages` reads and writes all messages. It never throws on bad bytes and refuses other
+versions: raise `LanProtocol.Version` whenever a message changes. Discovery only finds an address.
+
+`RoomSession` in `ProjectZ.Network` owns the Netcode session: approval (version, 4 players), the lobby, and leaving. The
+host keeps the lobby and sends all of it on every change. A client can only ask to change its own ready state.
+Gameplay does not reference this assembly.
+
+Synced gameplay is Phase 4 step 2. Players will not be able to hurt each other.
+
+What gameplay already does for this:
 
 - `PlayerIntent` holds wishes, never results. A client can send it, and the host runs `Simulate`.
 - `Simulate` clamps input itself, because network input is not trusted.
@@ -58,12 +68,12 @@ Versioned, with player progress separate from world state, stored under `Applica
 
 | Decision | Why | Cost |
 |---|---|---|
-| Netcode packages wait for Phase 4 | Nothing uses them yet | Components need a networking pass then |
+| Lobby uses named messages, not network objects | Few messages, and the reading code is testable without Unity | Sends the whole lobby each time |
 | Core has no Unity references | Rules can be tested without the editor | A thin component wraps each rule class |
 | NavMesh is built when the scene loads | Barricades can rebuild it later; no extra package | Small load cost |
 | Scene and prefab come from an editor menu | They could not be authored without the editor | Delete an asset to regenerate it |
 | Characters use the built-in Ignore Raycast layer | Zombies do not block each other's sight | Replace with own layers when more are needed |
-| HUD uses IMGUI | No assets needed for a prototype | Replaced by UI Toolkit in Phase 6 |
+| HUD uses IMGUI, menus use UI Toolkit | IMGUI needs no assets, but gets no clicks with the Input System | HUD moves to UI Toolkit in Phase 6 |
 
 ## Risks
 
