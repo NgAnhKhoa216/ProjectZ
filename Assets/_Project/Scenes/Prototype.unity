@@ -2871,6 +2871,7 @@ MonoBehaviour:
   players:
   - {fileID: 279275967}
   dayConfig: {fileID: 11400000, guid: e057c9ddf7fc51839b5bc986d9193471, type: 2}
+  catalog: {fileID: 11400000, guid: bd5eb409009137c8f9fb55eacd342eff, type: 2}
 --- !u!4 &1552465826
 Transform:
   m_ObjectHideFlags: 0
