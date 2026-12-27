@@ -1,0 +1,255 @@
+using System;
+using System.Collections.Generic;
+using ProjectZ.Core.Lan;
+using UnityEngine;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// Everything that players built: checks and carries out build orders, and runs the traps. In co-op
+    /// only the host does that, and guests get the result through Mirror.
+    /// </summary>
+    public sealed class StructureManager : MonoBehaviour
+    {
+        private const float GridSize = 0.5f;
+
+        /// <summary>Lets a barricade touch the walls beside a door without counting as overlapping.</summary>
+        private const float Tolerance = 0.08f;
+
+        /// <summary>Starts the overlap check above the ground, which would always be hit.</summary>
+        private const float GroundClearance = 0.1f;
+
+        [SerializeField] private GameSession session;
+        [SerializeField] private StructureConfig[] types = Array.Empty<StructureConfig>();
+        [SerializeField, Min(0.5f)] private float buildRange = 3.5f;
+
+        [Tooltip("Part of the cost that taking down an undamaged structure gives back.")]
+        [SerializeField, Range(0f, 1f)] private float refundShare = 0.5f;
+
+        private readonly List<Structure> structures = new List<Structure>();
+        private readonly Dictionary<Structure, float> untilTrapHit = new Dictionary<Structure, float>();
+        private readonly Collider[] found = new Collider[32];
+        private ushort lastId;
+        private bool isReplica;
+
+        /// <summary>Raised with the place when something was built or repaired.</summary>
+        public event Action<Vector3> Worked;
+
+        /// <summary>Raised with the place when something was hit.</summary>
+        public event Action<Vector3> Hit;
+
+        /// <summary>Raised with the place when something broke. Not when it was taken down.</summary>
+        public event Action<Vector3> Broke;
+
+        public IReadOnlyList<StructureConfig> Types => types;
+        public IReadOnlyList<Structure> Structures => structures;
+
+        /// <summary>Goes up with every change, so that the host knows when to tell the guests.</summary>
+        public int Version { get; private set; }
+
+        // Teammates have been added by now.
+        private void Start()
+        {
+            foreach (PlayerCharacter player in session.Players) player.Structures = this;
+        }
+
+        private void Update()
+        {
+            if (isReplica || session.IsOver) return;
+            for (int i = structures.Count - 1; i >= 0; i--)
+            {
+                if (structures[i].Config.IsTrap) RunTrap(structures[i]);
+            }
+        }
+
+        public static float Snap(float value) => Mathf.Round(value / GridSize) * GridSize;
+
+        /// <summary>Whether this player could build it there. Does not look at the cost.</summary>
+        public bool CanPlace(PlayerCharacter builder, byte type, float x, float z, bool isTurned)
+        {
+            if (type >= types.Length || structures.Count >= GameMessages.MaxStructures) return false;
+
+            var place = new Vector3(Snap(x), 0f, Snap(z));
+            if (!IsInRange(builder, place)) return false;
+
+            Vector3 size = types[type].Size;
+            var half = new Vector3(size.x / 2f - Tolerance, (size.y - GroundClearance) / 2f, size.z / 2f - Tolerance);
+            Vector3 center = place + Vector3.up * (GroundClearance + half.y);
+            Quaternion rotation = RotationOf(isTurned);
+
+            // Triggers count, because traps are triggers. All layers: nobody may be walled in.
+            bool isTaken = Physics.CheckBox(center, half, rotation, Physics.AllLayers, QueryTriggerInteraction.Collide);
+            if (isTaken) return false;
+
+            // Not through a wall.
+            return !Physics.Linecast(builder.ShotOrigin, center, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+        }
+
+        /// <summary>The structure at a point on the ground that this player can reach, or null.</summary>
+        public Structure FindAt(PlayerCharacter builder, Vector3 point)
+        {
+            foreach (Structure structure in structures)
+            {
+                Vector3 local = structure.transform.InverseTransformPoint(point);
+                Vector3 size = structure.Config.Size;
+                // A thin wall is hard to point at, so its edge reaches a little further.
+                if (Mathf.Abs(local.x) > size.x / 2f || Mathf.Abs(local.z) > Mathf.Max(size.z / 2f, 0.4f)) continue;
+                if (IsInRange(builder, structure.transform.position)) return structure;
+            }
+
+            return null;
+        }
+
+        /// <summary>Checks an order and carries it out. Ignores one that is not allowed.</summary>
+        public void Execute(PlayerCharacter builder, in BuildOrder order)
+        {
+            if (order.Action == BuildAction.Place)
+            {
+                if (!CanPlace(builder, order.Type, order.X, order.Z, order.IsTurned)) return;
+                if (!types[order.Type].TryPay(builder.Inventory)) return;
+                Structure placed = Create(++lastId, order.Type, Snap(order.X), Snap(order.Z), order.IsTurned);
+                Worked?.Invoke(placed.transform.position);
+                Version++;
+                return;
+            }
+
+            ushort target = order.Target;
+            Structure structure = structures.Find(other => other.Id == target);
+            if (structure == null || !IsInRange(builder, structure.transform.position)) return;
+            if (order.Action == BuildAction.Repair) Repair(builder, structure);
+            else if (order.Action == BuildAction.TakeDown) TakeDown(builder, structure);
+        }
+
+        /// <summary>A zombie or wear damaged it.</summary>
+        public void Damage(Structure structure, float amount)
+        {
+            if (!structure.Health.TakeDamage(amount)) return;
+            Version++;
+            Vector3 position = structure.transform.position;
+            if (structure.Health.IsDead)
+            {
+                Remove(structure);
+                Broke?.Invoke(position);
+            }
+            else
+            {
+                structure.Paint();
+                Hit?.Invoke(position);
+            }
+        }
+
+        /// <summary>From now on it only shows what the host reports. Call before its Start.</summary>
+        public void BecomeReplica() => isReplica = true;
+
+        /// <summary>Copies the host's structures.</summary>
+        public void Mirror(IReadOnlyList<StructureState> states)
+        {
+            for (int i = structures.Count - 1; i >= 0; i--)
+            {
+                Structure structure = structures[i];
+                bool isKept = false;
+                foreach (StructureState state in states) isKept |= state.Id == structure.Id;
+                if (isKept) continue;
+
+                // The host does not say why it is gone. A damaged one most likely broke.
+                Vector3 position = structure.transform.position;
+                bool wasDamaged = structure.Health.Current < structure.Health.Max;
+                Remove(structure);
+                if (wasDamaged) Broke?.Invoke(position);
+            }
+
+            foreach (StructureState state in states)
+            {
+                if (state.Type >= types.Length) continue;
+                Structure structure = structures.Find(other => other.Id == state.Id);
+                bool isNew = structure == null;
+                if (isNew) structure = Create(state.Id, state.Type, state.X, state.Z, state.IsTurned);
+
+                float before = structure.Health.Current;
+                structure.Health.Mirror(state.Health * structure.Health.Max, structure.Health.Max);
+                structure.Paint();
+                if (isNew || structure.Health.Current > before) Worked?.Invoke(structure.transform.position);
+                else if (structure.Health.Current < before) Hit?.Invoke(structure.transform.position);
+            }
+        }
+
+        public static Quaternion RotationOf(bool isTurned) => Quaternion.Euler(0f, isTurned ? 90f : 0f, 0f);
+
+        private bool IsInRange(PlayerCharacter builder, Vector3 place)
+        {
+            Vector3 offset = place - builder.transform.position;
+            offset.y = 0f;
+            return offset.magnitude <= buildRange;
+        }
+
+        private Structure Create(ushort id, byte type, float x, float z, bool isTurned)
+        {
+            Structure structure = Instantiate(
+                types[type].Prefab, new Vector3(x, 0f, z), RotationOf(isTurned), transform);
+            structure.Initialize(id, type, types[type], isTurned);
+            structures.Add(structure);
+            return structure;
+        }
+
+        private void Remove(Structure structure)
+        {
+            structures.Remove(structure);
+            untilTrapHit.Remove(structure);
+            Destroy(structure.gameObject);
+        }
+
+        private void Repair(PlayerCharacter builder, Structure structure)
+        {
+            StructureConfig config = structure.Config;
+            if (structure.Health.Current >= structure.Health.Max) return;
+            if (config.RepairItem == null || builder.Inventory.Take(config.RepairItem, 1) == 0) return;
+
+            structure.Health.Heal(structure.Health.Max * config.RepairShare);
+            structure.Paint();
+            Version++;
+            Worked?.Invoke(structure.transform.position);
+        }
+
+        private void TakeDown(PlayerCharacter builder, Structure structure)
+        {
+            float share = refundShare * structure.Health.Current / structure.Health.Max;
+            foreach (RecipeConfig.Ingredient part in structure.Config.Cost)
+            {
+                // What does not fit in the bag is lost.
+                builder.Inventory.Add(part.item, Mathf.FloorToInt(part.count * share));
+            }
+
+            Vector3 position = structure.transform.position;
+            Remove(structure);
+            Version++;
+            Worked?.Invoke(position);
+        }
+
+        private void RunTrap(Structure trap)
+        {
+            untilTrapHit.TryGetValue(trap, out float left);
+            left -= Time.deltaTime;
+            if (left > 0f)
+            {
+                untilTrapHit[trap] = left;
+                return;
+            }
+
+            untilTrapHit[trap] = trap.Config.SecondsBetweenTrapHits;
+            Vector3 size = trap.Config.Size;
+            int count = Physics.OverlapBoxNonAlloc(trap.transform.position + Vector3.up * 0.5f,
+                new Vector3(size.x / 2f, 0.5f, size.z / 2f), found, trap.transform.rotation, Physics.AllLayers,
+                QueryTriggerInteraction.Ignore);
+            int hurt = 0;
+            for (int i = 0; i < count; i++)
+            {
+                var zombie = found[i].GetComponentInParent<ZombieController>();
+                // Straight to its health: a trap does not tell the zombie where the players are.
+                if (zombie != null && zombie.Health.TakeDamage(trap.Config.TrapDamage)) hurt++;
+            }
+
+            if (hurt > 0) Damage(trap, trap.Config.TrapWear * hurt);
+        }
+    }
+}

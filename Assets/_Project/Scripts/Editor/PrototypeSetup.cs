@@ -21,6 +21,8 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
+        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap" };
+
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
         private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
@@ -41,6 +43,7 @@ namespace ProjectZ.Editor
             CreateContent();
             UpdateCatalog();
             CreateSounds();
+            CreateStructures();
             AssetDatabase.SaveAssets();
 
             EditorSceneManager.OpenScene(ScenePath);
@@ -336,6 +339,7 @@ namespace ProjectZ.Editor
             AddDayNightToScene();
             AddCatalogToScene();
             AddHudToScene();
+            AddStructuresToScene();
             AddAudioToScene();
         }
 
@@ -366,7 +370,12 @@ namespace ProjectZ.Editor
 
         private static void AddAudioToScene()
         {
-            if (GameObject.Find("Audio") != null) return;
+            GameObject existing = GameObject.Find("Audio");
+            if (existing != null)
+            {
+                Set(existing.GetComponent<GameAudio>(), "structures", FindInScene<StructureManager>("Structures"));
+                return;
+            }
 
             // The ear moves from the camera to the player.
             var camera = FindInScene<Camera>("Main Camera");
@@ -376,7 +385,104 @@ namespace ProjectZ.Editor
             Set(audio, "session", FindInScene<GameSession>("Game Session"));
             Set(audio, "localPlayer", FindInScene<PlayerCharacter>("Player"));
             Set(audio, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
+            Set(audio, "structures", FindInScene<StructureManager>("Structures"));
             Set(audio, "viewCamera", camera);
+        }
+
+        private static void AddStructuresToScene()
+        {
+            if (GameObject.Find("Structures") != null) return;
+
+            var manager = new GameObject("Structures").AddComponent<StructureManager>();
+            Set(manager, "session", FindInScene<GameSession>("Game Session"));
+            // The order is the number in network messages.
+            Set(manager, "types", Array.ConvertAll(StructureFiles, file =>
+                (Object)AssetDatabase.LoadAssetAtPath<StructureConfig>($"{Root}/Configs/{file}.asset")));
+        }
+
+        private static void CreateStructures()
+        {
+            ItemConfig wood = Item("Wood");
+            ItemConfig scrap = Item("Scrap");
+            Material material = CreateMaterial("Structure", Color.white);
+
+            Create("Barricade", new Vector3(2f, 1.1f, 0.3f), false, new[] { (wood, 2) },
+                ("DisplayName", "Barricade"), ("MaxHealth", 250f));
+            Create("WoodWall", new Vector3(2f, 2.2f, 0.3f), false, new[] { (wood, 4), (scrap, 1) },
+                ("DisplayName", "Wooden wall"), ("MaxHealth", 600f), ("RepairShare", 0.25f));
+            Create("SpikeTrap", new Vector3(2f, 0.4f, 1f), true, new[] { (wood, 1), (scrap, 2) },
+                ("DisplayName", "Spike trap"), ("MaxHealth", 150f), ("RepairShare", 0.5f), ("IsTrap", true),
+                ("TrapDamage", 20f));
+
+            void Create(string file, Vector3 size, bool isTrap, (ItemConfig Item, int Count)[] cost,
+                params (string Name, object Value)[] values)
+            {
+                string path = $"{Root}/Configs/{file}.asset";
+                if (AssetDatabase.LoadAssetAtPath<StructureConfig>(path) != null) return;
+
+                var config = LoadOrCreate<StructureConfig>(path, values);
+                Set(config, "<Prefab>k__BackingField", CreateStructurePrefab(file, size, isTrap, material));
+                Set(config, "<RepairItem>k__BackingField", wood);
+                var serialized = new SerializedObject(config);
+                Property(serialized, "<Size>k__BackingField").vector3Value = size;
+                foreach ((ItemConfig item, int count) in cost)
+                {
+                    SerializedProperty part = Append(Property(serialized, "cost"));
+                    part.FindPropertyRelative("item").objectReferenceValue = item;
+                    part.FindPropertyRelative("count").intValue = count;
+                }
+
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        private static Structure CreateStructurePrefab(string name, Vector3 size, bool isTrap, Material material)
+        {
+            string path = $"{Root}/Prefabs/{name}.prefab";
+            var existing = AssetDatabase.LoadAssetAtPath<Structure>(path);
+            if (existing != null) return existing;
+
+            var root = new GameObject(name);
+            var box = root.AddComponent<BoxCollider>();
+            box.size = size;
+            box.center = Vector3.up * size.y / 2f;
+            box.isTrigger = isTrap;
+            root.AddComponent<Structure>();
+            if (isTrap)
+            {
+                Shape(PrimitiveType.Cube, root.transform, "Base", Vector3.up * 0.04f,
+                    new Vector3(size.x, 0.08f, size.z), material, false);
+                for (int i = 0; i < 10; i++)
+                {
+                    var place = new Vector3((i % 5 - 2) * size.x / 5.5f, size.y / 2f, i < 5 ? -0.25f : 0.25f);
+                    GameObject spike = Shape(PrimitiveType.Cube, root.transform, "Spike", place,
+                        new Vector3(0.07f, size.y, 0.07f), material, false);
+                    spike.transform.localRotation = Quaternion.Euler(i < 5 ? 18f : -18f, 45f, 0f);
+                }
+            }
+            else
+            {
+                // Planks between two posts.
+                int planks = Mathf.RoundToInt(size.y / 0.37f);
+                for (int i = 0; i < planks; i++)
+                {
+                    float y = (i + 0.5f) * size.y / planks;
+                    GameObject plank = Shape(PrimitiveType.Cube, root.transform, "Plank", Vector3.up * y,
+                        new Vector3(size.x, size.y / planks * 0.82f, 0.1f), material, false);
+                    plank.transform.localRotation = Quaternion.Euler(0f, 0f, i % 2 == 0 ? 1.5f : -1.5f);
+                }
+
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Shape(PrimitiveType.Cube, root.transform, "Post",
+                        new Vector3(side * (size.x / 2f - 0.12f), size.y / 2f, 0f),
+                        new Vector3(0.16f, size.y, size.z), material, false);
+                }
+            }
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return prefab.GetComponent<Structure>();
         }
 
         internal static AudioClip LoadSound(string name)
@@ -403,6 +509,9 @@ namespace ProjectZ.Editor
             FillSet("zombieAttack", "ZombieAttack1", "ZombieAttack2", "ZombieAttack3");
             FillSet("zombieDeath", "ZombieDeath1", "ZombieDeath2");
             FillSet("zombieScream", "ZombieScream");
+            FillSet("structureWork", "Hit1", "Hit2");
+            FillSet("structureHit", "Hit2", "Hit3");
+            FillSet("structureBreak", "Hit1", "Hit3");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");
             FillLoop("ambienceDay", "AmbienceDay");
@@ -692,6 +801,7 @@ namespace ProjectZ.Editor
                 {
                     case int number: property.intValue = number; break;
                     case float number: property.floatValue = number; break;
+                    case bool flag: property.boolValue = flag; break;
                     case string text: property.stringValue = text; break;
                     case Vector3 vector: property.vector3Value = vector; break;
                     case Object reference: property.objectReferenceValue = reference; break;

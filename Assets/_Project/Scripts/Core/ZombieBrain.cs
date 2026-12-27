@@ -12,6 +12,14 @@ namespace ProjectZ.Core
         Dead
     }
 
+    /// <summary>What a finished swing connected with.</summary>
+    public enum ZombieHit
+    {
+        None,
+        Target,
+        Obstacle
+    }
+
     /// <summary>Tunable numbers for <see cref="ZombieBrain"/>.</summary>
     public readonly struct ZombieTuning
     {
@@ -48,6 +56,7 @@ namespace ProjectZ.Core
     /// Idle or Search to Chase: target seen in range, or Alert. Idle to Search: Hear.
     /// Search to Idle: looked around long enough after getting there.
     /// Chase to Windup: target visible in attack range. Chase to Search: target unseen for too long.
+    /// Chase or Search to Windup as well: something built by players is in the way.
     /// Windup to Recover: swing finished, hit or miss. Recover to Chase: pause over.
     /// Any state to Dead: Kill.
     /// </summary>
@@ -55,6 +64,7 @@ namespace ProjectZ.Core
     {
         private readonly ZombieTuning tuning;
         private float timer;
+        private bool isHittingObstacle;
 
         public ZombieBrain(ZombieTuning tuning) => this.tuning = tuning;
 
@@ -62,55 +72,62 @@ namespace ProjectZ.Core
 
         public ZombieState State { get; private set; }
 
-        /// <summary>Advances the brain. Returns true on the one tick where a swing connects.</summary>
+        /// <summary>Advances the brain. Returns a hit on the one tick where a swing connects.</summary>
         /// <param name="deltaTime">Seconds since the last tick.</param>
         /// <param name="targetDistance">Distance to the nearest target.</param>
         /// <param name="targetVisible">Whether that target can be seen.</param>
         /// <param name="reachedSearchArea">Whether the walk to the searched place is over.</param>
-        public bool Tick(float deltaTime, float targetDistance, bool targetVisible, bool reachedSearchArea)
+        /// <param name="isBlocked">Whether something that can be broken is in the way.</param>
+        public ZombieHit Tick(float deltaTime, float targetDistance, bool targetVisible, bool reachedSearchArea,
+            bool isBlocked)
         {
             switch (State)
             {
                 case ZombieState.Idle:
                     if (Detects(targetDistance, targetVisible)) Enter(ZombieState.Chase);
-                    return false;
+                    return ZombieHit.None;
 
                 case ZombieState.Search:
                     if (Detects(targetDistance, targetVisible))
                     {
                         Enter(ZombieState.Chase);
-                        return false;
+                        return ZombieHit.None;
+                    }
+
+                    if (isBlocked)
+                    {
+                        Swing(true);
+                        return ZombieHit.None;
                     }
 
                     if (reachedSearchArea) timer -= deltaTime;
                     if (timer <= 0f) Enter(ZombieState.Idle);
-                    return false;
+                    return ZombieHit.None;
 
                 case ZombieState.Chase:
-                    if (targetVisible)
-                    {
-                        timer = tuning.LoseTargetSeconds;
-                        if (targetDistance <= tuning.AttackRange) Enter(ZombieState.Windup);
-                        return false;
-                    }
+                    if (targetVisible) timer = tuning.LoseTargetSeconds;
+                    else timer -= deltaTime;
 
-                    timer -= deltaTime;
-                    if (timer <= 0f) Enter(ZombieState.Search);
-                    return false;
+                    // Someone within reach, for example across a low barricade, comes first.
+                    if (targetVisible && targetDistance <= tuning.AttackRange) Swing(false);
+                    else if (isBlocked) Swing(true);
+                    else if (timer <= 0f) Enter(ZombieState.Search);
+                    return ZombieHit.None;
 
                 case ZombieState.Windup:
                     timer -= deltaTime;
-                    if (timer > 0f) return false;
+                    if (timer > 0f) return ZombieHit.None;
                     Enter(ZombieState.Recover);
-                    return targetVisible && targetDistance <= tuning.AttackReach;
+                    if (isHittingObstacle) return isBlocked ? ZombieHit.Obstacle : ZombieHit.None;
+                    return targetVisible && targetDistance <= tuning.AttackReach ? ZombieHit.Target : ZombieHit.None;
 
                 case ZombieState.Recover:
                     timer -= deltaTime;
                     if (timer <= 0f) Enter(ZombieState.Chase);
-                    return false;
+                    return ZombieHit.None;
 
                 default:
-                    return false;
+                    return ZombieHit.None;
             }
         }
 
@@ -138,6 +155,12 @@ namespace ProjectZ.Core
         public void Kill()
         {
             if (State != ZombieState.Dead) Enter(ZombieState.Dead);
+        }
+
+        private void Swing(bool atObstacle)
+        {
+            isHittingObstacle = atObstacle;
+            Enter(ZombieState.Windup);
         }
 
         private bool Detects(float distance, bool visible) => visible && distance <= tuning.DetectRange;

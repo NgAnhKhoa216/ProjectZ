@@ -23,7 +23,7 @@ namespace ProjectZ.Tests
         {
             ZombieBrain brain = Create();
             brain.Alert();
-            brain.Tick(Step, AttackRange, true, false);
+            brain.Tick(Step, AttackRange, true, false, false);
             Assert.That(brain.State, Is.EqualTo(ZombieState.Windup));
             return brain;
         }
@@ -35,7 +35,7 @@ namespace ProjectZ.Tests
         {
             ZombieBrain brain = Create();
 
-            brain.Tick(Step, distance, visible, false);
+            brain.Tick(Step, distance, visible, false, false);
 
             Assert.That(brain.State, Is.EqualTo(expected));
         }
@@ -46,10 +46,10 @@ namespace ProjectZ.Tests
             ZombieBrain brain = Create();
             brain.Alert();
 
-            brain.Tick(LoseTime * 0.5f, DetectRange, false, false);
+            brain.Tick(LoseTime * 0.5f, DetectRange, false, false, false);
             Assert.That(brain.State, Is.EqualTo(ZombieState.Chase));
 
-            brain.Tick(LoseTime * 0.5f, DetectRange, false, false);
+            brain.Tick(LoseTime * 0.5f, DetectRange, false, false, false);
             Assert.That(brain.State, Is.EqualTo(ZombieState.Search));
         }
 
@@ -59,10 +59,10 @@ namespace ProjectZ.Tests
             ZombieBrain brain = Create();
             Assert.That(brain.Hear(), Is.True);
 
-            brain.Tick(SearchTime * 10f, DetectRange, false, false);
+            brain.Tick(SearchTime * 10f, DetectRange, false, false, false);
             Assert.That(brain.State, Is.EqualTo(ZombieState.Search), "still walking to the noise");
 
-            brain.Tick(SearchTime, DetectRange, false, true);
+            brain.Tick(SearchTime, DetectRange, false, true, false);
             Assert.That(brain.State, Is.EqualTo(ZombieState.Idle));
         }
 
@@ -72,7 +72,7 @@ namespace ProjectZ.Tests
             ZombieBrain brain = Create();
             brain.Hear();
 
-            brain.Tick(Step, DetectRange, true, false);
+            brain.Tick(Step, DetectRange, true, false, false);
 
             Assert.That(brain.State, Is.EqualTo(ZombieState.Chase));
         }
@@ -82,10 +82,10 @@ namespace ProjectZ.Tests
         {
             ZombieBrain brain = Create();
             brain.Hear();
-            brain.Tick(SearchTime * 0.9f, DetectRange, false, true);
+            brain.Tick(SearchTime * 0.9f, DetectRange, false, true, false);
 
             Assert.That(brain.Hear(), Is.True);
-            brain.Tick(SearchTime * 0.9f, DetectRange, false, true);
+            brain.Tick(SearchTime * 0.9f, DetectRange, false, true, false);
 
             Assert.That(brain.State, Is.EqualTo(ZombieState.Search));
         }
@@ -105,9 +105,9 @@ namespace ProjectZ.Tests
         {
             ZombieBrain brain = CreateInWindup();
 
-            Assert.That(brain.Tick(Windup * 0.5f, AttackRange, true, false), Is.False);
-            Assert.That(brain.Tick(Windup * 0.5f, AttackReach, true, false), Is.True);
-            Assert.That(brain.Tick(Step, AttackRange, true, false), Is.False);
+            Assert.That(brain.Tick(Windup * 0.5f, AttackRange, true, false, false), Is.EqualTo(ZombieHit.None));
+            Assert.That(brain.Tick(Windup * 0.5f, AttackReach, true, false, false), Is.EqualTo(ZombieHit.Target));
+            Assert.That(brain.Tick(Step, AttackRange, true, false, false), Is.EqualTo(ZombieHit.None));
             Assert.That(brain.State, Is.EqualTo(ZombieState.Recover));
         }
 
@@ -117,7 +117,7 @@ namespace ProjectZ.Tests
         {
             ZombieBrain brain = CreateInWindup();
 
-            Assert.That(brain.Tick(Windup, distance, visible, false), Is.False);
+            Assert.That(brain.Tick(Windup, distance, visible, false, false), Is.EqualTo(ZombieHit.None));
             Assert.That(brain.State, Is.EqualTo(ZombieState.Recover));
         }
 
@@ -125,11 +125,71 @@ namespace ProjectZ.Tests
         public void Tick_RecoverOver_ChasesAgain()
         {
             ZombieBrain brain = CreateInWindup();
-            brain.Tick(Windup, AttackRange, true, false);
+            brain.Tick(Windup, AttackRange, true, false, false);
 
-            brain.Tick(Recover, DetectRange, true, false);
+            brain.Tick(Recover, DetectRange, true, false, false);
 
             Assert.That(brain.State, Is.EqualTo(ZombieState.Chase));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Tick_Blocked_BreaksTheObstacleWhetherHuntingOrSearching(bool isHunting)
+        {
+            ZombieBrain brain = Create();
+            if (isHunting) brain.Alert();
+            else brain.Hear();
+
+            brain.Tick(Step, DetectRange, false, false, true);
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Windup));
+            Assert.That(brain.Tick(Windup, DetectRange, false, false, true), Is.EqualTo(ZombieHit.Obstacle));
+        }
+
+        [Test]
+        public void Tick_BlockedForever_NeverGivesUp()
+        {
+            ZombieBrain brain = Create();
+            brain.Alert();
+            int hits = 0;
+
+            for (float time = 0f; time < LoseTime * 10f; time += Step)
+            {
+                if (brain.Tick(Step, DetectRange, false, false, true) == ZombieHit.Obstacle) hits++;
+                Assert.That(brain.State, Is.Not.EqualTo(ZombieState.Search));
+            }
+
+            Assert.That(hits, Is.GreaterThan(5));
+        }
+
+        [Test]
+        public void Tick_BlockedButTargetInReach_AttacksTheTarget()
+        {
+            ZombieBrain brain = Create();
+            brain.Alert();
+
+            brain.Tick(Step, AttackRange, true, false, true);
+
+            Assert.That(brain.Tick(Windup, AttackRange, true, false, true), Is.EqualTo(ZombieHit.Target));
+        }
+
+        [Test]
+        public void Tick_ObstacleGoneDuringWindup_HitsNothing()
+        {
+            ZombieBrain brain = Create();
+            brain.Alert();
+            brain.Tick(Step, DetectRange, false, false, true);
+
+            Assert.That(brain.Tick(Windup, DetectRange, false, false, false), Is.EqualTo(ZombieHit.None));
+        }
+
+        [Test]
+        public void Tick_IdleAndBlocked_LeavesTheObstacleAlone()
+        {
+            ZombieBrain brain = Create();
+
+            brain.Tick(Step, DetectRange, false, false, true);
+
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Idle));
         }
 
         [Test]
@@ -143,7 +203,7 @@ namespace ProjectZ.Tests
             brain.Kill();
             brain.Alert();
 
-            Assert.That(brain.Tick(Windup, 0f, true, false), Is.False);
+            Assert.That(brain.Tick(Windup, 0f, true, false, false), Is.EqualTo(ZombieHit.None));
             Assert.That(entered, Is.EqualTo(new[] { ZombieState.Dead }));
         }
     }

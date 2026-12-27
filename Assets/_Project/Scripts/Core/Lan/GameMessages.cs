@@ -4,6 +4,14 @@ using System.IO;
 
 namespace ProjectZ.Core.Lan
 {
+    public enum BuildAction : byte
+    {
+        None,
+        Place,
+        Repair,
+        TakeDown
+    }
+
     /// <summary>What a guest wants to do. It never carries results, because the host decides those.</summary>
     public struct InputMessage
     {
@@ -15,6 +23,16 @@ namespace ProjectZ.Core.Lan
         public float AimX, AimY, AimZ;
         public bool Sprint, Crouch, Fire, Reload, Interact;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
+
+        public BuildAction Build;
+
+        /// <summary>What to place, where, and whether turned by 90 degrees.</summary>
+        public byte BuildType;
+        public float BuildX, BuildZ;
+        public bool BuildTurned;
+
+        /// <summary>Which structure to repair or take down.</summary>
+        public ushort BuildTarget;
 
         public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None };
     }
@@ -95,6 +113,18 @@ namespace ProjectZ.Core.Lan
         public readonly List<WeaponState> Weapons = new List<WeaponState>();
     }
 
+    /// <summary>Something players built.</summary>
+    public struct StructureState
+    {
+        public ushort Id;
+        public byte Type;
+        public float X, Z;
+        public bool IsTurned;
+
+        /// <summary>From 0 to 1.</summary>
+        public float Health;
+    }
+
     public enum ActionKind : byte
     {
         Shot,
@@ -122,6 +152,9 @@ namespace ProjectZ.Core.Lan
         /// <summary>Keeps a snapshot within one unreliable packet.</summary>
         public const int MaxZombies = 85;
 
+        /// <summary>Keeps the list of structures within one packet.</summary>
+        public const int MaxStructures = 100;
+
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
         public const int MaxLootBoxes = 64;
 
@@ -145,6 +178,12 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
                 writer.Write(input.SwitchWeapon);
+                writer.Write((byte)input.Build);
+                writer.Write(input.BuildType);
+                writer.Write(input.BuildX);
+                writer.Write(input.BuildZ);
+                writer.Write(input.BuildTurned);
+                writer.Write(input.BuildTarget);
             });
         }
 
@@ -169,6 +208,13 @@ namespace ProjectZ.Core.Lan
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
                 read.SwitchWeapon = reader.ReadSByte();
+                read.Build = (BuildAction)reader.ReadByte();
+                if (read.Build > BuildAction.TakeDown) throw new FormatException("Unknown build action");
+                read.BuildType = reader.ReadByte();
+                read.BuildX = ReadFinite(reader);
+                read.BuildZ = ReadFinite(reader);
+                read.BuildTurned = reader.ReadBoolean();
+                read.BuildTarget = reader.ReadUInt16();
             });
             input = ok ? read : InputMessage.Idle;
             return ok;
@@ -208,8 +254,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((short)Math.Round(zombie.Z * CentimetresPerMetre));
                 writer.Write(PackYaw(zombie.Yaw));
                 writer.Write((byte)zombie.State);
-                // Rounded up, so that a zombie that is barely alive does not look dead.
-                writer.Write((byte)Math.Ceiling(Math.Max(0f, Math.Min(1f, zombie.Health)) * 255f));
+                writer.Write(PackShare(zombie.Health));
             }
         });
 
@@ -323,6 +368,44 @@ namespace ProjectZ.Core.Lan
             return ok;
         }
 
+        public static byte[] WriteStructures(IReadOnlyList<StructureState> structures) =>
+            LanMessages.Write(LanMessages.Kind.Structures, writer =>
+            {
+                writer.Write((byte)structures.Count);
+                foreach (StructureState structure in structures)
+                {
+                    writer.Write(structure.Id);
+                    writer.Write(structure.Type);
+                    writer.Write((short)Math.Round(structure.X * CentimetresPerMetre));
+                    writer.Write((short)Math.Round(structure.Z * CentimetresPerMetre));
+                    writer.Write(structure.IsTurned);
+                    writer.Write(PackShare(structure.Health));
+                }
+            });
+
+        public static bool TryReadStructures(byte[] bytes, out List<StructureState> structures)
+        {
+            var read = new List<StructureState>();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Structures, reader =>
+            {
+                int count = ReadCount(reader, MaxStructures);
+                for (int i = 0; i < count; i++)
+                {
+                    read.Add(new StructureState
+                    {
+                        Id = reader.ReadUInt16(),
+                        Type = reader.ReadByte(),
+                        X = reader.ReadInt16() / CentimetresPerMetre,
+                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        IsTurned = reader.ReadBoolean(),
+                        Health = reader.ReadByte() / 255f
+                    });
+                }
+            });
+            structures = ok ? read : null;
+            return ok;
+        }
+
         public static byte[] WriteAction(in ActionMessage message)
         {
             ActionMessage action = message;
@@ -359,6 +442,9 @@ namespace ProjectZ.Core.Lan
             action = read;
             return ok;
         }
+
+        /// <summary>From 0 to 1. Rounded up, so that something barely alive does not look dead.</summary>
+        private static byte PackShare(float share) => (byte)Math.Ceiling(Math.Max(0f, Math.Min(1f, share)) * 255f);
 
         private static byte PackYaw(float degrees) => (byte)((int)Math.Round(degrees * YawSteps) & 255);
 

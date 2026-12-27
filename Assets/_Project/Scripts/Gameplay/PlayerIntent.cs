@@ -27,6 +27,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Recipe to craft, or null for none.</summary>
         public int? Craft { get; set; }
 
+        /// <summary>Something to build, repair or take down, or null for nothing.</summary>
+        public BuildOrder? Build { get; set; }
+
         /// <summary>Positive for the next weapon, negative for the previous, 0 to keep the current one.</summary>
         public int SwitchWeapon { get; set; }
     }

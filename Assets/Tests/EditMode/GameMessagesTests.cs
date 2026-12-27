@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
@@ -66,7 +67,9 @@ namespace ProjectZ.Tests
             var input = new InputMessage
             {
                 Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Fire = true,
-                Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1
+                Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
+                Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurned = true,
+                BuildTarget = 700
             };
 
             Assert.That(GameMessages.TryReadInput(GameMessages.WriteInput(input), out InputMessage read), Is.True);
@@ -108,6 +111,23 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Structures_MostPossible_RoundTripInOnePacket()
+        {
+            var structures = new List<StructureState>();
+            for (int i = 0; i < GameMessages.MaxStructures; i++)
+            {
+                structures.Add(new StructureState { Id = (ushort)(i + 900), Type = 1, X = -34.5f, Z = 29f,
+                    IsTurned = true, Health = 1f });
+            }
+
+            byte[] bytes = GameMessages.WriteStructures(structures);
+
+            Assert.That(bytes.Length, Is.LessThan(1200));
+            Assert.That(GameMessages.TryReadStructures(bytes, out List<StructureState> read), Is.True);
+            Assert.That(read, Is.EqualTo(structures));
+        }
+
+        [Test]
         public void Action_RoundTrip_KeepsKindAndSubject()
         {
             var action = new ActionMessage { Player = 2, Kind = ActionKind.UseItem, Subject = 9, ToZ = 1.5f };
@@ -135,6 +155,7 @@ namespace ProjectZ.Tests
                     GameMessages.TryReadWorld(bytes, out _);
                     GameMessages.TryReadInput(bytes, out _);
                     GameMessages.TryReadAction(bytes, out _);
+                    GameMessages.TryReadStructures(bytes, out _);
                 });
             }
         }

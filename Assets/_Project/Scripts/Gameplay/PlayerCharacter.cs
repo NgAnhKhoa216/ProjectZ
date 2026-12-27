@@ -41,6 +41,9 @@ namespace ProjectZ.Gameplay
         public Vector3 ShotOrigin => shotOrigin.position;
         public bool IsCrouching { get; private set; }
 
+        /// <summary>What this player can build on. Set by the manager itself. Null in a scene without one.</summary>
+        public StructureManager Structures { get; set; }
+
         /// <summary>Shown to teammates in co-op.</summary>
         public string DisplayName { get; set; } = "";
 
@@ -89,6 +92,7 @@ namespace ProjectZ.Gameplay
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
+            if (intent.Build.HasValue && Structures != null) Structures.Execute(this, intent.Build.Value);
             Weapons.Tick(intent, deltaTime);
         }
 

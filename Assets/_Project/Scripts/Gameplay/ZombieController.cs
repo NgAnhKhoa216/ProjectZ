@@ -13,6 +13,14 @@ namespace ProjectZ.Gameplay
         private const float RepathDistance = 0.25f;
         private const float ArriveDistance = 0.6f;
 
+        // A ball in front of the chest that finds what stands in the way.
+        private const float BlockHeight = 0.6f;
+        private const float BlockDistance = 0.45f;
+        private const float BlockRadius = 0.35f;
+
+        // Shared, because it is only used within one call.
+        private static readonly Collider[] Nearby = new Collider[16];
+
         [SerializeField] private ZombieConfig config;
         [SerializeField] private Transform eyes;
         [SerializeField] private bool logTransitions;
@@ -22,6 +30,8 @@ namespace ProjectZ.Gameplay
         private Vector3 lastKnownTarget;
         private Vector3 searchCenter;
         private float wanderPause;
+        private Structure blocker;
+        private StructureManager structures;
 
         /// <summary>Raised when it screams, with the place and how far it carries.</summary>
         public event Action<Vector3, float> Screamed;
@@ -82,7 +92,10 @@ namespace ProjectZ.Gameplay
             bool visible = target != null && CanSee(target);
             if (visible) lastKnownTarget = target.transform.position;
 
-            if (Brain.Tick(Time.deltaTime, distance, visible, HasArrived)) target.TakeDamage(config.AttackDamage);
+            blocker = FindBlocker();
+            ZombieHit hit = Brain.Tick(Time.deltaTime, distance, visible, HasArrived, blocker != null);
+            if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage);
+            else if (hit == ZombieHit.Obstacle) structures.Damage(blocker, config.AttackDamage);
             Move();
         }
 
@@ -102,12 +115,39 @@ namespace ProjectZ.Gameplay
         {
             if (!Brain.Hear()) return;
             searchCenter = position;
+            // Where it goes on to after breaking through something on the way.
+            lastKnownTarget = position;
             GoTo(position);
+        }
+
+        /// <summary>
+        /// The structure right in front, or null. The walkable area knows nothing of structures, so a
+        /// zombie always takes the shortest way and has to break what stands there.
+        /// </summary>
+        private Structure FindBlocker()
+        {
+            Vector3 ahead = agent.steeringTarget - transform.position;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < 0.01f) return null;
+
+            float scale = transform.localScale.x;
+            Vector3 center = transform.position + ahead.normalized * (BlockDistance * scale) + Vector3.up * BlockHeight;
+            int count = Physics.OverlapSphereNonAlloc(center, BlockRadius * scale, Nearby,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!Nearby[i].TryGetComponent(out Structure structure)) continue;
+                structures = structure.GetComponentInParent<StructureManager>();
+                return structure;
+            }
+
+            return null;
         }
 
         private void Move()
         {
-            agent.isStopped = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover;
+            bool isSwinging = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover;
+            agent.isStopped = isSwinging || blocker != null;
             agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f);
 
             switch (Brain.State)
@@ -121,6 +161,8 @@ namespace ProjectZ.Gameplay
                     break;
 
                 case ZombieState.Idle:
+                    // Without a reason it does not break things. It turns around.
+                    if (blocker != null) GoToRandomPointNear(transform.position);
                     if (!HasArrived) break;
                     wanderPause -= Time.deltaTime;
                     if (wanderPause > 0f) break;
