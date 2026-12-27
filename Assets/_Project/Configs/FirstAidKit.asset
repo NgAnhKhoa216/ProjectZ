@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0db1f9b14b7d2a22c886bcf8cb72a3da, type: 3}
+  m_Name: FirstAidKit
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
+  <DisplayName>k__BackingField: First aid kit
+  <MaxStack>k__BackingField: 2
+  <HealthRestored>k__BackingField: 100
+  <HungerRestored>k__BackingField: 0
+  <ThirstRestored>k__BackingField: 0
+  <PickupSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: d38b8ead06eea5aca86646c2af1d7cc8, type: 3}
+    - {fileID: 8300000, guid: 5079952b27626622da1c12ca24524c19, type: 3}
+    - {fileID: 8300000, guid: 0c96b5fefe79d1cf8a9079e5d49d9cee, type: 3}
+    - {fileID: 8300000, guid: b8695c21438aee5e9b2e8d942c9361c8, type: 3}
+    volume: 0.7
+    range: 10
+    pitchVariation: 0.08
+  <UseSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: db49dc6af72aecffebc22c8855ef8175, type: 3}
+    - {fileID: 8300000, guid: 770eabd95e47de71abd03de83a0a9ae1, type: 3}
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
+  <Weapon>k__BackingField: {fileID: 0}

@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5c70cb5fe70fddb79565d35d692baf1, type: 3}
+  m_Name: CampLoot
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.LootTable
+  entries:
+  - item: {fileID: 11400000, guid: e98301794e2a1615da798674765b207f, type: 2}
+    chance: 0.9
+    min: 10
+    max: 20
+  - item: {fileID: 11400000, guid: 7651a73025ba20e2b9e5a1bb286d22be, type: 2}
+    chance: 0.25
+    min: 1
+    max: 1
+  - item: {fileID: 11400000, guid: 9bc4a84c0a365bb1ab4d2edd961d4a3f, type: 2}
+    chance: 0.25
+    min: 1
+    max: 1
+  - item: {fileID: 11400000, guid: 7c3c391c6aefd2cf18f582f1edec8672, type: 2}
+    chance: 0.5
+    min: 1
+    max: 1
+  - item: {fileID: 11400000, guid: 10603b5818245d69a9f826c88226309e, type: 2}
+    chance: 0.3
+    min: 1
+    max: 1
+  - item: {fileID: 11400000, guid: d69660ae7700f16ba9967230b4a3a2be, type: 2}
+    chance: 0.4
+    min: 1
+    max: 3
+  <RestockSeconds>k__BackingField: 600

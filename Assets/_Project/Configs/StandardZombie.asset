@@ -13,12 +13,22 @@ MonoBehaviour:
   m_Name: StandardZombie
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ZombieConfig
   <MaxHealth>k__BackingField: 100
-  <MoveSpeed>k__BackingField: 2.8
+  <MoveSpeed>k__BackingField: 1.15
+  <CorpseSeconds>k__BackingField: 6
+  <Experience>k__BackingField: 10
   <DetectRange>k__BackingField: 14
-  <LoseTargetSeconds>k__BackingField: 5
-  <AttackDamage>k__BackingField: 15
+  <ViewDegrees>k__BackingField: 200
+  <LoseTargetSeconds>k__BackingField: 8
+  <SearchSeconds>k__BackingField: 10
+  <ScreamRange>k__BackingField: 0
+  <AttackDamage>k__BackingField: 34
   <AttackRange>k__BackingField: 1.4
   <AttackReach>k__BackingField: 1.8
-  <WindupSeconds>k__BackingField: 0.5
+  <WindupSeconds>k__BackingField: 0.6
   <RecoverSeconds>k__BackingField: 0.8
-  <CorpseSeconds>k__BackingField: 6
+  <BurstRange>k__BackingField: 0
+  <BurstDamage>k__BackingField: 0
+  <IsSilent>k__BackingField: 0
+  <WanderRadius>k__BackingField: 7
+  <WanderSpeedFactor>k__BackingField: 0.6
+  <MaxWanderPause>k__BackingField: 5

@@ -130,6 +130,12 @@ MonoBehaviour:
     volume: 1
     range: 70
     pitchVariation: 0.08
+  zombieBurst:
+    clips:
+    - {fileID: 8300000, guid: 1a1c6c26ab1cd0d7385cac350273c396, type: 3}
+    volume: 1
+    range: 60
+    pitchVariation: 0.08
   structureWork:
     clips:
     - {fileID: 8300000, guid: 1fc37cd22af904802bb9759d1d8b4986, type: 3}

@@ -12,24 +12,44 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e2c891dab0d466026b48396de53ec64a, type: 3}
   m_Name: TownSpawns
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.SpawnConfig
-  nightPressure: 1.6
-  pressurePerDay: 0.25
+  nightPressure: 1.5
+  pressurePerLevel: 0.15
   maxAliveLimit: 40
   entries:
   - prefab: {fileID: 7628785917555751073, guid: d19d72b3ee7aa70448cc1afc5ddecbc0, type: 3}
-    weight: 10
-    firstDay: 1
+    weight: 12
+    firstLevel: 1
+    nightOnly: 0
   - prefab: {fileID: 1197901901109894730, guid: 751c40fc7d9fbd234b7fc458acb0c4d5, type: 3}
     weight: 4
-    firstDay: 1
+    firstLevel: 5
+    nightOnly: 0
   - prefab: {fileID: 2415317370257878464, guid: 07e6dc5c2614bbd45b968fbcf316a4a4, type: 3}
     weight: 2
-    firstDay: 2
+    firstLevel: 4
+    nightOnly: 0
   - prefab: {fileID: 3853036120839865021, guid: 133557d0407978787ad0e4e7036c8a94, type: 3}
     weight: 1
-    firstDay: 2
-  <SecondsBetweenSpawns>k__BackingField: 3
-  <MaxAlive>k__BackingField: 22
+    firstLevel: 7
+    nightOnly: 0
+  - prefab: {fileID: 678848765262892166, guid: 4375c69b065b4954ead36034bb049127, type: 3}
+    weight: 2
+    firstLevel: 3
+    nightOnly: 0
+  - prefab: {fileID: 5886566600322631684, guid: a8f2cd93a9d2ceca18ed0766f59856ec, type: 3}
+    weight: 2.5
+    firstLevel: 6
+    nightOnly: 1
+  <SecondsBetweenSpawns>k__BackingField: 9
+  <MaxAlive>k__BackingField: 8
   <MinPlayerDistance>k__BackingField: 22
   <MaxPlayerDistance>k__BackingField: 45
   <DespawnDistance>k__BackingField: 75
+  <FirstSpawnDelay>k__BackingField: 45
+  <FirstHordeLevel>k__BackingField: 2
+  <MinSecondsBetweenHordes>k__BackingField: 200
+  <MaxSecondsBetweenHordes>k__BackingField: 330
+  hordeSize: 8
+  hordeSizePerLevel: 2
+  maxHordeSize: 28
+  balanceVersion: 1

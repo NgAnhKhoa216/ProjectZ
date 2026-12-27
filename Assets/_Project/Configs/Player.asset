@@ -15,8 +15,13 @@ MonoBehaviour:
   <MaxHealth>k__BackingField: 100
   <MoveSpeed>k__BackingField: 4.5
   <SprintMultiplier>k__BackingField: 1.5
+  <SprintNoiseRange>k__BackingField: 8
+  <SecondsBetweenSprintNoises>k__BackingField: 0.5
   <TurnDegreesPerSecond>k__BackingField: 900
   <InteractRange>k__BackingField: 2
+  <CrouchSpeedMultiplier>k__BackingField: 0.5
+  <CrouchHeight>k__BackingField: 0.7
+  <CrouchDetectFactor>k__BackingField: 0.5
   <MaxStamina>k__BackingField: 100
   <StaminaDrainPerSecond>k__BackingField: 25
   <StaminaRegenPerSecond>k__BackingField: 18
@@ -35,6 +40,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ec850e559b9af0aaa8ff3398a0d2e4cc, type: 2}
   - {fileID: 11400000, guid: 071ff2f26b57d336291303bb15de6fe8, type: 2}
   - {fileID: 11400000, guid: c7a881b1155582886ae1275fb3ed2511, type: 2}
+  - {fileID: 11400000, guid: 83b486928b51ca22897ca579b320cff9, type: 2}
+  - {fileID: 11400000, guid: 41bb7fac7a831e2e99329e18bf70012a, type: 2}
   <FirstLevelCost>k__BackingField: 50
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5
