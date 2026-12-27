@@ -41,6 +41,12 @@ namespace ProjectZ.Core.Lan
             for (int i = 0; i < MaxPacketsPerPoll; i++)
             {
                 if (!UdpPackets.TryReceive(socket, buffer, out byte[] packet, out IPEndPoint sender)) return;
+                if (LanMessages.IsOtherVersion(packet))
+                {
+                    UdpPackets.TrySend(socket, LanMessages.WriteVersionNotice(), sender);
+                    continue;
+                }
+
                 if (!LanMessages.TryReadRoomQuery(packet, out string code)) continue;
 
                 RoomInfo room = describeRoom();

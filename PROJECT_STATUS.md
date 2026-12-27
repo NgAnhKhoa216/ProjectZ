@@ -1,7 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 4, LAN Multiplayer. Step 1 works. Step 2 is written and needs a test on two
-computers.
+**Current phase:** Phase 5, Cross-Platform Multiplayer. Waiting for test results per combination.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -27,15 +26,29 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Step | Content | State |
 |---|---|---|
 | 1. Room and lobby | Main menu, 6-digit room codes, LAN discovery, joining by address, lobby with names and ready, clear error messages | Works, reported by the project owner |
-| 2. Playing together | Start for everyone, synced players, zombies, combat, loot and day, no friendly fire, disconnects during play | Written, not run in Unity |
+| 2. Playing together | Start for everyone, synced players, zombies, combat, loot and day, no friendly fire, disconnects during play | Works, reported by the project owner |
+
+## Phase 5
+
+Each combination needs two physical computers with the same build. Check joining by code and by address, movement,
+combat, loot, crafting, death and restart, and leaving as guest and as host.
+
+| Host | Guest | Result |
+|---|---|---|
+| Linux | Windows | Not reported per combination yet |
+| Windows | Linux | Not reported per combination yet |
+| Windows | Windows | Not run |
+| Linux | Linux | Not run |
+
+Code audit for platform differences (paths, file name case, system calls, number formats, byte order): nothing found.
+Save compatibility comes with saves in Phase 7.
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 107 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 109 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
-| Two physical computers, Windows and Linux in all four combinations | Not run |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
 | Phase 2 step 1 in Unity | Works, reported by the project owner |
@@ -49,7 +62,7 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
 | Codex review of `d5f50df..43b927d` | 1 finding, rejected: Netcode does ask for approval of the host itself, so its name is known |
 | Antigravity review of `d5f50df..43b927d` | 2 findings confirmed and fixed: correction against a wall, and a guard for more than 64 loot boxes |
-| Phase 4 step 2 in Unity | Setup menu ran. Playing together not reported yet |
+| Phase 4 step 2 in Unity | Works, reported by the project owner |
 | Crouch, sneak attack and crosshair in Unity | Works, reported by the project owner |
 | Performance | Not measured |
 
@@ -65,6 +78,5 @@ Reviewed by Codex and Antigravity at `4af5811`; one confirmed bug fixed.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype** again, run the EditMode tests, and play together on two computers.
-2. Have Antigravity and Codex review Phase 4.
-3. Phase 5: all four Windows and Linux combinations.
+1. Fill in the Phase 5 table.
+2. Phase 6: content and presentation.

@@ -9,7 +9,7 @@ namespace ProjectZ.Core.Lan
     public static class LanProtocol
     {
         /// <summary>Raise it whenever a message changes, so different versions refuse each other clearly.</summary>
-        public const ushort Version = 2;
+        public const ushort Version = 3;
 
         public const int MaxPlayers = 4;
         public const ushort GamePort = 7777;
@@ -74,6 +74,19 @@ namespace ProjectZ.Core.Lan
             bool ok = TryRead(bytes, Kind.RoomQuery, reader => read = reader.ReadString()) && RoomCode.IsValid(read);
             code = ok ? read : null;
             return ok;
+        }
+
+        /// <summary>Answers a search from another version. Only the header, which every version can read.</summary>
+        public static byte[] WriteVersionNotice() => Write(Kind.RoomReply, _ => { });
+
+        /// <summary>True for a message of this game, but of another version.</summary>
+        public static bool IsOtherVersion(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length < 6) return false;
+            using (var reader = new BinaryReader(new MemoryStream(bytes)))
+            {
+                return reader.ReadUInt32() == Magic && reader.ReadUInt16() != LanProtocol.Version;
+            }
         }
 
         public static byte[] WriteRoomReply(RoomInfo room) => Write(Kind.RoomReply, writer =>

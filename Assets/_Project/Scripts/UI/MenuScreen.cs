@@ -69,6 +69,7 @@ namespace ProjectZ.UI
             page.Add(TextButton("Single Player", () => SceneManager.LoadScene(gameScene), true));
             page.Add(TextButton("LAN Co-op", () => ShowLan(true)));
             page.Add(TextButton("Exit Game", Application.Quit));
+            page.Add(Text($"LAN version {LanProtocol.Version}", 13));
             return page;
         }
 

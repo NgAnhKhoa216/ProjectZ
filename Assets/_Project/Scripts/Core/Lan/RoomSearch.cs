@@ -56,6 +56,9 @@ namespace ProjectZ.Core.Lan
         public IReadOnlyList<FoundRoom> Rooms => rooms;
         public bool IsFinished => secondsLeft <= 0f;
 
+        /// <summary>A host answered that runs another version of the game.</summary>
+        public bool FoundOtherVersion { get; private set; }
+
         public void Poll(float deltaTime)
         {
             if (IsFinished) return;
@@ -72,6 +75,7 @@ namespace ProjectZ.Core.Lan
 
             while (UdpPackets.TryReceive(socket, buffer, out byte[] packet, out IPEndPoint sender))
             {
+                FoundOtherVersion |= LanMessages.IsOtherVersion(packet);
                 if (!LanMessages.TryReadRoomReply(packet, out RoomInfo room) || room.Code != code) continue;
 
                 // The same room can answer through several adapters.

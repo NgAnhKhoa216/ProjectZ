@@ -84,6 +84,45 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Beacon_SearchFromOtherVersion_IsToldSo()
+        {
+            using (var beacon = new RoomBeacon(() => Room(7, Code), 0))
+            using (var older = new UdpClient())
+            {
+                byte[] query = LanMessages.WriteRoomQuery(Code);
+                query[4]++;
+                older.Client.ReceiveTimeout = 1000;
+                older.Send(query, query.Length, new IPEndPoint(IPAddress.Loopback, beacon.Port));
+                Thread.Sleep(20);
+                beacon.Poll();
+
+                var sender = new IPEndPoint(IPAddress.Any, 0);
+                Assert.That(older.Receive(ref sender), Is.EqualTo(LanMessages.WriteVersionNotice()));
+            }
+        }
+
+        [Test]
+        public void Search_HostHasOtherVersion_ReportsItInsteadOfARoom()
+        {
+            using (var host = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+            using (var search = new RoomSearch(Code, 1f, ThisComputer, ((IPEndPoint)host.Client.LocalEndPoint).Port))
+            {
+                search.Poll(Step);
+                host.Client.ReceiveTimeout = 1000;
+                var guest = new IPEndPoint(IPAddress.Any, 0);
+                host.Receive(ref guest);
+                byte[] notice = LanMessages.WriteVersionNotice();
+                notice[4]++;
+                host.Send(notice, notice.Length, guest);
+                Thread.Sleep(20);
+                search.Poll(Step);
+
+                Assert.That(search.FoundOtherVersion, Is.True);
+                Assert.That(search.Rooms, Is.Empty);
+            }
+        }
+
+        [Test]
         public void Beacon_PortTaken_ThrowsSoTheHostCanSayWhy()
         {
             using (var beacon = new RoomBeacon(() => Room(7, Code), 0))

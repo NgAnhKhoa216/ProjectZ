@@ -53,6 +53,7 @@ namespace ProjectZ.Network
         private RoomBeacon beacon;
         private Coroutine search;
         private RoomSearch activeSearch;
+        private bool foundOtherVersion;
         private long roomId;
         private string endMessage;
         private List<LobbyPlayer> gamePlayers;
@@ -288,7 +289,12 @@ namespace ProjectZ.Network
             SetState(RoomState.Searching, $"Searching for room {code}...");
             yield return Search(code, searchSeconds);
             search = null;
-            if (FoundRooms.Count == 0)
+            if (FoundRooms.Count == 0 && foundOtherVersion)
+            {
+                SetState(RoomState.Offline, "A room with a different version of the game answered. Install the same "
+                    + "build on both computers. The version is shown in the main menu.");
+            }
+            else if (FoundRooms.Count == 0)
             {
                 SetState(RoomState.Offline, $"Room {code} was not found. Check the code, that both computers have the "
                     + "same version and network, and that the host's firewall allows the game. You can also join by "
@@ -308,6 +314,7 @@ namespace ProjectZ.Network
         private IEnumerator Search(string code, float seconds)
         {
             FoundRooms = Array.Empty<FoundRoom>();
+            foundOtherVersion = false;
             try
             {
                 activeSearch = new RoomSearch(code, seconds, LanAddresses.SearchTargets());
@@ -325,6 +332,7 @@ namespace ProjectZ.Network
             }
 
             FoundRooms = activeSearch.Rooms;
+            foundOtherVersion = activeSearch.FoundOtherVersion;
             activeSearch.Dispose();
             activeSearch = null;
         }
