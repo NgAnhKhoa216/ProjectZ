@@ -97,7 +97,8 @@ namespace ProjectZ.Tests
         {
             List<IPAddress> targets = LanAddresses.SearchTargets();
 
-            Assert.That(targets, Does.Contain(IPAddress.Broadcast).And.Contain(IPAddress.Loopback));
+            Assert.That(targets, Does.Contain(IPAddress.Broadcast));
+            Assert.That(targets, Does.Contain(IPAddress.Loopback));
         }
     }
 }
