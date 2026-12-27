@@ -54,8 +54,8 @@ namespace ProjectZ.Gameplay
 
         public bool IsUnaware => false;
 
-        /// <summary>Closest container in reach that still holds something, or null.</summary>
-        public LootContainer ReachableLoot { get; private set; }
+        /// <summary>Closest box or carcass in reach that still holds something, or null.</summary>
+        public ISearchable ReachableLoot { get; private set; }
 
         private void Awake()
         {
@@ -198,17 +198,17 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private LootContainer FindReachableLoot()
+        private ISearchable FindReachableLoot()
         {
-            LootContainer nearest = null;
+            ISearchable nearest = null;
             float nearestDistance = float.PositiveInfinity;
             int count = Physics.OverlapSphereNonAlloc(transform.position, config.InteractRange, nearby,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
-                if (!nearby[i].TryGetComponent(out LootContainer loot) || loot.IsEmpty) continue;
+                if (!nearby[i].TryGetComponent(out ISearchable loot) || loot.IsEmpty) continue;
 
-                float distance = Vector3.Distance(transform.position, loot.transform.position);
+                float distance = Vector3.Distance(transform.position, nearby[i].transform.position);
                 if (distance >= nearestDistance || IsBehindWall(nearby[i])) continue;
                 nearest = loot;
                 nearestDistance = distance;

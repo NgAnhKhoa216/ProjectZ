@@ -55,6 +55,17 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void AnimalHomes_AreReachableAndDangerousOnesAreFarFromTheStart()
+        {
+            foreach ((Species species, Spot spot, int _) in Town.AnimalHomes)
+            {
+                Assert.That(Reachable[ToCell(spot.X), ToCell(spot.Z)], Is.True, $"{species} ({spot.X}, {spot.Z})");
+                if (species == Species.Deer) continue;
+                Assert.That(Math.Sqrt(spot.X * spot.X + spot.Z * spot.Z), Is.GreaterThan(45), $"{species}");
+            }
+        }
+
+        [Test]
         public void Blocks_StayInsideTheTown()
         {
             foreach (Block block in Town.Blocks.Where(block => block.Kind != BlockKind.Fence))

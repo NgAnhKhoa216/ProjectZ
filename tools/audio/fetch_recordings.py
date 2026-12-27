@@ -34,6 +34,9 @@ ONLINE = [
     ("clipload1.wav", [("Magazine", r".")]),
     ("clipload2.wav", [("Magazine", r".")]),
     ("craft_0.ogg", [("Craft", r".")]),
+    ("dog_0.7z", [("Wolf", r".")]),
+    # It holds every growl twice. The other copies are FLAC.
+    ("bear.zip", [("Bear", r"\.ogg$")]),
 ]
 GRUNTS = "death%20pain%20grunts.wav"
 KENNEY = [

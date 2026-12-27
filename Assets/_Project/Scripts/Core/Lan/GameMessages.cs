@@ -62,7 +62,7 @@ namespace ProjectZ.Core.Lan
         public float X, Z, Yaw;
         public ZombieState State;
 
-        /// <summary>From 0 to 1.</summary>
+        /// <summary>From 0 to 1. For a dead animal: 1 while there is still meat to take.</summary>
         public float Health;
     }
 

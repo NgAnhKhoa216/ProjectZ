@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using Random = UnityEngine.Random;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// A place where animals of one kind live. When all are dead, new ones come after a while, and the
+    /// higher the players' level, the more often they are infected. In co-op only the host runs this.
+    /// </summary>
+    public sealed class AnimalHome : MonoBehaviour
+    {
+        [SerializeField] private ZombieSpawner spawner;
+        [SerializeField] private GameSession session;
+        [SerializeField] private ZombieController normal;
+        [SerializeField] private ZombieController infected;
+        [SerializeField, Min(1)] private int count = 3;
+        [SerializeField, Min(0f)] private float radius = 6f;
+
+        [Tooltip("Seconds without animals before new ones come, and only while no player is this near.")]
+        [SerializeField, Min(0f)] private float refillSeconds = 240f;
+        [SerializeField, Min(0f)] private float minPlayerDistance = 35f;
+
+        [SerializeField, Range(0f, 1f)] private float infectedPerLevel = 0.1f;
+        [SerializeField, Range(0f, 1f)] private float maxInfected = 0.6f;
+
+        private readonly List<ZombieController> members = new List<ZombieController>();
+        private float untilRefill;
+
+        private void Start()
+        {
+            if (spawner.IsReplica) enabled = false;
+            else Fill();
+        }
+
+        private void Update()
+        {
+            members.RemoveAll(animal => animal == null || animal.Health.IsDead);
+            if (members.Count > 0 || session.IsOver) return;
+
+            untilRefill -= Time.deltaTime;
+            if (untilRefill > 0f) return;
+            session.FindNearestLivingPlayer(transform.position, out float distance);
+            if (distance >= minPlayerDistance) Fill();
+        }
+
+        private void Fill()
+        {
+            untilRefill = refillSeconds;
+            float infectedShare = Mathf.Min(maxInfected, infectedPerLevel * (session.TeamLevel - 1));
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 offset = Random.insideUnitCircle * radius;
+                Vector3 wanted = transform.position + new Vector3(offset.x, 0f, offset.y);
+                Vector3 place = NavMesh.SamplePosition(wanted, out NavMeshHit hit, 3f, NavMesh.AllAreas)
+                    ? hit.position
+                    : transform.position;
+                members.Add(spawner.CreateAnimal(Random.value < infectedShare ? infected : normal, place));
+            }
+        }
+    }
+}

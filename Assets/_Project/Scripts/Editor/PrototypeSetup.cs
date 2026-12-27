@@ -28,7 +28,7 @@ namespace ProjectZ.Editor
         private const int BalanceVersion = 1;
 
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
-        private const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
+        internal const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
 
         [MenuItem("Project Z/Set Up Prototype")]
         internal static void Run()
@@ -344,6 +344,7 @@ namespace ProjectZ.Editor
             AddRecipe(player, Recipe("FirstAidKitRecipe", firstAid, 1, (bandage, 2), (cloth, 2)));
 
             CreateZombies();
+            AnimalBuilder.CreateAnimals(player, wood);
 
             // Loot: six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
             TownBuilder.CreateLootTables(ammo, shells, bandage, food, water, cloth, wood, scrap, shotgunItem, smgItem);
@@ -364,7 +365,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Adds a recipe at the end, unless the player already knows it.</summary>
-        private static void AddRecipe(PlayerConfig player, RecipeConfig recipe)
+        internal static void AddRecipe(PlayerConfig player, RecipeConfig recipe)
         {
             foreach (RecipeConfig known in player.Recipes)
             {
@@ -401,7 +402,7 @@ namespace ProjectZ.Editor
         private static WeaponConfig Weapon(string file, params (string Name, object Value)[] values) =>
             LoadOrCreate<WeaponConfig>($"{Root}/Configs/{file}.asset", values);
 
-        private static RecipeConfig Recipe(string file, ItemConfig result, int count,
+        internal static RecipeConfig Recipe(string file, ItemConfig result, int count,
             params (ItemConfig Item, int Count)[] cost)
         {
             string path = $"{Root}/Configs/{file}.asset";

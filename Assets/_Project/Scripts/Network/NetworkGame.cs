@@ -340,7 +340,9 @@ namespace ProjectZ.Network
                     Z = position.z,
                     Yaw = zombie.transform.eulerAngles.y,
                     State = zombie.Brain.State,
-                    Health = zombie.Health.Current / zombie.Health.Max
+                    Health = zombie.Health.IsDead
+                        ? zombie.HasMeat ? 1f : 0f
+                        : zombie.Health.Current / zombie.Health.Max
                 });
             }
 

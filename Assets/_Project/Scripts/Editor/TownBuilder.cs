@@ -37,6 +37,7 @@ namespace ProjectZ.Editor
             {
                 EditorSceneManager.OpenScene(ScenePath);
                 CompleteOpenScene();
+                AnimalBuilder.AddHomesToScene();
                 SaveOpenScene(ScenePath);
                 return;
             }
@@ -60,6 +61,7 @@ namespace ProjectZ.Editor
             foreach (Block roof in layout.Roofs) CreateRoof(roofs, roof, player.transform);
 
             CompleteOpenScene();
+            AnimalBuilder.AddHomesToScene();
             SaveOpenScene(ScenePath);
         }
 

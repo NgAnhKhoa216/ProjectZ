@@ -27,6 +27,13 @@ namespace ProjectZ.Editor
         School
     }
 
+    public enum Species
+    {
+        Deer,
+        Wolf,
+        Bear
+    }
+
     /// <summary>A solid box standing on the ground.</summary>
     public readonly struct Block
     {
@@ -157,6 +164,17 @@ namespace ProjectZ.Editor
             new Spot(18f, 58f), new Spot(-61f, 11f), new Spot(-55f, 17f), new Spot(-20f, -60f),
             new Spot(20f, -60f), new Spot(57f, 11f), new Spot(57f, -11f), new Spot(60f, 3f),
             new Spot(38f, 62f), new Spot(50f, 57f)
+        };
+
+        /// <summary>Where animals live. Deer keep to the fields, and wolves and bears to the woods.</summary>
+        public IReadOnlyList<(Species Species, Spot Spot, int Count)> AnimalHomes { get; } = new[]
+        {
+            (Species.Deer, new Spot(40f, -60f), 3),
+            (Species.Deer, new Spot(-30f, 56f), 3),
+            (Species.Deer, new Spot(30f, -48f), 2),
+            (Species.Wolf, new Spot(-55f, -36f), 3),
+            (Species.Bear, new Spot(-60f, 54f), 1),
+            (Species.Bear, new Spot(62f, 36f), 1)
         };
 
         private void AddEdges()

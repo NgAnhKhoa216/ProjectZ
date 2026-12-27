@@ -6,7 +6,7 @@ using Random = UnityEngine.Random;
 
 namespace ProjectZ.Gameplay
 {
-    /// <summary>Gives a <see cref="ZombieBrain"/> senses and legs. In co-op only the host runs this.</summary>
+    /// <summary>Gives a <see cref="ZombieBrain"/> senses and legs, and lets prey run away. In co-op only the host runs this.</summary>
     [RequireComponent(typeof(NavMeshAgent), typeof(Collider))]
     public sealed class ZombieController : MonoBehaviour, IDamageable
     {
@@ -17,6 +17,10 @@ namespace ProjectZ.Gameplay
         private const float BlockHeight = 0.6f;
         private const float BlockDistance = 0.45f;
         private const float BlockRadius = 0.35f;
+
+        // How prey looks for a way out: points around it, and the one furthest from the threat wins.
+        private const int FleeDirections = 8;
+        private const float FleeDistance = 11f;
 
         // Shared, because it is only used within one call.
         private static readonly Collider[] Nearby = new Collider[16];
@@ -32,19 +36,30 @@ namespace ProjectZ.Gameplay
         private float wanderPause;
         private Structure blocker;
         private StructureManager structures;
+        private Carcass carcass;
+        private Vector3 threat;
+        private float fleeLeft;
 
         /// <summary>Raised when it screams, with the place and how far it carries.</summary>
         public event Action<Vector3, float> Screamed;
 
         public ZombieBrain Brain { get; private set; }
         public Health Health { get; private set; }
-        public bool IsUnaware => Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search;
+        public bool IsUnaware =>
+            !IsFleeing && (Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search);
+
+        public CreatureKind Kind => config.Kind;
+        public SoundSet Voice => config.Voice;
+        public bool HasMeat => carcass != null && !carcass.IsEmpty;
+
+        private bool IsFleeing => fleeLeft > 0f;
 
         private bool HasArrived => !agent.pathPending && agent.remainingDistance <= ArriveDistance;
 
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            carcass = GetComponentInChildren<Carcass>();
             Brain = new ZombieBrain(config.ToTuning());
             Brain.StateChanged += OnStateChanged;
             Health = new Health(config.MaxHealth);
@@ -84,6 +99,13 @@ namespace ProjectZ.Gameplay
         /// <summary>Copies the host's state. Health is a part of the maximum, from 0 to 1.</summary>
         public void Mirror(ZombieState state, float health)
         {
+            if (state == ZombieState.Dead)
+            {
+                // Of a dead one it tells whether there is meat.
+                if (carcass != null) carcass.Mirror(health > 0f);
+                health = 0f;
+            }
+
             Health.Mirror(health * config.MaxHealth, config.MaxHealth);
             Brain.Mirror(state);
         }
@@ -97,7 +119,16 @@ namespace ProjectZ.Gameplay
             if (visible) lastKnownTarget = target.transform.position;
 
             blocker = FindBlocker();
-            ZombieHit hit = Brain.Tick(Time.deltaTime, distance, visible, HasArrived, blocker != null);
+            if (config.Kind == CreatureKind.Prey)
+            {
+                if (visible && distance <= config.DetectRange) FleeFrom(target.transform.position);
+                MovePrey();
+                return;
+            }
+
+            // Only the infected have the stubbornness to break things.
+            bool isBlocked = blocker != null && config.Kind == CreatureKind.Zombie;
+            ZombieHit hit = Brain.Tick(Time.deltaTime, distance, visible, HasArrived, isBlocked);
             if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage);
             else if (hit == ZombieHit.Obstacle) structures.Damage(blocker, config.AttackDamage);
             Move();
@@ -110,13 +141,24 @@ namespace ProjectZ.Gameplay
             // Being hit gives the attacker's position away.
             PlayerCharacter target = session.FindNearestLivingPlayer(transform.position, out _);
             if (target == null) return;
+            if (config.Kind == CreatureKind.Prey)
+            {
+                FleeFrom(target.transform.position);
+                return;
+            }
+
             lastKnownTarget = target.transform.position;
             Brain.Alert();
         }
 
-        /// <summary>Tells the zombie about a noise. It goes to look unless it already has a target.</summary>
+        /// <summary>
+        /// Tells it about a noise. A zombie goes to look unless it already has a target, prey runs away,
+        /// and a predator does not care.
+        /// </summary>
         public void Hear(Vector3 position)
         {
+            if (config.Kind == CreatureKind.Prey) FleeFrom(position);
+            if (config.Kind != CreatureKind.Zombie) return;
             if (!Brain.Hear()) return;
             searchCenter = position;
             // Where it goes on to after breaking through something on the way.
@@ -165,15 +207,56 @@ namespace ProjectZ.Gameplay
                     break;
 
                 case ZombieState.Idle:
-                    // Without a reason it does not break things. It turns around.
-                    if (blocker != null) GoToRandomPointNear(transform.position);
-                    if (!HasArrived) break;
-                    wanderPause -= Time.deltaTime;
-                    if (wanderPause > 0f) break;
-                    wanderPause = Random.Range(0f, config.MaxWanderPause);
-                    GoToRandomPointNear(transform.position);
+                    Wander();
                     break;
             }
+        }
+
+        private void Wander()
+        {
+            // Without a reason it does not break things. It turns around.
+            if (blocker != null) GoToRandomPointNear(transform.position);
+            if (!HasArrived) return;
+            wanderPause -= Time.deltaTime;
+            if (wanderPause > 0f) return;
+            wanderPause = Random.Range(0f, config.MaxWanderPause);
+            GoToRandomPointNear(transform.position);
+        }
+
+        private void MovePrey()
+        {
+            fleeLeft -= Time.deltaTime;
+            agent.speed = config.MoveSpeed * (IsFleeing ? 1f : config.WanderSpeedFactor);
+            agent.isStopped = blocker != null;
+            if (!IsFleeing) Wander();
+            else if (HasArrived || blocker != null) RunAway();
+        }
+
+        private void FleeFrom(Vector3 position)
+        {
+            bool wasFleeing = IsFleeing;
+            threat = position;
+            fleeLeft = config.SearchSeconds;
+            if (!wasFleeing) RunAway();
+        }
+
+        private void RunAway()
+        {
+            Vector3 best = transform.position;
+            float bestDistance = 0f;
+            float turn = Random.Range(0f, 360f);
+            for (int i = 0; i < FleeDirections; i++)
+            {
+                Vector3 direction = Quaternion.Euler(0f, turn + i * 360f / FleeDirections, 0f) * Vector3.forward;
+                Vector3 wanted = transform.position + direction * FleeDistance;
+                if (!NavMesh.SamplePosition(wanted, out NavMeshHit hit, 2f, NavMesh.AllAreas)) continue;
+                float distance = (hit.position - threat).sqrMagnitude;
+                if (distance <= bestDistance) continue;
+                best = hit.position;
+                bestDistance = distance;
+            }
+
+            GoTo(best);
         }
 
         private void GoTo(Vector3 position)
@@ -228,7 +311,8 @@ namespace ProjectZ.Gameplay
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;
             if (isReplica) return;
-            session.AddKill(config.Experience);
+            if (carcass != null) carcass.Fill(config.Meat, config.MeatCount);
+            session.AddKill(config.Experience, config.Kind == CreatureKind.Zombie);
             if (config.BurstRange > 0f) Burst();
             // shortcut: Destroy instead of a pool, add pooling when profiling shows spawn spikes.
             Destroy(gameObject, config.CorpseSeconds);

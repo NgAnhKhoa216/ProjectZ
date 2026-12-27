@@ -27,6 +27,8 @@ namespace ProjectZ.Gameplay
 
         private readonly List<ZombieController> alive = new List<ZombieController>();
 
+        private readonly List<ZombieController> animals = new List<ZombieController>();
+
         // Those that waited in the buildings from the start. They stay, however far the players go.
         private readonly HashSet<ZombieController> residents = new HashSet<ZombieController>();
         private readonly List<ZombieController> spawned = new List<ZombieController>();
@@ -107,7 +109,7 @@ namespace ProjectZ.Gameplay
                 ZombieController prefab = i % HordeMix == HordeMix - 1
                     ? config.PickPrefab(level, session.Clock.IsNight)
                     : config.CommonPrefab;
-                Create(prefab, place, origin.rotation).Hear(target.transform.position);
+                Create(prefab, place, origin.rotation, alive).Hear(target.transform.position);
             }
 
             Vector3 from = origin.position - target.transform.position;
@@ -146,7 +148,7 @@ namespace ProjectZ.Gameplay
             ZombieController prefab = config.PickPrefab(session.TeamLevel, session.Clock.IsNight);
             if (prefab == null) return null;
 
-            ZombieController zombie = Create(prefab, point.position, point.rotation);
+            ZombieController zombie = Create(prefab, point.position, point.rotation, alive);
 
             // By day zombies wander in. At night they head for the players.
             PlayerCharacter target = session.FindNearestLivingPlayer(point.position, out _);
@@ -155,7 +157,17 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>From now on it creates nothing by itself. Call before its Start.</summary>
-        public void BecomeReplica() => enabled = false;
+        public void BecomeReplica()
+        {
+            IsReplica = true;
+            enabled = false;
+        }
+
+        public bool IsReplica { get; private set; }
+
+        /// <summary>Creates an animal. It does not count towards the limits for zombies.</summary>
+        public ZombieController CreateAnimal(ZombieController prefab, Vector3 position) =>
+            Create(prefab, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), animals);
 
         /// <summary>Creates a zombie that only shows one of the host's. Null when the type is unknown.</summary>
         public ZombieController SpawnReplica(ushort id, byte type, Vector3 position, Quaternion rotation)
@@ -171,13 +183,14 @@ namespace ProjectZ.Gameplay
             return zombie;
         }
 
-        private ZombieController Create(ZombieController prefab, Vector3 position, Quaternion rotation)
+        private ZombieController Create(ZombieController prefab, Vector3 position, Quaternion rotation,
+            List<ZombieController> list)
         {
             ZombieController zombie = Instantiate(prefab, position, rotation, transform);
             zombie.Initialize(session, ++lastId, config.TypeOf(prefab));
             zombie.Screamed += OnNoise;
-            zombie.Health.Died += () => alive.Remove(zombie);
-            alive.Add(zombie);
+            zombie.Health.Died += () => list.Remove(zombie);
+            list.Add(zombie);
             spawned.Add(zombie);
             ZombieCreated?.Invoke(zombie);
             return zombie;
@@ -185,9 +198,15 @@ namespace ProjectZ.Gameplay
 
         private void OnNoise(Vector3 position, float range)
         {
-            foreach (ZombieController zombie in alive)
+            TellAll(alive);
+            TellAll(animals);
+
+            void TellAll(List<ZombieController> list)
             {
-                if ((zombie.transform.position - position).sqrMagnitude <= range * range) zombie.Hear(position);
+                foreach (ZombieController zombie in list)
+                {
+                    if ((zombie.transform.position - position).sqrMagnitude <= range * range) zombie.Hear(position);
+                }
             }
         }
 

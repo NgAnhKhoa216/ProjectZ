@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 6, Game Content and Presentation. Steps 1 and 2 work. Steps 3 and 4 are written and
-need a playtest.
+**Current phase:** Phase 6, Game Content and Presentation. Steps 1 to 4 work. Step 5 is written and needs a
+playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -51,8 +51,8 @@ Save compatibility comes with saves in Phase 7.
 | 1. Sound and HUD | 32 original sounds, calm and danger music, day and night ambience, new HUD with bars, slots and damage flash | Works, reported by the project owner. Recordings replace the poor generated sounds, and every item has its own. Works, reported by the project owner |
 | 2. Building and defence | Barricade, wooden wall, spike trap, repair, take down, zombies break through | Works, reported by the project owner |
 | 3. Content | Hunting rifle, assault rifle, machete, first aid kit, bloater, stalker, five new places on a 140 x 140 m map, windows in houses | Played by the project owner: too many and too fast zombies, changed in step 4 |
-| 4. Pace and hordes | Slow but deadly zombies, danger by player level, hordes, quiet start, flashlight switch, 8 build directions | Written, not run in Unity |
-| 5. Animals | Deer, wolves and bears, normal and infected, each in fitting places | Not started |
+| 4. Pace and hordes | Slow but deadly zombies, danger by player level, hordes, quiet start, flashlight switch, 8 build directions | Works, reported by the project owner |
+| 5. Animals | Deer, wolves and bears, normal and infected, in fitting places, with meat to take and cook | Written, not run in Unity |
 | 6. Height | Jumping, climbing on crates and cars, outside stairs, upper floors | Not started |
 | 7. Look | Models, animations, effects | Not started |
 
@@ -60,7 +60,7 @@ Save compatibility comes with saves in Phase 7.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 122 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 123 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -81,6 +81,7 @@ Save compatibility comes with saves in Phase 7.
 
 ## Known limitations
 
+- Animals and zombies ignore each other. Deer have no sound.
 - Zombies cannot climb through windows, so those need no barricade.
 - Structures have no doors: players take a piece down to pass.
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
@@ -96,7 +97,7 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype** (or **Rebuild Town** if the new town is not there yet) and playtest
-   the pace and the hordes.
-2. Phase 6 step 5: animals.
-3. Have Antigravity and Codex review `9e63a58..HEAD`.
+1. In Unity, run **Project Z > Set Up Prototype** and playtest the animals. New sounds: `tools/audio/fetch_recordings.py`,
+   then **Use Recorded Sounds**.
+2. Have Antigravity and Codex review `9e63a58..HEAD`.
+3. Phase 6 step 6: jumping, climbing, stairs and upper floors.

@@ -18,6 +18,9 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Color hit = Color.white;
         [SerializeField] private float hitFlashSeconds = 0.08f;
 
+        [Tooltip("How the body lies when dead. An animal falls on its side.")]
+        [SerializeField] private Vector3 deadAngles = new Vector3(-90f, 0f, 0f);
+
         [Tooltip("Shown for a moment when it bursts. Only for types that do.")]
         [SerializeField] private Transform burst;
         [SerializeField, Min(0.05f)] private float burstSeconds = 0.25f;
@@ -64,7 +67,7 @@ namespace ProjectZ.Gameplay
         {
             if (to == ZombieState.Dead)
             {
-                body.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                body.localRotation = Quaternion.Euler(deadAngles);
                 if (burst != null)
                 {
                     body.gameObject.SetActive(false);

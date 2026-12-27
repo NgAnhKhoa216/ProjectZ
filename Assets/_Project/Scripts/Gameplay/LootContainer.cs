@@ -6,7 +6,7 @@ namespace ProjectZ.Gameplay
 {
     /// <summary>A searchable box. In co-op only the host rolls and hands out its contents.</summary>
     [RequireComponent(typeof(Collider))]
-    public sealed class LootContainer : MonoBehaviour
+    public sealed class LootContainer : MonoBehaviour, ISearchable
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
@@ -20,6 +20,7 @@ namespace ProjectZ.Gameplay
 
         private bool? mirroredEmpty;
 
+        public string Verb => "Search";
         public bool IsEmpty => mirroredEmpty ?? contents.Count == 0;
 
         private void Start() => Restock();

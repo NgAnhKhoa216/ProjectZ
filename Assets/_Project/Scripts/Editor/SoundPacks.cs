@@ -32,7 +32,9 @@ namespace ProjectZ.Editor
             ("FirstAidKit", "Cloth", "Bandage"),
             ("HuntingRifleItem", "Gun", "Magazine"),
             ("AssaultRifleItem", "Gun", "Magazine"),
-            ("MacheteItem", "Metal", "Metal")
+            ("MacheteItem", "Metal", "Metal"),
+            ("RawMeat", "Punch", "Eat"),
+            ("CookedMeat", "Cloth", "Eat")
         };
 
         private static readonly (string Recipe, string Craft)[] Recipes =
@@ -42,7 +44,8 @@ namespace ProjectZ.Editor
             ("PistolAmmoRecipe", "Craft"),
             ("ShellsRecipe", "Craft"),
             ("RifleAmmoRecipe", "Craft"),
-            ("FirstAidKitRecipe", "Cloth")
+            ("FirstAidKitRecipe", "Cloth"),
+            ("CookedMeatRecipe", "Craft")
         };
 
         private static readonly (string Weapon, string Reload)[] Weapons =
@@ -52,6 +55,14 @@ namespace ProjectZ.Editor
             ("Shotgun", "ReloadShotgun"),
             ("HuntingRifle", "ReloadPistol"),
             ("AssaultRifle", "ReloadPistol")
+        };
+
+        private static readonly (string Animal, string Voice)[] Animals =
+        {
+            ("WolfAnimal", "Wolf"),
+            ("InfectedWolfAnimal", "Wolf"),
+            ("BearAnimal", "Bear"),
+            ("InfectedBearAnimal", "Bear")
         };
 
         private static readonly SortedSet<string> Missing = new SortedSet<string>();
@@ -94,6 +105,11 @@ namespace ProjectZ.Editor
             foreach ((string weapon, string reload) in Weapons)
             {
                 Replace(Load<WeaponConfig>(weapon), "<ReloadSound>k__BackingField", LoadFolder(reload));
+            }
+
+            foreach ((string animal, string voice) in Animals)
+            {
+                Replace(Load<ZombieConfig>(animal), "<Voice>k__BackingField", LoadFolder(voice));
             }
 
             AssetDatabase.SaveAssets();

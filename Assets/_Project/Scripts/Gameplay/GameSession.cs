@@ -102,9 +102,11 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Counts a kill. Every living player gets the full experience, so nobody races for kills.</summary>
-        public void AddKill(int experience)
+        /// <param name="experience">Points for each living player.</param>
+        /// <param name="counts">Whether it is shown as a kill. Animals are not.</param>
+        public void AddKill(int experience, bool counts)
         {
-            Kills++;
+            if (counts) Kills++;
             foreach (PlayerCharacter player in players)
             {
                 if (!player.Health.IsDead) player.Experience.Add(experience);

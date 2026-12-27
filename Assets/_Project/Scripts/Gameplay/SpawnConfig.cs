@@ -20,10 +20,15 @@ namespace ProjectZ.Gameplay
                 weight > 0f && firstLevel <= level && (isNight || !nightOnly);
         }
 
+        private const int FirstAnimalType = 128;
+
         [SerializeField, Min(0.1f)] private float nightPressure = 1.6f;
         [SerializeField, Min(0f)] private float pressurePerLevel = 0.15f;
         [SerializeField, Min(1)] private int maxAliveLimit = 40;
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
+
+        [Tooltip("Animals. They live at an AnimalHome and are only listed here to have a number.")]
+        [SerializeField] private ZombieController[] animals = Array.Empty<ZombieController>();
 
         /// <summary>By day at level 1. Night and higher levels divide it.</summary>
         [field: SerializeField, Min(0.1f)] public float SecondsBetweenSpawns { get; private set; } = 3f;
@@ -85,10 +90,19 @@ namespace ProjectZ.Gameplay
         public ZombieController CommonPrefab => entries.Length > 0 ? entries[0].prefab : null;
 
         /// <summary>The number of a type, the same on every computer.</summary>
-        public byte TypeOf(ZombieController prefab) => (byte)Array.FindIndex(entries, entry => entry.prefab == prefab);
+        public byte TypeOf(ZombieController prefab)
+        {
+            int index = Array.FindIndex(entries, entry => entry.prefab == prefab);
+            return (byte)(index >= 0 ? index : FirstAnimalType + Array.IndexOf(animals, prefab));
+        }
 
         /// <summary>Null when there is no such type.</summary>
-        public ZombieController PrefabOf(byte type) => type < entries.Length ? entries[type].prefab : null;
+        public ZombieController PrefabOf(byte type)
+        {
+            if (type < entries.Length) return entries[type].prefab;
+            int animal = type - FirstAnimalType;
+            return animal >= 0 && animal < animals.Length ? animals[animal] : null;
+        }
 
         private float PressureAt(int level, bool isNight) =>
             (1f + pressurePerLevel * (level - 1)) * (isNight ? nightPressure : 1f);

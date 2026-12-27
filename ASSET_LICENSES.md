@@ -14,6 +14,8 @@ All folders are in `Assets/_Project/Audio`. `tools/audio/fetch_recordings.py` fi
 | Handgun Reload Sound Effect | ReloadPistol | zer0sol | CC0 1.0 | https://opengameart.org/content/handgun-reload-sound-effect |
 | Gun Reload Sound Effects | Ammo, Magazine | bmaczero | CC0 1.0 | https://opengameart.org/content/gun-reload-sound-effects |
 | Fast Hammer SFX | Craft | themightyglider | CC0 1.0 | https://opengameart.org/content/fast-hammer-sfx |
+| Dog Snarl Grunt Grumble | Wolf | qubodup | CC0 1.0 | https://opengameart.org/content/dog-snarl-grunt-grumble |
+| Bear Growls, from the U.S. Fish & Wildlife Service | Bear | antumdeluge | CC0 1.0 | https://opengameart.org/content/bear-growls |
 | Impact Sounds | Footsteps, Punch, Can, Wood, Metal | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds |
 | RPG Audio | Cloth, Bandage, Gun | Kenney | CC0 1.0 | https://kenney.nl/assets/rpg-audio |
 

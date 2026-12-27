@@ -399,7 +399,7 @@ namespace ProjectZ.UI
         private void RefreshMessages()
         {
             bool isDead = player.Health.IsDead;
-            prompt.text = "E   Search";
+            if (player.ReachableLoot != null) prompt.text = $"E   {player.ReachableLoot.Verb}";
             UiStyle.Show(prompt, !isDead && player.ReachableLoot != null);
             UiStyle.Show(notice, !isDead && Time.time < noticeUntil);
 

@@ -3,10 +3,23 @@ using UnityEngine;
 
 namespace ProjectZ.Gameplay
 {
-    /// <summary>Tunable numbers of one zombie type.</summary>
+    public enum CreatureKind
+    {
+        /// <summary>Hunts, follows noises and breaks structures. Infected animals as well.</summary>
+        Zombie,
+
+        /// <summary>Attacks whoever comes near. Does not care about noises or structures.</summary>
+        Predator,
+
+        /// <summary>Runs away.</summary>
+        Prey
+    }
+
+    /// <summary>Tunable numbers of one type of zombie or animal.</summary>
     [CreateAssetMenu(menuName = "Project Z/Zombie Config")]
     public sealed class ZombieConfig : ScriptableObject
     {
+        [field: SerializeField] public CreatureKind Kind { get; private set; }
         [field: SerializeField, Min(1f)] public float MaxHealth { get; private set; } = 100f;
         [field: SerializeField, Min(0f)] public float MoveSpeed { get; private set; } = 2.8f;
         [field: SerializeField, Min(0f)] public float CorpseSeconds { get; private set; } = 6f;
@@ -39,6 +52,14 @@ namespace ProjectZ.Gameplay
 
         /// <summary>It never groans, so only its attack gives it away.</summary>
         [field: SerializeField] public bool IsSilent { get; private set; }
+
+        /// <summary>All its sounds. Empty uses those of a zombie, and an animal without any stays quiet.</summary>
+        [field: SerializeField] public SoundSet Voice { get; private set; } = new SoundSet(0.9f, 30f);
+
+        /// <summary>What a dead one can be searched for. None when there is nothing to take.</summary>
+        [field: SerializeField] public ItemConfig Meat { get; private set; }
+
+        [field: SerializeField, Min(0)] public int MeatCount { get; private set; }
 
         [field: Header("Wandering and searching")]
         [field: SerializeField, Min(0f)] public float WanderRadius { get; private set; } = 7f;

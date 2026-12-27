@@ -155,8 +155,8 @@ namespace ProjectZ.Gameplay
                 Vector3 position = zombie.transform.position;
                 bool wasUnaware = from == ZombieState.Idle || from == ZombieState.Search;
                 SoundSet end = zombie.BurstRange > 0f ? bank.zombieBurst : bank.zombieDeath;
-                if (to == ZombieState.Dead) Play(end, position);
-                else if (to == ZombieState.Windup) Play(bank.zombieAttack, position);
+                if (to == ZombieState.Dead) PlayVoice(zombie, end);
+                else if (to == ZombieState.Windup) PlayVoice(zombie, bank.zombieAttack);
                 else if (to == ZombieState.Chase && wasUnaware && zombie.IsScreamer) Play(bank.zombieScream, position);
             };
         }
@@ -219,7 +219,16 @@ namespace ProjectZ.Gameplay
                 if (Random.Range(0, ++seen) == 0) picked = zombie;
             }
 
-            if (picked != null) Play(bank.zombieGroan, picked.transform.position);
+            if (picked != null) PlayVoice(picked, bank.zombieGroan);
+        }
+
+        private void PlayVoice(ZombieController creature, SoundSet zombieSound)
+        {
+            bool hasOwn = creature.Voice.clips.Length > 0;
+            if (hasOwn || creature.Kind == CreatureKind.Zombie)
+            {
+                Play(hasOwn ? creature.Voice : zombieSound, creature.transform.position);
+            }
         }
 
         private void NoticeLocalChanges()
@@ -264,7 +273,7 @@ namespace ProjectZ.Gameplay
             int chasing = 0;
             foreach (ZombieController zombie in spawner.Spawned)
             {
-                if (zombie.IsUnaware || zombie.Health.IsDead) continue;
+                if (zombie.IsUnaware || zombie.Health.IsDead || zombie.Kind == CreatureKind.Prey) continue;
                 if (Vector3.Distance(zombie.transform.position, transform.position) <= bank.dangerRange) chasing++;
             }
 

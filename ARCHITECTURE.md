@@ -30,6 +30,10 @@ Hand edits in the scene are lost then, and the tests do not see them.
 events: most from snapshots, and shots, swings, used items and crafting from `ActionMessage`. Items, recipes and
 weapons carry their own sounds, and the `SoundBank` holds the rest. `GameHud` only reads the game too.
 
+Animals are the same component with another `CreatureKind`: a predator attacks who comes near, prey runs away, and an
+infected animal is a zombie in an animal's body. Each lives at an `AnimalHome` that refills when no player is near.
+Their numbers in network messages start at 128. `ISearchable` is what the interact key works on: loot boxes and meat.
+
 Building: `BuildMode` turns the cursor into a `BuildOrder`, which travels in the `PlayerIntent`. `StructureManager` checks
 and carries it out on the host. The walkable area knows nothing of structures on purpose: zombies keep the shortest way
 and have to break through, instead of walking to the nearest spot behind a solid wall. A new piece needs a
