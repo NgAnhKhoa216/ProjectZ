@@ -779,8 +779,10 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f77c07628839c0aadbe8c63765771f08, type: 2}
   - {fileID: 11400000, guid: 1db5e3c91dc6ec43ebec377eca4a7b5b, type: 2}
   - {fileID: 11400000, guid: 32a1bd66b9235ec1f909cb57772380fb, type: 2}
+  - {fileID: 11400000, guid: b992950f688db84c8ae95e485eade3dd, type: 2}
   buildRange: 3.5
   refundShare: 0.5
+  doorPoints: []
 --- !u!4 &392252707
 Transform:
   m_ObjectHideFlags: 0

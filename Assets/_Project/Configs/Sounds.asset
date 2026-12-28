@@ -151,7 +151,7 @@ MonoBehaviour:
     pitchVariation: 0.08
   zombieScream:
     clips:
-    - {fileID: 8300000, guid: b2e39b29d67d573358da20826e10eecd, type: 3}
+    - {fileID: 8300000, guid: 4b4657fd42e7acea0b79ecd9c1517875, type: 3}
     volume: 1
     range: 70
     pitchVariation: 0.08
@@ -196,6 +196,52 @@ MonoBehaviour:
     - {fileID: 8300000, guid: c1584eb255c5a01518c5bd5228064da4, type: 3}
     volume: 1
     range: 40
+    pitchVariation: 0.08
+  doorOpen:
+    clips:
+    - {fileID: 8300000, guid: 6efef4bf926857d05b060fecd566c55b, type: 3}
+    - {fileID: 8300000, guid: fcf98e135131d0099a831bddc83c98b8, type: 3}
+    - {fileID: 8300000, guid: e0157074bafdfc342bb91afcc33db05d, type: 3}
+    - {fileID: 8300000, guid: 2b769f8a187c6f59680ab46500b025dd, type: 3}
+    - {fileID: 8300000, guid: fe325febf713c1d9a8ffa569a4ced1bd, type: 3}
+    - {fileID: 8300000, guid: d9640ecc7b10b00b39e1ce1f853c7a5c, type: 3}
+    - {fileID: 8300000, guid: fd1adbb06af1353e99d9ad279dd2c998, type: 3}
+    - {fileID: 8300000, guid: c66d9cf6c1a5c1413993e82be78341ad, type: 3}
+    - {fileID: 8300000, guid: 5d32aeef6a217860fa415a2549825f79, type: 3}
+    - {fileID: 8300000, guid: 4354ea835a2728606bc1afc757a25724, type: 3}
+    - {fileID: 8300000, guid: ae048b8020c0abd1faebb01b93c06ca5, type: 3}
+    - {fileID: 8300000, guid: b98a3b0939c74ad5e8d44b1b5c8397bd, type: 3}
+    - {fileID: 8300000, guid: 144a386d6ea1db8a28ee27bb9765fd9a, type: 3}
+    - {fileID: 8300000, guid: fae45b265320f922a9cf7be0b6f088d5, type: 3}
+    - {fileID: 8300000, guid: 342f0859c64c4df40a4b03efa1f0ed3e, type: 3}
+    - {fileID: 8300000, guid: 8cbee517b26b04897b68ca3e7c3e910f, type: 3}
+    volume: 0.7
+    range: 18
+    pitchVariation: 0.08
+  doorClose:
+    clips:
+    - {fileID: 8300000, guid: 57a8f1178656bff44b4d358e82e12ff2, type: 3}
+    - {fileID: 8300000, guid: 1857332aa849776348215f04ca7494ff, type: 3}
+    - {fileID: 8300000, guid: 9babfe6ca25b6bc4a8ded34a64aacf11, type: 3}
+    - {fileID: 8300000, guid: 2b0ed7aa23f0b9356bfe7881a78dddce, type: 3}
+    - {fileID: 8300000, guid: 32dc0e9a2b5a9822a84045502d218470, type: 3}
+    - {fileID: 8300000, guid: dce4e68a74ac5a7cda2f47263f2ade52, type: 3}
+    - {fileID: 8300000, guid: 5a89f2ff5f281361489f713dfe325ab9, type: 3}
+    - {fileID: 8300000, guid: e8a6cc8184560728b9171cee7fd89cc5, type: 3}
+    - {fileID: 8300000, guid: af40a27227f71762e8f99d3c7341f63d, type: 3}
+    - {fileID: 8300000, guid: 477d514ab66a2390cad6816047f0d7da, type: 3}
+    - {fileID: 8300000, guid: 8d3c9d7a6b8244b3fb350fefaf5e3bbb, type: 3}
+    - {fileID: 8300000, guid: 7563d12da35b608cea86514b327dda09, type: 3}
+    - {fileID: 8300000, guid: fe4e93ba7db3b665caf722944ada8c7b, type: 3}
+    - {fileID: 8300000, guid: e2932b3dc05180cdeb8cb868600fcd47, type: 3}
+    - {fileID: 8300000, guid: afcc5e63f5f19daa28efdc27d5c6201e, type: 3}
+    - {fileID: 8300000, guid: b9ee899f01539db9783fff681470d647, type: 3}
+    - {fileID: 8300000, guid: 163dfba439e1c981c83b0816277ebcd7, type: 3}
+    - {fileID: 8300000, guid: 1771b59cf40ebc139ad27b55a10a5677, type: 3}
+    - {fileID: 8300000, guid: 811d4966d1c833807923504ed3b3a3eb, type: 3}
+    - {fileID: 8300000, guid: 3f126ee7659112aef8d1f772e4923f84, type: 3}
+    volume: 0.8
+    range: 22
     pitchVariation: 0.08
   musicCalm: {fileID: 8300000, guid: 43a4b9d2ecbbdb18f9798f6bee44ef79, type: 3}
   musicDanger: {fileID: 8300000, guid: fc673c062d2dccc0bbefcfe7e7c104b1, type: 3}
