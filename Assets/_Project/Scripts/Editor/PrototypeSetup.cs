@@ -519,6 +519,7 @@ namespace ProjectZ.Editor
             AddCutawayToScene();
             AddAudioToScene();
             AddBloodToScene();
+            AddSaverToScene();
         }
 
         /// <summary>
@@ -584,6 +585,17 @@ namespace ProjectZ.Editor
             Set(audio, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
             Set(audio, "structures", FindInScene<StructureManager>("Structures"));
             Set(audio, "viewCamera", camera);
+        }
+
+        private static void AddSaverToScene()
+        {
+            if (GameObject.Find("Saves") != null) return;
+            var saver = new GameObject("Saves").AddComponent<GameSaver>();
+            Set(saver, "session", FindInScene<GameSession>("Game Session"));
+            Set(saver, "player", FindInScene<PlayerCharacter>("Player"));
+            Set(saver, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
+            Set(saver, "structures", FindInScene<StructureManager>("Structures"));
+            Set(saver, "drops", FindInScene<DroppedItems>("Dropped Items"));
         }
 
         private static void AddBloodToScene()

@@ -30,8 +30,15 @@ namespace ProjectZ.Gameplay
 
         private void Start()
         {
-            if (spawner.IsReplica) enabled = false;
-            else Fill();
+            if (spawner.IsReplica)
+            {
+                enabled = false;
+                return;
+            }
+
+            // Otherwise they come as soon as the players are far enough away.
+            session.FindNearestLivingPlayer(transform.position, out float distance);
+            if (!spawner.KeepsAwayAtStart || distance >= minPlayerDistance) Fill();
         }
 
         private void Update()

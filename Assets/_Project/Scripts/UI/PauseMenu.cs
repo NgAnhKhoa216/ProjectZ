@@ -61,7 +61,7 @@ namespace ProjectZ.UI
                 return;
             }
 
-            hint.text = session.IsSolo ? "" : session.IsReplica
+            hint.text = session.IsSolo ? GameSaver.Status : session.IsReplica
                 ? "The game goes on while this is open."
                 : "The game goes on while this is open. If you leave, it ends for everyone.";
             // Only the host can restart.

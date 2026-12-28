@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+
+namespace ProjectZ.Core
+{
+    /// <summary>
+    /// A saved game, as plain fields that Unity turns into JSON. Items and weapons are numbers in the
+    /// content catalog. A new field is 0 or empty in an old file. Raise the version only when old files
+    /// cannot be read any more.
+    /// </summary>
+    [Serializable]
+    public sealed class SaveData
+    {
+        public const int CurrentVersion = 1;
+
+        public int version;
+        public string scene;
+        public int day;
+        public float hour;
+        public int kills;
+        public PlayerSave player = new PlayerSave();
+        public List<StructureSave> structures = new List<StructureSave>();
+        public List<LootSave> loot = new List<LootSave>();
+        public List<StackSave> drops = new List<StackSave>();
+        public List<PlaceSave> brokenWindows = new List<PlaceSave>();
+        public List<PlaceSave> marks = new List<PlaceSave>();
+    }
+
+    [Serializable]
+    public struct PlaceSave
+    {
+        public float x;
+        public float y;
+        public float z;
+    }
+
+    [Serializable]
+    public sealed class PlayerSave
+    {
+        public PlaceSave place;
+        public float health;
+        public float maxHealth;
+        public float hunger;
+        public float thirst;
+        public int level = 1;
+        public int points;
+
+        /// <summary>One for every slot of the bag, also for an empty one.</summary>
+        public List<StackSave> slots = new List<StackSave>();
+        public List<WeaponSave> weapons = new List<WeaponSave>();
+        public int currentWeapon;
+    }
+
+    [Serializable]
+    public struct StackSave
+    {
+        public byte item;
+        public int count;
+
+        /// <summary>Only for something on the ground.</summary>
+        public PlaceSave place;
+    }
+
+    [Serializable]
+    public struct WeaponSave
+    {
+        public byte weapon;
+
+        /// <summary>Rounds in the magazine, or hits until it breaks.</summary>
+        public int left;
+    }
+
+    [Serializable]
+    public struct StructureSave
+    {
+        public byte type;
+        public float x;
+        public float z;
+        public byte turn;
+        public bool isOpen;
+
+        /// <summary>From 0 to 1.</summary>
+        public float health;
+    }
+
+    /// <summary>A box to search. It is found by its place, so a changed town only loses the changed boxes.</summary>
+    [Serializable]
+    public sealed class LootSave
+    {
+        public PlaceSave place;
+        public List<StackSave> contents = new List<StackSave>();
+        public float restockLeft;
+        public bool isSearched;
+    }
+}

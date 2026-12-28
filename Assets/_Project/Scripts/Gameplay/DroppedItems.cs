@@ -38,6 +38,13 @@ namespace ProjectZ.Gameplay
             Version++;
         }
 
+        /// <summary>Lays a saved stack where it was.</summary>
+        public void Restore(ItemConfig item, int count, Vector3 place)
+        {
+            Create(++lastId, item, count, place);
+            Version++;
+        }
+
         /// <summary>Copies the host's list.</summary>
         public void Mirror(IReadOnlyList<DropState> states)
         {

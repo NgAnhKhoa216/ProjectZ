@@ -26,6 +26,7 @@ namespace ProjectZ.Gameplay
         private float restockLeft;
         private bool isSearched;
 
+        private bool isRestored;
         private bool? mirroredEmpty;
 
         public string Verb => "Search";
@@ -42,7 +43,11 @@ namespace ProjectZ.Gameplay
 
         public bool IsEmpty => mirroredEmpty ?? contents.Count == 0;
 
-        private void Start() => Restock();
+        private void Start()
+        {
+            if (isRestored) Paint();
+            else Restock();
+        }
 
         private void Update()
         {
@@ -80,6 +85,33 @@ namespace ProjectZ.Gameplay
             if (mirroredEmpty == isEmpty) return;
             mirroredEmpty = isEmpty;
             Paint();
+        }
+
+        public LootSave Describe(ContentCatalog catalog)
+        {
+            var save = new LootSave
+            {
+                place = GameSaver.ToSave(transform.position), restockLeft = restockLeft, isSearched = isSearched
+            };
+            foreach (ItemStack<ItemConfig> stack in contents)
+            {
+                save.contents.Add(new StackSave { item = catalog.IdOf(stack.Item), count = stack.Count });
+            }
+
+            return save;
+        }
+
+        /// <summary>Takes the saved contents instead of rolling new ones. Call before its Start.</summary>
+        public void Restore(LootSave save, ContentCatalog catalog)
+        {
+            isRestored = true;
+            isSearched = save.isSearched;
+            restockLeft = save.restockLeft;
+            foreach (StackSave stack in save.contents)
+            {
+                ItemConfig item = catalog.ItemAt(stack.item);
+                if (item != null && stack.count > 0) contents.Add(new ItemStack<ItemConfig>(item, stack.count));
+            }
         }
 
         private void Restock()

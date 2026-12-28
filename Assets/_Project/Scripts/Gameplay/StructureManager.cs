@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectZ.Core;
 using ProjectZ.Core.Lan;
 using UnityEngine;
 
@@ -47,6 +48,7 @@ namespace ProjectZ.Gameplay
         private ushort lastId;
         private bool isReplica;
         private bool wasMirrored;
+        private List<StructureSave> saved;
 
         /// <summary>Raised with the place when something was built or repaired.</summary>
         public event Action<Vector3> Worked;
@@ -71,6 +73,13 @@ namespace ProjectZ.Gameplay
         {
             foreach (PlayerCharacter player in session.Players) player.Structures = this;
             if (isReplica) return;
+            if (saved != null)
+            {
+                foreach (StructureSave save in saved) CreateSaved(save);
+                Version++;
+                return;
+            }
+
             int type = Array.FindIndex(types, config => config.Prefab.GetComponent<Door>() != null);
             foreach (Transform point in doorPoints)
             {
@@ -211,6 +220,35 @@ namespace ProjectZ.Gameplay
             }
 
             wasMirrored = true;
+        }
+
+        public List<StructureSave> Describe()
+        {
+            var saves = new List<StructureSave>();
+            foreach (Structure structure in structures)
+            {
+                Vector3 position = structure.transform.position;
+                saves.Add(new StructureSave
+                {
+                    type = structure.Type, x = position.x, z = position.z, turn = structure.Turn,
+                    isOpen = structure.TryGetComponent(out Door door) && door.IsOpen,
+                    health = structure.Health.Current / structure.Health.Max
+                });
+            }
+
+            return saves;
+        }
+
+        /// <summary>Puts these up instead of the doors of a new town. Call before its Start.</summary>
+        public void Restore(List<StructureSave> structuresToCreate) => saved = structuresToCreate;
+
+        private void CreateSaved(in StructureSave save)
+        {
+            if (save.type >= types.Length || !(save.health > 0f)) return;
+            Structure structure = Create(++lastId, save.type, save.x, save.z, save.turn);
+            structure.Health.Mirror(Mathf.Min(1f, save.health) * structure.Health.Max, structure.Health.Max);
+            structure.Paint();
+            if (save.isOpen && structure.TryGetComponent(out Door door)) door.SetOpen(true, false);
         }
 
         public static Quaternion RotationOf(byte turn) => Quaternion.Euler(0f, turn * DegreesPerTurn, 0f);

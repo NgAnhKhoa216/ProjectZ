@@ -1,9 +1,10 @@
 using System;
 using System.Linq;
+using ProjectZ.Core;
 using ProjectZ.Core.Lan;
+using ProjectZ.Gameplay;
 using ProjectZ.Network;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace ProjectZ.UI
@@ -63,12 +64,44 @@ namespace ProjectZ.UI
         private VisualElement CreateMainPage()
         {
             VisualElement page = Page("PROJECT Z");
-            page.Add(UiStyle.CreateButton("Single Player", () => SceneManager.LoadScene(gameScene), true));
+            SaveData saved = GameSaver.Read(out string problem);
+            if (saved != null)
+            {
+                page.Add(UiStyle.CreateButton($"Continue   (Day {saved.day}, level {saved.player.level})",
+                    () => GameSaver.Play(gameScene, saved), true));
+            }
+
+            page.Add(CreateNewGameButton(saved != null || problem.Length > 0));
+            if (problem.Length > 0)
+            {
+                Label warning = Text(problem, 14);
+                warning.style.color = UiStyle.Warning;
+                page.Add(warning);
+            }
+
             page.Add(UiStyle.CreateButton("LAN Co-op", () => ShowLan(true)));
             page.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
             page.Add(UiStyle.CreateButton("Exit Game", Application.Quit));
             page.Add(Text($"LAN version {LanProtocol.Version}", 13));
             return page;
+        }
+
+        private Button CreateNewGameButton(bool hasSave)
+        {
+            bool isSure = !hasSave;
+            Button button = null;
+            button = UiStyle.CreateButton("New Game", () =>
+            {
+                if (isSure)
+                {
+                    GameSaver.Play(gameScene, null);
+                    return;
+                }
+
+                isSure = true;
+                button.text = "Click again: your saved game will be lost";
+            }, !hasSave);
+            return button;
         }
 
         private VisualElement CreateLanPage()

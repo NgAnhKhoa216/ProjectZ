@@ -67,10 +67,15 @@ namespace ProjectZ.Gameplay
             foreach (WindowPane window in WindowPane.All) window.Smashed += place => OnNoise(place, GlassNoise);
             foreach (Transform point in startPoints)
             {
+                session.FindNearestLivingPlayer(point.position, out float distance);
+                if (KeepsAwayAtStart && distance < config.MinPlayerDistance) continue;
                 ZombieController resident = Spawn(point);
                 if (resident != null) residents.Add(resident);
             }
         }
+
+        /// <summary>For a saved game, which can go on right where zombies or animals wait. Set before its Start.</summary>
+        public bool KeepsAwayAtStart { get; set; }
 
         private void Update()
         {

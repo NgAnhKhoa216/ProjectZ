@@ -15,6 +15,10 @@ namespace ProjectZ.Gameplay
 
         public IReadOnlyList<PlayerCharacter> Players => players;
         public int Kills { get; private set; }
+
+        /// <summary>Places that the player at this computer marked on the map.</summary>
+        public List<Vector3> MapMarks { get; } = new List<Vector3>();
+
         public DayConfig DayConfig => dayConfig;
         public DayClock Clock { get; private set; }
         public ContentCatalog Catalog => catalog;

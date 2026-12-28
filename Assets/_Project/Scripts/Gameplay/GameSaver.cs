@@ -1,0 +1,223 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ProjectZ.Core;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// Saves a game that is played alone: every minute, when it is paused, and when the program ends.
+    /// Death ends the run and removes the file. Zombies and animals are not saved, new ones come. Runs
+    /// before everything else, so that others already start with the loaded state.
+    /// </summary>
+    [DefaultExecutionOrder(-100)]
+    public sealed class GameSaver : MonoBehaviour
+    {
+        private const float SecondsBetweenSaves = 60f;
+
+        /// <summary>Metres that a box or window may have moved in a newer version of the town.</summary>
+        private const float SamePlace = 0.1f;
+
+        // Both are set by the menu and outlive the change of scenes.
+        private static SaveData toLoad;
+        private static bool isFromMenu;
+
+        [SerializeField] private GameSession session;
+        [SerializeField] private PlayerCharacter player;
+        [SerializeField] private ZombieSpawner spawner;
+        [SerializeField] private StructureManager structures;
+        [SerializeField] private DroppedItems drops;
+
+        private readonly SaveFile file = OpenFile();
+        private LootContainer[] containers;
+        private float untilSave = SecondsBetweenSaves;
+        private bool wasPaused;
+        private bool wasDeleted;
+
+        /// <summary>What happened to the last save, for the pause menu.</summary>
+        public static string Status { get; private set; } = "";
+
+        /// <summary>Loads a scene for a new game, or to go on with a saved one.</summary>
+        /// <param name="scene">For a new game.</param>
+        /// <param name="saved">Null for a new game.</param>
+        public static void Play(string scene, SaveData saved)
+        {
+            isFromMenu = true;
+            toLoad = saved;
+            SceneManager.LoadScene(saved == null ? scene : saved.scene);
+        }
+
+        /// <summary>The saved game, or null. The problem is empty when there simply is none.</summary>
+        public static SaveData Read(out string problem)
+        {
+            problem = "";
+            try
+            {
+                foreach (string text in OpenFile().Read())
+                {
+                    SaveData data = Parse(text);
+                    if (data != null) return data;
+                    problem = "The saved game is damaged or from a newer version.";
+                }
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogException(error);
+                problem = $"The saved game cannot be read: {error.Message}";
+            }
+
+            return null;
+        }
+
+        private static SaveFile OpenFile() => new SaveFile(Path.Combine(Application.persistentDataPath, "save.json"));
+
+        private static SaveData Parse(string text)
+        {
+            try
+            {
+                var data = JsonUtility.FromJson<SaveData>(text);
+                bool isUsable = data != null && data.version >= 1 && data.version <= SaveData.CurrentVersion
+                    && data.player.health > 0f && Application.CanStreamedLevelBeLoaded(data.scene);
+                return isUsable ? data : null;
+            }
+            catch (ArgumentException error)
+            {
+                // Not JSON. The backup may still be good.
+                Debug.LogException(error);
+                return null;
+            }
+        }
+
+        // The network game has marked its session by now.
+        private void Start()
+        {
+            SaveData data = toLoad;
+            toLoad = null;
+            Status = "";
+            if (!session.IsSolo || !isFromMenu)
+            {
+                // Pressing Play in the scene itself must not replace a real saved game.
+                if (session.IsSolo) Status = "Not saved, because this game was not started from the menu.";
+                enabled = false;
+                return;
+            }
+
+            containers = ArenaNavMesh.World.GetComponentsInChildren<LootContainer>();
+            if (data != null) Load(data);
+        }
+
+        private void Update()
+        {
+            if (session.IsOver)
+            {
+                if (!wasDeleted) Try(file.Delete, "");
+                wasDeleted = true;
+                return;
+            }
+
+            untilSave -= Time.unscaledDeltaTime;
+            bool isJustPaused = session.IsPaused && !wasPaused;
+            wasPaused = session.IsPaused;
+            if (isJustPaused || (untilSave <= 0f && !session.IsPaused)) Save();
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (enabled && !session.IsOver) Save();
+        }
+
+        private void Save()
+        {
+            untilSave = SecondsBetweenSaves;
+            Try(() => file.Write(JsonUtility.ToJson(Describe())), "Game saved.");
+        }
+
+        private static void Try(Action work, string success)
+        {
+            try
+            {
+                work();
+                Status = success;
+            }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                Debug.LogException(error);
+                Status = $"The game could not be saved: {error.Message}";
+            }
+        }
+
+        private SaveData Describe()
+        {
+            ContentCatalog catalog = session.Catalog;
+            var data = new SaveData
+            {
+                version = SaveData.CurrentVersion,
+                scene = gameObject.scene.name,
+                day = session.Clock.Day,
+                hour = session.Clock.Hour,
+                kills = session.Kills,
+                player = player.Describe(catalog),
+                structures = structures.Describe()
+            };
+            foreach (LootContainer container in containers) data.loot.Add(container.Describe(catalog));
+            foreach (Vector3 mark in session.MapMarks) data.marks.Add(ToSave(mark));
+            foreach (WindowPane window in WindowPane.All)
+            {
+                if (window.IsBroken) data.brokenWindows.Add(ToSave(window.transform.position));
+            }
+
+            foreach (DroppedItem drop in drops.Items)
+            {
+                data.drops.Add(new StackSave
+                {
+                    item = catalog.IdOf(drop.Item), count = drop.Count, place = ToSave(drop.transform.position)
+                });
+            }
+
+            return data;
+        }
+
+        private void Load(SaveData data)
+        {
+            ContentCatalog catalog = session.Catalog;
+            session.Mirror(data.day, data.hour, data.kills);
+            player.Restore(data.player, catalog);
+            structures.Restore(data.structures);
+            spawner.KeepsAwayAtStart = true;
+            foreach (PlaceSave mark in data.marks) session.MapMarks.Add(ToVector(mark));
+            foreach (StackSave drop in data.drops)
+            {
+                ItemConfig item = catalog.ItemAt(drop.item);
+                if (item != null && drop.count > 0) drops.Restore(item, drop.count, ToVector(drop.place));
+            }
+
+            foreach (LootSave loot in data.loot)
+            {
+                LootContainer container = FindAt(containers, loot.place);
+                if (container != null) container.Restore(loot, catalog);
+            }
+
+            foreach (PlaceSave place in data.brokenWindows)
+            {
+                WindowPane window = FindAt(WindowPane.All, place);
+                if (window != null) window.Mirror(true);
+            }
+        }
+
+        private static T FindAt<T>(IReadOnlyList<T> all, PlaceSave place) where T : Component
+        {
+            foreach (T one in all)
+            {
+                if (Vector3.Distance(one.transform.position, ToVector(place)) < SamePlace) return one;
+            }
+
+            return null;
+        }
+
+        internal static PlaceSave ToSave(Vector3 place) => new PlaceSave { x = place.x, y = place.y, z = place.z };
+
+        internal static Vector3 ToVector(PlaceSave place) => new Vector3(place.x, place.y, place.z);
+    }
+}

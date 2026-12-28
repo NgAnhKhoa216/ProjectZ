@@ -230,6 +230,58 @@ namespace ProjectZ.Gameplay
             transform.SetPositionAndRotation(position, rotation);
         }
 
+        /// <summary>What is saved of this player.</summary>
+        public PlayerSave Describe(ContentCatalog catalog)
+        {
+            var save = new PlayerSave
+            {
+                place = GameSaver.ToSave(transform.position),
+                health = Health.Current, maxHealth = Health.Max,
+                hunger = Hunger.Current, thirst = Thirst.Current,
+                level = Experience.Level, points = Experience.Points
+            };
+            foreach (ItemStack<ItemConfig> slot in Inventory.Slots)
+            {
+                save.slots.Add(new StackSave { item = catalog.IdOf(slot.Item), count = slot.Count });
+            }
+
+            foreach (OwnedWeapon owned in Weapons.Owned)
+            {
+                if (owned == Weapons.Current) save.currentWeapon = save.weapons.Count;
+                save.weapons.Add(new WeaponSave
+                {
+                    weapon = catalog.IdOf(owned.Config), left = owned.Gun?.Rounds ?? owned.Melee.HitsLeft
+                });
+            }
+
+            return save;
+        }
+
+        /// <summary>Goes on as a saved player. Call before anything else starts.</summary>
+        public void Restore(PlayerSave save, ContentCatalog catalog)
+        {
+            Teleport(GameSaver.ToVector(save.place));
+            Health.Mirror(save.health, save.maxHealth);
+            Hunger.Mirror(save.hunger);
+            Thirst.Mirror(save.thirst);
+            Experience.Mirror(save.level, save.points);
+            Weapons.DamageMultiplier = 1f + DamageBonus;
+            Inventory.Grow(save.slots.Count);
+            for (int i = 0; i < save.slots.Count; i++)
+            {
+                Inventory.MirrorSlot(i, catalog.ItemAt(save.slots[i].item), save.slots[i].count);
+            }
+
+            var owned = new List<(WeaponConfig, int, bool)>();
+            foreach (WeaponSave part in save.weapons)
+            {
+                WeaponConfig config = catalog.WeaponAt(part.weapon);
+                if (config != null) owned.Add((config, part.left, false));
+            }
+
+            if (owned.Count > 0) Weapons.Mirror(owned, Mathf.Clamp(save.currentWeapon, 0, owned.Count - 1));
+        }
+
         /// <summary>Copies how far the host is with searching a box.</summary>
         public void MirrorSearch(float progress) => SearchProgress = progress;
 
