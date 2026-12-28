@@ -54,6 +54,9 @@ namespace ProjectZ.Gameplay
         /// <summary>What this player can build on. Set by the manager itself. Null in a scene without one.</summary>
         public StructureManager Structures { get; set; }
 
+        /// <summary>Where dropped items go. Set by the list itself. Null in a scene without one.</summary>
+        public DroppedItems Drops { get; set; }
+
         /// <summary>Shown to teammates in co-op.</summary>
         public string DisplayName { get; set; } = "";
 
@@ -323,10 +326,12 @@ namespace ProjectZ.Gameplay
             ItemUsed?.Invoke(item);
         }
 
-        // shortcut: destroys the stack, drop it in the world when co-op players need to trade items.
         private void DiscardSlot(int index)
         {
-            if (IsFilledSlot(index)) Inventory.RemoveAt(index, Inventory.Slots[index].Count);
+            if (!IsFilledSlot(index) || Drops == null) return;
+            ItemStack<ItemConfig> stack = Inventory.Slots[index];
+            Inventory.RemoveAt(index, stack.Count);
+            Drops.Drop(this, stack.Item, stack.Count);
         }
 
         private bool IsFilledSlot(int index) =>

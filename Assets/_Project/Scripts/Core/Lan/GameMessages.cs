@@ -116,6 +116,15 @@ namespace ProjectZ.Core.Lan
         public readonly List<WeaponState> Weapons = new List<WeaponState>();
     }
 
+    /// <summary>A stack of items on the ground.</summary>
+    public struct DropState
+    {
+        public ushort Id;
+        public byte Item;
+        public ushort Count;
+        public float X, Y, Z;
+    }
+
     /// <summary>Something players built.</summary>
     public struct StructureState
     {
@@ -162,6 +171,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Keeps the list of structures within one packet.</summary>
         public const int MaxStructures = 128;
+
+        /// <summary>Keeps the list of dropped items within one packet.</summary>
+        public const int MaxDrops = 100;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
         public const int MaxLootBoxes = 64;
@@ -432,6 +444,43 @@ namespace ProjectZ.Core.Lan
                 }
             });
             structures = ok ? read : null;
+            return ok;
+        }
+
+        public static byte[] WriteDrops(IReadOnlyList<DropState> drops) => LanMessages.Write(LanMessages.Kind.Drops, writer =>
+        {
+            writer.Write((byte)drops.Count);
+            foreach (DropState drop in drops)
+            {
+                writer.Write(drop.Id);
+                writer.Write(drop.Item);
+                writer.Write(drop.Count);
+                writer.Write((short)Math.Round(drop.X * CentimetresPerMetre));
+                writer.Write((short)Math.Round(drop.Y * CentimetresPerMetre));
+                writer.Write((short)Math.Round(drop.Z * CentimetresPerMetre));
+            }
+        });
+
+        public static bool TryReadDrops(byte[] bytes, out List<DropState> drops)
+        {
+            var read = new List<DropState>();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Drops, reader =>
+            {
+                int count = ReadCount(reader, MaxDrops);
+                for (int i = 0; i < count; i++)
+                {
+                    read.Add(new DropState
+                    {
+                        Id = reader.ReadUInt16(),
+                        Item = reader.ReadByte(),
+                        Count = reader.ReadUInt16(),
+                        X = reader.ReadInt16() / CentimetresPerMetre,
+                        Y = reader.ReadInt16() / CentimetresPerMetre,
+                        Z = reader.ReadInt16() / CentimetresPerMetre
+                    });
+                }
+            });
+            drops = ok ? read : null;
             return ok;
         }
 

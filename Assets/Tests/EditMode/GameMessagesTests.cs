@@ -134,6 +134,22 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Drops_MostPossible_RoundTripInOnePacket()
+        {
+            var drops = new List<DropState>();
+            for (int i = 0; i < GameMessages.MaxDrops; i++)
+            {
+                drops.Add(new DropState { Id = (ushort)(i + 900), Item = 3, Count = 48, X = -34.5f, Y = 6.4f, Z = 29f });
+            }
+
+            byte[] bytes = GameMessages.WriteDrops(drops);
+
+            Assert.That(bytes.Length, Is.LessThan(1200));
+            Assert.That(GameMessages.TryReadDrops(bytes, out List<DropState> read), Is.True);
+            Assert.That(read, Is.EqualTo(drops));
+        }
+
+        [Test]
         public void Action_RoundTrip_KeepsKindAndSubject()
         {
             var action = new ActionMessage { Player = 2, Kind = ActionKind.UseItem, Subject = 9, ToZ = 1.5f };
@@ -162,6 +178,7 @@ namespace ProjectZ.Tests
                     GameMessages.TryReadInput(bytes, out _);
                     GameMessages.TryReadAction(bytes, out _);
                     GameMessages.TryReadStructures(bytes, out _);
+                    GameMessages.TryReadDrops(bytes, out _);
                 });
             }
         }

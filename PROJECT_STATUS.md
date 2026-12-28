@@ -93,7 +93,8 @@ Save compatibility comes with saves in Phase 7.
 - A broken town door does not come back, but players can build a new one.
 - 63 of 64 loot boxes are used. More need a larger field in the network snapshot.
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
-- Items cannot be moved between slots, and throwing a stack away destroys it.
+- Items cannot be moved between slots, and only whole stacks can be dropped. The oldest of more than 100 dropped
+  stacks disappears.
 - In co-op a dead player stays dead until the host restarts.
 - On Windows a keyboard hook keeps UniKey away from letters and digits while playing. Another program with a hotkey on
   a plain letter or digit may not notice it during play. Works, reported by the project owner.

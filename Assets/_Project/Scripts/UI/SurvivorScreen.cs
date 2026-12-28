@@ -49,7 +49,7 @@ namespace ProjectZ.UI
             bag.Add(grid);
             bag.Add(nextBag = CreateHint());
             Label keys = CreateHint();
-            keys.text = "Click  use     Right click  throw away     I  close";
+            keys.text = "Click  use     Right click  drop     I  close";
             bag.Add(keys);
             panel.Add(bag);
         }

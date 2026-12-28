@@ -21,12 +21,13 @@ namespace ProjectZ.Network
         private const string OwnerName = "ProjectZ.Owner";
         private const string ActionName = "ProjectZ.Action";
         private const string StructuresName = "ProjectZ.Structures";
+        private const string DropsName = "ProjectZ.Drops";
 
         private const float SecondsBetweenInputs = 1f / 30f;
         private const float SecondsBetweenWorlds = 1f / 20f;
         private const float SecondsBetweenOwners = 1f / 10f;
 
-        // Structures are sent when they changed, and now and then for a guest who was still loading.
+        // Structures and dropped items are sent when they changed, and now and then for a guest who was still loading.
         private const float MinSecondsBetweenStructures = 0.1f;
         private const float MaxSecondsBetweenStructures = 2f;
 
@@ -60,6 +61,9 @@ namespace ProjectZ.Network
         private GameSession session;
         private ZombieSpawner spawner;
         private StructureManager structures;
+        private DroppedItems drops;
+        private float sinceDrops;
+        private int sentDrops;
         private float sinceStructures;
         private int sentStructures = -1;
         private LootContainer[] containers;
@@ -105,12 +109,13 @@ namespace ProjectZ.Network
             session = Find<GameSession>(scene).Single();
             spawner = Find<ZombieSpawner>(scene).Single();
             structures = Find<StructureManager>(scene).SingleOrDefault();
+            drops = Find<DroppedItems>(scene).SingleOrDefault();
             // The same order on every computer: by position, because the boxes have no other identity.
             containers = Find<LootContainer>(scene)
                 .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ToArray();
-            if (session.Catalog == null || structures == null)
+            if (session.Catalog == null || structures == null || drops == null)
             {
-                Debug.LogError("The scene has no content catalog or structures. " +
+                Debug.LogError("The scene has no content catalog, structures or dropped items. " +
                     "Run the menu Project Z > Set Up Prototype.", session);
                 room.Leave();
                 enabled = false;
@@ -133,7 +138,7 @@ namespace ProjectZ.Network
         {
             if (room == null) return;
             room.PlayerLeft -= OnPlayerLeft;
-            foreach (string message in new[] { InputName, WorldName, OwnerName, ActionName, StructuresName })
+            foreach (string message in new[] { InputName, WorldName, OwnerName, ActionName, StructuresName, DropsName })
             {
                 room.StopListening(message);
             }
@@ -263,6 +268,7 @@ namespace ProjectZ.Network
             }
 
             SendStructures();
+            SendDrops();
 
             untilOwner -= Time.deltaTime;
             if (untilOwner > 0f) return;
@@ -294,6 +300,26 @@ namespace ProjectZ.Network
                 Health = structure.Health.Current / structure.Health.Max
             }).ToArray();
             room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableSequenced);
+        }
+
+        private void SendDrops()
+        {
+            sinceDrops += Time.deltaTime;
+            bool hasChanged = drops.Version != sentDrops && sinceDrops >= MinSecondsBetweenStructures;
+            if (!hasChanged && sinceDrops < MaxSecondsBetweenStructures) return;
+            sinceDrops = 0f;
+            sentDrops = drops.Version;
+
+            DropState[] states = drops.Items.Select(drop => new DropState
+            {
+                Id = drop.Id,
+                Item = session.Catalog.IdOf(drop.Item),
+                Count = (ushort)drop.Count,
+                X = drop.transform.position.x,
+                Y = drop.transform.position.y,
+                Z = drop.transform.position.z
+            }).ToArray();
+            room.SendToGuests(DropsName, GameMessages.WriteDrops(states), NetworkDelivery.ReliableSequenced);
         }
 
         private void SendAction(in ActionMessage action) =>
@@ -401,6 +427,7 @@ namespace ProjectZ.Network
             room.Listen(OwnerName, OnOwner);
             room.Listen(ActionName, OnAction);
             room.Listen(StructuresName, OnStructures);
+            room.Listen(DropsName, OnDrops);
         }
 
         private void Predict(PlayerIntent intent, float deltaTime)
@@ -577,6 +604,11 @@ namespace ProjectZ.Network
         private void OnStructures(ulong sender, byte[] bytes)
         {
             if (GameMessages.TryReadStructures(bytes, out List<StructureState> states)) structures.Mirror(states);
+        }
+
+        private void OnDrops(ulong sender, byte[] bytes)
+        {
+            if (GameMessages.TryReadDrops(bytes, out List<DropState> states)) drops.Mirror(states);
         }
 
         private void OnAction(ulong sender, byte[] bytes)

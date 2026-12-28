@@ -505,6 +505,7 @@ namespace ProjectZ.Editor
             AddCatalogToScene();
             AddHudToScene();
             AddStructuresToScene();
+            AddDropsToScene();
             AddAudioToScene();
         }
 
@@ -583,6 +584,38 @@ namespace ProjectZ.Editor
             // The order is the number in network messages.
             Set(manager, "types", Array.ConvertAll(StructureFiles, file =>
                 (Object)AssetDatabase.LoadAssetAtPath<StructureConfig>($"{Root}/Configs/{file}.asset")));
+        }
+
+        private static void AddDropsToScene()
+        {
+            if (GameObject.Find("Dropped Items") != null) return;
+            var drops = new GameObject("Dropped Items").AddComponent<DroppedItems>();
+            Set(drops, "session", FindInScene<GameSession>("Game Session"));
+            Set(drops, "prefab", CreateDropPrefab());
+        }
+
+        /// <summary>A small sack, so that everybody sees at once that it can be picked up.</summary>
+        private static DroppedItem CreateDropPrefab()
+        {
+            string path = $"{Root}/Prefabs/DroppedItem.prefab";
+            var existing = AssetDatabase.LoadAssetAtPath<DroppedItem>(path);
+            if (existing != null) return existing;
+
+            var root = new GameObject("DroppedItem");
+            var reach = root.AddComponent<BoxCollider>();
+            reach.isTrigger = true;
+            reach.center = Vector3.up * 0.2f;
+            reach.size = new Vector3(0.6f, 0.4f, 0.6f);
+            root.AddComponent<DroppedItem>();
+            Material cloth = CreateMaterial("Sack", new Color(0.62f, 0.52f, 0.34f));
+            Shape(PrimitiveType.Sphere, root.transform, "Sack", Vector3.up * 0.17f, new Vector3(0.46f, 0.36f, 0.42f),
+                cloth, false);
+            Shape(PrimitiveType.Cylinder, root.transform, "Knot", Vector3.up * 0.38f, new Vector3(0.12f, 0.06f, 0.12f),
+                cloth, false);
+
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return prefab.GetComponent<DroppedItem>();
         }
 
         private static void CreateStructures()
