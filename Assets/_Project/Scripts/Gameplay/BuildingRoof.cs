@@ -54,6 +54,11 @@ namespace ProjectZ.Gameplay
             }
 
             hidden.Clear();
+        }
+
+        // After every floor has shown its things again. A zombie on the stairs belongs to two floors.
+        private void LateUpdate()
+        {
             bool isHidden = ShouldHide();
             ShadowCastingMode mode = isHidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             foreach (Renderer piece in pieces) piece.shadowCastingMode = mode;
