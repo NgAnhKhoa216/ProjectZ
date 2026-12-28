@@ -254,11 +254,7 @@ MonoBehaviour:
     pitchVariation: 0.08
   glass:
     clips:
-    - {fileID: 8300000, guid: 00cc747926a8a2976945bb9f0785dc82, type: 3}
-    - {fileID: 8300000, guid: b2589ece3f73bf7c48fe9648f6d6312d, type: 3}
-    - {fileID: 8300000, guid: 2bfae070d5f39772198435a152c9645e, type: 3}
-    - {fileID: 8300000, guid: 5a6b3418575471ca589a92f888e656dc, type: 3}
-    - {fileID: 8300000, guid: bda637279cf892c678c53f7a30522cee, type: 3}
+    - {fileID: 8300000, guid: f796cb30ca28952258509783658b3b34, type: 3}
     volume: 0.95
     range: 38
     pitchVariation: 0.08
