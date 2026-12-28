@@ -66,7 +66,7 @@ Save compatibility comes with saves in Phase 7.
 |---|---|---|
 | 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Played by the project owner. Found: the walk looked like a dance, and windows shone at night. Both changed. Works, reported by the project owner |
 | 2. Saves | Alone and for a co-op host, each in its own file: saved every minute, on pause and on the way out. Continue in the menu and in the LAN menu, friends are found by name, the run ends when everybody is dead. With it: crouching with a gun on one knee, a jump of its own that costs 25 stamina, shots in the air spread 16 degrees more, Exit Game also ends play mode, the interact key no longer breaks windows | Works alone and in co-op, reported by the project owner |
-| 3. Speed | Measure with many zombies, fix what is slow | **Project Z > Speed Test** is written and writes `docs/speed-test.txt`. Not run in Unity |
+| 3. Speed | Measure with many zombies, fix what is slow | Measured in the editor on a laptop with Intel UHD graphics, while recording the screen: 52 fps in the quiet town, 38 fps with 71 creatures. About 14 of 26 ms were the game, the rest the editor. Hidden zombies are not posed any more, and the HUD refreshes half as often. Next is a real build with **Show FPS** |
 | 4. Packaging | Icon, version, builds and a short guide for players | Not started |
 
 ## Test results
@@ -98,7 +98,7 @@ Save compatibility comes with saves in Phase 7.
 | Antigravity review of `d5f50df..43b927d` | 2 findings confirmed and fixed: correction against a wall, and a guard for more than 64 loot boxes |
 | Phase 4 step 2 in Unity | Works, reported by the project owner |
 | Crouch, sneak attack and crosshair in Unity | Works, reported by the project owner |
-| Performance | Not measured |
+| Performance | See Phase 7 step 3 and `docs/speed-test.txt` |
 
 ## Known limitations
 
@@ -124,5 +124,5 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Open the Town scene, press Play, run **Project Z > Speed Test** and push `docs/speed-test.txt`.
-2. Phase 7 step 3: fix what the measurement shows.
+1. Make a build, turn on **Show FPS** and turn off VSync in the settings, and note the numbers in fullscreen.
+2. Phase 7 step 3: decide whether weak graphics chips need a setting for shadows or resolution.

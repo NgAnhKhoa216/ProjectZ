@@ -11,7 +11,8 @@ namespace ProjectZ.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class GameHud : MonoBehaviour
     {
-        private const float SecondsBetweenRefreshes = 0.05f;
+        private const float SecondsBetweenRefreshes = 0.1f;
+        private const float SecondsPerFpsCount = 0.5f;
         private const float NoticeSeconds = 2.5f;
         private const float WeaponNoticeSeconds = 1f;
         private const float HordeNoticeSeconds = 7f;
@@ -70,6 +71,9 @@ namespace ProjectZ.UI
         private SurvivorScreen survivor;
         private PauseMenu pause;
         private float untilRefresh;
+        private float fpsTime;
+        private int fpsFrames;
+        private int fps;
         private float noticeUntil;
         private float hurtLeft;
         private WeaponConfig lastWeapon;
@@ -111,6 +115,7 @@ namespace ProjectZ.UI
             hurtLeft = Mathf.Max(0f, hurtLeft - Time.deltaTime);
             hurt.style.opacity = hurtLeft / HurtFadeSeconds;
 
+            CountFrames();
             RefreshMaps();
             untilRefresh -= Time.unscaledDeltaTime;
             if (untilRefresh > 0f) return;
@@ -126,6 +131,16 @@ namespace ProjectZ.UI
             UiStyle.Show(survivor, isBagOpen);
             if (isBagOpen) survivor.Refresh();
             pause.Refresh();
+        }
+
+        private void CountFrames()
+        {
+            fpsFrames++;
+            fpsTime += Time.unscaledDeltaTime;
+            if (fpsTime < SecondsPerFpsCount) return;
+            fps = Mathf.RoundToInt(fpsFrames / fpsTime);
+            fpsFrames = 0;
+            fpsTime = 0f;
         }
 
         // ---- Layout. Sizes are for a height of 720, which the panel scales to the screen. ----
@@ -282,7 +297,8 @@ namespace ProjectZ.UI
             kills.text = $"Kills  {session.Kills}";
 
             int minutes = Mathf.FloorToInt(session.Clock.Hour * 60f);
-            clock.text = $"Day {session.Clock.Day}     {minutes / 60:00}:{minutes % 60:00}";
+            string frames = GameSettings.IsFpsShown ? $"     {fps} FPS" : "";
+            clock.text = $"Day {session.Clock.Day}     {minutes / 60:00}:{minutes % 60:00}{frames}";
             clock.style.color = session.Clock.IsNight ? UiStyle.Warning : UiStyle.Text;
         }
 

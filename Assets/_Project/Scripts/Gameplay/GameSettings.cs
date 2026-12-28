@@ -9,6 +9,7 @@ namespace ProjectZ.Gameplay
         private const string EffectsKey = "EffectsVolume";
         private const string MusicKey = "MusicVolume";
         private const string VSyncKey = "VSync";
+        private const string FpsKey = "ShowFps";
 
         public static float Master { get; private set; } = 1f;
 
@@ -20,6 +21,8 @@ namespace ProjectZ.Gameplay
         /// <summary>Whether pictures wait for the screen. Without it the game is not limited in frames.</summary>
         public static bool IsVSyncOn { get; private set; } = true;
 
+        public static bool IsFpsShown { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Load()
         {
@@ -27,8 +30,11 @@ namespace ProjectZ.Gameplay
             Effects = PlayerPrefs.GetFloat(EffectsKey, 1f);
             Music = PlayerPrefs.GetFloat(MusicKey, 1f);
             IsVSyncOn = PlayerPrefs.GetInt(VSyncKey, 1) == 1;
+            IsFpsShown = PlayerPrefs.GetInt(FpsKey, 0) == 1;
             Apply();
         }
+
+        public static void SetFpsShown(bool isShown) => PlayerPrefs.SetInt(FpsKey, (IsFpsShown = isShown) ? 1 : 0);
 
         public static void SetMaster(float volume) => PlayerPrefs.SetFloat(MasterKey, AudioListener.volume = Master = volume);
 

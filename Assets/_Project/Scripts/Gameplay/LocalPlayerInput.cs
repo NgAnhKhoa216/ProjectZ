@@ -75,6 +75,8 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             character = GetComponent<PlayerCharacter>();
+            // OnGUI only draws the crosshair, and layout would cost time and memory in every frame.
+            useGUILayout = false;
             BuildMode = new BuildMode(character);
             move = Add("Move", InputActionType.Value);
             move.AddCompositeBinding("2DVector")

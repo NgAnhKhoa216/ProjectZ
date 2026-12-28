@@ -87,7 +87,9 @@ namespace ProjectZ.UI
             self.style.rotate = new Rotate(new Angle(player.transform.eulerAngles.y));
 
             ShowMarks(center);
-            foreach (PlayerCharacter gone in team.Keys.Where(other => !session.Players.Contains(other)).ToArray())
+            // Only when somebody left, because looking costs memory in every frame.
+            bool hasSomebodyLeft = team.Count > session.Players.Count - 1;
+            if (hasSomebodyLeft) foreach (PlayerCharacter gone in team.Keys.Where(other => !session.Players.Contains(other)).ToArray())
             {
                 team[gone].RemoveFromHierarchy();
                 team.Remove(gone);

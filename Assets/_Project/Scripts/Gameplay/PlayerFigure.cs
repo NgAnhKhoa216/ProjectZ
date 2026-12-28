@@ -48,6 +48,9 @@ namespace ProjectZ.Gameplay
         private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
             && shownWeapon.Model.bounds.size.z > LongGun;
 
+        /// <summary>The end of the barrel, in the world.</summary>
+        public Vector3 Muzzle { get; private set; }
+
         private void Awake() => figure = GetComponent<Figure>();
 
         private void Start()
@@ -148,13 +151,16 @@ namespace ProjectZ.Gameplay
 
             Quaternion turn = facing * figure.WeaponTurn;
             weapon.transform.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), turn);
-            if (flash.activeSelf)
+            if (shownWeapon.Model != null)
             {
                 Bounds gun = shownWeapon.Model.bounds;
+                Muzzle = weapon.transform.position + turn * new Vector3(0f, gun.max.y - 0.02f, gun.max.z);
+            }
+
+            if (flash.activeSelf)
+            {
                 // A new angle for every shot, or fast weapons would seem to have a lamp in front.
-                flash.transform.SetPositionAndRotation(
-                    weapon.transform.position + turn * new Vector3(0f, gun.max.y - 0.02f, gun.max.z),
-                    turn * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+                flash.transform.SetPositionAndRotation(Muzzle, turn * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
             }
 
             if (IsLongGun)

@@ -52,6 +52,8 @@ namespace ProjectZ.Gameplay
             // It lies still after the fall, so nothing needs to be calculated any more.
             if (isDead && fallen >= 1f && flashLeft <= 0f) return;
             if (isDead) Fall();
+            // Nobody sees how it walks. The dead still need their last pose.
+            else if (!figure.Skin.isVisible) return;
             figure.Show(new BodyState
             {
                 Arms = PickArms(zombie.Brain.State),
