@@ -29,4 +29,7 @@ CC0 allows commercial use and needs no credit.
 The pain grunts were first published under the GPL. The author changed the page to CC0 in 2023 and wrote there that
 anyone may use them, also to earn money.
 
+The textures in `Assets/_Project/Textures` are our own, made by `tools/art/generate_textures.py`. The font on the signs
+is the one inside Pillow, Aileron, which is CC0.
+
 The other sounds are our own, made by `tools/audio/generate_sounds.py`.

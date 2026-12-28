@@ -40,8 +40,11 @@ namespace ProjectZ.Editor
     public readonly struct Block
     {
         public Block(BlockKind kind, float x, float z, float width, float depth, float height,
-            float bottom = 0f)
+            float bottom = 0f, Look look = Look.None, Look wallLook = Look.None, bool isGable = false)
         {
+            Look = look;
+            WallLook = wallLook;
+            IsGable = isGable;
             Kind = kind;
             X = x;
             Z = z;
@@ -60,6 +63,15 @@ namespace ProjectZ.Editor
 
         /// <summary>Height of its lower side above the ground.</summary>
         public float Bottom { get; }
+
+        /// <summary>None is the usual look of its kind.</summary>
+        public Look Look { get; }
+
+        /// <summary>For a roof: the walls below it.</summary>
+        public Look WallLook { get; }
+
+        /// <summary>For a roof: whether it is sloped.</summary>
+        public bool IsGable { get; }
     }
 
     /// <summary>A place on the ground, or on a floor or roof at the height Y.</summary>
@@ -134,7 +146,7 @@ namespace ProjectZ.Editor
         private const float WallThickness = 0.3f;
 
         /// <summary>High enough for a standing player to climb through a window.</summary>
-        private const float WallHeight = 3f;
+        public const float WallHeight = 3f;
 
         public const float RoofThickness = 0.2f;
         public const float RoofTop = WallHeight + RoofThickness;
@@ -149,7 +161,12 @@ namespace ProjectZ.Editor
         private const float LandingLength = 1.5f;
 
         /// <summary>Low enough to shoot over, and too high for zombies to climb.</summary>
-        private const float SillHeight = 0.95f;
+        public const float SillHeight = 0.95f;
+
+        // How the next building looks.
+        private Look walls;
+        private Look cover;
+        private bool isGable;
 
         private readonly List<Block> blocks = new List<Block>();
         private readonly List<Block> roofs = new List<Block>();
@@ -225,6 +242,13 @@ namespace ProjectZ.Editor
 
         public IReadOnlyList<Doorway> Doors => doors;
 
+        /// <summary>Row in the texture, middle of the board, and whether it faces south. Otherwise west.</summary>
+        public IReadOnlyList<(int Name, float X, float Z, bool FacesSouth)> SignBoards { get; } = new[]
+        {
+            (0, 20f, 17.75f, true), (1, 12.75f, -29f, false), (2, -55f, 6.75f, true), (3, 44f, 52.75f, true),
+            (4, 11.75f, 60f, false), (5, -28f, -37.25f, true), (6, 46.75f, -33f, false)
+        };
+
         public IReadOnlyList<(Place Place, Spot Spot)> Loot => loot;
 
         /// <summary>Where zombies appear during play.</summary>
@@ -288,6 +312,7 @@ namespace ProjectZ.Editor
 
         private void AddHomes()
         {
+            Paint(Look.SidingWhite, Look.ShinglesBrown, true);
             AddBuilding(-36f, 34f, 12f, 10f, Door(Side.South, 2f, 2f), Window(Side.East, 1f, 2f));
             AddUpperFloors(1, Side.North, -40.65f, 1f, Window(Side.South, -2f, 2f), Window(Side.East, 1f, 2f));
             AddWall(-36f, 36f, WallThickness, 6f);
@@ -295,6 +320,7 @@ namespace ProjectZ.Editor
             AddLoot(Place.Home, -32f, 31f, StoreyHeight);
             AddLoot(Place.Home, -31.5f, 38f);
 
+            Paint(Look.BrickRed, Look.RoofTar, false);
             AddBuilding(-16f, 34f, 12f, 10f, Door(Side.South, -2f, 2f), Door(Side.North, 3f, 2f),
                 Window(Side.East, 1f, 2f));
             AddStairs(-23.05f, 32f, 0f, 1f);
@@ -303,12 +329,14 @@ namespace ProjectZ.Editor
             AddLoot(Place.Home, -21f, 38f);
             AddLoot(Place.Home, -11f, 30.5f);
 
+            Paint(Look.SidingGreen, Look.ShinglesDark, true);
             AddBuilding(-36f, 14f, 12f, 10f, Door(Side.North, 2f, 2f), Door(Side.East, 0f, 2f),
                 Window(Side.West, 2f, 2f));
             AddWall(-36f, 12f, WallThickness, 6f);
             AddLoot(Place.Home, -41f, 10f);
             AddLoot(Place.Home, -31.5f, 10f);
 
+            Paint(Look.SidingBlue, Look.ShinglesBrown, true);
             AddBuilding(-15f, 13f, 10f, 8f, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f),
                 Window(Side.West, 0f, 2f));
             AddLoot(Place.Home, -19f, 16f);
@@ -316,6 +344,7 @@ namespace ProjectZ.Editor
 
         private void AddMarket()
         {
+            Paint(Look.BrickRed, Look.RoofTar, false);
             AddBuilding(26f, 28f, 28f, 20f, Door(Side.South, -6f, 4f), Door(Side.North, 8f, 2f));
             AddStairs(10.95f, 22f, 0f, 1f);
             AddLoot(Place.Market, 36f, 34f, RoofTop);
@@ -331,6 +360,7 @@ namespace ProjectZ.Editor
 
         private void AddClinic()
         {
+            Paint(Look.SidingWhite, Look.RoofTar, false);
             AddBuilding(26f, -26f, 26f, 18f, Door(Side.North, 0f, 4f), Door(Side.East, 4f, 2f));
             AddUpperFloors(1, Side.North, 29.5f, 1f, Window(Side.South, -6f, 3f), Window(Side.South, 6f, 3f),
                 Window(Side.East, 0f, 2f), Window(Side.West, 0f, 2f));
@@ -352,6 +382,7 @@ namespace ProjectZ.Editor
 
         private void AddWarehouse()
         {
+            Paint(Look.MetalSheet, Look.MetalSheet, true);
             AddBuilding(-28f, -27f, 28f, 20f, Door(Side.North, 6f, 4f), Door(Side.East, -4f, 4f));
             blocks.Add(new Block(BlockKind.Crate, -35f, -24f, 4f, 2.5f, 2f));
             blocks.Add(new Block(BlockKind.Crate, -33f, -33f, 2.5f, 4f, 2f));
@@ -371,6 +402,7 @@ namespace ProjectZ.Editor
             blocks.Add(new Block(BlockKind.Barrier, 38f, -5.5f, 0.8f, 6f, 1f));
             blocks.Add(new Block(BlockKind.Barrier, 32f, 2.5f, 0.8f, 3f, 1f));
 
+            Paint(Look.Concrete, Look.RoofTar, false);
             AddBuilding(43f, 9f, 8f, 6f, Door(Side.South, 0f, 2f));
             AddLoot(Place.Checkpoint, 40f, 11f);
             AddLoot(Place.Checkpoint, 46f, 11f);
@@ -382,6 +414,7 @@ namespace ProjectZ.Editor
 
         private void AddGasStation()
         {
+            Paint(Look.SidingWhite, Look.RoofTar, false);
             AddBuilding(18f, 60f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.South, 0f, 4f));
             blocks.Add(new Block(BlockKind.Shelf, 18f, 62f, 5f, 1.2f, 1.7f));
             blocks.Add(new Block(BlockKind.Barrier, 8f, 57f, 0.8f, 2f, 1.4f));
@@ -394,6 +427,7 @@ namespace ProjectZ.Editor
 
         private void AddPoliceStation()
         {
+            Paint(Look.BrickTan, Look.RoofTar, false);
             AddBuilding(-58f, 14f, 16f, 14f, Door(Side.South, 3f, 2f), Window(Side.East, 2f, 2f),
                 Window(Side.North, -3f, 2f));
             AddUpperFloors(1, Side.South, -58.5f, -1f, Window(Side.North, 0f, 4f), Window(Side.East, 2f, 2f),
@@ -411,6 +445,7 @@ namespace ProjectZ.Editor
         private void AddFarm()
         {
             // The barn, then the farmhouse, then a fenced field.
+            Paint(Look.BarnRed, Look.ShinglesDark, true);
             AddBuilding(-18f, -60f, 18f, 12f, Door(Side.East, 0f, 4f), Door(Side.West, 0f, 2f));
             blocks.Add(new Block(BlockKind.Crate, -19f, -56f, 5f, 2f, 1.8f));
             blocks.Add(new Block(BlockKind.Crate, -15f, -64.5f, 4f, 1.8f, 1.8f));
@@ -418,6 +453,7 @@ namespace ProjectZ.Editor
             AddLoot(Place.Farm, -25.8f, -55.2f);
             AddLoot(Place.Farm, -10.5f, -65f);
 
+            Paint(Look.SidingWhite, Look.ShinglesDark, true);
             AddBuilding(18f, -60f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.North, 0f, 2f),
                 Window(Side.East, 0f, 2f));
             AddLoot(Place.Farm, 23f, -63.5f);
@@ -433,6 +469,7 @@ namespace ProjectZ.Editor
             blocks.Add(new Block(BlockKind.Barrier, 52f, -5f, 0.8f, 5f, 1f));
             blocks.Add(new Block(BlockKind.Crate, 63f, 4.5f, 2f, 2f, 1.3f));
 
+            Paint(Look.BarnRed, Look.ShinglesBrown, true);
             AddBuilding(59f, 11f, 12f, 7f, Door(Side.South, 0f, 2f));
             AddLoot(Place.Camp, 54f, 13.5f);
             AddLoot(Place.Camp, 64f, 13.5f);
@@ -445,6 +482,7 @@ namespace ProjectZ.Editor
         private void AddSchool()
         {
             // A corridor along the south side and two classrooms.
+            Paint(Look.BrickRed, Look.RoofTar, false);
             AddBuilding(44f, 60f, 26f, 14f, Door(Side.South, 0f, 4f), Door(Side.East, -5f, 2f),
                 Window(Side.North, 0f, 6f), Window(Side.West, 2f, 2f));
             AddUpperFloors(1, Side.South, 33f, 1f, Window(Side.North, -7f, 3f), Window(Side.North, 7f, 3f),
@@ -464,6 +502,7 @@ namespace ProjectZ.Editor
 
         private void AddApartments()
         {
+            Paint(Look.BrickTan, Look.RoofTar, false);
             AddBuilding(54f, -33f, 14f, 12f, Door(Side.West, 0f, 2f), Door(Side.North, 4f, 2f),
                 Window(Side.South, -3f, 2f));
             AddUpperFloors(2, Side.North, 49f, 1f, Window(Side.South, -3f, 2f), Window(Side.South, 3f, 2f),
@@ -525,10 +564,19 @@ namespace ProjectZ.Editor
 
         private static Opening Window(Side side, float offset, float width) => new Opening(side, offset, width, true);
 
+        /// <summary>Sets how the next buildings look.</summary>
+        private void Paint(Look wall, Look roof, bool sloped)
+        {
+            walls = wall;
+            cover = roof;
+            isGable = sloped;
+        }
+
         private void AddBuilding(float x, float z, float width, float depth, params Opening[] openings)
         {
             AddOuterWalls(x, z, width, depth, 0f, openings);
-            roofs.Add(new Block(BlockKind.Wall, x, z, width + WallThickness, depth + WallThickness, WallHeight));
+            roofs.Add(new Block(BlockKind.Wall, x, z, width + WallThickness, depth + WallThickness, WallHeight, 0f,
+                cover, walls, isGable));
         }
 
         private void AddOuterWalls(float x, float z, float width, float depth, float bottom, Opening[] openings)
@@ -578,7 +626,7 @@ namespace ProjectZ.Editor
             }
 
             roofs.Add(new Block(BlockKind.Wall, ground.X, ground.Z, ground.Width, ground.Depth,
-                WallHeight + count * StoreyHeight));
+                WallHeight + count * StoreyHeight, 0f, cover, walls, isGable));
 
             Block Piece(float fromX, float toX, float fromZ, float toZ, float top) => new Block(BlockKind.Wall,
                 (fromX + toX) / 2f, (fromZ + toZ) / 2f, toX - fromX, System.Math.Abs(toZ - fromZ), RoofThickness,
@@ -630,8 +678,8 @@ namespace ProjectZ.Editor
             {
                 float middle = (from + to) / 2f;
                 blocks.Add(alongX
-                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height, bottom + above)
-                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height, bottom + above));
+                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height, bottom + above, walls)
+                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height, bottom + above, walls));
             }
         }
 

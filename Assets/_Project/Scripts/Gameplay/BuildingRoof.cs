@@ -12,6 +12,9 @@ namespace ProjectZ.Gameplay
     {
         private const float StoreyHeight = 2.8f;
 
+        /// <summary>From the lower side to just above the surface that things stand on.</summary>
+        private const float Thickness = 0.3f;
+
         private static readonly List<BuildingRoof> All = new List<BuildingRoof>();
 
         // Shared, because they are only used within one call.
@@ -69,22 +72,23 @@ namespace ProjectZ.Gameplay
         private bool ShouldHide() =>
             Covers(viewer.position) || IsInTheWay() || (lower != null && lower.ShouldHide());
 
-        /// <summary>Whether this floor stands between the camera and a viewer outside the building.</summary>
+        /// <summary>Whether it stands between the camera and a viewer outside the building.</summary>
         private bool IsInTheWay()
         {
-            if (!isFloor || IsWithin(viewer.position)) return false;
+            if (IsWithin(viewer.position)) return false;
             Vector3 body = viewer.position + Vector3.up;
-            var storey = new Bounds(bounds.center + Vector3.up * StoreyHeight / 2f,
-                bounds.size + Vector3.up * StoreyHeight);
+            Bounds storey = bounds;
+            // With the walls that stand on it.
+            if (isFloor) storey.Encapsulate(bounds.center + Vector3.up * (Thickness + StoreyHeight));
             return storey.IntersectRay(new Ray(body, view.position - body));
         }
 
         /// <summary>Walls, boxes, zombies and teammates on it would otherwise float above the viewer.</summary>
         private void HideWhatStandsOnIt()
         {
-            const float gap = 0.1f;
-            var half = new Vector3(bounds.extents.x - gap / 2f, StoreyHeight / 2f, bounds.extents.z - gap / 2f);
-            var center = new Vector3(bounds.center.x, bounds.max.y + gap + half.y, bounds.center.z);
+            const float margin = 0.05f;
+            var half = new Vector3(bounds.extents.x - margin, StoreyHeight / 2f, bounds.extents.z - margin);
+            var center = new Vector3(bounds.center.x, bounds.min.y + Thickness + half.y, bounds.center.z);
             int count = Physics.OverlapBoxNonAlloc(center, half, Found, Quaternion.identity, Physics.AllLayers);
             for (int i = 0; i < count; i++)
             {

@@ -1,0 +1,546 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ProjectZ.Editor
+{
+    /// <summary>What a surface looks like. Each one is a material.</summary>
+    public enum Look
+    {
+        None,
+        Grass,
+        Dirt,
+        Asphalt,
+        AsphaltWorn,
+        Sidewalk,
+        RoadLine,
+        BrickRed,
+        BrickTan,
+        SidingWhite,
+        SidingGreen,
+        SidingBlue,
+        BarnRed,
+        Concrete,
+        Plaster,
+        ShinglesBrown,
+        ShinglesDark,
+        RoofTar,
+        MetalSheet,
+        FloorWood,
+        FloorTile,
+        Planks,
+        Trim,
+        DarkMetal,
+        Rubber,
+        Glass,
+        Bark,
+        Leaves,
+        LeavesDry,
+        CarRed,
+        CarBlue,
+        CarWhite,
+        CarRust,
+        Hydrant,
+        Goods,
+        Signs
+    }
+
+    /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>
+    public static class TownModel
+    {
+        private const float WallThickness = 0.3f;
+        private const float DoorHeight = 2.3f;
+        private const float RoadHalf = 4f;
+        private const float SidewalkWidth = 1.8f;
+
+        /// <summary>Rows of the texture with shop signs, from the top.</summary>
+        public static readonly string[] SignNames =
+        {
+            "MARKET", "CLINIC", "POLICE", "SCHOOL", "FUEL", "STORAGE", "APARTMENTS", "MOTEL"
+        };
+
+        // Thin layers on the ground, so that they do not flicker.
+        private const float PatchY = 0.008f;
+        private const float FloorY = 0.014f;
+        private const float RoadY = 0.02f;
+        private const float WornY = 0.026f;
+        private const float LineY = 0.032f;
+        private const float SidewalkY = 0.04f;
+
+        /// <summary>Shapes that belong together, by look.</summary>
+        public sealed class Model : Dictionary<Look, MeshShape>
+        {
+            public MeshShape Of(Look look)
+            {
+                if (!TryGetValue(look, out MeshShape shape)) Add(look, shape = new MeshShape());
+                return shape;
+            }
+        }
+
+        public static Model OfBlock(in Block block)
+        {
+            var model = new Model();
+            int seed = (int)(block.X * 37f + block.Z * 91f);
+            switch (block.Kind)
+            {
+                case BlockKind.Wall: AddWall(model, block); break;
+                case BlockKind.Car: AddCar(model, block, seed); break;
+                case BlockKind.Tree: AddTree(model, block, seed); break;
+                case BlockKind.Shelf: AddShelf(model, block, seed); break;
+                case BlockKind.Crate: AddCrate(model, block); break;
+                case BlockKind.Barrier: AddBarrier(model, block); break;
+                case BlockKind.Fence: AddFence(model, block); break;
+                default:
+                    Box(model.Of(block.Bottom > 0f ? Look.Planks : Look.Concrete), block);
+                    break;
+            }
+
+            return model;
+        }
+
+        public static Model OfRoof(in Block roof)
+        {
+            var model = new Model();
+            float top = roof.Height + TownLayout.RoofThickness;
+            model.Of(roof.IsGable ? Look.Planks : roof.Look).AddBox(
+                roof.X, roof.Height, roof.Z, roof.Width, TownLayout.RoofThickness, roof.Depth);
+            if (roof.IsGable) AddGable(model, roof, top);
+            else AddFlatRoofDetails(model, roof, top);
+            return model;
+        }
+
+        public static Model OfFloor(IEnumerable<Block> pieces)
+        {
+            var model = new Model();
+            foreach (Block piece in pieces) Box(model.Of(Look.FloorWood), piece);
+            return model;
+        }
+
+        /// <summary>Everything flat or small that nobody bumps into, for the whole town.</summary>
+        public static Model OfStreets(TownLayout layout)
+        {
+            var model = new Model();
+            const float half = TownLayout.HalfSize;
+            model.Of(Look.Grass).AddFlat(0f, 0f, 0f, half * 2f + 2f, half * 2f + 2f);
+            AddRoads(model, half);
+
+            Block[] buildings = layout.Roofs.Concat(layout.WalkableRoofs).ToArray();
+            foreach (Block building in buildings)
+            {
+                bool isHome = building.IsGable && building.Look != Look.MetalSheet;
+                model.Of(isHome ? Look.FloorWood : Look.FloorTile)
+                    .AddFlat(building.X, FloorY, building.Z, building.Width - 0.02f, building.Depth - 0.02f);
+            }
+
+            foreach (Doorway door in layout.Doors)
+            {
+                int seed = (int)(door.X * 13f + door.Z * 7f);
+                model.Of(Look.Dirt).AddPatch(door.X, PatchY, door.Z, 2.6f, seed);
+            }
+
+            foreach ((int name, float x, float z, bool facesSouth) in layout.SignBoards) AddSign(model, name, x, z, facesSouth);
+            AddNature(model, layout, buildings, half);
+            return model;
+        }
+
+        private static void Box(MeshShape shape, in Block block) =>
+            shape.AddBox(block.X, block.Bottom, block.Z, block.Width, block.Height, block.Depth);
+
+        private static void AddWall(Model model, in Block block)
+        {
+            Box(model.Of(block.Look == Look.None ? Look.Plaster : block.Look), block);
+            bool alongX = block.Width > block.Depth;
+            float length = alongX ? block.Width : block.Depth;
+            bool isWindow = Math.Abs(block.Height - TownLayout.SillHeight) < 0.01f;
+            bool isDoor = block.Height < 0.8f;
+            if (!isWindow && !isDoor)
+            {
+                // Only outer walls have a look of their own.
+                if (block.Look != Look.None) AddBoardedWindows(model, block, alongX, length);
+                return;
+            }
+
+            // Around the opening, a little thicker than the wall.
+            float low = isWindow ? block.Bottom + block.Height : block.Bottom - DoorHeight;
+            float high = isWindow ? low + TownLayout.WallHeight - TownLayout.SillHeight : block.Bottom;
+            const float wide = 0.12f;
+            float x = block.X, z = block.Z;
+            MeshShape trim = model.Of(Look.Trim);
+            Bar(-length / 2f, low, wide, high - low);
+            Bar(length / 2f, low, wide, high - low);
+            Bar(0f, high - (isWindow ? wide : 0f), length + wide, wide);
+            if (isWindow) Bar(0f, low - 0.04f, length + wide * 2f, 0.07f, 0.16f);
+
+            void Bar(float along, float bottom, float size, float height, float extra = 0.08f)
+            {
+                float thick = WallThickness + extra;
+                if (alongX) trim.AddBox(x + along, bottom, z, size, height, thick);
+                else trim.AddBox(x, bottom, z + along, thick, height, size);
+            }
+        }
+
+        /// <summary>Closed windows that break up long walls. The boards say that nobody gets through.</summary>
+        private static void AddBoardedWindows(Model model, in Block block, bool alongX, float length)
+        {
+            const float spacing = 4.4f;
+            const float width = 1.3f;
+            const float height = 1.25f;
+            const float thick = WallThickness + 0.06f;
+            float x = block.X, z = block.Z;
+            float bottom = block.Bottom + 1.05f;
+            int count = (int)(length / spacing);
+            for (int i = 0; i < count; i++)
+            {
+                float middle = (i - (count - 1) / 2f) * length / count;
+                int seed = (int)(x * 11f + z * 5f + middle * 3f);
+                Piece(Look.Glass, middle, bottom, width, height, thick);
+                Piece(Look.Trim, middle - width / 2f, bottom, 0.1f, height, thick + 0.04f);
+                Piece(Look.Trim, middle + width / 2f, bottom, 0.1f, height, thick + 0.04f);
+                Piece(Look.Trim, middle, bottom - 0.1f, width + 0.2f, 0.1f, thick + 0.1f);
+                Piece(Look.Trim, middle, bottom + height, width + 0.2f, 0.1f, thick + 0.04f);
+                for (int board = 0; board < 3; board++)
+                {
+                    if (MeshShape.Noise(seed + board) < 0.2f) continue;
+                    Piece(Look.Planks, middle, bottom + 0.1f + board * 0.4f, width + 0.16f, 0.2f, thick + 0.12f);
+                }
+            }
+
+            void Piece(Look look, float along, float low, float size, float high, float deep)
+            {
+                if (alongX) model.Of(look).AddBox(x + along, low, z, size, high, deep);
+                else model.Of(look).AddBox(x, low, z + along, deep, high, size);
+            }
+        }
+
+        private static void AddGable(Model model, in Block roof, float bottom)
+        {
+            const float overhang = 0.35f;
+            bool alongX = roof.Width >= roof.Depth;
+            float halfLength = (alongX ? roof.Width : roof.Depth) / 2f;
+            float halfSpan = (alongX ? roof.Depth : roof.Width) / 2f;
+            float rise = halfSpan * 0.55f;
+            float x = roof.X, z = roof.Z;
+            MeshShape cover = model.Of(roof.Look);
+            float eave = bottom - rise * overhang / halfSpan;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float edge = side * (halfSpan + overhang);
+                float end = halfLength + overhang;
+                (float, float, float) up = alongX ? (0f, halfSpan, side * rise) : (side * rise, halfSpan, 0f);
+                (float X, float Y, float Z) down = alongX ? (0f, -halfSpan, -side * rise) : (-side * rise, -halfSpan, 0f);
+                var slope = new[]
+                {
+                    At(-end, bottom + rise, 0f), At(end, bottom + rise, 0f), At(end, eave, edge), At(-end, eave, edge)
+                };
+                cover.AddFace(up, slope);
+                cover.AddFace(down, slope);
+                model.Of(roof.WallLook).AddFace(alongX ? (side, 0f, 0f) : (0f, 0f, side),
+                    At(side * halfLength, bottom, -halfSpan), At(side * halfLength, bottom, halfSpan),
+                    At(side * halfLength, bottom + rise, 0f));
+            }
+
+            (float, float, float) At(float along, float y, float across) =>
+                alongX ? (x + along, y, z + across) : (x + across, y, z + along);
+        }
+
+        private static void AddFlatRoofDetails(Model model, in Block roof, float top)
+        {
+            // Only at the sides away from the stairs would look odd, so the edge is low enough to step over.
+            const float edge = 0.12f;
+            const float wide = 0.25f;
+            MeshShape trim = model.Of(roof.WallLook == Look.None ? Look.Concrete : roof.WallLook);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                trim.AddBox(roof.X, top, roof.Z + side * (roof.Depth - wide) / 2f, roof.Width, edge, wide);
+                trim.AddBox(roof.X + side * (roof.Width - wide) / 2f, top, roof.Z, wide, edge, roof.Depth - wide * 2f);
+            }
+
+            MeshShape metal = model.Of(Look.DarkMetal);
+            metal.AddBox(roof.X - roof.Width * 0.22f, top, roof.Z + roof.Depth * 0.18f, 1.3f, 0.7f, 1f, (0.05f, 0.05f));
+            metal.AddCylinder(roof.X + roof.Width * 0.12f, top + 0.3f, roof.Z - roof.Depth * 0.2f, 0.18f, 0.6f, 1);
+        }
+
+        private static void AddCar(Model model, in Block block, int seed)
+        {
+            bool alongX = block.Width > block.Depth;
+            float length = alongX ? block.Width : block.Depth;
+            float width = alongX ? block.Depth : block.Width;
+            float x = block.X, z = block.Z;
+            Look paint = new[] { Look.CarRed, Look.CarBlue, Look.CarWhite, Look.CarRust }[
+                (int)(MeshShape.Noise(seed) * 3.99f)];
+            Part(model.Of(paint), 0f, 0.32f, length, 0.5f, width, 0.05f, 0.06f);
+            Part(model.Of(Look.Glass), -0.15f, 0.82f, length * 0.56f, 0.5f, width * 0.92f, 0.45f, 0.14f);
+            Part(model.Of(paint), -0.15f, 1.32f, length * 0.56f - 0.88f, 0.06f, width * 0.92f - 0.26f, 0f, 0f);
+            Part(model.Of(Look.DarkMetal), length / 2f, 0.32f, 0.12f, 0.16f, width * 0.96f, 0f, 0f);
+            Part(model.Of(Look.DarkMetal), -length / 2f, 0.32f, 0.12f, 0.16f, width * 0.96f, 0f, 0f);
+            foreach (float end in new[] { -0.31f, 0.31f })
+            {
+                foreach (float side in new[] { -0.44f, 0.44f })
+                {
+                    float along = end * length, across = side * width;
+                    model.Of(Look.Rubber).AddCylinder(alongX ? x + along : x + across, 0.33f,
+                        alongX ? z + across : z + along, 0.33f, 0.24f, alongX ? 2 : 0, 10);
+                }
+            }
+
+            void Part(MeshShape shape, float along, float bottom, float partLength, float height, float partWidth,
+                float taperLong, float taperWide)
+            {
+                if (alongX) shape.AddBox(x + along, bottom, z, partLength, height, partWidth, (taperLong, taperWide));
+                else shape.AddBox(x, bottom, z + along, partWidth, height, partLength, (taperWide, taperLong));
+            }
+        }
+
+        private static void AddTree(Model model, in Block block, int seed)
+        {
+            model.Of(Look.Bark).AddBox(block.X, 0f, block.Z, 0.42f, block.Height, 0.42f, (0.1f, 0.1f));
+            MeshShape leaves = model.Of(MeshShape.Noise(seed + 5) < 0.25f ? Look.LeavesDry : Look.Leaves);
+            float size = 0.85f + 0.4f * MeshShape.Noise(seed + 9);
+            leaves.AddBlob(block.X, 3.3f, block.Z, 1.7f * size, 1.3f * size, seed);
+            leaves.AddBlob(block.X + 0.6f * size, 4.2f, block.Z - 0.4f, 1.25f * size, 1.1f * size, seed + 1);
+            leaves.AddBlob(block.X - 0.5f * size, 4.6f, block.Z + 0.4f, 1.1f * size, 1.1f * size, seed + 2);
+        }
+
+        private static void AddShelf(Model model, in Block block, int seed)
+        {
+            const int boards = 4;
+            bool alongX = block.Width > block.Depth;
+            MeshShape metal = model.Of(Look.DarkMetal);
+            float length = alongX ? block.Width : block.Depth;
+            for (int i = 0; i < boards; i++)
+            {
+                metal.AddBox(block.X, i * (block.Height - 0.05f) / (boards - 1), block.Z, block.Width, 0.05f, block.Depth);
+            }
+
+            metal.AddBox(block.X, 0f, block.Z, alongX ? block.Width : 0.06f, block.Height, alongX ? 0.06f : block.Depth);
+            // What is left of the goods.
+            for (int i = 0; i < length * 5f; i++)
+            {
+                if (MeshShape.Noise(seed + i * 3) < 0.45f) continue;
+                float along = (MeshShape.Noise(seed + i * 7) - 0.5f) * (length - 0.4f);
+                float across = i % 2 == 0 ? 0.32f : -0.32f;
+                float bottom = i % (boards - 1) * (block.Height - 0.05f) / (boards - 1) + 0.05f;
+                float height = 0.14f + 0.2f * MeshShape.Noise(seed + i * 11);
+                Look look = i % 5 == 0 ? Look.CarBlue : i % 3 == 0 ? Look.CarRed : Look.Goods;
+                model.Of(look).AddBox(block.X + (alongX ? along : across), bottom, block.Z + (alongX ? across : along),
+                    0.22f, height, 0.22f);
+            }
+        }
+
+        private static void AddCrate(Model model, in Block block)
+        {
+            const float edge = 0.12f;
+            model.Of(Look.Planks).AddBox(block.X, 0f, block.Z, block.Width - 0.06f, block.Height - 0.03f, block.Depth - 0.06f);
+            MeshShape frame = model.Of(Look.Bark);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                foreach (float end in new[] { -1f, 1f })
+                {
+                    frame.AddBox(block.X + side * (block.Width - edge) / 2f, 0f, block.Z + end * (block.Depth - edge) / 2f,
+                        edge, block.Height, edge);
+                }
+
+                foreach (float bottom in new[] { 0f, block.Height - edge })
+                {
+                    frame.AddBox(block.X, bottom, block.Z + side * (block.Depth - edge) / 2f, block.Width, edge, edge);
+                    frame.AddBox(block.X + side * (block.Width - edge) / 2f, bottom, block.Z, edge, edge, block.Depth);
+                }
+            }
+        }
+
+        private static void AddBarrier(Model model, in Block block)
+        {
+            // Concrete, wide at the foot.
+            bool alongX = block.Width > block.Depth;
+            model.Of(Look.Concrete).AddBox(block.X, 0f, block.Z, block.Width, block.Height * 0.35f, block.Depth,
+                alongX ? (0f, 0.16f) : (0.16f, 0f));
+            model.Of(Look.Concrete).AddBox(block.X, block.Height * 0.35f, block.Z,
+                block.Width - (alongX ? 0f : 0.32f), block.Height * 0.65f, block.Depth - (alongX ? 0.32f : 0f));
+            model.Of(Look.RoadLine).AddBox(block.X, block.Height * 0.62f, block.Z,
+                block.Width - (alongX ? 0.3f : 0.3f), 0.14f, block.Depth - (alongX ? 0.3f : 0.3f));
+        }
+
+        private static void AddFence(Model model, in Block block)
+        {
+            bool alongX = block.Width > block.Depth;
+            float length = alongX ? block.Width : block.Depth;
+            bool isLow = block.Height < 2f;
+            float x = block.X, z = block.Z;
+            int posts = (int)Math.Ceiling(length / 2.4f);
+            MeshShape wood = model.Of(Look.Bark);
+            for (int i = 0; i <= posts; i++) Piece(wood, (i / (float)posts - 0.5f) * length, 0f, 0.16f, block.Height, 0.16f);
+            if (isLow)
+            {
+                foreach (float y in new[] { 0.35f, 0.75f }) Piece(wood, 0f, y, length, 0.14f, 0.07f);
+                return;
+            }
+
+            Piece(model.Of(Look.Planks), 0f, 0.1f, length, block.Height - 0.25f, 0.1f);
+
+            void Piece(MeshShape shape, float along, float bottom, float size, float height, float thick)
+            {
+                if (alongX) shape.AddBox(x + along, bottom, z, size, height, thick);
+                else shape.AddBox(x, bottom, z + along, thick, height, size);
+            }
+        }
+
+        private static void AddRoads(Model model, float half)
+        {
+            MeshShape road = model.Of(Look.Asphalt);
+            road.AddFlat(0f, RoadY, 0f, RoadHalf * 2f, half * 2f);
+            float arm = half - RoadHalf;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float middle = side * (RoadHalf + arm / 2f);
+                road.AddFlat(middle, RoadY, 0f, arm, RoadHalf * 2f);
+                foreach (float line in new[] { -0.14f, 0.14f })
+                {
+                    model.Of(Look.RoadLine).AddFlat(middle + side, LineY, line, arm - 2f, 0.12f);
+                    model.Of(Look.RoadLine).AddFlat(line, LineY, middle + side, 0.12f, arm - 2f);
+                }
+
+                model.Of(Look.Trim).AddFlat(side * (RoadHalf + 0.6f), LineY, -side * RoadHalf / 2f, 0.35f, RoadHalf - 0.6f);
+                model.Of(Look.Trim).AddFlat(side * RoadHalf / 2f, LineY, side * (RoadHalf + 0.6f), RoadHalf - 0.6f, 0.35f);
+
+                foreach (float other in new[] { -1f, 1f })
+                {
+                    float edge = other * (RoadHalf + SidewalkWidth / 2f);
+                    model.Of(Look.Sidewalk).AddBox(middle, 0f, edge, arm, SidewalkY, SidewalkWidth);
+                    float shorter = arm - SidewalkWidth;
+                    model.Of(Look.Sidewalk).AddBox(edge, 0f, side * (RoadHalf + SidewalkWidth + shorter / 2f),
+                        SidewalkWidth, SidewalkY, shorter);
+                }
+            }
+
+            for (int i = 0; i < 70; i++)
+            {
+                float along = (MeshShape.Noise(i * 5) - 0.5f) * (half * 2f - 6f);
+                float across = (MeshShape.Noise(i * 5 + 1) - 0.5f) * 5f;
+                float radius = 0.5f + 1.1f * MeshShape.Noise(i * 5 + 2);
+                if (i % 2 == 0) model.Of(Look.AsphaltWorn).AddPatch(along, WornY, across, radius, i);
+                else model.Of(Look.AsphaltWorn).AddPatch(across, WornY, along, radius, i);
+            }
+        }
+
+        /// <summary>A board in front of a wall that is seen from the south or the west, where the camera is.</summary>
+        private static void AddSign(Model model, int name, float x, float z, bool facesSouth)
+        {
+            const float width = 3.6f;
+            const float height = 0.62f;
+            const float bottom = 2.42f;
+            const float thick = 0.1f;
+            MeshShape signs = model.Of(Look.Signs);
+            model.Of(Look.DarkMetal).AddBox(x, bottom - 0.04f, z, facesSouth ? width + 0.1f : thick, height + 0.08f,
+                facesSouth ? thick : width + 0.1f);
+            int first = signs.Uvs.Count;
+            float front = (facesSouth ? z : x) - thick / 2f - 0.01f;
+            float half = width / 2f;
+            if (facesSouth)
+            {
+                signs.AddFace((0f, 0f, -1f), (x - half, bottom, front), (x - half, bottom + height, front),
+                    (x + half, bottom + height, front), (x + half, bottom, front));
+            }
+            else
+            {
+                signs.AddFace((-1f, 0f, 0f), (front, bottom, z + half), (front, bottom + height, z + half),
+                    (front, bottom + height, z - half), (front, bottom, z - half));
+            }
+
+            float row = 1f / SignNames.Length;
+            float low = 1f - (name + 1) * row;
+            float[] corners = { 0f, low, 0f, low + row, 1f, low + row, 1f, low };
+            for (int i = 0; i < corners.Length; i++) signs.Uvs[first + i] = corners[i];
+        }
+
+        private static void AddNature(Model model, TownLayout layout, Block[] buildings, float half)
+        {
+            for (int i = 0; i < 90; i++)
+            {
+                (float x, float z) = Place(i * 3 + 1000, half - 3f);
+                if (IsFree(x, z, 0.5f)) model.Of(Look.Dirt).AddPatch(x, PatchY, z, 1f + 2.4f * MeshShape.Noise(i + 77), i);
+            }
+
+            for (int i = 0; i < 1500; i++)
+            {
+                (float x, float z) = Place(i * 3 + 5000, half - 1.5f);
+                if (!IsFree(x, z, 0.2f)) continue;
+                AddTuft(model.Of(i % 4 == 0 ? Look.LeavesDry : Look.Leaves), x, z, i);
+            }
+
+            // Bushes along the walls and anywhere else.
+            for (int i = 0; i < 260; i++)
+            {
+                (float x, float z) = Place(i * 3 + 20000, half - 2f);
+                if (i % 2 == 0)
+                {
+                    Block wall = buildings[i / 2 % buildings.Length];
+                    float along = (MeshShape.Noise(i + 300) - 0.5f) * 0.9f;
+                    bool onLongSide = i % 4 == 0;
+                    float side = MeshShape.Noise(i + 400) < 0.5f ? -1f : 1f;
+                    x = wall.X + (onLongSide ? along * wall.Width : side * (wall.Width / 2f + 0.6f));
+                    z = wall.Z + (onLongSide ? side * (wall.Depth / 2f + 0.6f) : along * wall.Depth);
+                }
+
+                if (!IsFree(x, z, 0.35f) || layout.Doors.Any(door => Near(door.X, door.Z, x, z, 2.2f))) continue;
+                float size = 0.35f + 0.4f * MeshShape.Noise(i + 500);
+                model.Of(i % 5 == 0 ? Look.LeavesDry : Look.Leaves).AddBlob(x, size * 0.5f, z, size, size * 0.8f, i);
+            }
+
+            for (int i = 0; i < 12; i++)
+            {
+                float along = -60f + i * 11f + (i > 5 ? 0.5f : 0f);
+                float side = i % 2 == 0 ? RoadHalf + 0.4f : -RoadHalf - 0.4f;
+                if (Math.Abs(along) < RoadHalf + 3f) continue;
+                AddLamp(model, side, along, side > 0f ? -1f : 1f, 0f);
+                AddLamp(model, along, -side, 0f, side > 0f ? 1f : -1f);
+                float corner = side + Math.Sign(side) * 0.9f;
+                if (i % 3 == 0) model.Of(Look.Hydrant).AddCylinder(corner, 0.35f, along + 2f, 0.14f, 0.7f, 1);
+                else AddBin(model, corner, along + 2f);
+                if (i % 3 != 1) AddBin(model, along + 3f, -corner);
+            }
+
+            bool IsFree(float x, float z, float margin)
+            {
+                float edge = RoadHalf + SidewalkWidth + margin;
+                if (Math.Abs(x) < edge || Math.Abs(z) < edge) return false;
+                return !buildings.Concat(layout.Blocks).Any(block =>
+                    Math.Abs(x - block.X) < block.Width / 2f + margin && Math.Abs(z - block.Z) < block.Depth / 2f + margin);
+            }
+        }
+
+        private static (float X, float Z) Place(int seed, float reach) =>
+            ((MeshShape.Noise(seed) * 2f - 1f) * reach, (MeshShape.Noise(seed + 1) * 2f - 1f) * reach);
+
+        private static bool Near(float x, float z, float otherX, float otherZ, float distance) =>
+            (x - otherX) * (x - otherX) + (z - otherZ) * (z - otherZ) < distance * distance;
+
+        /// <summary>Three blades of grass.</summary>
+        private static void AddTuft(MeshShape shape, float x, float z, int seed)
+        {
+            for (int blade = 0; blade < 3; blade++)
+            {
+                float angle = (blade / 3f + MeshShape.Noise(seed)) * 2f * (float)Math.PI;
+                float dx = (float)Math.Sin(angle) * 0.07f, dz = (float)Math.Cos(angle) * 0.07f;
+                float height = 0.18f + 0.22f * MeshShape.Noise(seed * 3 + blade);
+                var corners = new[] { (x - dx, 0f, z - dz), (x + dz * 2f, height, z - dx * 2f), (x + dx, 0f, z + dz) };
+                shape.AddFace((dz, 0.02f, -dx), corners);
+                shape.AddFace((-dz, 0.02f, dx), corners);
+            }
+        }
+
+        private static void AddLamp(Model model, float x, float z, float toX, float toZ)
+        {
+            MeshShape metal = model.Of(Look.DarkMetal);
+            metal.AddCylinder(x, 2.3f, z, 0.07f, 4.6f, 1, 6);
+            metal.AddBox(x + toX * 0.6f, 4.5f, z + toZ * 0.6f, 0.08f + Math.Abs(toX) * 1.2f, 0.08f,
+                0.08f + Math.Abs(toZ) * 1.2f);
+            model.Of(Look.Trim).AddBox(x + toX * 1.1f, 4.42f, z + toZ * 1.1f, 0.34f, 0.09f, 0.34f);
+        }
+
+        private static void AddBin(Model model, float x, float z)
+        {
+            model.Of(Look.DarkMetal).AddCylinder(x, 0.42f, z, 0.28f, 0.84f, 1);
+            model.Of(Look.Concrete).AddCylinder(x, 0.88f, z, 0.31f, 0.08f, 1);
+        }
+    }
+}

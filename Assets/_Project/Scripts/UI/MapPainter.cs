@@ -7,18 +7,19 @@ using UnityEngine;
 namespace ProjectZ.UI
 {
     /// <summary>
-    /// Paints a map of the open scene, seen from above, from the boxes it is built of. So a changed town
+    /// Paints a map of the open scene, seen from above, from the shapes it is built of. So a changed town
     /// has the right map without any work.
     /// </summary>
     internal sealed class MapPainter
     {
         private const int PixelsPerMetre = 4;
-        private const float Brightness = 1.8f;
+        private const float Brightness = 1.15f;
 
         private static readonly Color Roof = new Color(0.52f, 0.47f, 0.42f);
         private static readonly Color RoofEdge = new Color(0.24f, 0.21f, 0.19f);
 
         private readonly Color32[] pixels;
+        private readonly float[] heights;
         private readonly int width;
         private readonly int height;
 
@@ -26,18 +27,20 @@ namespace ProjectZ.UI
         {
             Renderer[] parts = world.GetComponentsInChildren<Renderer>()
                 .Where(part => part.GetComponent<LootContainer>() == null && part.GetComponentInParent<BuildingRoof>() == null)
-                .OrderBy(part => part.bounds.max.y).ToArray();
+                .ToArray();
             // The ground is the largest.
             Area = parts.Select(part => part.bounds).OrderByDescending(bounds => bounds.size.x * bounds.size.z).First();
             width = Mathf.CeilToInt(Area.size.x * PixelsPerMetre);
             height = Mathf.CeilToInt(Area.size.z * PixelsPerMetre);
             pixels = new Color32[width * height];
+            heights = new float[pixels.Length];
+            for (int i = 0; i < heights.Length; i++) heights[i] = float.NegativeInfinity;
 
             foreach (Renderer part in parts)
             {
                 Color color = part.sharedMaterial.color * Brightness;
                 color.a = 1f;
-                Fill(part.bounds, 0, color);
+                Fill(part.GetComponent<MeshFilter>(), color);
             }
 
             LootContainer[] boxes = world.GetComponentsInChildren<LootContainer>();
@@ -68,6 +71,50 @@ namespace ProjectZ.UI
 
         // "GasStation Loot" becomes "Gas Station".
         private static string NameFrom(string box) => Regex.Replace(box.Replace(" Loot", ""), "(?<=[a-z])(?=[A-Z])", " ");
+
+        /// <summary>Draws the triangles that can be seen from above, the highest on top.</summary>
+        private void Fill(MeshFilter shape, Color32 color)
+        {
+            if (shape == null || shape.sharedMesh == null) return;
+            Vector3[] corners = shape.sharedMesh.vertices;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = shape.transform.TransformPoint(corners[i]) - Area.min;
+                corners[i] = new Vector3(corners[i].x * PixelsPerMetre, corners[i].y, corners[i].z * PixelsPerMetre);
+            }
+
+            int[] triangles = shape.sharedMesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                Fill(corners[triangles[i]], corners[triangles[i + 1]], corners[triangles[i + 2]], color);
+            }
+        }
+
+        private void Fill(Vector3 a, Vector3 b, Vector3 c, Color32 color)
+        {
+            // Clockwise is seen from above.
+            float area = (c.x - a.x) * (b.z - a.z) - (b.x - a.x) * (c.z - a.z);
+            if (area < 0.01f) return;
+            int left = Mathf.Max(0, Mathf.CeilToInt(Mathf.Min(a.x, b.x, c.x) - 0.5f));
+            int right = Mathf.Min(width - 1, Mathf.FloorToInt(Mathf.Max(a.x, b.x, c.x) - 0.5f));
+            int bottom = Mathf.Max(0, Mathf.CeilToInt(Mathf.Min(a.z, b.z, c.z) - 0.5f));
+            int top = Mathf.Min(height - 1, Mathf.FloorToInt(Mathf.Max(a.z, b.z, c.z) - 0.5f));
+            for (int y = bottom; y <= top; y++)
+            {
+                for (int x = left; x <= right; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    // How close the pixel is to b and c, from 0 to 1.
+                    float toB = ((c.x - a.x) * (py - a.z) - (px - a.x) * (c.z - a.z)) / area;
+                    float toC = ((px - a.x) * (b.z - a.z) - (b.x - a.x) * (py - a.z)) / area;
+                    if (toB < 0f || toC < 0f || toB + toC > 1f) continue;
+                    float at = a.y + toB * (b.y - a.y) + toC * (c.y - a.y);
+                    if (at < heights[y * width + x]) continue;
+                    heights[y * width + x] = at;
+                    pixels[y * width + x] = color;
+                }
+            }
+        }
 
         private void Fill(Bounds box, int inset, Color32 color)
         {

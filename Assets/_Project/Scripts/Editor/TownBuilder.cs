@@ -4,6 +4,7 @@ using ProjectZ.Gameplay;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using static ProjectZ.Editor.PrototypeSetup;
 
 namespace ProjectZ.Editor
@@ -45,7 +46,7 @@ namespace ProjectZ.Editor
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var layout = new TownLayout();
             CreateLighting();
-            Transform town = CreateGround();
+            Transform town = CreateGround(layout);
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
             foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot);
             foreach (Flight flight in layout.Flights.Concat(layout.InnerFlights)) CreateSlope(town, flight);
@@ -69,6 +70,8 @@ namespace ProjectZ.Editor
             AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
             SaveOpenScene(ScenePath);
+            // The materials of the town.
+            AssetDatabase.SaveAssets();
         }
 
         /// <summary>Loot by place. The town restocks slowly, so exploring pays more than waiting.</summary>
@@ -118,33 +121,63 @@ namespace ProjectZ.Editor
         private static Vector3[] ToPositions(System.Collections.Generic.IReadOnlyList<Spot> spots) =>
             spots.Select(spot => new Vector3(spot.X, spot.Y, spot.Z)).ToArray();
 
-        private static Transform CreateGround()
+        private static Transform CreateGround(TownLayout layout)
         {
             Transform town = new GameObject("Town").transform;
             const float size = TownLayout.HalfSize * 2f + 2f;
-            Material grass = CreateMaterial("Grass", new Color(0.2f, 0.24f, 0.16f));
-            Material road = CreateMaterial("Road", new Color(0.16f, 0.16f, 0.17f));
-            Shape(PrimitiveType.Cube, town, "Ground", Vector3.down * 0.5f, new Vector3(size, 1f, size), grass, true)
-                .isStatic = true;
-            Shape(PrimitiveType.Cube, town, "Road North-South", Vector3.zero, new Vector3(8f, 0.04f, size), road, false)
-                .isStatic = true;
-            // Slightly lower, so the crossing does not flicker.
-            Shape(PrimitiveType.Cube, town, "Road East-West", Vector3.zero, new Vector3(size, 0.03f, 8f), road, false)
-                .isStatic = true;
+            CreateSolid(town, "Ground", Vector3.down * 0.5f, new Vector3(size, 1f, size));
+            Show(town, "Streets", TownModel.OfStreets(layout));
             return town;
         }
 
         private static void CreateBlock(Transform parent, Block block)
         {
-            GameObject shape = Shape(PrimitiveType.Cube, parent, block.Kind.ToString(),
-                new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z),
-                new Vector3(block.Width, block.Height, block.Depth), MaterialOf(block.Kind), true);
-            shape.isStatic = true;
-            if (block.Kind != BlockKind.Tree) return;
+            Transform solid = CreateSolid(parent, block.Kind.ToString(), MiddleOf(block),
+                new Vector3(block.Width, block.Height, block.Depth));
+            // Below the solid part, so that a hidden floor hides both.
+            Show(solid, "Look", TownModel.OfBlock(block));
+        }
 
-            Shape(PrimitiveType.Sphere, parent, "Leaves", new Vector3(block.X, block.Height + 0.6f, block.Z),
-                new Vector3(2.8f, 2.4f, 2.8f), CreateMaterial("Leaves", new Color(0.13f, 0.2f, 0.1f)), false)
-                .isStatic = true;
+        private static Vector3 MiddleOf(Block block) =>
+            new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z);
+
+        private static Transform CreateSolid(Transform parent, string name, Vector3 middle, Vector3 size)
+        {
+            Transform solid = Child(parent, name, middle);
+            solid.gameObject.AddComponent<BoxCollider>().size = size;
+            return solid;
+        }
+
+        /// <summary>
+        /// Adds one object per look. Not marked as static: that would merge the meshes in a build, and the
+        /// map has to read them.
+        /// </summary>
+        private static void Show(Transform parent, string name, TownModel.Model model)
+        {
+            foreach ((Look look, MeshShape shape) in model.Select(part => (part.Key, part.Value)))
+            {
+                var corners = new Vector3[shape.Positions.Count / 3];
+                var uvs = new Vector2[corners.Length];
+                for (int i = 0; i < corners.Length; i++)
+                {
+                    corners[i] = new Vector3(shape.Positions[i * 3], shape.Positions[i * 3 + 1], shape.Positions[i * 3 + 2]);
+                    uvs[i] = new Vector2(shape.Uvs[i * 2], shape.Uvs[i * 2 + 1]);
+                }
+
+                // Larger shapes have more corners than 16 bits can count.
+                var mesh = new Mesh { name = $"{name} {look}", indexFormat = IndexFormat.UInt32, vertices = corners };
+                mesh.uv = uvs;
+                mesh.triangles = shape.Triangles.ToArray();
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+
+                var part = new GameObject(mesh.name);
+                part.transform.SetParent(parent, false);
+                // The shapes are in world positions already.
+                part.transform.position = Vector3.zero;
+                part.AddComponent<MeshFilter>().sharedMesh = mesh;
+                part.AddComponent<MeshRenderer>().sharedMaterial = MaterialOf(look);
+            }
         }
 
         /// <summary>An invisible slope over the steps, which walks better than edges do.</summary>
@@ -161,20 +194,20 @@ namespace ProjectZ.Editor
             slope.size = new Vector3(Flight.Width, thickness, way.magnitude);
         }
 
-        private static Material MaterialOf(BlockKind kind)
+        private static Material MaterialOf(Look look)
         {
-            switch (kind)
-            {
-                case BlockKind.Wall: return CreateMaterial("HouseWall", new Color(0.45f, 0.42f, 0.38f));
-                case BlockKind.Fence: return CreateMaterial("Fence", new Color(0.25f, 0.25f, 0.27f));
-                case BlockKind.Barrier: return CreateMaterial("Barrier", new Color(0.5f, 0.45f, 0.3f));
-                case BlockKind.Shelf: return CreateMaterial("Shelf", new Color(0.35f, 0.38f, 0.42f));
-                case BlockKind.Crate: return CreateMaterial("Crate", new Color(0.4f, 0.28f, 0.16f));
-                case BlockKind.Car: return CreateMaterial("Car", new Color(0.35f, 0.15f, 0.12f));
-                case BlockKind.Stairs: return CreateMaterial("Stairs", new Color(0.36f, 0.36f, 0.38f));
-                case BlockKind.Tree: return CreateMaterial("Trunk", new Color(0.22f, 0.16f, 0.1f));
-                default: throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
-            }
+            (string texture, string hex, float metres) = TownLooks.Of(look);
+            ColorUtility.TryParseHtmlString(hex, out Color color);
+            Material material = CreateMaterial($"Town{look}", color);
+            material.SetFloat("_Smoothness", 0.08f);
+            if (texture == null) return material;
+
+            string path = $"{Root}/Textures/{texture}.png";
+            var picture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (picture == null) throw new InvalidOperationException($"Texture not found: {path}");
+            material.SetTexture("_BaseMap", picture);
+            material.SetTextureScale("_BaseMap", Vector2.one / metres);
+            return material;
         }
 
         private static void CreateLootBox(Transform parent, Place place, Spot spot)
@@ -190,23 +223,21 @@ namespace ProjectZ.Editor
 
         private static void CreateRoof(Transform parent, Block roof, Transform viewer, bool isSolid)
         {
-            // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
             Transform root = CreateHidingRoot(parent, "Roof", viewer);
-            Shape(PrimitiveType.Cube, root, "Roof",
-                new Vector3(roof.X, roof.Height + TownLayout.RoofThickness / 2f, roof.Z),
-                new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth),
-                CreateMaterial("Roof", new Color(0.24f, 0.2f, 0.19f)), isSolid);
+            Show(root, "Roof", TownModel.OfRoof(roof));
+            // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
+            if (!isSolid) return;
+            CreateSolid(root, "Surface", new Vector3(roof.X, roof.Height + TownLayout.RoofThickness / 2f, roof.Z),
+                new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth));
         }
 
         private static void CreateFloor(Transform parent, Block[] pieces, Transform viewer)
         {
             Transform root = CreateHidingRoot(parent, "Floor", viewer);
-            Material material = CreateMaterial("Floor", new Color(0.3f, 0.25f, 0.2f));
+            Show(root, "Floor", TownModel.OfFloor(pieces));
             foreach (Block piece in pieces)
             {
-                Shape(PrimitiveType.Cube, root, "Piece",
-                    new Vector3(piece.X, piece.Bottom + piece.Height / 2f, piece.Z),
-                    new Vector3(piece.Width, piece.Height, piece.Depth), material, true);
+                CreateSolid(root, "Piece", MiddleOf(piece), new Vector3(piece.Width, piece.Height, piece.Depth));
             }
         }
 

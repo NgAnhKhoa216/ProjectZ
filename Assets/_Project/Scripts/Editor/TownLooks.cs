@@ -1,0 +1,52 @@
+using System;
+
+namespace ProjectZ.Editor
+{
+    /// <summary>The colour and texture of every look: muted, a little dirty, nothing bright.</summary>
+    public static class TownLooks
+    {
+        /// <summary>Texture file or null, colour as hex, and the metres that one repeat covers.</summary>
+        public static (string Texture, string Color, float Metres) Of(Look look)
+        {
+            switch (look)
+            {
+                case Look.Grass: return ("Grass", "#7b7d5a", 6f);
+                case Look.Dirt: return ("Concrete", "#6e5f47", 4f);
+                case Look.Asphalt: return ("Asphalt", "#6b6b6c", 5f);
+                case Look.AsphaltWorn: return ("Asphalt", "#7d7a74", 4f);
+                case Look.Sidewalk: return ("Sidewalk", "#a39d90", 1.8f);
+                case Look.RoadLine: return ("Concrete", "#b39a45", 2f);
+                case Look.BrickRed: return ("Brick", "#a05e4b", 1.6f);
+                case Look.BrickTan: return ("Brick", "#b89a75", 1.6f);
+                case Look.SidingWhite: return ("Siding", "#d2cec0", 2f);
+                case Look.SidingGreen: return ("Siding", "#74876a", 2f);
+                case Look.SidingBlue: return ("Siding", "#7c8f98", 2f);
+                case Look.BarnRed: return ("Planks", "#7c4034", 2f);
+                case Look.Concrete: return ("Concrete", "#908c84", 3f);
+                case Look.Plaster: return ("Plaster", "#b5ab98", 3f);
+                case Look.ShinglesBrown: return ("Shingles", "#7a5a4a", 2.4f);
+                case Look.ShinglesDark: return ("Shingles", "#58595c", 2.4f);
+                case Look.RoofTar: return ("Concrete", "#55524f", 5f);
+                case Look.MetalSheet: return ("Metal", "#7f8583", 3f);
+                case Look.FloorWood: return ("FloorWood", "#8a6a4b", 2f);
+                case Look.FloorTile: return ("FloorTile", "#a5a294", 3f);
+                case Look.Planks: return ("Planks", "#927049", 1.4f);
+                case Look.Trim: return (null, "#c9c4b4", 1f);
+                case Look.DarkMetal: return (null, "#43474a", 1f);
+                case Look.Rubber: return (null, "#242425", 1f);
+                case Look.Glass: return (null, "#2f3d45", 1f);
+                case Look.Bark: return ("Planks", "#5d4835", 1f);
+                case Look.Leaves: return (null, "#4c5f37", 1f);
+                case Look.LeavesDry: return (null, "#7b7443", 1f);
+                case Look.CarRed: return ("Plaster", "#8a3f36", 3f);
+                case Look.CarBlue: return ("Plaster", "#4d6478", 3f);
+                case Look.CarWhite: return ("Plaster", "#b9b6aa", 3f);
+                case Look.CarRust: return ("Plaster", "#7d5238", 3f);
+                case Look.Hydrant: return (null, "#a03a2c", 1f);
+                case Look.Goods: return (null, "#b0a27c", 1f);
+                case Look.Signs: return ("Signs", "#ffffff", 1f);
+                default: throw new ArgumentOutOfRangeException(nameof(look), look, null);
+            }
+        }
+    }
+}

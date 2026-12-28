@@ -34,6 +34,12 @@ Animals are the same component with another `CreatureKind`: a predator attacks w
 infected animal is a zombie in an animal's body. Each lives at an `AnimalHome` that refills when no player is near.
 Their numbers in network messages start at 128. `IInteractable` is what the interact key works on: loot boxes and meat.
 
+Look: `TownModel` turns the plan of the town into low-poly shapes, and `TownLooks` gives each surface a muted colour and a
+nearly grey texture. Both are plain data without Unity types, so the town can be drawn and tested without the editor.
+What is solid comes only from the plan. The camera is orthographic, so nothing gets smaller with distance.
+
+Dropped items: `DroppedItems` keeps up to 100 stacks on the ground, and the host sends the list to the guests.
+
 Floors: `TownLayout` gives every block a height. An upper floor is made of pieces around the hole for its stairs, and
 `BuildingRoof` hides each floor above the viewer with everything on it. The tests walk every storey.
 

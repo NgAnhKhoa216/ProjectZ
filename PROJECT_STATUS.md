@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 6, Game Content and Presentation. Steps 1 to 7 work. Step 8 is written and needs a
+**Current phase:** Phase 6, Game Content and Presentation. Steps 1 to 8 work. Step 9 is written and needs a
 playtest.
 
 ## Phase 1, Playable Prototype: complete
@@ -55,14 +55,16 @@ Save compatibility comes with saves in Phase 7.
 | 5. Animals | Deer, wolves and bears, normal and infected, in fitting places, with meat to take and cook | Works, reported by the project owner |
 | 6. Height | Jumping, climbing on crates, cars, fences and through windows, outside stairs to 5 roofs, shooting down, gun echoes by surroundings | Works, reported by the project owner. A box on a roof showed through, fixed in step 7 |
 | 7. Bags and screens | Pockets and three bags, bag and stats screen, mini map and map, pause menu, real gun and swing recordings | Works, reported by the project owner |
-| 8. Doors and floors | Doors that open, break and can be built, inner stairs, upper floors in 5 buildings, an apartment block with 3 storeys | Written, not run in Unity |
-| 9. Look | Models, animations, effects | Not started |
+| 8. Doors and floors | Doors that open, break and can be built, inner stairs, upper floors in 5 buildings, an apartment block with 3 storeys | Works, reported by the project owner |
+| 9. Look of the town | Isometric camera, low-poly houses, streets, cars and trees with muted textures, items can be dropped | Written, not run in Unity |
+| 10. Look of the living | Animated player, zombies and animals with different clothes | Not started |
+| 11. Look of small things | Weapons, loot, furniture, blood, muzzle flash | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 139 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 143 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -106,6 +108,5 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Run `tools/audio/fetch_recordings.py`. In Unity, run **Project Z > Set Up Prototype**, **Rebuild Town** and
-   **Use Recorded Sounds**, and playtest the doors and the floors.
-2. Phase 6 step 9: models, animations and effects.
+1. In Unity, run **Project Z > Set Up Prototype** and **Rebuild Town**, and playtest the new look and dropping items.
+2. Phase 6 step 10: animated characters.

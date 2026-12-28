@@ -95,6 +95,9 @@ namespace ProjectZ.Editor
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
 
+            // The isometric camera is further away than the first one was.
+            urp.shadowDistance = Mathf.Max(urp.shadowDistance, 60f);
+            EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
         }
 

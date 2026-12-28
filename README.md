@@ -53,6 +53,8 @@ Use the menus **Project Z > Build Windows** and **Project Z > Build Linux**. Out
 
 Use `BuildWindows` for the Windows build.
 
+The town's textures are our own, made by `tools/art/generate_textures.py`.
+
 ## LAN multiplayer
 
 Up to 4 players. The host runs the game. When everyone is ready, the host starts it, and only the host can restart it.
