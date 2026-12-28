@@ -1,0 +1,51 @@
+Intel(R) Core(TM) i5-10210U CPU @ 1.60GHz, 8 threads
+Mesa Intel(R) UHD Graphics (CML GT2), OpenGLCore
+Linux 7.0 Ubuntu 26.04 64bit, Unity 6000.3.26f1, game view 1200 x 584
+
+== As it is: 45 creatures, 413 frames
+average 19.40 ms (52 fps), slowest 1% above 33.0 ms, worst 35.7 ms
+       12707  GC Allocated In Frame
+         239  Batches Count
+         249  Draw Calls Count
+       33253  Triangles Count
+          10  SetPass Calls Count
+         156  Shadow Casters Count
+ms per frame, a part can contain others:
+      19.364  Main Thread
+       8.921  PlayerLoop
+       7.972  CPU Render Thread Frame Time
+       7.383  UIR.DrawChain
+       3.699  Inl_UniversalRenderTotal
+       1.191  LateBehaviourUpdate
+       0.957  BehaviourUpdate
+       0.475  NavMeshManager
+       0.462  Physics.Simulate
+       0.237  GUI.Repaint
+       0.059  MeshSkinning.Update
+       0.038  ParticleSystem.Update
+       0.029  GC.Alloc
+       0.000  FixedBehaviourUpdate
+
+== With a crowd: 71 creatures, 767 frames
+average 26.08 ms (38 fps), slowest 1% above 43.1 ms, worst 54.7 ms
+       12775  GC Allocated In Frame
+         386  Batches Count
+         404  Draw Calls Count
+       50878  Triangles Count
+          13  SetPass Calls Count
+         171  Shadow Casters Count
+ms per frame, a part can contain others:
+      26.036  Main Thread
+      14.178  PlayerLoop
+      10.392  CPU Render Thread Frame Time
+      10.080  UIR.DrawChain
+       5.204  Inl_UniversalRenderTotal
+       2.208  LateBehaviourUpdate
+       1.820  BehaviourUpdate
+       0.866  NavMeshManager
+       0.766  Physics.Simulate
+       0.258  GUI.Repaint
+       0.233  MeshSkinning.Update
+       0.051  ParticleSystem.Update
+       0.037  GC.Alloc
+       0.001  FixedBehaviourUpdate
