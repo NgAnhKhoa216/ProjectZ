@@ -75,6 +75,8 @@ Save compatibility comes with saves in Phase 7.
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
+| Codex review of `66987ce..65c4e87` | No findings |
+| Antigravity review of `66987ce..65c4e87` | 1 finding confirmed and fixed: something between two hidden floors could show for one frame |
 | Codex review of `9e63a58..9c2f521` | 1 finding confirmed and fixed: a horde could contain a member without a type, which stopped the horde with an error |
 | Antigravity review of `9e63a58..9c2f521` | The same finding, and Mono crash dumps in the project folder, now ignored by git |
 | Codex review of `d5f50df..43b927d` | 1 finding, rejected: Netcode does ask for approval of the host itself, so its name is known |
@@ -105,5 +107,4 @@ Save compatibility comes with saves in Phase 7.
 
 1. Run `tools/audio/fetch_recordings.py`. In Unity, run **Project Z > Set Up Prototype**, **Rebuild Town** and
    **Use Recorded Sounds**, and playtest the doors and the floors.
-2. Have Antigravity and Codex review `66987ce..HEAD`.
-3. Phase 6 step 9: models, animations and effects.
+2. Phase 6 step 9: models, animations and effects.
