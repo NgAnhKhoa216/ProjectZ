@@ -136,10 +136,12 @@ namespace ProjectZ.Gameplay
                 if (player.Health.IsDead) continue;
 
                 Vector3 offset = player.transform.position - position;
+                float height = offset.y;
                 offset.y = 0f;
-                if (offset.magnitude >= distance) continue;
+                float reach = Reach.Distance(offset.magnitude, height);
+                if (reach >= distance) continue;
 
-                distance = offset.magnitude;
+                distance = reach;
                 nearest = player;
             }
 

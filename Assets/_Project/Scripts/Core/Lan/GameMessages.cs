@@ -21,7 +21,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
         public float MoveX, MoveZ;
         public float AimX, AimY, AimZ;
-        public bool Sprint, Crouch, Light, Fire, Reload, Interact;
+        public bool Sprint, Crouch, Light, Jump, Fire, Reload, Interact;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
 
         public BuildAction Build;
@@ -59,7 +59,7 @@ namespace ProjectZ.Core.Lan
     {
         public ushort Id;
         public byte Type;
-        public float X, Z, Yaw;
+        public float X, Y, Z, Yaw;
         public ZombieState State;
 
         /// <summary>From 0 to 1. For a dead animal: 1 while there is still meat to take.</summary>
@@ -164,6 +164,10 @@ namespace ProjectZ.Core.Lan
         public const int MaxLootBoxes = 64;
 
         private const float CentimetresPerMetre = 100f;
+        // Height of a zombie in one byte.
+        private const float HeightSteps = 20f;
+        private const float MaxHeight = 255f / HeightSteps;
+
         private const float YawSteps = 256f / 360f;
 
         public static byte[] WriteInput(in InputMessage message)
@@ -179,7 +183,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.AimZ);
                 writer.Write((byte)((input.Sprint ? 1 : 0) | (input.Crouch ? 2 : 0) | (input.Fire ? 4 : 0)
                     | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)
-                    | (input.Light ? 32 : 0)));
+                    | (input.Light ? 32 : 0) | (input.Jump ? 64 : 0)));
                 writer.Write(input.UseSlot);
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
@@ -211,6 +215,7 @@ namespace ProjectZ.Core.Lan
                 read.Reload = (flags & 8) != 0;
                 read.Interact = (flags & 16) != 0;
                 read.Light = (flags & 32) != 0;
+                read.Jump = (flags & 64) != 0;
                 read.UseSlot = reader.ReadSByte();
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
@@ -262,6 +267,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(zombie.Type);
                 writer.Write((short)Math.Round(zombie.X * CentimetresPerMetre));
                 writer.Write((short)Math.Round(zombie.Z * CentimetresPerMetre));
+                writer.Write((byte)Math.Round(Math.Max(0f, Math.Min(zombie.Y, MaxHeight)) * HeightSteps));
                 writer.Write(PackYaw(zombie.Yaw));
                 writer.Write((byte)zombie.State);
                 writer.Write(PackShare(zombie.Health));
@@ -309,6 +315,7 @@ namespace ProjectZ.Core.Lan
                         Type = reader.ReadByte(),
                         X = reader.ReadInt16() / CentimetresPerMetre,
                         Z = reader.ReadInt16() / CentimetresPerMetre,
+                        Y = reader.ReadByte() / HeightSteps,
                         Yaw = reader.ReadByte() / YawSteps,
                         State = ReadState(reader),
                         Health = reader.ReadByte() / 255f

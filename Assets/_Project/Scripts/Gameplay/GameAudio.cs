@@ -13,8 +13,9 @@ namespace ProjectZ.Gameplay
     [RequireComponent(typeof(AudioListener))]
     public sealed class GameAudio : MonoBehaviour
     {
-        private const int VoiceCount = 24;
+        private const int VoiceCount = 32;
         private const float EarHeight = 1.6f;
+        private const float SecondsBetweenTails = 0.25f;
         private const int HordeVoices = 9;
         private const float HordeDistance = 9f;
 
@@ -50,6 +51,7 @@ namespace ProjectZ.Gameplay
             public Vector3 Position;
             public float Walked;
             public int ShotFrame = -1;
+            public float NextTail;
         }
 
         private void Awake()
@@ -123,6 +125,7 @@ namespace ProjectZ.Gameplay
                 if (walker.ShotFrame == Time.frameCount) return;
                 walker.ShotFrame = Time.frameCount;
                 PlayAttack(player);
+                PlayTail(walker);
             };
             player.Weapons.Swung += () => PlayAttack(player);
             player.Health.Damaged += amount =>
@@ -138,6 +141,43 @@ namespace ProjectZ.Gameplay
         {
             AudioClip clip = player.Weapons.Current.Config.AttackSound;
             if (clip != null) Play(bank.weapon, player.transform.position, clip);
+        }
+
+        /// <summary>The echo of a shot, which depends on where it was fired.</summary>
+        private void PlayTail(Walker walker)
+        {
+            // Fast weapons share echoes, or they would use up all voices.
+            if (Time.time < walker.NextTail) return;
+            walker.NextTail = Time.time + SecondsBetweenTails;
+            Vector3 position = walker.Character.transform.position;
+            float area = BuildingRoof.AreaAround(position);
+            SoundSet tail = area > bank.hallArea ? bank.tailHall
+                : area > 0f ? bank.tailRoom
+                : IsBetweenHouses(position) ? bank.tailStreet
+                : bank.tailField;
+            Play(tail, position);
+        }
+
+        /// <summary>Whether house walls stand on at least half of all sides.</summary>
+        private static bool IsBetweenHouses(Vector3 position)
+        {
+            const int directions = 8;
+            const float range = 28f;
+            // Above cars and fences around fields.
+            Vector3 from = position + Vector3.up * 2f;
+            int walls = 0;
+            for (int i = 0; i < directions; i++)
+            {
+                Vector3 direction = Quaternion.Euler(0f, i * 360f / directions, 0f) * Vector3.forward;
+                if (!Physics.Raycast(from, direction, out RaycastHit hit, range, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore)) continue;
+                Vector3 size = hit.collider.bounds.size;
+                float width = Mathf.Max(size.x, size.z);
+                // Neither a tree nor the fence around the town.
+                if (width > 1.5f && width < 60f) walls++;
+            }
+
+            return walls >= directions / 2;
         }
 
         private void OnZombieCreated(ZombieController zombie)

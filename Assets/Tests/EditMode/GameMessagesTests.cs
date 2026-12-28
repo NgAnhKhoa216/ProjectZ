@@ -25,7 +25,7 @@ namespace ProjectZ.Tests
             {
                 world.Zombies.Add(new ZombieSnapshot
                 {
-                    Id = (ushort)i, Type = 1, X = -49.87f, Z = 12.34f, Yaw = 270f, State = ZombieState.Windup,
+                    Id = (ushort)i, Type = 1, X = -49.87f, Y = 3.2f, Z = 12.34f, Yaw = 270f, State = ZombieState.Windup,
                     Health = 0.001f
                 });
             }
@@ -51,6 +51,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Players[1].Z, Is.EqualTo(-48.25f));
             Assert.That(read.Players[1].IsCrouching, Is.True);
             Assert.That(read.Zombies[1].X, Is.EqualTo(-49.87f).Within(0.006f));
+            Assert.That(read.Zombies[1].Y, Is.EqualTo(3.2f).Within(0.03f));
             Assert.That(read.Zombies[1].State, Is.EqualTo(ZombieState.Windup));
             Assert.That(read.Zombies[1].Health, Is.GreaterThan(0f), "barely alive must not look dead");
         }
@@ -71,6 +72,7 @@ namespace ProjectZ.Tests
             var input = new InputMessage
             {
                 Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Light = true, Fire = true,
+                Jump = true,
                 Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
                 Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurn = 3,
                 BuildTarget = 700

@@ -28,6 +28,17 @@ namespace ProjectZ.Gameplay
         /// <summary>How far zombies notice a crouching player, as a part of their normal range.</summary>
         [field: SerializeField, Range(0f, 1f)] public float CrouchDetectFactor { get; private set; } = 0.5f;
 
+        [field: Header("Jumping and climbing")]
+        [field: SerializeField, Min(0f)] public float JumpHeight { get; private set; } = 1f;
+
+        /// <summary>Stronger than on Earth, or a jump feels like floating.</summary>
+        [field: SerializeField, Min(1f)] public float Gravity { get; private set; } = 18f;
+
+        /// <summary>Crates are up to 2 m high.</summary>
+        [field: SerializeField, Min(0f)] public float MaxClimbHeight { get; private set; } = 2.05f;
+        [field: SerializeField, Min(0.1f)] public float MinClimbSeconds { get; private set; } = 0.3f;
+        [field: SerializeField, Min(0f)] public float ClimbSecondsPerMetre { get; private set; } = 0.35f;
+
         [field: Header("Stamina")]
         [field: SerializeField, Min(1f)] public float MaxStamina { get; private set; } = 100f;
         [field: SerializeField, Min(0f)] public float StaminaDrainPerSecond { get; private set; } = 25f;

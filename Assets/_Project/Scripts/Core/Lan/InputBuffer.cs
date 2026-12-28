@@ -18,6 +18,7 @@ namespace ProjectZ.Core.Lan
             isFireHeld = input.Fire;
             merged.Fire |= previous.Fire;
             merged.Reload |= previous.Reload;
+            merged.Jump |= previous.Jump;
             merged.Interact |= previous.Interact;
             if (input.UseSlot == InputMessage.None) merged.UseSlot = previous.UseSlot;
             if (input.DiscardSlot == InputMessage.None) merged.DiscardSlot = previous.DiscardSlot;
@@ -42,6 +43,7 @@ namespace ProjectZ.Core.Lan
             InputMessage result = merged;
             merged.Fire = isFireHeld;
             merged.Reload = false;
+            merged.Jump = false;
             merged.Interact = false;
             merged.UseSlot = InputMessage.None;
             merged.DiscardSlot = InputMessage.None;

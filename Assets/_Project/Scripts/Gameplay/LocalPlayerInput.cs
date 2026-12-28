@@ -27,6 +27,7 @@ namespace ProjectZ.Gameplay
         private InputAction interact;
         private InputAction discard;
         private InputAction crouch;
+        private InputAction jump;
         private bool isCrouching;
         private bool isLightOn = true;
         private float untilGuard;
@@ -69,6 +70,7 @@ namespace ProjectZ.Gameplay
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
             discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
             crouch = Add("Crouch", InputActionType.Button, "<Keyboard>/c");
+            jump = Add("Jump", InputActionType.Button, "<Keyboard>/space");
             nextRecipe = Add("Next Recipe", InputActionType.Button, "<Keyboard>/tab");
             build = Add("Build", InputActionType.Button, "<Keyboard>/b");
             craft = Add("Craft", InputActionType.Button, "<Keyboard>/f");
@@ -175,6 +177,7 @@ namespace ProjectZ.Gameplay
                 Sprint = sprint.IsPressed(),
                 Crouch = isCrouching,
                 Light = isLightOn,
+                Jump = jump.WasPressedThisFrame(),
                 Fire = fire.IsPressed() && !BuildMode.IsOpen,
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,
                 Interact = searching,
@@ -221,8 +224,32 @@ namespace ProjectZ.Gameplay
             return null;
         }
 
-        // On the plane shots travel in, so what is under the cursor is what gets hit.
-        private Vector3 ReadAimPoint() => ReadCursorAt(character.ShotOrigin.y);
+        /// <summary>
+        /// On the plane shots travel in, so what is under the cursor is what gets hit. Shots only leave
+        /// that plane for a creature or for ground on another level, for example below a roof.
+        /// </summary>
+        private Vector3 ReadAimPoint()
+        {
+            const float otherLevel = 0.5f;
+            const float farAway = 100f;
+            float feet = character.transform.position.y;
+            Ray ray = viewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
+            if (Physics.Raycast(ray, out RaycastHit seen, farAway, Physics.AllLayers, QueryTriggerInteraction.Ignore))
+            {
+                var creature = seen.collider.GetComponentInParent<ZombieController>();
+                if (creature != null && Mathf.Abs(creature.transform.position.y - feet) > otherLevel)
+                {
+                    return seen.collider.bounds.center;
+                }
+            }
+
+            float shotHeight = character.ShotOrigin.y - feet;
+            Vector3 level = ReadCursorAt(character.ShotOrigin.y);
+            // From there on, because a hidden roof can be in the way further up.
+            bool isLower = Physics.Raycast(level, ray.direction, out RaycastHit ground, farAway,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && ground.point.y < feet - otherLevel;
+            return isLower ? ReadCursorAt(ground.point.y + shotHeight) : level;
+        }
 
         private Vector3 ReadCursorAt(float height)
         {

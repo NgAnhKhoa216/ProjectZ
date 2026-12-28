@@ -66,6 +66,60 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Stairs_StartInReachAndEndAtTheRoof()
+        {
+            Assert.That(Town.Flights.Count, Is.EqualTo(Town.WalkableRoofs.Count));
+            foreach (Flight flight in Town.Flights)
+            {
+                float x = flight.X - flight.DirectionX * 0.75f;
+                float z = flight.Z - flight.DirectionZ * 0.75f;
+                Assert.That(Reachable[ToCell(x), ToCell(z)], Is.True, $"bottom ({x}, {z})");
+
+                float topX = flight.X + flight.DirectionX * (Flight.Length + 0.75f);
+                float topZ = flight.Z + flight.DirectionZ * (Flight.Length + 0.75f);
+                float side = Flight.Width / 2f;
+                Assert.That(Town.WalkableRoofs.Any(roof =>
+                {
+                    float gapX = Math.Abs(topX - roof.X) - roof.Width / 2f;
+                    float gapZ = Math.Abs(topZ - roof.Z) - roof.Depth / 2f;
+                    return Math.Abs(Math.Max(gapX, gapZ) - side) < 0.01f && Math.Min(gapX, gapZ) < -side;
+                }), Is.True, $"top ({topX}, {topZ}) does not touch a roof");
+            }
+        }
+
+        [Test]
+        public void Stairs_DoNotStandInAnythingElse()
+        {
+            foreach (Block stairs in Town.Blocks.Where(block => block.Kind == BlockKind.Stairs))
+            {
+                foreach (Block other in Town.Blocks.Where(block => block.Kind != BlockKind.Stairs))
+                {
+                    bool overlaps = Math.Abs(stairs.X - other.X) < (stairs.Width + other.Width) / 2f - 0.01f &&
+                        Math.Abs(stairs.Z - other.Z) < (stairs.Depth + other.Depth) / 2f - 0.01f;
+                    Assert.That(overlaps, Is.False, $"{other.Kind} at ({other.X}, {other.Z})");
+                }
+            }
+        }
+
+        [Test]
+        public void RoofLoot_StandsOnAWalkableRoof()
+        {
+            foreach ((Place place, Spot spot) in Town.RoofLoot)
+            {
+                Assert.That(Town.WalkableRoofs.Any(roof =>
+                    Inside(spot.X - roof.X, spot.Z - roof.Z, roof.Width, roof.Depth, -1f)), Is.True, $"{place}");
+            }
+        }
+
+        [Test]
+        public void Loot_HasDifferentPlacesOnTheMap()
+        {
+            // Both computers sort the boxes by place to agree on their numbers.
+            IEnumerable<(float, float)> spots = Town.Loot.Concat(Town.RoofLoot).Select(box => (box.Spot.X, box.Spot.Z));
+            Assert.That(spots.Distinct().Count(), Is.EqualTo(Town.Loot.Count + Town.RoofLoot.Count));
+        }
+
+        [Test]
         public void Blocks_StayInsideTheTown()
         {
             foreach (Block block in Town.Blocks.Where(block => block.Kind != BlockKind.Fence))
@@ -78,7 +132,7 @@ namespace ProjectZ.Tests
         [Test]
         public void Loot_FitsInANetworkSnapshot()
         {
-            Assert.That(Town.Loot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
+            Assert.That(Town.Loot.Count + Town.RoofLoot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
         }
 
         [Test]

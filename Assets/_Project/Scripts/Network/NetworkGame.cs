@@ -42,6 +42,8 @@ namespace ProjectZ.Network
         private const float MovingError = 0.35f;
         private const float RestingError = 0.02f;
         private const float CorrectionShare = 0.2f;
+        private const float HeightError = 0.3f;
+        private const float SecondsOfWrongHeight = 0.4f;
 
         private static readonly Color[] BodyColors =
         {
@@ -65,6 +67,7 @@ namespace ProjectZ.Network
         private Member local;
         private bool isHost;
         private bool isMoving;
+        private float heightAgreedAt;
         private float untilSend;
         private float untilOwner;
         private uint sequence;
@@ -337,6 +340,7 @@ namespace ProjectZ.Network
                     Id = zombie.Id,
                     Type = zombie.Type,
                     X = position.x,
+                    Y = position.y,
                     Z = position.z,
                     Yaw = zombie.transform.eulerAngles.y,
                     State = zombie.Brain.State,
@@ -414,7 +418,7 @@ namespace ProjectZ.Network
                 InputMessage input = localInput.Take();
                 input.Sequence = ++sequence;
                 Vector3 position = local.Character.transform.position;
-                history.Record(sequence, position.x, position.z);
+                history.Record(sequence, position.x, position.y, position.z);
                 room.Send(InputName, NetworkManager.ServerClientId, GameMessages.WriteInput(input),
                     NetworkDelivery.ReliableSequenced);
             }
@@ -485,10 +489,15 @@ namespace ProjectZ.Network
 
         private void CorrectPrediction(in PlayerSnapshot player)
         {
-            if (!history.TryGetError(player.Sequence, player.X, player.Z, out float x, out float z)) return;
+            if (!history.TryGetError(player.Sequence, player.X, player.Y, player.Z, out float x, out float y,
+                    out float z)) return;
 
-            var error = new Vector3(x, 0f, z);
-            if (error.magnitude > JumpError)
+            // A jump is a little earlier or later on the host. Only a lasting difference is an error, for
+            // example when just one of the two climbed something.
+            if (Mathf.Abs(y) < HeightError) heightAgreedAt = Time.time;
+            bool isWrongHeight = Time.time - heightAgreedAt > SecondsOfWrongHeight;
+            var error = new Vector3(x, isWrongHeight ? y : 0f, z);
+            if (isWrongHeight || error.magnitude > JumpError)
             {
                 local.Character.Teleport(local.Character.transform.position + error);
             }
@@ -502,7 +511,7 @@ namespace ProjectZ.Network
                 return;
             }
 
-            history.Shift(error.x, error.z);
+            history.Shift(error.x, error.y, error.z);
         }
 
         private void ApplyZombies(List<ZombieSnapshot> snapshots)
@@ -510,7 +519,7 @@ namespace ProjectZ.Network
             reported.Clear();
             foreach (ZombieSnapshot snapshot in snapshots)
             {
-                var position = new Vector3(snapshot.X, 0f, snapshot.Z);
+                var position = new Vector3(snapshot.X, snapshot.Y, snapshot.Z);
                 Quaternion rotation = Quaternion.Euler(0f, snapshot.Yaw, 0f);
                 if (!zombies.TryGetValue(snapshot.Id, out ZombieReplica replica))
                 {
@@ -612,6 +621,7 @@ namespace ProjectZ.Network
             Sprint = intent.Sprint,
             Crouch = intent.Crouch,
             Light = intent.Light,
+            Jump = intent.Jump,
             Fire = intent.Fire,
             Reload = intent.Reload,
             Interact = intent.Interact,
@@ -634,6 +644,7 @@ namespace ProjectZ.Network
             Sprint = input.Sprint,
             Crouch = input.Crouch,
             Light = input.Light,
+            Jump = input.Jump,
             Fire = input.Fire,
             Reload = input.Reload,
             Interact = input.Interact,

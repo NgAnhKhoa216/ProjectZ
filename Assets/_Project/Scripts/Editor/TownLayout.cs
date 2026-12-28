@@ -10,7 +10,8 @@ namespace ProjectZ.Editor
         Shelf,
         Crate,
         Car,
-        Tree
+        Tree,
+        Stairs
     }
 
     public enum Place
@@ -68,6 +69,29 @@ namespace ProjectZ.Editor
         public float Z { get; }
     }
 
+    /// <summary>A flight of stairs, from the middle of its lower end.</summary>
+    public readonly struct Flight
+    {
+        public const float Length = 4.5f;
+        public const float Width = 1.8f;
+
+        public Flight(float x, float z, float directionX, float directionZ)
+        {
+            X = x;
+            Z = z;
+            DirectionX = directionX;
+            DirectionZ = directionZ;
+        }
+
+        public float X { get; }
+        public float Z { get; }
+
+        /// <summary>Which way it goes up. One of the two is 1 or -1, the other 0.</summary>
+        public float DirectionX { get; }
+
+        public float DirectionZ { get; }
+    }
+
     /// <summary>
     /// The town as plain data, in metres, with the player starting at 0, 0. It has no Unity types,
     /// so a test can check that every place can be reached.
@@ -81,13 +105,24 @@ namespace ProjectZ.Editor
         public const float LootDepth = 0.8f;
 
         private const float WallThickness = 0.3f;
-        private const float WallHeight = 2.6f;
+
+        /// <summary>High enough for a standing player to climb through a window.</summary>
+        private const float WallHeight = 3f;
+
+        public const float RoofThickness = 0.2f;
+        public const float RoofTop = WallHeight + RoofThickness;
+
+        private const int StepCount = 12;
+        private const float LandingLength = 1.5f;
 
         /// <summary>Low enough to shoot over, and too high for zombies to climb.</summary>
         private const float SillHeight = 0.95f;
 
         private readonly List<Block> blocks = new List<Block>();
         private readonly List<Block> roofs = new List<Block>();
+        private readonly List<Block> walkableRoofs = new List<Block>();
+        private readonly List<Flight> flights = new List<Flight>();
+        private readonly List<(Place Place, Spot Spot)> roofLoot = new List<(Place, Spot)>();
         private readonly List<(Place Place, Spot Spot)> loot = new List<(Place, Spot)>();
 
         public TownLayout()
@@ -137,8 +172,16 @@ namespace ProjectZ.Editor
 
         public IReadOnlyList<Block> Blocks => blocks;
 
-        /// <summary>One flat roof per building. Its kind has no meaning.</summary>
+        /// <summary>The flat roofs that nobody gets onto. Their kind has no meaning.</summary>
         public IReadOnlyList<Block> Roofs => roofs;
+
+        /// <summary>The roofs with stairs. No building with one may hold crates to climb on.</summary>
+        public IReadOnlyList<Block> WalkableRoofs => walkableRoofs;
+
+        public IReadOnlyList<Flight> Flights => flights;
+
+        /// <summary>Loot boxes that stand on a walkable roof.</summary>
+        public IReadOnlyList<(Place Place, Spot Spot)> RoofLoot => roofLoot;
 
         public IReadOnlyList<(Place Place, Spot Spot)> Loot => loot;
 
@@ -207,6 +250,8 @@ namespace ProjectZ.Editor
 
             AddBuilding(-16f, 34f, 12f, 10f, Door(Side.South, -2f, 2f), Door(Side.North, 3f, 2f),
                 Window(Side.East, 1f, 2f));
+            AddStairs(-23.05f, 32f, 0f, 1f);
+            roofLoot.Add((Place.Home, new Spot(-13f, 36f)));
             AddWall(-19f, 34f, 6f, WallThickness);
             AddLoot(Place.Home, -21f, 38f);
             AddLoot(Place.Home, -11f, 30.5f);
@@ -225,6 +270,8 @@ namespace ProjectZ.Editor
         private void AddMarket()
         {
             AddBuilding(26f, 28f, 28f, 20f, Door(Side.South, -6f, 4f), Door(Side.North, 8f, 2f));
+            AddStairs(10.95f, 22f, 0f, 1f);
+            roofLoot.Add((Place.Market, new Spot(36f, 34f)));
             for (int i = 0; i < 4; i++) blocks.Add(new Block(BlockKind.Shelf, 18f + i * 5f, 29f, 1.2f, 9f, 1.7f));
 
             AddLoot(Place.Market, 13.2f, 37f);
@@ -238,6 +285,8 @@ namespace ProjectZ.Editor
         private void AddClinic()
         {
             AddBuilding(26f, -26f, 26f, 18f, Door(Side.North, 0f, 3f), Door(Side.East, 4f, 2f));
+            AddStairs(11.95f, -22f, 0f, -1f);
+            roofLoot.Add((Place.Clinic, new Spot(35f, -31f)));
             // Two back rooms, each behind its own door.
             AddWall(15.5f, -26f, 5f, WallThickness);
             AddWall(26f, -26f, 12f, WallThickness);
@@ -297,6 +346,8 @@ namespace ProjectZ.Editor
         {
             AddBuilding(-58f, 14f, 16f, 14f, Door(Side.South, 3f, 2f), Window(Side.East, 2f, 2f),
                 Window(Side.North, -3f, 2f));
+            AddStairs(-58.9f, 5.95f, -1f, 0f);
+            roofLoot.Add((Place.Police, new Spot(-53f, 18f)));
             AddWall(-62.5f, 14f, 7f, WallThickness);
             AddWall(-53f, 14f, 6f, WallThickness);
             AddLoot(Place.Police, -65f, 20f);
@@ -345,6 +396,8 @@ namespace ProjectZ.Editor
             // A corridor along the south side and two classrooms.
             AddBuilding(44f, 60f, 26f, 14f, Door(Side.South, 0f, 3f), Door(Side.East, -5f, 2f),
                 Window(Side.North, 0f, 6f), Window(Side.West, 2f, 2f));
+            AddStairs(40f, 51.95f, -1f, 0f);
+            roofLoot.Add((Place.School, new Spot(54f, 64f)));
             AddWall(34f, 57f, 6f, WallThickness);
             AddWall(44f, 57f, 10f, WallThickness);
             AddWall(54f, 57f, 6f, WallThickness);
@@ -429,6 +482,27 @@ namespace ProjectZ.Editor
                 blocks.Add(alongX
                     ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height)
                     : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height));
+            }
+        }
+
+        /// <summary>
+        /// Stairs outside the building that was added last, along one of its walls, with a landing level
+        /// with its roof. The steps are lower than the slope that the player and zombies walk on.
+        /// </summary>
+        private void AddStairs(float x, float z, float directionX, float directionZ)
+        {
+            walkableRoofs.Add(roofs[roofs.Count - 1]);
+            roofs.RemoveAt(roofs.Count - 1);
+            flights.Add(new Flight(x, z, directionX, directionZ));
+            const float stepLength = Flight.Length / StepCount;
+            for (int i = 1; i < StepCount; i++) AddStep(i * stepLength, stepLength, RoofTop * i / StepCount);
+            AddStep(Flight.Length, LandingLength, RoofTop);
+
+            void AddStep(float from, float length, float height)
+            {
+                float middle = from + length / 2f;
+                blocks.Add(new Block(BlockKind.Stairs, x + directionX * middle, z + directionZ * middle,
+                    directionX == 0f ? Flight.Width : length, directionX == 0f ? length : Flight.Width, height));
             }
         }
 

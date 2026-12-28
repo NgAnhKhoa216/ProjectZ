@@ -34,6 +34,13 @@ Animals are the same component with another `CreatureKind`: a predator attacks w
 infected animal is a zombie in an animal's body. Each lives at an `AnimalHome` that refills when no player is near.
 Their numbers in network messages start at 128. `ISearchable` is what the interact key works on: loot boxes and meat.
 
+Height: `VerticalMotion` holds the jump and the fall, and `Ledge` finds what can be climbed. Buildings with a `Flight` of
+stairs in `TownLayout` have a solid roof that is part of the NavMesh. Other roofs are not solid. Shots travel level and
+only leave that plane for a target on another level. `Reach` says how far someone standing higher is for an attacker.
+Guests predict jumps and climbs, and take over the host's height only when a difference lasts.
+
+Echoes: `GameAudio` adds a tail to every shot: room, hall, street or field, from the roof above and the walls around.
+
 Building: `BuildMode` turns the cursor into a `BuildOrder`, which travels in the `PlayerIntent`. `StructureManager` checks
 and carries it out on the host. The walkable area knows nothing of structures on purpose: zombies keep the shortest way
 and have to break through, instead of walking to the nearest spot behind a solid wall. A new piece needs a

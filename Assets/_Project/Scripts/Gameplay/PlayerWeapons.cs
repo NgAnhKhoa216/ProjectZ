@@ -24,6 +24,9 @@ namespace ProjectZ.Gameplay
     /// <summary>The weapons of one player: switching, shooting, swinging and wear.</summary>
     public sealed class PlayerWeapons
     {
+        private const float MinAimHeight = 0.5f;
+        private const float MaxSlope = 1.5f;
+
         private readonly Transform owner;
         private readonly Transform shotOrigin;
         private readonly Inventory<ItemConfig> inventory;
@@ -148,15 +151,33 @@ namespace ProjectZ.Gameplay
             if (intent.Reload || gun.Rounds == 0) gun.TryReload(SpareRounds ?? gun.MagazineSize);
             if (!intent.Fire || !gun.TryFire()) return;
 
-            for (int i = 0; i < Current.Config.Pellets; i++) ShootPellet(Current.Config);
+            for (int i = 0; i < Current.Config.Pellets; i++)
+            {
+                ShootPellet(Current.Config, intent.AimPoint);
+            }
+
             ShotHeard?.Invoke(Current.Config.NoiseRange);
         }
 
-        private void ShootPellet(WeaponConfig config)
+        /// <summary>
+        /// How much a shot goes down or up per metre, for a target on another level. A small difference
+        /// is only timing or a crouch, and flat ground needs none.
+        /// </summary>
+        private float SlopeTo(Vector3 aimPoint)
+        {
+            Vector3 offset = aimPoint - shotOrigin.position;
+            float height = offset.y;
+            if (Mathf.Abs(height) < MinAimHeight) return 0f;
+            offset.y = 0f;
+            return Mathf.Clamp(height / Mathf.Max(1f, offset.magnitude), -MaxSlope, MaxSlope);
+        }
+
+        private void ShootPellet(WeaponConfig config, Vector3 aimPoint)
         {
             float spread = Random.Range(-config.SpreadDegrees, config.SpreadDegrees);
             Vector3 origin = shotOrigin.position;
-            Vector3 direction = Quaternion.Euler(0f, spread, 0f) * owner.forward;
+            Vector3 forward = (owner.forward + Vector3.up * SlopeTo(aimPoint)).normalized;
+            Vector3 direction = Quaternion.Euler(0f, spread, 0f) * forward;
             Vector3 start = origin;
             int passes = config.Pierce;
             Vector3 end = origin + direction * config.Range;

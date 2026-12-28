@@ -15,6 +15,9 @@ namespace ProjectZ.Gameplay
         public bool Sprint { get; set; }
         public bool Crouch { get; set; }
         public bool Light { get; set; }
+
+        /// <summary>Climbs onto what is ahead, or jumps when there is nothing.</summary>
+        public bool Jump { get; set; }
         public bool Fire { get; set; }
         public bool Reload { get; set; }
         public bool Interact { get; set; }

@@ -19,6 +19,13 @@ namespace ProjectZ.Gameplay
         private CharacterController controller;
         private Light flashlight;
         private float sprintNoiseLeft;
+        private VerticalMotion vertical;
+
+        // The climb going on. It takes no seconds while there is none.
+        private Vector3 climbFrom;
+        private Vector3 climbTo;
+        private float climbSeconds;
+        private float climbTime;
 
         /// <summary>Raised for anything zombies can hear, with the place and how far it carries.</summary>
         public event Action<Vector3, float> NoiseMade;
@@ -42,6 +49,7 @@ namespace ProjectZ.Gameplay
         public Vector3 ShotOrigin => shotOrigin.position;
         public bool IsCrouching { get; private set; }
         public bool IsLightOn => flashlight.enabled;
+        public bool IsClimbing => climbSeconds > 0f;
 
         /// <summary>What this player can build on. Set by the manager itself. Null in a scene without one.</summary>
         public StructureManager Structures { get; set; }
@@ -61,6 +69,7 @@ namespace ProjectZ.Gameplay
         {
             controller = GetComponent<CharacterController>();
             flashlight = GetComponentInChildren<Light>();
+            vertical = new VerticalMotion(config.Gravity, config.JumpHeight);
             Health = new Health(config.MaxHealth);
             Health.Died += OnDied;
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
@@ -97,7 +106,11 @@ namespace ProjectZ.Gameplay
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
             if (intent.Build.HasValue && Structures != null) Structures.Execute(this, intent.Build.Value);
-            Weapons.Tick(intent, deltaTime);
+
+            PlayerIntent armed = intent;
+            // Both hands are busy.
+            armed.Fire &= !IsClimbing;
+            Weapons.Tick(armed, deltaTime);
         }
 
         /// <summary>
@@ -117,12 +130,18 @@ namespace ProjectZ.Gameplay
         public Vector3 Nudge(Vector3 offset)
         {
             Vector3 before = transform.position;
-            if (!Health.IsDead) controller.Move(offset);
+            if (!Health.IsDead && !IsClimbing) controller.Move(offset);
             return transform.position - before;
         }
 
         /// <summary>Puts the character somewhere else.</summary>
         public void Teleport(Vector3 position)
+        {
+            climbSeconds = 0f;
+            PutAt(position);
+        }
+
+        private void PutAt(Vector3 position)
         {
             // The controller would otherwise overwrite the new position with its own.
             bool wasEnabled = controller.enabled;
@@ -180,7 +199,18 @@ namespace ProjectZ.Gameplay
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && move != Vector3.zero);
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier : 1f;
             float speed = config.MoveSpeed * factor;
-            controller.Move((move * speed + Physics.gravity) * deltaTime);
+            if (intent.Jump && vertical.IsGrounded && !IsClimbing) TryStartClimb(move);
+            if (IsClimbing)
+            {
+                Climb(deltaTime);
+            }
+            else
+            {
+                Vector3 step = move * (speed * deltaTime);
+                step.y = vertical.Tick(deltaTime, intent.Jump);
+                CollisionFlags touched = controller.Move(step);
+                vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0);
+            }
 
             sprintNoiseLeft -= deltaTime;
             if (sprinting && sprintNoiseLeft <= 0f)
@@ -196,6 +226,29 @@ namespace ProjectZ.Gameplay
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation, Quaternion.LookRotation(aim), config.TurnDegreesPerSecond * deltaTime);
             }
+        }
+
+        private void TryStartClimb(Vector3 move)
+        {
+            Vector3 direction = move == Vector3.zero ? transform.forward : move.normalized;
+            if (!Ledge.TryFind(controller, direction, config.MaxClimbHeight, out climbTo)) return;
+            climbFrom = transform.position;
+            climbTime = 0f;
+            climbSeconds = Mathf.Max(config.MinClimbSeconds, (climbTo.y - climbFrom.y) * config.ClimbSecondsPerMetre);
+        }
+
+        /// <summary>First up, then over the edge.</summary>
+        private void Climb(float deltaTime)
+        {
+            const float upShare = 0.65f;
+            climbTime += deltaTime;
+            float share = Mathf.Clamp01(climbTime / climbSeconds);
+            Vector3 position = Vector3.Lerp(climbFrom, climbTo, (share - upShare) / (1f - upShare));
+            position.y = Mathf.Lerp(climbFrom.y, climbTo.y, share / upShare);
+            PutAt(position);
+            if (share < 1f) return;
+            climbSeconds = 0f;
+            vertical.Land();
         }
 
         private ISearchable FindReachableLoot()

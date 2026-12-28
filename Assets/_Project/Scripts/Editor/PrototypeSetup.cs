@@ -51,6 +51,7 @@ namespace ProjectZ.Editor
 
             EditorSceneManager.OpenScene(ScenePath);
             AddLootToScene();
+            CreateBorder(20f);
             CompleteOpenScene();
             SaveOpenScene(ScenePath);
             TownBuilder.CreateIfMissing();
@@ -464,6 +465,25 @@ namespace ProjectZ.Editor
             AddAudioToScene();
         }
 
+        /// <summary>
+        /// Invisible walls above the outer ones, once, so that nobody climbs out. Not part of the walkable
+        /// area, which is made from other objects.
+        /// </summary>
+        internal static void CreateBorder(float halfSize)
+        {
+            if (GameObject.Find("Border") != null) return;
+            const float height = 12f;
+            var border = new GameObject("Border");
+            for (int i = 0; i < 4; i++)
+            {
+                var wall = border.AddComponent<BoxCollider>();
+                Vector3 side = Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward;
+                wall.center = side * (halfSize + 0.5f) + Vector3.up * height / 2f;
+                float length = halfSize * 2f + 2f;
+                wall.size = i % 2 == 0 ? new Vector3(length, height, 1f) : new Vector3(1f, height, length);
+            }
+        }
+
         private static T FindInScene<T>(string objectName) where T : Component
         {
             GameObject found = GameObject.Find(objectName);
@@ -620,6 +640,10 @@ namespace ProjectZ.Editor
             var bank = new SerializedObject(LoadOrCreate<SoundBank>(SoundBankPath));
             FillSet("zombieHit", "Hit1", "Hit2", "Hit3");
             FillSet("reload", "Reload");
+            FillSet("tailRoom", "TailRoom");
+            FillSet("tailHall", "TailHall");
+            FillSet("tailStreet", "TailStreet");
+            FillSet("tailField", "TailField");
             FillSet("footstep", "Footstep1", "Footstep2", "Footstep3", "Footstep4");
             FillSet("playerHurt", "PlayerHurt1", "PlayerHurt2");
             FillSet("playerDeath", "PlayerDeath");

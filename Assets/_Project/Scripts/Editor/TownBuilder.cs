@@ -15,7 +15,6 @@ namespace ProjectZ.Editor
         internal const string SpawnConfigPath = Root + "/Configs/TownSpawns.asset";
 
         private const float LootHeight = 0.8f;
-        private const float RoofThickness = 0.2f;
 
         /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
         [MenuItem("Project Z/Rebuild Town")]
@@ -36,6 +35,7 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
             {
                 EditorSceneManager.OpenScene(ScenePath);
+                CreateBorder(TownLayout.HalfSize);
                 CompleteOpenScene();
                 AnimalBuilder.AddHomesToScene();
                 SaveOpenScene(ScenePath);
@@ -47,18 +47,27 @@ namespace ProjectZ.Editor
             CreateLighting();
             Transform town = CreateGround();
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
-            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot);
+            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot, 0f);
+            foreach ((Place place, Spot spot) in layout.RoofLoot)
+            {
+                CreateLootBox(town, place, spot, TownLayout.RoofTop);
+            }
+
+            foreach (Flight flight in layout.Flights) CreateSlope(town, flight);
+            CreateBorder(TownLayout.HalfSize);
 
             // Added last: it scans the solid objects above.
             var navMesh = new SerializedObject(town.gameObject.AddComponent<ArenaNavMesh>());
             const float size = TownLayout.HalfSize * 2f + 10f;
-            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(size, 10f, size));
+            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(size, 20f, size));
             navMesh.ApplyModifiedPropertiesWithoutUndo();
 
             PlayerCharacter player = CreateGame(
                 SpawnConfigPath, ToPositions(layout.SpawnPoints), ToPositions(layout.StartingZombies));
             Transform roofs = new GameObject("Roofs").transform;
-            foreach (Block roof in layout.Roofs) CreateRoof(roofs, roof, player.transform);
+            foreach (Block roof in layout.Roofs) CreateRoof(roofs, roof, player.transform, false);
+            // Part of the town, because it is walkable.
+            foreach (Block roof in layout.WalkableRoofs) CreateRoof(town, roof, player.transform, true);
 
             CompleteOpenScene();
             AnimalBuilder.AddHomesToScene();
@@ -139,6 +148,20 @@ namespace ProjectZ.Editor
                 .isStatic = true;
         }
 
+        /// <summary>An invisible slope over the steps, which walks better than edges do.</summary>
+        private static void CreateSlope(Transform parent, Flight flight)
+        {
+            const float thickness = 0.2f;
+            var direction = new Vector3(flight.DirectionX, 0f, flight.DirectionZ);
+            Vector3 way = direction * Flight.Length + Vector3.up * TownLayout.RoofTop;
+            Quaternion rotation = Quaternion.LookRotation(way);
+            var slope = new GameObject("Slope").AddComponent<BoxCollider>();
+            slope.transform.SetParent(parent, false);
+            slope.transform.SetPositionAndRotation(
+                new Vector3(flight.X, 0f, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f), rotation);
+            slope.size = new Vector3(Flight.Width, thickness, way.magnitude);
+        }
+
         private static Material MaterialOf(BlockKind kind)
         {
             switch (kind)
@@ -149,15 +172,16 @@ namespace ProjectZ.Editor
                 case BlockKind.Shelf: return CreateMaterial("Shelf", new Color(0.35f, 0.38f, 0.42f));
                 case BlockKind.Crate: return CreateMaterial("Crate", new Color(0.4f, 0.28f, 0.16f));
                 case BlockKind.Car: return CreateMaterial("Car", new Color(0.35f, 0.15f, 0.12f));
+                case BlockKind.Stairs: return CreateMaterial("Stairs", new Color(0.36f, 0.36f, 0.38f));
                 case BlockKind.Tree: return CreateMaterial("Trunk", new Color(0.22f, 0.16f, 0.1f));
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
             }
         }
 
-        private static void CreateLootBox(Transform parent, Place place, Spot spot)
+        private static void CreateLootBox(Transform parent, Place place, Spot spot, float ground)
         {
             GameObject box = Shape(PrimitiveType.Cube, parent, $"{place} Loot",
-                new Vector3(spot.X, LootHeight / 2f, spot.Z),
+                new Vector3(spot.X, ground + LootHeight / 2f, spot.Z),
                 new Vector3(TownLayout.LootWidth, LootHeight, TownLayout.LootDepth),
                 CreateMaterial("Loot", Color.white), true);
             var container = box.AddComponent<LootContainer>();
@@ -165,13 +189,13 @@ namespace ProjectZ.Editor
             Set(container, "body", box.GetComponent<Renderer>());
         }
 
-        private static void CreateRoof(Transform parent, Block roof, Transform viewer)
+        private static void CreateRoof(Transform parent, Block roof, Transform viewer, bool isSolid)
         {
-            // Not solid, so neither the walkable area nor a shot is affected.
+            // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
             GameObject shape = Shape(PrimitiveType.Cube, parent, "Roof",
-                new Vector3(roof.X, roof.Height + RoofThickness / 2f, roof.Z),
-                new Vector3(roof.Width, RoofThickness, roof.Depth),
-                CreateMaterial("Roof", new Color(0.24f, 0.2f, 0.19f)), false);
+                new Vector3(roof.X, roof.Height + TownLayout.RoofThickness / 2f, roof.Z),
+                new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth),
+                CreateMaterial("Roof", new Color(0.24f, 0.2f, 0.19f)), isSolid);
             Set(shape.AddComponent<BuildingRoof>(), "viewer", viewer);
         }
     }

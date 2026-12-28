@@ -49,6 +49,43 @@ def shot(seconds, crack, thump, tail, brightness):
     return np.tanh(s * 1.6)
 
 
+def echoes(seconds, delays, fade, low, high):
+    """A gunshot thrown back by surfaces after these delays, each time weaker."""
+    out = np.zeros(int(seconds * RATE))
+    for i, delay in enumerate(delays):
+        start = int(delay * RATE)
+        t = times(seconds - delay)[: len(out) - start]
+        # Each time a little longer and duller than before.
+        knock = band(rng.standard_normal(len(t)), low, high / (1 + 0.35 * i)) * decay(t, 0.012 + 0.012 * i)
+        out[start:start + len(t)] += knock * fade ** i
+    return out
+
+
+def tail_room():
+    t = times(0.5)
+    return echoes(0.5, [0.004, 0.007, 0.011, 0.016, 0.022, 0.03], 0.85, 200, 5000) \
+        + band(noise(0.5), 180, 3800) * decay(t, 0.075) * 0.9
+
+
+def tail_hall():
+    t = times(1.7)
+    return echoes(1.7, [0.02, 0.034, 0.051, 0.073, 0.1], 0.85, 120, 3200) \
+        + band(noise(1.7), 90, 2400) * decay(t, 0.36, 0.015) * 0.75
+
+
+def tail_street():
+    t = times(1.4)
+    return echoes(1.4, [0.075, 0.13, 0.21, 0.34, 0.5], 0.6, 150, 2600) \
+        + band(noise(1.4), 120, 1300) * decay(t, 0.25, 0.05) * 0.22
+
+
+def tail_field():
+    t = times(2.4)
+    # Nothing nearby: only a low roll from far away that comes and goes.
+    roll = 0.6 + 0.4 * np.sin(2 * np.pi * 2.3 * t + 1) * np.sin(2 * np.pi * 0.9 * t)
+    return band(noise(2.4), 60, 520) * decay(t, 0.55, 0.16) * roll
+
+
 def burst():
     t = times(1.1)
     boom = sweep(t, 130, 38, 0.06) * decay(t, 0.22) * 2 + band(noise(1.1), 60, 900) * decay(t, 0.12) * 2
@@ -240,6 +277,10 @@ def main():
     save(folder, "Rifle", shot(0.7, 0.045, 60, 0.17, 6000), 0.95)
     save(folder, "AssaultRifle", shot(0.38, 0.028, 78, 0.08, 7500), 0.82)
     save(folder, "Burst", burst(), 0.95)
+    save(folder, "TailRoom", tail_room(), 0.8)
+    save(folder, "TailHall", tail_hall(), 0.8)
+    save(folder, "TailStreet", tail_street(), 0.8)
+    save(folder, "TailField", tail_field(), 0.8)
 
 
 if __name__ == "__main__":

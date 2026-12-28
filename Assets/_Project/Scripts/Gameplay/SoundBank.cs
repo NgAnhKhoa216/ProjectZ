@@ -42,6 +42,15 @@ namespace ProjectZ.Gameplay
         public SoundSet zombieHit = new SoundSet(0.7f, 25f);
         public SoundSet reload = new SoundSet(0.7f, 12f);
 
+        [Header("What the surroundings do to a shot")]
+        public SoundSet tailRoom = new SoundSet(0.8f, 60f);
+        public SoundSet tailHall = new SoundSet(0.85f, 70f);
+        public SoundSet tailStreet = new SoundSet(0.65f, 80f);
+        public SoundSet tailField = new SoundSet(0.5f, 90f);
+
+        [Tooltip("A building with more square metres sounds like a hall.")]
+        [Min(1f)] public float hallArea = 200f;
+
         [Header("Player")]
         public SoundSet footstep = new SoundSet(0.45f, 16f);
         public SoundSet playerHurt = new SoundSet(0.8f, 25f);
