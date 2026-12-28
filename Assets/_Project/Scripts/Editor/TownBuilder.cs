@@ -50,6 +50,7 @@ namespace ProjectZ.Editor
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
             foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot);
             foreach (Flight flight in layout.Flights.Concat(layout.InnerFlights)) CreateSlope(town, flight);
+            foreach (Pane pane in layout.Panes) CreatePane(town, pane);
             CreateBorder(TownLayout.HalfSize);
 
             // Added last: it scans the solid objects above.
@@ -152,7 +153,11 @@ namespace ProjectZ.Editor
         /// Adds one object per look. Not marked as static: that would merge the meshes in a build, and the
         /// map has to read them.
         /// </summary>
-        private static void Show(Transform parent, string name, TownModel.Model model)
+        /// <param name="parent">The solid object it belongs to.</param>
+        /// <param name="name">For the hierarchy.</param>
+        /// <param name="model">The shapes.</param>
+        /// <param name="isInWorld">Whether the shapes are in world positions, and not around the parent.</param>
+        private static void Show(Transform parent, string name, TownModel.Model model, bool isInWorld = true)
         {
             foreach ((Look look, MeshShape shape) in model.Select(part => (part.Key, part.Value)))
             {
@@ -161,8 +166,7 @@ namespace ProjectZ.Editor
 
                 var part = new GameObject(mesh.name);
                 part.transform.SetParent(parent, false);
-                // The shapes are in world positions already.
-                part.transform.position = Vector3.zero;
+                if (isInWorld) part.transform.position = Vector3.zero;
                 part.AddComponent<MeshFilter>().sharedMesh = mesh;
                 part.AddComponent<MeshRenderer>().sharedMaterial = MaterialOf(look);
             }
@@ -203,12 +207,39 @@ namespace ProjectZ.Editor
             slope.size = new Vector3(Flight.Width, thickness, way.magnitude);
         }
 
+        private static void CreatePane(Transform parent, Pane pane)
+        {
+            Transform window = Child(parent, "Window", new Vector3(pane.X, pane.Y, pane.Z));
+            window.localRotation = Quaternion.Euler(0f, pane.IsAlongX ? 0f : 90f, 0f);
+            var reach = window.gameObject.AddComponent<BoxCollider>();
+            reach.isTrigger = true;
+            reach.size = new Vector3(pane.Width, TownLayout.PaneHeight, 0.3f);
+
+            Transform intact = Child(window, "Glass", Vector3.zero);
+            // Shots look at this layer, and the eyes of zombies do not.
+            intact.gameObject.layer = CharacterLayer;
+            intact.gameObject.AddComponent<BoxCollider>().size = new Vector3(pane.Width, TownLayout.PaneHeight, 0.06f);
+            Show(intact, "Glass", TownModel.OfPane(pane.Width), false);
+            Transform broken = Child(window, "Shards", Vector3.zero);
+            Show(broken, "Shards", TownModel.OfBrokenPane(pane.Width, (int)(pane.X * 7f + pane.Z * 3f + pane.Y)), false);
+            foreach (Renderer part in window.GetComponentsInChildren<Renderer>())
+            {
+                part.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            broken.gameObject.SetActive(false);
+            var view = window.gameObject.AddComponent<WindowPane>();
+            Set(view, "intact", intact.gameObject);
+            Set(view, "broken", broken.gameObject);
+        }
+
         private static Material MaterialOf(Look look)
         {
             (string texture, string hex, float metres) = TownLooks.Of(look);
             ColorUtility.TryParseHtmlString(hex, out Color color);
             Material material = CreateMaterial($"Town{look}", color);
             material.SetFloat("_Smoothness", 0.08f);
+            if (look == Look.WindowGlass) MakeTransparent(material, 0.32f);
             if (texture == null) return material;
 
             string path = $"{Root}/Textures/{texture}.png";
@@ -228,6 +259,24 @@ namespace ProjectZ.Editor
             return chance < 0.65f
                 ? new Vector3(1f, LootHeight, 0.75f)
                 : new Vector3(TownLayout.LootWidth, 1.3f, TownLayout.LootDepth);
+        }
+
+        /// <summary>What the inspector does when Surface Type is set to Transparent.</summary>
+        private static void MakeTransparent(Material material, float alpha)
+        {
+            Color color = material.GetColor("_BaseColor");
+            color.a = alpha;
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            // Pieces are seen from both sides.
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            material.SetFloat("_Smoothness", 0.85f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)RenderQueue.Transparent;
         }
 
         private static void CreateLootBox(Transform parent, Place place, Spot spot)

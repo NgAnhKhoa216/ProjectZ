@@ -38,7 +38,7 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Straight up and then over the edge, without hitting a wall or a ceiling.</summary>
-        private static bool HasRoom(CharacterController body, Vector3 feet, Vector3 landing, Vector3 direction,
+        public static bool HasRoom(CharacterController body, Vector3 feet, Vector3 landing, Vector3 direction,
             float distance)
         {
             // Slimmer than the body, because it may already touch what it climbs.

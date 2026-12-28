@@ -47,7 +47,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
 
         public float X, Y, Z, Yaw;
-        public bool IsCrouching, IsLightOn, IsClimbing, IsSearching;
+        public bool IsCrouching, IsLightOn, IsClimbing, IsVaulting, IsSearching;
         public float Health, MaxHealth;
 
         /// <summary>Catalog id of the weapon in hand.</summary>
@@ -79,6 +79,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>One bit per loot box, set when it is empty.</summary>
         public ulong EmptyLoot;
+
+        /// <summary>One bit per window, set when its glass is broken.</summary>
+        public ulong BrokenWindows;
 
         public readonly List<PlayerSnapshot> Players = new List<PlayerSnapshot>();
         public readonly List<ZombieSnapshot> Zombies = new List<ZombieSnapshot>();
@@ -141,6 +144,9 @@ namespace ProjectZ.Core.Lan
         /// <summary>Only for doors.</summary>
         public bool IsOpen;
 
+        /// <summary>Whether a door was last moved carefully.</summary>
+        public bool IsQuiet;
+
         /// <summary>From 0 to 1.</summary>
         public float Health;
     }
@@ -178,11 +184,15 @@ namespace ProjectZ.Core.Lan
         /// <summary>Keeps the list of dropped items within one packet.</summary>
         public const int MaxDrops = 100;
 
+        /// <summary>One bit each in WorldSnapshot.BrokenWindows.</summary>
+        public const int MaxWindows = 64;
+
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
         public const int MaxLootBoxes = 64;
 
         /// <summary>Shares a byte with the direction, which only needs the lower bits.</summary>
         private const byte OpenDoor = 128;
+        private const byte QuietDoor = 64;
 
         private const float CentimetresPerMetre = 100f;
         // Height of a zombie in one byte.
@@ -261,6 +271,7 @@ namespace ProjectZ.Core.Lan
             writer.Write(world.Hour);
             writer.Write(world.Kills);
             writer.Write(world.EmptyLoot);
+            writer.Write(world.BrokenWindows);
             writer.Write(world.Hordes);
             writer.Write(world.HordeDirection);
 
@@ -274,7 +285,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Z);
                 writer.Write(PackYaw(player.Yaw));
                 writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
-                    | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0)));
+                    | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)));
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -306,6 +317,7 @@ namespace ProjectZ.Core.Lan
                 read.Hour = ReadFinite(reader);
                 read.Kills = reader.ReadInt32();
                 read.EmptyLoot = reader.ReadUInt64();
+                read.BrokenWindows = reader.ReadUInt64();
                 read.Hordes = reader.ReadByte();
                 read.HordeDirection = reader.ReadByte();
 
@@ -326,6 +338,7 @@ namespace ProjectZ.Core.Lan
                     player.IsLightOn = (does & 2) != 0;
                     player.IsClimbing = (does & 4) != 0;
                     player.IsSearching = (does & 8) != 0;
+                    player.IsVaulting = (does & 16) != 0;
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();
@@ -426,7 +439,8 @@ namespace ProjectZ.Core.Lan
                     writer.Write(structure.Type);
                     writer.Write((short)Math.Round(structure.X * CentimetresPerMetre));
                     writer.Write((short)Math.Round(structure.Z * CentimetresPerMetre));
-                    writer.Write((byte)(structure.Turn | (structure.IsOpen ? OpenDoor : 0)));
+                    writer.Write((byte)(structure.Turn | (structure.IsOpen ? OpenDoor : 0)
+                        | (structure.IsQuiet ? QuietDoor : 0)));
                     writer.Write(PackShare(structure.Health));
                 }
             });
@@ -449,7 +463,8 @@ namespace ProjectZ.Core.Lan
                         Health = reader.ReadByte() / 255f
                     };
                     state.IsOpen = (state.Turn & OpenDoor) != 0;
-                    state.Turn &= OpenDoor - 1;
+                    state.IsQuiet = (state.Turn & QuietDoor) != 0;
+                    state.Turn &= QuietDoor - 1;
                     read.Add(state);
                 }
             });

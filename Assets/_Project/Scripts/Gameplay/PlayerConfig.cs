@@ -48,6 +48,13 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0.1f)] public float MinClimbSeconds { get; private set; } = 0.3f;
         [field: SerializeField, Min(0f)] public float ClimbSecondsPerMetre { get; private set; } = 0.35f;
 
+        [field: SerializeField, Min(0.1f)] public float VaultSeconds { get; private set; } = 0.65f;
+
+        [field: Header("Falling")]
+        /// <summary>From the highest point of the jump. A window on the ground floor is harmless.</summary>
+        [field: SerializeField, Min(0f)] public float SafeFall { get; private set; } = 2.5f;
+        [field: SerializeField, Min(0f)] public float FallDamagePerMetre { get; private set; } = 18f;
+
         [field: Header("Stamina")]
         [field: SerializeField, Min(1f)] public float MaxStamina { get; private set; } = 100f;
         [field: SerializeField, Min(0f)] public float StaminaDrainPerSecond { get; private set; } = 25f;

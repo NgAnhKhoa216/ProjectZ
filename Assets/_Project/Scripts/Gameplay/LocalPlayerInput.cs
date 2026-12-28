@@ -21,6 +21,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Slots that a number key uses.</summary>
         public const int NumberKeys = 8;
 
+        private const float TapSeconds = 0.35f;
         private const float SecondsBetweenGuards = 2f;
 
         [SerializeField] private Camera viewCamera;
@@ -48,6 +49,7 @@ namespace ProjectZ.Gameplay
         private InputAction jump;
         private bool isCrouching;
         private bool isWalking;
+        private float walkPressedAt;
         private InputAction walk;
         private bool isLightOn;
         private float untilGuard;
@@ -95,7 +97,6 @@ namespace ProjectZ.Gameplay
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
             discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
             crouch = Add("Crouch", InputActionType.Button, "<Keyboard>/c");
-            // A switch, not held: Ctrl with W, S or D is a shortcut in many programs, the editor included.
             walk = Add("Walk", InputActionType.Button, "<Keyboard>/leftCtrl");
             jump = Add("Jump", InputActionType.Button, "<Keyboard>/space");
             nextRecipe = Add("Next Recipe", InputActionType.Button, "<Keyboard>/tab");
@@ -207,7 +208,17 @@ namespace ProjectZ.Gameplay
             if (craft.WasPressedThisFrame() && !hasPanel) isLightOn = !isLightOn;
 
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
-            if (walk.WasPressedThisFrame()) isWalking = !isWalking;
+            // A tap switches it, and holding works as well.
+            if (walk.WasPressedThisFrame())
+            {
+                isWalking = !isWalking;
+                walkPressedAt = Time.unscaledTime;
+            }
+            else if (walk.WasReleasedThisFrame() && Time.unscaledTime - walkPressedAt > TapSeconds)
+            {
+                isWalking = false;
+            }
+
             if (sprint.IsPressed()) isCrouching = isWalking = false;
 
             // Scrolling up goes up in the list.

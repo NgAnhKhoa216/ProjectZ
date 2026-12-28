@@ -34,6 +34,10 @@ namespace ProjectZ.Gameplay
         [Tooltip("Part of the cost that taking down an undamaged structure gives back.")]
         [SerializeField, Range(0f, 1f)] private float refundShare = 0.5f;
 
+        [Tooltip("Metres at which zombies hear a door, and one that is moved crouching or walking slowly.")]
+        [SerializeField, Min(0f)] private float doorNoise = 9f;
+        [SerializeField, Min(0f)] private float quietDoorNoise = 1.5f;
+
         [Tooltip("Where doors are when the game starts.")]
         [SerializeField] private Transform[] doorPoints = Array.Empty<Transform>();
 
@@ -53,8 +57,8 @@ namespace ProjectZ.Gameplay
         /// <summary>Raised with the place when something broke. Not when it was taken down.</summary>
         public event Action<Vector3> Broke;
 
-        /// <summary>Raised with the place when a door moved, and whether it is open now.</summary>
-        public event Action<Vector3, bool> DoorMoved;
+        /// <summary>Raised when a door moved.</summary>
+        public event Action<Door> DoorMoved;
 
         public IReadOnlyList<StructureConfig> Types => types;
         public IReadOnlyList<Structure> Structures => structures;
@@ -196,8 +200,8 @@ namespace ProjectZ.Gameplay
                 structure.Paint();
                 if (structure.TryGetComponent(out Door door) && door.IsOpen != state.IsOpen)
                 {
-                    door.SetOpen(state.IsOpen);
-                    if (!isNew) DoorMoved?.Invoke(structure.transform.position, state.IsOpen);
+                    door.SetOpen(state.IsOpen, state.IsQuiet);
+                    if (!isNew) DoorMoved?.Invoke(door);
                 }
 
                 // The doors of the town are there from the start, without a sound.
@@ -226,20 +230,21 @@ namespace ProjectZ.Gameplay
                 types[type].Prefab, new Vector3(x, 0f, z), RotationOf(turn), transform);
             structure.Initialize(id, type, types[type], turn);
             structures.Add(structure);
-            if (structure.TryGetComponent(out Door door)) door.Used += () => Move(structure, door);
+            if (structure.TryGetComponent(out Door door)) door.Used += player => Move(structure, door, player);
             return structure;
         }
 
-        private void Move(Structure structure, Door door)
+        private void Move(Structure structure, Door door, PlayerCharacter player)
         {
             Vector3 size = structure.Config.Size;
             var half = new Vector3(size.x / 2f, size.y / 2f - GroundClearance, size.z / 2f);
             // It would close on somebody.
             if (door.IsOpen && Physics.CheckBox(structure.transform.position + Vector3.up * size.y / 2f, half,
                     structure.transform.rotation, 1 << IgnoreRaycastLayer, QueryTriggerInteraction.Ignore)) return;
-            door.SetOpen(!door.IsOpen);
+            door.SetOpen(!door.IsOpen, player.IsCareful);
+            player.MakeNoise(player.IsCareful ? quietDoorNoise : doorNoise);
             Version++;
-            DoorMoved?.Invoke(structure.transform.position, door.IsOpen);
+            DoorMoved?.Invoke(door);
         }
 
         private void Remove(Structure structure)

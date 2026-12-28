@@ -11,6 +11,7 @@ namespace ProjectZ.Tests
         private static WorldSnapshot CreateWorld(int zombies)
         {
             var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, EmptyLoot = 1UL << 40, Hordes = 2,
+                BrokenWindows = 1UL << 33,
                 HordeDirection = 7 };
             for (byte i = 0; i < LanProtocol.MaxPlayers; i++)
             {
@@ -44,6 +45,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
             Assert.That(read.EmptyLoot, Is.EqualTo(1UL << 40));
+            Assert.That(read.BrokenWindows, Is.EqualTo(1UL << 33));
             Assert.That(read.Hordes, Is.EqualTo(2));
             Assert.That(read.HordeDirection, Is.EqualTo(7));
             Assert.That(read.Players[1].IsLightOn, Is.True);
@@ -127,7 +129,7 @@ namespace ProjectZ.Tests
             for (int i = 0; i < GameMessages.MaxStructures; i++)
             {
                 structures.Add(new StructureState { Id = (ushort)(i + 900), Type = 1, X = -34.5f, Z = 29f,
-                    Turn = 5, IsOpen = i % 2 == 0, Health = 1f });
+                    Turn = 5, IsOpen = i % 2 == 0, IsQuiet = i % 3 == 0, Health = 1f });
             }
 
             byte[] bytes = GameMessages.WriteStructures(structures);

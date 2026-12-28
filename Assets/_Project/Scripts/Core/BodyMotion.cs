@@ -62,7 +62,10 @@ namespace ProjectZ.Core
         Reach,
         Raise,
         Slam,
-        Climb
+        Climb,
+
+        /// <summary>Over a window sill, with the hands on it.</summary>
+        Vault
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -221,6 +224,12 @@ namespace ProjectZ.Core
             {
                 swing = upper == Bone.LegL ? -95f : -20f;
                 knee = upper == Bone.LegL ? 100f : 35f;
+            }
+
+            if (state.Arms == ArmPose.Vault)
+            {
+                swing = upper == Bone.LegL ? -105f : -70f;
+                knee = upper == Bone.LegL ? 85f : 110f;
             }
 
             pose.Set(upper, swing);
@@ -409,6 +418,15 @@ namespace ProjectZ.Core
                     pose.Set(Bone.ForearmL, -4f);
                     pose.Set(Bone.ArmR, -68f - lean, -14f);
                     pose.Set(Bone.ForearmR, -4f);
+                    break;
+
+                case ArmPose.Vault:
+                    pose.Set(Bone.Chest, 36f);
+                    pose.Set(Bone.Head, -22f);
+                    pose.Set(Bone.ArmL, -52f, -6f, -8f);
+                    pose.Set(Bone.ForearmL, -8f);
+                    pose.Set(Bone.ArmR, -40f, 6f, 8f);
+                    pose.Set(Bone.ForearmR, -8f);
                     break;
 
                 case ArmPose.Climb:

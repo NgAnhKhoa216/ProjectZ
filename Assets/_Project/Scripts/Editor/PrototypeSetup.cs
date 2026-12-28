@@ -781,6 +781,8 @@ namespace ProjectZ.Editor
             FillSet("structureBreak", "Hit1", "Hit3");
             FillSet("doorOpen", "Swing");
             FillSet("doorClose", "Hit2");
+            FillSet("glass", "Glass");
+            FillSet("vault", "Pickup");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");
             FillLoop("ambienceDay", "AmbienceDay");

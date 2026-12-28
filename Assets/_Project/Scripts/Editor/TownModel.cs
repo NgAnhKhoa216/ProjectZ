@@ -42,7 +42,8 @@ namespace ProjectZ.Editor
         CarRust,
         Hydrant,
         Goods,
-        Signs
+        Signs,
+        WindowGlass
     }
 
     /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>
@@ -120,6 +121,58 @@ namespace ProjectZ.Editor
             var model = new Model();
             foreach (Block piece in pieces) Box(model.Of(Look.FloorWood), piece);
             return model;
+        }
+
+        /// <summary>Glass with bars that break with it. Its middle is at 0, 0, 0, and it runs along x.</summary>
+        public static Model OfPane(float width)
+        {
+            const float height = TownLayout.PaneHeight;
+            var model = new Model();
+            model.Of(Look.WindowGlass).AddBox(0f, -height / 2f, 0f, width - 0.1f, height, 0.03f);
+            MeshShape trim = model.Of(Look.Trim);
+            int parts = Math.Max(2, (int)Math.Round(width));
+            for (int i = 1; i < parts; i++) trim.AddBox((i / (float)parts - 0.5f) * width, -height / 2f, 0f, 0.05f, height, 0.06f);
+            trim.AddBox(0f, 0f, 0f, width - 0.1f, 0.05f, 0.06f);
+            return model;
+        }
+
+        /// <summary>What is left of it: teeth in the frame, and pieces on the floor on both sides.</summary>
+        public static Model OfBrokenPane(float width, int seed)
+        {
+            const float height = TownLayout.PaneHeight;
+            var model = new Model();
+            MeshShape glass = model.Of(Look.WindowGlass);
+            int teeth = (int)(width * 5f);
+            for (int i = 0; i < teeth; i++)
+            {
+                float x = ((i + 0.5f) / teeth - 0.5f) * (width - 0.12f);
+                // Low on the sill, where people climb, and longer above.
+                Tooth(x, -height / 2f, 0.04f + 0.1f * MeshShape.Noise(seed + i));
+                Tooth(x, height / 2f, -0.08f - 0.4f * MeshShape.Noise(seed + i + 50) * MeshShape.Noise(seed + i + 90));
+            }
+
+            float floor = -height / 2f - TownLayout.SillHeight + 0.05f;
+            for (int i = 0; i < width * 7f; i++)
+            {
+                float x = (MeshShape.Noise(seed + i + 200) - 0.5f) * width;
+                float z = (0.25f + 0.7f * MeshShape.Noise(seed + i + 300)) * (i % 2 == 0 ? 1f : -1f);
+                float size = 0.04f + 0.08f * MeshShape.Noise(seed + i + 400);
+                float turn = MeshShape.Noise(seed + i + 500) * 6.28f;
+                float dx = (float)Math.Sin(turn) * size, dz = (float)Math.Cos(turn) * size;
+                glass.AddFace((0f, 1f, 0f), (x + dx, floor, z + dz), (x - dz, floor, z + dx * 0.6f), (x - dx * 0.7f, floor, z - dz));
+            }
+
+            return model;
+
+            void Tooth(float x, float y, float length)
+            {
+                float half = width / teeth * 0.5f;
+                float lean = (MeshShape.Noise(seed + (int)(x * 40f)) - 0.5f) * half;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    glass.AddFace((0f, 0f, side), (x - half, y, 0f), (x + half, y, 0f), (x + lean, y + length, 0f));
+                }
+            }
         }
 
         /// <summary>Everything flat or small that nobody bumps into, for the whole town.</summary>

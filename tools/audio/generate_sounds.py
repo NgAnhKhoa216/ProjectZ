@@ -86,6 +86,18 @@ def tail_field():
     return band(noise(2.4), 60, 520) * decay(t, 0.55, 0.16) * roll
 
 
+def glass():
+    """A hard knock, and then many small pieces that ring and fall."""
+    t = times(1.3)
+    out = band(noise(1.3), 1800, 12000) * decay(t, 0.05) * 1.4
+    for _ in range(70):
+        start = int((rng.random() ** 2.2) * 0.95 * RATE)
+        ring = t[: len(t) - start]
+        pitch = 2200 + 6500 * rng.random()
+        out[start:] += np.sin(2 * np.pi * pitch * ring) * decay(ring, 0.012 + 0.05 * rng.random()) * (0.1 + 0.3 * rng.random())
+    return out
+
+
 def burst():
     t = times(1.1)
     boom = sweep(t, 130, 38, 0.06) * decay(t, 0.22) * 2 + band(noise(1.1), 60, 900) * decay(t, 0.12) * 2
@@ -281,6 +293,7 @@ def main():
     save(folder, "TailHall", tail_hall(), 0.8)
     save(folder, "TailStreet", tail_street(), 0.8)
     save(folder, "TailField", tail_field(), 0.8)
+    save(folder, "Glass", glass(), 0.85)
 
 
 if __name__ == "__main__":

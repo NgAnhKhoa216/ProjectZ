@@ -15,6 +15,7 @@ namespace ProjectZ.Gameplay
     {
         private const int VoiceCount = 32;
         private const float EarHeight = 1.6f;
+        private const float QuietVolume = 0.35f;
         private const float SecondsBetweenRummages = 0.7f;
         private const float SecondsBetweenTails = 0.25f;
         private const int HordeVoices = 9;
@@ -55,6 +56,7 @@ namespace ProjectZ.Gameplay
             public float Walked;
             public int ShotFrame = -1;
             public float NextTail;
+            public bool WasVaulting;
         }
 
         private void Awake()
@@ -76,7 +78,9 @@ namespace ProjectZ.Gameplay
             session.HordeComing += direction => StartCoroutine(PlayHorde(direction));
             structures.Worked += position => Play(bank.structureWork, position);
             structures.Hit += position => Play(bank.structureHit, position);
-            structures.DoorMoved += (position, isOpen) => Play(isOpen ? bank.doorOpen : bank.doorClose, position);
+            structures.DoorMoved += door => Play(door.IsOpen ? bank.doorOpen : bank.doorClose,
+                door.transform.position, null, door.IsQuiet ? QuietVolume : 1f);
+            foreach (WindowPane window in WindowPane.All) window.Smashed += place => Play(bank.glass, place);
             structures.Broke += position => Play(bank.structureBreak, position);
             lastLevel = localPlayer.Experience.Level;
             lastWeapon = localPlayer.Weapons.Current.Config;
@@ -235,6 +239,8 @@ namespace ProjectZ.Gameplay
             {
                 // A teammate who left.
                 if (walker.Character == null) continue;
+                if (walker.Character.IsVaulting && !walker.WasVaulting) Play(bank.vault, walker.Position);
+                walker.WasVaulting = walker.Character.IsVaulting;
 
                 Vector3 step = walker.Character.transform.position - walker.Position;
                 step.y = 0f;
@@ -245,7 +251,7 @@ namespace ProjectZ.Gameplay
                 walker.Walked += step.magnitude;
                 if (walker.Walked < bank.metresPerStep) continue;
                 walker.Walked = 0f;
-                Play(bank.footstep, walker.Position);
+                Play(bank.footstep, walker.Position, null, walker.Character.IsWalkingSlowly ? QuietVolume : 1f);
             }
         }
 

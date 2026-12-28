@@ -1,7 +1,7 @@
 # Project Status
 
 **Current phase:** Phase 6, Game Content and Presentation. Steps 1 to 9 work. Step 10 is written and needs a
-playtest of its second round.
+playtest of its third round.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -57,14 +57,14 @@ Save compatibility comes with saves in Phase 7.
 | 7. Bags and screens | Pockets and three bags, bag and stats screen, mini map and map, pause menu, real gun and swing recordings | Works, reported by the project owner |
 | 8. Doors and floors | Doors that open, break and can be built, inner stairs, upper floors in 5 buildings, an apartment block with 3 storeys | Works, reported by the project owner |
 | 9. Look of the town | Isometric camera, low-poly houses, streets, cars and trees with muted textures, items can be dropped | Played by the project owner. Found: hidden on the stairs, a vent without a body, light through doors, lost behind walls. All fixed and working |
-| 10. Look of the living | Low-poly people, zombies and animals that walk, aim, swing, climb and fall, 8 weapon models, sound and name on weapon change, T for crafting, faster with a blade, flashlight off at the start. Second round: 13 weapon poses with hands on the weapon, flashlight in hand or on the gun, stab, slow walk, strikes that can be dodged, search time by box size | First round played by the project owner. Second round not run in Unity |
+| 10. Look of the living | Low-poly people, zombies and animals that walk, aim, swing, climb and fall, 8 weapon models, sound and name on weapon change, T for crafting, faster with a blade, flashlight off at the start. Second round: 13 weapon poses with hands on the weapon, flashlight in hand or on the gun, stab, slow walk, strikes that can be dodged, search time by box size. Third round: glass that breaks, climbing through windows, quiet doors, fall damage | First two rounds played by the project owner. Third round not run in Unity |
 | 11. Look of small things | Loot, furniture, blood, muzzle flash | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 150 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 153 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -89,7 +89,7 @@ Save compatibility comes with saves in Phase 7.
 
 ## Known limitations
 
-- Zombies use stairs but do not climb. Falling does no damage. Structures can only be built on the ground.
+- Zombies use stairs but do not climb. Broken glass does not come back. Structures can only be built on the ground.
 - Animals and zombies ignore each other. Deer have no sound.
 - Zombies cannot climb through windows, so those need no barricade.
 - A shop sign stays visible when the wall behind it is hidden.
@@ -109,7 +109,7 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. In Unity, run **Project Z > Set Up Prototype**, **Rebuild Town** and **Use Recorded Sounds**, and playtest the poses,
-   searching and dodging.
+1. Run `tools/audio/fetch_recordings.py`. In Unity, run **Project Z > Set Up Prototype**, **Rebuild Town** and
+   **Use Recorded Sounds**, and playtest windows, doors and falling.
 2. Have Antigravity and Codex review `25202bd..HEAD`.
 3. Phase 6 step 11: loot, furniture, blood and muzzle flash.

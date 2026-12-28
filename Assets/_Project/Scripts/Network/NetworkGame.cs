@@ -61,6 +61,7 @@ namespace ProjectZ.Network
         private float sinceStructures;
         private int sentStructures = -1;
         private LootContainer[] containers;
+        private WindowPane[] windows;
         private Member[] members;
         private Member local;
         private bool isHost;
@@ -87,6 +88,7 @@ namespace ProjectZ.Network
             public bool IsCrouching;
             public bool IsLightOn;
             public bool IsClimbing;
+            public bool IsVaulting;
             public bool IsSearching;
         }
 
@@ -109,6 +111,9 @@ namespace ProjectZ.Network
             // The same order on every computer: by position, because the boxes have no other identity.
             containers = Find<LootContainer>(scene)
                 .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ToArray();
+            windows = Find<WindowPane>(scene).OrderBy(window => window.transform.position.x)
+                .ThenBy(window => window.transform.position.z).ThenBy(window => window.transform.position.y)
+                .Take(GameMessages.MaxWindows).ToArray();
             if (session.Catalog == null || structures == null || drops == null)
             {
                 Debug.LogError("The scene has no content catalog, structures or dropped items. " +
@@ -286,6 +291,7 @@ namespace ProjectZ.Network
                 Z = structure.transform.position.z,
                 Turn = structure.Turn,
                 IsOpen = structure.TryGetComponent(out Door door) && door.IsOpen,
+                IsQuiet = door != null && door.IsQuiet,
                 Health = structure.Health.Current / structure.Health.Max
             }).ToArray();
             room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableSequenced);
@@ -326,6 +332,11 @@ namespace ProjectZ.Network
                 if (containers[i].IsEmpty) world.EmptyLoot |= 1UL << i;
             }
 
+            for (int i = 0; i < windows.Length; i++)
+            {
+                if (windows[i].IsBroken) world.BrokenWindows |= 1UL << i;
+            }
+
             foreach (Member member in members)
             {
                 if (member == null) continue;
@@ -342,6 +353,7 @@ namespace ProjectZ.Network
                     IsCrouching = character.IsCrouching,
                     IsLightOn = character.IsLightOn,
                     IsClimbing = character.IsClimbing,
+                    IsVaulting = character.IsVaulting,
                     IsSearching = character.IsSearching,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
@@ -414,6 +426,7 @@ namespace ProjectZ.Network
             spawner.BecomeReplica();
             structures.BecomeReplica();
             foreach (LootContainer container in containers) container.BecomeReplica();
+            foreach (WindowPane window in WindowPane.All) window.BecomeReplica();
             local.Character.GetComponent<LocalPlayerInput>().IntentHandler = Predict;
             room.Listen(WorldName, OnWorld);
             room.Listen(OwnerName, OnOwner);
@@ -450,7 +463,7 @@ namespace ProjectZ.Network
                 Transform body = member.Character.transform;
                 member.Character.MirrorPose(Follow(body.position, member.Position, share),
                     Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn,
-                    member.IsClimbing, member.IsSearching);
+                    member.IsClimbing, member.IsVaulting, member.IsSearching);
             }
 
             foreach (ZombieReplica replica in zombies.Values)
@@ -472,6 +485,7 @@ namespace ProjectZ.Network
             session.Mirror(world.Day, world.Hour, world.Kills);
             session.MirrorHorde(world.Hordes, world.HordeDirection);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot & (1UL << i)) != 0);
+            for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows & (1UL << i)) != 0);
             ApplyPlayers(world.Players);
             ApplyZombies(world.Zombies);
         }
@@ -501,6 +515,7 @@ namespace ProjectZ.Network
                 member.IsCrouching = player.IsCrouching;
                 member.IsLightOn = player.IsLightOn;
                 member.IsClimbing = player.IsClimbing;
+                member.IsVaulting = player.IsVaulting;
                 member.IsSearching = player.IsSearching;
                 WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
                 if (weapon != null && weapon != member.Character.Weapons.Current.Config)

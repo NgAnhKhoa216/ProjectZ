@@ -14,6 +14,9 @@ namespace ProjectZ.Core
         private readonly float jumpSpeed;
         private float speed;
 
+        // Highest point since it last stood.
+        private float top = float.NegativeInfinity;
+
         public VerticalMotion(float gravity, float jumpHeight)
         {
             if (gravity <= 0f) throw new ArgumentOutOfRangeException(nameof(gravity));
@@ -34,12 +37,24 @@ namespace ProjectZ.Core
             return (before + speed) / 2f * deltaTime;
         }
 
-        /// <summary>Reports what the move of this tick ran into.</summary>
-        public void Moved(bool touchedGround, bool touchedCeiling)
+        /// <summary>
+        /// Reports what the move of this tick ran into. Returns how many metres it fell when it lands, and
+        /// otherwise 0.
+        /// </summary>
+        public float Moved(bool touchedGround, bool touchedCeiling, float height)
         {
             if (touchedCeiling && speed > 0f) speed = 0f;
             IsGrounded = touchedGround && speed <= 0f;
-            if (IsGrounded) speed = 0f;
+            if (!IsGrounded)
+            {
+                top = Math.Max(top, height);
+                return 0f;
+            }
+
+            speed = 0f;
+            float fallen = Math.Max(0f, top - height);
+            top = height;
+            return fallen;
         }
 
         /// <summary>It was put somewhere, and stands there.</summary>
@@ -47,6 +62,7 @@ namespace ProjectZ.Core
         {
             speed = 0f;
             IsGrounded = true;
+            top = float.NegativeInfinity;
         }
     }
 }

@@ -108,6 +108,25 @@ namespace ProjectZ.Editor
         public bool IsAlongX { get; }
     }
 
+    /// <summary>The glass of a window: its middle above the sill, and whether its wall runs along x.</summary>
+    public readonly struct Pane
+    {
+        public Pane(float x, float y, float z, float width, bool isAlongX)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+            Width = width;
+            IsAlongX = isAlongX;
+        }
+
+        public float X { get; }
+        public float Y { get; }
+        public float Z { get; }
+        public float Width { get; }
+        public bool IsAlongX { get; }
+    }
+
     /// <summary>A flight of stairs, from the middle of its lower end.</summary>
     public readonly struct Flight
     {
@@ -167,6 +186,9 @@ namespace ProjectZ.Editor
         /// <summary>Low enough to shoot over, and too high for zombies to climb.</summary>
         public const float SillHeight = 0.95f;
 
+        /// <summary>Below the upper part of the frame.</summary>
+        public const float PaneHeight = WallHeight - SillHeight - 0.1f;
+
         // How the next building looks.
         private Look walls;
         private Look cover;
@@ -179,6 +201,7 @@ namespace ProjectZ.Editor
         private readonly List<Flight> innerFlights = new List<Flight>();
         private readonly List<Block[]> floors = new List<Block[]>();
         private readonly List<Doorway> doors = new List<Doorway>();
+        private readonly List<Pane> panes = new List<Pane>();
         private readonly List<(Place Place, Spot Spot)> loot = new List<(Place, Spot)>();
 
         public TownLayout()
@@ -247,6 +270,8 @@ namespace ProjectZ.Editor
         public IReadOnlyList<Block[]> Floors => floors;
 
         public IReadOnlyList<Doorway> Doors => doors;
+
+        public IReadOnlyList<Pane> Panes => panes;
 
         /// <summary>Row in the texture, middle of the board, and whether it faces south. Otherwise west.</summary>
         public IReadOnlyList<(int Name, float X, float Z, bool FacesSouth)> SignBoards { get; } = new[]
@@ -701,6 +726,10 @@ namespace ProjectZ.Editor
                 if (opening.IsWindow)
                 {
                     AddPart(from, to, SillHeight);
+                    float paneY = bottom + SillHeight + PaneHeight / 2f;
+                    panes.Add(alongX
+                        ? new Pane(x + opening.Offset, paneY, z, opening.Width, true)
+                        : new Pane(x, paneY, z + opening.Offset, opening.Width, false));
                 }
                 else
                 {

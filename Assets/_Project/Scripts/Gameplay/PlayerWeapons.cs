@@ -196,7 +196,8 @@ namespace ProjectZ.Gameplay
                 }
 
                 target?.TakeDamage(config.Damage * DamageMultiplier);
-                if (target != null && passes-- > 0)
+                // Glass does not stop a bullet.
+                if (target is WindowPane || (target != null && passes-- > 0))
                 {
                     start = hit.point + direction * 0.05f;
                     continue;

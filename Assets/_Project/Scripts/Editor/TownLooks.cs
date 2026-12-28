@@ -44,6 +44,7 @@ namespace ProjectZ.Editor
                 case Look.CarRust: return ("Plaster", "#7d5238", 3f);
                 case Look.Hydrant: return (null, "#a03a2c", 1f);
                 case Look.Goods: return (null, "#b0a27c", 1f);
+                case Look.WindowGlass: return (null, "#9fc0c8", 1f);
                 case Look.Signs: return ("Signs", "#ffffff", 1f);
                 default: throw new ArgumentOutOfRangeException(nameof(look), look, null);
             }

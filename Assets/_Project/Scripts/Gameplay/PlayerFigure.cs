@@ -96,6 +96,7 @@ namespace ProjectZ.Gameplay
 
         private ArmPose PickArms()
         {
+            if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsSearching) return ArmPose.Search;
             if (drawLeft > 0f) return ArmPose.Relaxed;

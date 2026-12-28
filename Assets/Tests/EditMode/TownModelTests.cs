@@ -32,6 +32,8 @@ namespace ProjectZ.Tests
             IEnumerable<TownModel.Model> models = town.Blocks.Select(block => TownModel.OfBlock(block))
                 .Concat(town.Roofs.Concat(town.WalkableRoofs).Select(roof => TownModel.OfRoof(roof)))
                 .Concat(town.Floors.Select(floor => TownModel.OfFloor(floor)))
+                .Concat(town.Panes.Select(pane => TownModel.OfPane(pane.Width)))
+                .Concat(town.Panes.Select(pane => TownModel.OfBrokenPane(pane.Width, 5)))
                 .Append(TownModel.OfStreets(town));
             foreach (TownModel.Model model in models)
             {

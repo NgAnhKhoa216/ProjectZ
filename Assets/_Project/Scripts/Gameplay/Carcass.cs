@@ -1,4 +1,3 @@
-using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -31,9 +30,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Copies whether the host's animal still has meat.</summary>
         public void Mirror(bool hasMeat) => SetCount(hasMeat ? 1 : 0);
 
-        public bool Interact(Inventory<ItemConfig> inventory)
+        public bool Interact(PlayerCharacter player)
         {
-            SetCount(inventory.Add(item, count));
+            SetCount(player.Inventory.Add(item, count));
             return IsEmpty;
         }
 

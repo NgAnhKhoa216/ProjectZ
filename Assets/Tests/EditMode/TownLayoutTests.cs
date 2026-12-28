@@ -157,6 +157,13 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Panes_FitInASnapshotAndHaveDifferentPlaces()
+        {
+            Assert.That(Town.Panes.Count, Is.InRange(1, GameMessages.MaxWindows));
+            Assert.That(Town.Panes.Select(pane => (pane.X, pane.Y, pane.Z)).Distinct().Count(), Is.EqualTo(Town.Panes.Count));
+        }
+
+        [Test]
         public void Blocks_StayInsideTheTown()
         {
             foreach (Block block in Town.Blocks.Where(block => block.Kind != BlockKind.Fence))

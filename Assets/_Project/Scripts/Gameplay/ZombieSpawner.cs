@@ -18,6 +18,9 @@ namespace ProjectZ.Gameplay
 
         private const float HordeRadius = 5f;
 
+        /// <summary>Metres at which zombies hear breaking glass.</summary>
+        private const float GlassNoise = 16f;
+
         [SerializeField] private SpawnConfig config;
         [SerializeField] private GameSession session;
         [SerializeField] private Transform[] spawnPoints;
@@ -61,6 +64,7 @@ namespace ProjectZ.Gameplay
             timer = config.FirstSpawnDelay;
             untilHorde = Random.Range(config.MinSecondsBetweenHordes, config.MaxSecondsBetweenHordes);
             foreach (PlayerCharacter player in session.Players) player.NoiseMade += OnNoise;
+            foreach (WindowPane window in WindowPane.All) window.Smashed += place => OnNoise(place, GlassNoise);
             foreach (Transform point in startPoints)
             {
                 ZombieController resident = Spawn(point);

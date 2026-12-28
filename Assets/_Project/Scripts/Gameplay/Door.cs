@@ -1,5 +1,4 @@
 using System;
-using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -13,6 +12,7 @@ namespace ProjectZ.Gameplay
     {
         private const float OpenDegrees = 95f;
         private const float DegreesPerSecond = 380f;
+        private const float QuietDegreesPerSecond = 130f;
 
         [SerializeField] private Transform leftHinge;
         [SerializeField] private Transform rightHinge;
@@ -20,22 +20,26 @@ namespace ProjectZ.Gameplay
         private float degrees;
 
         /// <summary>Raised when a player wants to open or close it.</summary>
-        public event Action Used;
+        public event Action<PlayerCharacter> Used;
 
         public bool IsOpen { get; private set; }
+        public bool IsQuiet { get; private set; }
         public string Verb => IsOpen ? "Close door" : "Open door";
         public bool IsEmpty => false;
         public float Seconds => 0f;
 
-        public bool Interact(Inventory<ItemConfig> inventory)
+        public bool Interact(PlayerCharacter player)
         {
-            Used?.Invoke();
+            Used?.Invoke(player);
             return true;
         }
 
-        public void SetOpen(bool isOpen)
+        /// <param name="isOpen">Whether it is open now.</param>
+        /// <param name="isQuiet">Whether it was moved carefully, which is slower.</param>
+        public void SetOpen(bool isOpen, bool isQuiet)
         {
             IsOpen = isOpen;
+            IsQuiet = isQuiet;
             GetComponent<BoxCollider>().isTrigger = isOpen;
         }
 
@@ -43,7 +47,8 @@ namespace ProjectZ.Gameplay
         {
             float wanted = IsOpen ? OpenDegrees : 0f;
             if (degrees == wanted) return;
-            degrees = Mathf.MoveTowards(degrees, wanted, DegreesPerSecond * Time.deltaTime);
+            degrees = Mathf.MoveTowards(degrees, wanted,
+                (IsQuiet ? QuietDegreesPerSecond : DegreesPerSecond) * Time.deltaTime);
             leftHinge.localRotation = Quaternion.Euler(0f, -degrees, 0f);
             rightHinge.localRotation = Quaternion.Euler(0f, degrees, 0f);
         }

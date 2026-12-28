@@ -59,7 +59,8 @@ GRUNTS = "death%20pain%20grunts.wav"
 KENNEY = [
     ("kenney_impact-sounds*.zip", "https://kenney.nl/assets/impact-sounds", [
         ("Footsteps", r"footstep_concrete"), ("Punch", r"impactPunch_medium"), ("Can", r"impactTin_medium"),
-        ("Wood", r"impactWood_(light|medium)"), ("Metal", r"impactMetal_light")]),
+        ("Wood", r"impactWood_(light|medium)"), ("Metal", r"impactMetal_light"),
+        ("GlassBreak", r"impactGlass_heavy")]),
     ("kenney_rpg-audio*.zip", "https://kenney.nl/assets/rpg-audio", [
         ("Cloth", r"^cloth\d"), ("Bandage", r"clothBelt"), ("Gun", r"metalLatch|metalClick")]),
 ]

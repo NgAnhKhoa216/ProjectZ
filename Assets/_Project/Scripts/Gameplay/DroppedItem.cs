@@ -1,5 +1,4 @@
 using System;
-using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -26,9 +25,9 @@ namespace ProjectZ.Gameplay
             Count = count;
         }
 
-        public bool Interact(Inventory<ItemConfig> inventory)
+        public bool Interact(PlayerCharacter player)
         {
-            int left = inventory.Add(Item, Count);
+            int left = player.Inventory.Add(Item, Count);
             if (left == Count) return false;
             Count = left;
             Taken?.Invoke(this);

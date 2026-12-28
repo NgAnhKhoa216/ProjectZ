@@ -1,5 +1,3 @@
-using ProjectZ.Core;
-
 namespace ProjectZ.Gameplay
 {
     /// <summary>Something that the interact key works on, such as a loot box or a door.</summary>
@@ -14,7 +12,7 @@ namespace ProjectZ.Gameplay
         /// <summary>How long it takes. 0 is at once.</summary>
         float Seconds { get; }
 
-        /// <summary>Does it, and puts what there is to get into the inventory. False when something had to stay.</summary>
-        bool Interact(Inventory<ItemConfig> inventory);
+        /// <summary>Does it, and gives the player what there is to get. False when something had to stay.</summary>
+        bool Interact(PlayerCharacter player);
     }
 }

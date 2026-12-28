@@ -48,12 +48,12 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Moves everything that fits into the inventory. Returns false when something had to stay.</summary>
-        public bool Interact(Inventory<ItemConfig> inventory)
+        public bool Interact(PlayerCharacter player)
         {
             isSearched = true;
             for (int i = contents.Count - 1; i >= 0; i--)
             {
-                int left = inventory.Add(contents[i].Item, contents[i].Count);
+                int left = player.Inventory.Add(contents[i].Item, contents[i].Count);
                 if (left == 0) contents.RemoveAt(i);
                 else contents[i] = new ItemStack<ItemConfig>(contents[i].Item, left);
             }

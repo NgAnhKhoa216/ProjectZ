@@ -26,6 +26,7 @@ namespace ProjectZ.Gameplay
         private Vector3 climbTo;
         private float climbSeconds;
         private float climbTime;
+        private float fallen;
 
         // The box that is being searched, or null.
         private IInteractable searched;
@@ -58,6 +59,12 @@ namespace ProjectZ.Gameplay
         public bool IsCrouching { get; private set; }
         public bool IsLightOn => flashlight.enabled;
         public bool IsClimbing => climbSeconds > 0f || isShownClimbing;
+
+        /// <summary>Climbing through a window.</summary>
+        public bool IsVaulting { get; private set; }
+
+        /// <summary>Whether it moves in a way that makes little noise.</summary>
+        public bool IsCareful => IsCrouching || IsWalkingSlowly;
         public bool IsWalkingSlowly { get; private set; }
 
         /// <summary>How far the search of a box is, from 0 to 1.</summary>
@@ -155,6 +162,9 @@ namespace ProjectZ.Gameplay
             SetCrouching(intent.Crouch);
             flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
+            // A guest only predicts the movement. The host decides that it hurt.
+            if (fallen > config.SafeFall) Health.TakeDamage((fallen - config.SafeFall) * config.FallDamagePerMetre);
+            if (Health.IsDead) return;
 
             ReachableLoot = FindReachableLoot();
             TickSearch(intent, deltaTime);
@@ -195,6 +205,8 @@ namespace ProjectZ.Gameplay
         public void Teleport(Vector3 position)
         {
             climbSeconds = 0f;
+            IsVaulting = false;
+            vertical.Land();
             PutAt(position);
         }
 
@@ -209,10 +221,11 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Copies the host's pose of a teammate.</summary>
         public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching, bool isLightOn,
-            bool isClimbing, bool isSearching)
+            bool isClimbing, bool isVaulting, bool isSearching)
         {
             if (Health.IsDead) return;
             isShownClimbing = isClimbing;
+            IsVaulting = isVaulting;
             isShownSearching = isSearching;
             SetCrouching(isCrouching);
             flashlight.enabled = isLightOn;
@@ -264,7 +277,7 @@ namespace ProjectZ.Gameplay
 
         private void Take(IInteractable from)
         {
-            if (!from.Interact(Inventory)) BagFull?.Invoke();
+            if (!from.Interact(this)) BagFull?.Invoke();
         }
 
         private void StopSearch()
@@ -285,6 +298,9 @@ namespace ProjectZ.Gameplay
             controller.enabled = false;
             transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
         }
+
+        /// <summary>Lets everything within this many metres hear that somebody is here.</summary>
+        public void MakeNoise(float range) => NoiseMade?.Invoke(transform.position, range);
 
         public void TakeDamage(float amount) => Health.TakeDamage(amount);
 
@@ -313,7 +329,8 @@ namespace ProjectZ.Gameplay
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = WalkSpeed * factor;
-            if (intent.Jump && vertical.IsGrounded && !IsClimbing) TryStartClimb(move);
+            fallen = 0f;
+            if (vertical.IsGrounded && !IsClimbing && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)
             {
                 Climb(deltaTime);
@@ -323,7 +340,8 @@ namespace ProjectZ.Gameplay
                 Vector3 step = move * (speed * deltaTime);
                 step.y = vertical.Tick(deltaTime, intent.Jump);
                 CollisionFlags touched = controller.Move(step);
-                vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0);
+                fallen = vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0,
+                    transform.position.y);
             }
 
             sprintNoiseLeft -= deltaTime;
@@ -340,6 +358,30 @@ namespace ProjectZ.Gameplay
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation, Quaternion.LookRotation(aim), config.TurnDegreesPerSecond * deltaTime);
             }
+        }
+
+        /// <summary>
+        /// Goes through a window in reach: with the jump key, and with the interact key once the glass is out.
+        /// </summary>
+        private bool TryStartVault(in PlayerIntent intent)
+        {
+            if (!(ReachableLoot is WindowPane window)) return false;
+            if (!intent.Jump && !(intent.Interact && window.IsBroken)) return false;
+            if (!window.TryGetOtherSide(transform.position, out Vector3 landing)) return false;
+
+            Vector3 way = landing - transform.position;
+            way.y = 0f;
+            // The jump key can also mean something that is next to the window.
+            if (!intent.Interact && Vector3.Dot(way.normalized, transform.forward) < 0.3f) return false;
+            if (!Ledge.HasRoom(controller, transform.position, landing, way.normalized, way.magnitude)) return false;
+
+            window.Smash();
+            IsVaulting = true;
+            climbFrom = transform.position;
+            climbTo = landing;
+            climbTime = 0f;
+            climbSeconds = config.VaultSeconds;
+            return true;
         }
 
         private void TryStartClimb(Vector3 move)
@@ -362,6 +404,7 @@ namespace ProjectZ.Gameplay
             PutAt(position);
             if (share < 1f) return;
             climbSeconds = 0f;
+            IsVaulting = false;
             vertical.Land();
         }
 
@@ -376,6 +419,8 @@ namespace ProjectZ.Gameplay
                 if (!nearby[i].TryGetComponent(out IInteractable loot) || loot.IsEmpty) continue;
 
                 float distance = Vector3.Distance(transform.position, nearby[i].transform.position);
+                // A box below a window is meant more often than the window.
+                if (loot is WindowPane) distance += config.InteractRange;
                 if (distance >= nearestDistance || IsBehindWall(nearby[i])) continue;
                 nearest = loot;
                 nearestDistance = distance;
