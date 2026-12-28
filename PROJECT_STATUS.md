@@ -58,7 +58,7 @@ Save compatibility comes with saves in Phase 7.
 | 8. Doors and floors | Doors that open, break and can be built, inner stairs, upper floors in 5 buildings, an apartment block with 3 storeys | Works, reported by the project owner |
 | 9. Look of the town | Isometric camera, low-poly houses, streets, cars and trees with muted textures, items can be dropped | Played by the project owner. Found: hidden on the stairs, a vent without a body, light through doors, lost behind walls. All fixed and working |
 | 10. Look of the living | Low-poly people, zombies and animals that walk, aim, swing, climb and fall, 8 weapon models, sound and name on weapon change, T for crafting, faster with a blade, flashlight off at the start. Second round: 13 weapon poses with hands on the weapon, flashlight in hand or on the gun, stab, slow walk, strikes that can be dodged, search time by box size. Third round: glass that breaks, climbing through windows, quiet doors, fall damage | Works, reported by the project owner |
-| 11. Look of small things | Fridges, drawers, lockers, chests and cartons to search, which stand open once empty; beds, sofas, tables, desks, counters and hay; blood; muzzle flash with light | Written, not run in Unity |
+| 11. Look of small things | Fridges, drawers, lockers, chests and cartons to search, which stand open once empty; beds, sofas, tables, desks, counters and hay; blood; muzzle flash with light | Played by the project owner. Found: bodies on hidden floors showed, too little blood. Both changed, not run in Unity yet |
 
 ## Test results
 
@@ -107,7 +107,7 @@ Save compatibility comes with saves in Phase 7.
   Whether keeping the mouse inside the window also stops it is not known yet.
 - The menu has no Continue or Settings yet. They come with Phase 7.
 - Loot and need numbers are first guesses and need playtesting.
-- Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 60 disappears.
+- Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 200 disappears.
 
 ## Next tasks
 

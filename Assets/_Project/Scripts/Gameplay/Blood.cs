@@ -1,6 +1,8 @@
+using System;
 using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Random = UnityEngine.Random;
 
 namespace ProjectZ.Gameplay
 {
@@ -10,10 +12,16 @@ namespace ProjectZ.Gameplay
     /// </summary>
     public sealed class Blood : MonoBehaviour
     {
-        private const int StainCount = 60;
+        private const int StainCount = 200;
         private const int Corners = 11;
         private const float WoundHeight = 1.1f;
-        private const float DropSpeed = 2.2f;
+        private const int DropsPerHit = 26;
+        private const int SpotsPerHit = 4;
+
+        /// <summary>Who stands further away did not bite.</summary>
+        private const float BiteRange = 4f;
+
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         /// <summary>Smaller losses, such as hunger, do not bleed.</summary>
         private const float VisibleDamage = 1f;
@@ -25,7 +33,13 @@ namespace ProjectZ.Gameplay
         [SerializeField] private ZombieSpawner spawner;
         [SerializeField] private Material material;
 
+        [Tooltip("Of the drops in the air. Brighter than the stains, to be seen at night.")]
+        [SerializeField] private Color fresh = new Color(0.62f, 0.03f, 0.03f);
+
         private readonly Renderer[] stains = new Renderer[StainCount];
+
+        /// <summary>What each stain is on, if that can be hidden.</summary>
+        private readonly Renderer[] surfaces = new Renderer[StainCount];
         private ParticleSystem drops;
         private int nextStain;
 
@@ -34,25 +48,50 @@ namespace ProjectZ.Gameplay
             drops = CreateDrops();
             for (int i = 0; i < stains.Length; i++) stains[i] = CreateStain();
             // Before the spawner's Start, which creates the first zombies.
-            spawner.ZombieCreated += zombie => Watch(zombie.Health, zombie.transform);
+            spawner.ZombieCreated += zombie => Watch(zombie.Health, zombie.transform, FindPlayer);
         }
 
         // Teammates have been added by now.
         private void Start()
         {
-            foreach (PlayerCharacter player in session.Players) Watch(player.Health, player.transform);
+            foreach (PlayerCharacter player in session.Players) Watch(player.Health, player.transform, FindBiter);
         }
 
         // Stains have no collider, so a hidden floor does not find them.
         private void LateUpdate()
         {
-            foreach (Renderer stain in stains)
+            for (int i = 0; i < stains.Length; i++)
             {
-                if (stain.enabled) stain.forceRenderingOff = BuildingRoof.Hides(stain.transform.position);
+                if (!stains[i].enabled) continue;
+                // A wall in front of the player is only a shadow.
+                bool isWallHidden = surfaces[i] != null && surfaces[i].shadowCastingMode == ShadowCastingMode.ShadowsOnly;
+                stains[i].forceRenderingOff = isWallHidden || BuildingRoof.Hides(stains[i].transform.position);
             }
         }
 
-        private void Watch(Health health, Transform body)
+        // shortcut: the nearest player counts as the attacker, pass the attacker with the damage if that looks wrong in co-op.
+        private Vector3? FindPlayer(Vector3 victim)
+        {
+            PlayerCharacter player = session.FindNearestLivingPlayer(victim, out _);
+            return player == null ? (Vector3?)null : player.transform.position;
+        }
+
+        private Vector3? FindBiter(Vector3 victim)
+        {
+            Vector3? nearest = null;
+            float distance = BiteRange;
+            foreach (ZombieController zombie in spawner.Spawned)
+            {
+                float away = Vector3.Distance(zombie.transform.position, victim);
+                if (zombie.Health.IsDead || away >= distance) continue;
+                distance = away;
+                nearest = zombie.transform.position;
+            }
+
+            return nearest;
+        }
+
+        private void Watch(Health health, Transform body, Func<Vector3, Vector3?> findAttacker)
         {
             int lastFrame = -1;
             health.Damaged += amount =>
@@ -61,34 +100,45 @@ namespace ProjectZ.Gameplay
                 if (amount < VisibleDamage || lastFrame == Time.frameCount) return;
                 lastFrame = Time.frameCount;
                 Vector3 wound = body.position + Vector3.up * WoundHeight;
-                if (!BuildingRoof.Hides(wound)) Spray(wound);
-                AddStain(wound + Random.insideUnitSphere * 0.5f, Random.Range(0.12f, 0.3f));
+                // Away from the attacker, or anywhere after a fall.
+                Vector3 way = body.position - (findAttacker(body.position) ?? body.position + Random.onUnitSphere);
+                way.y = 0f;
+                way.Normalize();
+                if (!BuildingRoof.Hides(wound)) Spray(wound, way);
+                for (int i = 0; i < SpotsPerHit; i++)
+                {
+                    // Onto the ground behind the victim, or onto a wall there.
+                    Vector3 flight = way * Random.Range(0.3f, 2f) + Random.insideUnitSphere * 0.4f + Vector3.down;
+                    AddStain(wound, flight, Random.Range(0.06f, 0.2f));
+                }
             };
-            health.Died += () => AddStain(body.position + Vector3.up * WoundHeight, Random.Range(0.6f, 0.85f));
+            health.Died += () => AddStain(body.position + Vector3.up * WoundHeight, Vector3.down, Random.Range(0.6f, 0.85f));
         }
 
-        private void Spray(Vector3 wound)
+        private void Spray(Vector3 wound, Vector3 way)
         {
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < DropsPerHit; i++)
             {
                 drops.Emit(new ParticleSystem.EmitParams
                 {
                     position = wound,
-                    velocity = Random.insideUnitSphere * DropSpeed + Vector3.up,
-                    startSize = Random.Range(0.04f, 0.09f),
-                    startLifetime = Random.Range(0.3f, 0.55f)
+                    velocity = way * Random.Range(0.5f, 5f) + Random.insideUnitSphere * 1.6f + Vector3.up * 1.4f,
+                    startSize = Random.Range(0.05f, 0.14f),
+                    startLifetime = Random.Range(0.35f, 0.65f)
                 }, 1);
             }
         }
 
-        private void AddStain(Vector3 above, float radius)
+        private void AddStain(Vector3 from, Vector3 flight, float radius)
         {
-            if (!Physics.Raycast(above, Vector3.down, out RaycastHit ground, 4f, Physics.DefaultRaycastLayers,
+            if (!Physics.Raycast(from, flight, out RaycastHit ground, 4f, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore)) return;
-            // What players built can be taken away, and the stain would stay in the air.
-            if (ground.collider.GetComponentInParent<Structure>() != null) return;
+            // Doors and cabinets move and what players built can go. The stain would stay in the air.
+            if (ground.collider.GetComponentInParent<Structure>() != null
+                || ground.collider.GetComponentInParent<LootContainer>() != null) return;
 
             Renderer stain = stains[nextStain];
+            surfaces[nextStain] = ground.collider.GetComponentInChildren<Renderer>();
             nextStain = (nextStain + 1) % stains.Length;
             stain.enabled = true;
             stain.transform.SetPositionAndRotation(ground.point + ground.normal * Lift,
@@ -103,13 +153,20 @@ namespace ProjectZ.Gameplay
             ParticleSystem.MainModule main = system.main;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 1f;
-            main.maxParticles = 300;
+            main.maxParticles = 800;
             // Only what Spray emits.
             ParticleSystem.EmissionModule emission = system.emission;
             emission.enabled = false;
             var look = system.GetComponent<ParticleSystemRenderer>();
             look.sharedMaterial = material;
             look.shadowCastingMode = ShadowCastingMode.Off;
+            // Streaks along the flight.
+            look.renderMode = ParticleSystemRenderMode.Stretch;
+            look.velocityScale = 0.05f;
+            look.lengthScale = 1f;
+            var color = new MaterialPropertyBlock();
+            color.SetColor(BaseColor, fresh);
+            look.SetPropertyBlock(color);
             return system;
         }
 
