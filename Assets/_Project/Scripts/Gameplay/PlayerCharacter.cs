@@ -97,7 +97,7 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Closest box or carcass in reach that still holds something, or null.</summary>
-        public ISearchable ReachableLoot { get; private set; }
+        public IInteractable ReachableLoot { get; private set; }
 
         private void Awake()
         {
@@ -131,7 +131,7 @@ namespace ProjectZ.Gameplay
             Move(intent, deltaTime);
 
             ReachableLoot = FindReachableLoot();
-            if (intent.Interact && ReachableLoot != null && !ReachableLoot.TakeAll(Inventory))
+            if (intent.Interact && ReachableLoot != null && !ReachableLoot.Interact(Inventory))
             {
                 BagFull?.Invoke();
             }
@@ -285,15 +285,15 @@ namespace ProjectZ.Gameplay
             vertical.Land();
         }
 
-        private ISearchable FindReachableLoot()
+        private IInteractable FindReachableLoot()
         {
-            ISearchable nearest = null;
+            IInteractable nearest = null;
             float nearestDistance = float.PositiveInfinity;
             int count = Physics.OverlapSphereNonAlloc(transform.position, config.InteractRange, nearby,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
-                if (!nearby[i].TryGetComponent(out ISearchable loot) || loot.IsEmpty) continue;
+                if (!nearby[i].TryGetComponent(out IInteractable loot) || loot.IsEmpty) continue;
 
                 float distance = Vector3.Distance(transform.position, nearby[i].transform.position);
                 if (distance >= nearestDistance || IsBehindWall(nearby[i])) continue;

@@ -71,6 +71,9 @@ namespace ProjectZ.Gameplay
         public SoundSet structureHit = new SoundSet(0.8f, 30f);
         public SoundSet structureBreak = new SoundSet(1f, 40f);
 
+        public SoundSet doorOpen = new SoundSet(0.7f, 18f);
+        public SoundSet doorClose = new SoundSet(0.8f, 22f);
+
         [Header("Loops")]
         public AudioClip musicCalm;
         public AudioClip musicDanger;

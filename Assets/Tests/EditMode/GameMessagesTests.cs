@@ -123,7 +123,7 @@ namespace ProjectZ.Tests
             for (int i = 0; i < GameMessages.MaxStructures; i++)
             {
                 structures.Add(new StructureState { Id = (ushort)(i + 900), Type = 1, X = -34.5f, Z = 29f,
-                    Turn = 5, Health = 1f });
+                    Turn = 5, IsOpen = i % 2 == 0, Health = 1f });
             }
 
             byte[] bytes = GameMessages.WriteStructures(structures);

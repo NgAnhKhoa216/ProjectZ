@@ -345,7 +345,7 @@ namespace ProjectZ.UI
                     i == input.SelectedRecipe, recipe.HasIngredients(player.Inventory)));
             }
 
-            Label keys = UiStyle.CreateText("Tab  next     F  craft     E  close", 13, TextAnchor.MiddleLeft);
+            Label keys = UiStyle.CreateText("Wheel  choose     F  craft     E  close", 13, TextAnchor.MiddleLeft);
             keys.style.color = UiStyle.Faint;
             keys.style.marginTop = 8f;
             crafting.Add(keys);

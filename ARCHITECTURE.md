@@ -32,7 +32,13 @@ weapons carry their own sounds, and the `SoundBank` holds the rest. `GameHud` on
 
 Animals are the same component with another `CreatureKind`: a predator attacks who comes near, prey runs away, and an
 infected animal is a zombie in an animal's body. Each lives at an `AnimalHome` that refills when no player is near.
-Their numbers in network messages start at 128. `ISearchable` is what the interact key works on: loot boxes and meat.
+Their numbers in network messages start at 128. `IInteractable` is what the interact key works on: loot boxes and meat.
+
+Floors: `TownLayout` gives every block a height. An upper floor is made of pieces around the hole for its stairs, and
+`BuildingRoof` hides each floor above the viewer with everything on it. The tests walk every storey.
+
+Doors: a `Door` is a structure, so zombies break it, players repair it, and guests get it like any other. The town's
+doors are placed by `StructureManager` when the game starts, and count towards its limit of 128.
 
 Bags: a player starts with pockets. Crafting an item with `BagSlots` makes the inventory grow at once, and only the next
 larger bag can be crafted. A guest's inventory grows to the number of slots that the host reports.

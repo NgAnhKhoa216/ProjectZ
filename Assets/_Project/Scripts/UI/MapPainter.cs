@@ -25,7 +25,7 @@ namespace ProjectZ.UI
         public MapPainter(Transform world)
         {
             Renderer[] parts = world.GetComponentsInChildren<Renderer>()
-                .Where(part => part.GetComponent<LootContainer>() == null && part.GetComponent<BuildingRoof>() == null)
+                .Where(part => part.GetComponent<LootContainer>() == null && part.GetComponentInParent<BuildingRoof>() == null)
                 .OrderBy(part => part.bounds.max.y).ToArray();
             // The ground is the largest.
             Area = parts.Select(part => part.bounds).OrderByDescending(bounds => bounds.size.x * bounds.size.z).First();

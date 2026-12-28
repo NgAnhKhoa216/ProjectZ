@@ -73,6 +73,7 @@ namespace ProjectZ.Gameplay
             session.HordeComing += direction => StartCoroutine(PlayHorde(direction));
             structures.Worked += position => Play(bank.structureWork, position);
             structures.Hit += position => Play(bank.structureHit, position);
+            structures.DoorMoved += (position, isOpen) => Play(isOpen ? bank.doorOpen : bank.doorClose, position);
             structures.Broke += position => Play(bank.structureBreak, position);
             lastLevel = localPlayer.Experience.Level;
             CountItems(lastItems);

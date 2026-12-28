@@ -47,19 +47,14 @@ namespace ProjectZ.Editor
             CreateLighting();
             Transform town = CreateGround();
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
-            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot, 0f);
-            foreach ((Place place, Spot spot) in layout.RoofLoot)
-            {
-                CreateLootBox(town, place, spot, TownLayout.RoofTop);
-            }
-
-            foreach (Flight flight in layout.Flights) CreateSlope(town, flight);
+            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot);
+            foreach (Flight flight in layout.Flights.Concat(layout.InnerFlights)) CreateSlope(town, flight);
             CreateBorder(TownLayout.HalfSize);
 
             // Added last: it scans the solid objects above.
             var navMesh = new SerializedObject(town.gameObject.AddComponent<ArenaNavMesh>());
             const float size = TownLayout.HalfSize * 2f + 10f;
-            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(size, 20f, size));
+            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(size, 40f, size));
             navMesh.ApplyModifiedPropertiesWithoutUndo();
 
             PlayerCharacter player = CreateGame(
@@ -68,8 +63,10 @@ namespace ProjectZ.Editor
             foreach (Block roof in layout.Roofs) CreateRoof(roofs, roof, player.transform, false);
             // Part of the town, because it is walkable.
             foreach (Block roof in layout.WalkableRoofs) CreateRoof(town, roof, player.transform, true);
+            foreach (Block[] floor in layout.Floors) CreateFloor(town, floor, player.transform);
 
             CompleteOpenScene();
+            AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
             SaveOpenScene(ScenePath);
         }
@@ -102,6 +99,8 @@ namespace ProjectZ.Editor
                 (firstAid, 0.5f, 1, 1), (food, 0.3f, 1, 1), (scrap, 0.4f, 1, 3));
             Fill(Place.School, (food, 0.4f, 1, 1), (water, 0.4f, 1, 1), (cloth, 0.6f, 1, 3), (bandage, 0.35f, 1, 1),
                 (firstAid, 0.15f, 1, 1), (wood, 0.4f, 1, 2));
+            Fill(Place.Apartment, (food, 0.45f, 1, 2), (water, 0.45f, 1, 2), (cloth, 0.6f, 1, 3), (bandage, 0.25f, 1, 1),
+                (ammo, 0.3f, 6, 12), (shells, 0.15f, 2, 4), (scrap, 0.3f, 1, 2));
         }
 
         private static void Fill(Place place, params (ItemConfig Item, float Chance, int Min, int Max)[] entries)
@@ -117,7 +116,7 @@ namespace ProjectZ.Editor
         private static string LootTablePath(Place place) => $"{Root}/Configs/{place}Loot.asset";
 
         private static Vector3[] ToPositions(System.Collections.Generic.IReadOnlyList<Spot> spots) =>
-            spots.Select(spot => new Vector3(spot.X, 0f, spot.Z)).ToArray();
+            spots.Select(spot => new Vector3(spot.X, spot.Y, spot.Z)).ToArray();
 
         private static Transform CreateGround()
         {
@@ -138,7 +137,7 @@ namespace ProjectZ.Editor
         private static void CreateBlock(Transform parent, Block block)
         {
             GameObject shape = Shape(PrimitiveType.Cube, parent, block.Kind.ToString(),
-                new Vector3(block.X, block.Height / 2f, block.Z),
+                new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z),
                 new Vector3(block.Width, block.Height, block.Depth), MaterialOf(block.Kind), true);
             shape.isStatic = true;
             if (block.Kind != BlockKind.Tree) return;
@@ -158,7 +157,7 @@ namespace ProjectZ.Editor
             var slope = new GameObject("Slope").AddComponent<BoxCollider>();
             slope.transform.SetParent(parent, false);
             slope.transform.SetPositionAndRotation(
-                new Vector3(flight.X, 0f, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f), rotation);
+                new Vector3(flight.X, flight.Y, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f), rotation);
             slope.size = new Vector3(Flight.Width, thickness, way.magnitude);
         }
 
@@ -178,10 +177,10 @@ namespace ProjectZ.Editor
             }
         }
 
-        private static void CreateLootBox(Transform parent, Place place, Spot spot, float ground)
+        private static void CreateLootBox(Transform parent, Place place, Spot spot)
         {
             GameObject box = Shape(PrimitiveType.Cube, parent, $"{place} Loot",
-                new Vector3(spot.X, ground + LootHeight / 2f, spot.Z),
+                new Vector3(spot.X, spot.Y + LootHeight / 2f, spot.Z),
                 new Vector3(TownLayout.LootWidth, LootHeight, TownLayout.LootDepth),
                 CreateMaterial("Loot", Color.white), true);
             var container = box.AddComponent<LootContainer>();
@@ -192,11 +191,45 @@ namespace ProjectZ.Editor
         private static void CreateRoof(Transform parent, Block roof, Transform viewer, bool isSolid)
         {
             // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
-            GameObject shape = Shape(PrimitiveType.Cube, parent, "Roof",
+            Transform root = CreateHidingRoot(parent, "Roof", viewer);
+            Shape(PrimitiveType.Cube, root, "Roof",
                 new Vector3(roof.X, roof.Height + TownLayout.RoofThickness / 2f, roof.Z),
                 new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth),
                 CreateMaterial("Roof", new Color(0.24f, 0.2f, 0.19f)), isSolid);
-            Set(shape.AddComponent<BuildingRoof>(), "viewer", viewer);
+        }
+
+        private static void CreateFloor(Transform parent, Block[] pieces, Transform viewer)
+        {
+            Transform root = CreateHidingRoot(parent, "Floor", viewer);
+            Material material = CreateMaterial("Floor", new Color(0.3f, 0.25f, 0.2f));
+            foreach (Block piece in pieces)
+            {
+                Shape(PrimitiveType.Cube, root, "Piece",
+                    new Vector3(piece.X, piece.Bottom + piece.Height / 2f, piece.Z),
+                    new Vector3(piece.Width, piece.Height, piece.Depth), material, true);
+            }
+        }
+
+        private static Transform CreateHidingRoot(Transform parent, string name, Transform viewer)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            Set(root.AddComponent<BuildingRoof>(), "viewer", viewer);
+            return root.transform;
+        }
+
+        /// <summary>Marks where the structure manager puts doors when the game starts.</summary>
+        private static void AddDoors(System.Collections.Generic.IReadOnlyList<Doorway> doors)
+        {
+            var manager = GameObject.Find("Structures").GetComponent<StructureManager>();
+            Set(manager, "doorPoints", doors.Select(door =>
+            {
+                Transform point = new GameObject("Door Point").transform;
+                point.SetParent(manager.transform, false);
+                point.SetPositionAndRotation(new Vector3(door.X, 0f, door.Z),
+                    Quaternion.Euler(0f, door.IsAlongX ? 0f : 90f, 0f));
+                return (UnityEngine.Object)point;
+            }).ToArray());
         }
     }
 }

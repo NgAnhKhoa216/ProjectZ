@@ -16,12 +16,16 @@ namespace ProjectZ.Gameplay
 
         private const float DegreesPerTurn = 360f / Turns;
         private const float GridSize = 0.5f;
+        private const float MaxHeightDifference = 2.5f;
 
         /// <summary>Lets a barricade touch the walls beside a door without counting as overlapping.</summary>
         private const float Tolerance = 0.08f;
 
         /// <summary>Starts the overlap check above the ground, which would always be hit.</summary>
         private const float GroundClearance = 0.1f;
+
+        /// <summary>Built in. All characters are on it.</summary>
+        private const int IgnoreRaycastLayer = 2;
 
         [SerializeField] private GameSession session;
         [SerializeField] private StructureConfig[] types = Array.Empty<StructureConfig>();
@@ -30,11 +34,15 @@ namespace ProjectZ.Gameplay
         [Tooltip("Part of the cost that taking down an undamaged structure gives back.")]
         [SerializeField, Range(0f, 1f)] private float refundShare = 0.5f;
 
+        [Tooltip("Where doors are when the game starts.")]
+        [SerializeField] private Transform[] doorPoints = Array.Empty<Transform>();
+
         private readonly List<Structure> structures = new List<Structure>();
         private readonly Dictionary<Structure, float> untilTrapHit = new Dictionary<Structure, float>();
         private readonly Collider[] found = new Collider[32];
         private ushort lastId;
         private bool isReplica;
+        private bool wasMirrored;
 
         /// <summary>Raised with the place when something was built or repaired.</summary>
         public event Action<Vector3> Worked;
@@ -44,6 +52,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Raised with the place when something broke. Not when it was taken down.</summary>
         public event Action<Vector3> Broke;
+
+        /// <summary>Raised with the place when a door moved, and whether it is open now.</summary>
+        public event Action<Vector3, bool> DoorMoved;
 
         public IReadOnlyList<StructureConfig> Types => types;
         public IReadOnlyList<Structure> Structures => structures;
@@ -55,6 +66,15 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             foreach (PlayerCharacter player in session.Players) player.Structures = this;
+            if (isReplica) return;
+            int type = Array.FindIndex(types, config => config.Prefab.GetComponent<Door>() != null);
+            foreach (Transform point in doorPoints)
+            {
+                byte turn = (byte)(Mathf.RoundToInt(point.eulerAngles.y / DegreesPerTurn) % Turns);
+                Create(++lastId, (byte)type, point.position.x, point.position.z, turn);
+            }
+
+            Version++;
         }
 
         private void Update()
@@ -174,9 +194,19 @@ namespace ProjectZ.Gameplay
                 float before = structure.Health.Current;
                 structure.Health.Mirror(state.Health * structure.Health.Max, structure.Health.Max);
                 structure.Paint();
+                if (structure.TryGetComponent(out Door door) && door.IsOpen != state.IsOpen)
+                {
+                    door.SetOpen(state.IsOpen);
+                    if (!isNew) DoorMoved?.Invoke(structure.transform.position, state.IsOpen);
+                }
+
+                // The doors of the town are there from the start, without a sound.
+                if (isNew && !wasMirrored) continue;
                 if (isNew || structure.Health.Current > before) Worked?.Invoke(structure.transform.position);
                 else if (structure.Health.Current < before) Hit?.Invoke(structure.transform.position);
             }
+
+            wasMirrored = true;
         }
 
         public static Quaternion RotationOf(byte turn) => Quaternion.Euler(0f, turn * DegreesPerTurn, 0f);
@@ -184,6 +214,8 @@ namespace ProjectZ.Gameplay
         private bool IsInRange(PlayerCharacter builder, Vector3 place)
         {
             Vector3 offset = place - builder.transform.position;
+            // Not from another floor.
+            if (Mathf.Abs(offset.y) > MaxHeightDifference) return false;
             offset.y = 0f;
             return offset.magnitude <= buildRange;
         }
@@ -194,7 +226,20 @@ namespace ProjectZ.Gameplay
                 types[type].Prefab, new Vector3(x, 0f, z), RotationOf(turn), transform);
             structure.Initialize(id, type, types[type], turn);
             structures.Add(structure);
+            if (structure.TryGetComponent(out Door door)) door.Used += () => Move(structure, door);
             return structure;
+        }
+
+        private void Move(Structure structure, Door door)
+        {
+            Vector3 size = structure.Config.Size;
+            var half = new Vector3(size.x / 2f, size.y / 2f - GroundClearance, size.z / 2f);
+            // It would close on somebody.
+            if (door.IsOpen && Physics.CheckBox(structure.transform.position + Vector3.up * size.y / 2f, half,
+                    structure.transform.rotation, 1 << IgnoreRaycastLayer, QueryTriggerInteraction.Ignore)) return;
+            door.SetOpen(!door.IsOpen);
+            Version++;
+            DoorMoved?.Invoke(structure.transform.position, door.IsOpen);
         }
 
         private void Remove(Structure structure)

@@ -21,7 +21,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
-        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap" };
+        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door" };
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         /// <summary>Raise it when Rebalance gets new numbers.</summary>
@@ -575,9 +575,10 @@ namespace ProjectZ.Editor
 
         private static void AddStructuresToScene()
         {
-            if (GameObject.Find("Structures") != null) return;
-
-            var manager = new GameObject("Structures").AddComponent<StructureManager>();
+            GameObject existing = GameObject.Find("Structures");
+            StructureManager manager = existing != null
+                ? existing.GetComponent<StructureManager>()
+                : new GameObject("Structures").AddComponent<StructureManager>();
             Set(manager, "session", FindInScene<GameSession>("Game Session"));
             // The order is the number in network messages.
             Set(manager, "types", Array.ConvertAll(StructureFiles, file =>
@@ -597,6 +598,8 @@ namespace ProjectZ.Editor
             Create("SpikeTrap", new Vector3(2f, 0.4f, 1f), true, new[] { (wood, 1), (scrap, 2) },
                 ("DisplayName", "Spike trap"), ("MaxHealth", 150f), ("RepairShare", 0.5f), ("IsTrap", true),
                 ("TrapDamage", 20f));
+            Create("Door", new Vector3(TownLayout.DoorWidth, 2.2f, 0.2f), false, new[] { (wood, 3), (scrap, 1) },
+                ("DisplayName", "Door"), ("MaxHealth", 220f), ("RepairShare", 0.34f));
 
             void Create(string file, Vector3 size, bool isTrap, (ItemConfig Item, int Count)[] cost,
                 params (string Name, object Value)[] values)
@@ -632,7 +635,11 @@ namespace ProjectZ.Editor
             box.center = Vector3.up * size.y / 2f;
             box.isTrigger = isTrap;
             root.AddComponent<Structure>();
-            if (isTrap)
+            if (name == "Door")
+            {
+                AddLeaves(root, size, material);
+            }
+            else if (isTrap)
             {
                 Shape(PrimitiveType.Cube, root.transform, "Base", Vector3.up * 0.04f,
                     new Vector3(size.x, 0.08f, size.z), material, false);
@@ -669,6 +676,27 @@ namespace ProjectZ.Editor
             return prefab.GetComponent<Structure>();
         }
 
+        /// <summary>Two halves of a door that turn at the outer edges.</summary>
+        private static void AddLeaves(GameObject root, Vector3 size, Material material)
+        {
+            Transform left = CreateLeaf(-1f);
+            Transform right = CreateLeaf(1f);
+            var door = root.AddComponent<Door>();
+            Set(door, "leftHinge", left);
+            Set(door, "rightHinge", right);
+
+            Transform CreateLeaf(float side)
+            {
+                float width = size.x / 2f - 0.03f;
+                Transform hinge = Child(root.transform, "Hinge", new Vector3(side * size.x / 2f, 0f, 0f));
+                Shape(PrimitiveType.Cube, hinge, "Leaf", new Vector3(-side * width / 2f, size.y / 2f, 0f),
+                    new Vector3(width, size.y, 0.08f), material, false);
+                Shape(PrimitiveType.Cube, hinge, "Handle", new Vector3(-side * (width - 0.12f), size.y * 0.48f, 0f),
+                    new Vector3(0.06f, 0.16f, 0.18f), material, false);
+                return hinge;
+            }
+        }
+
         internal static AudioClip LoadSound(string name)
         {
             string path = $"{Root}/Audio/{name}.wav";
@@ -701,6 +729,8 @@ namespace ProjectZ.Editor
             FillSet("structureWork", "Hit1", "Hit2");
             FillSet("structureHit", "Hit2", "Hit3");
             FillSet("structureBreak", "Hit1", "Hit3");
+            FillSet("doorOpen", "Swing");
+            FillSet("doorClose", "Hit2");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");
             FillLoop("ambienceDay", "AmbienceDay");

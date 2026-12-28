@@ -206,16 +206,8 @@ namespace ProjectZ.Gameplay
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
             if (sprint.IsPressed()) isCrouching = false;
 
-            if (IsCraftingOpen && nextRecipe.WasPressedThisFrame() && character.Recipes.Count > 0)
-            {
-                SelectedRecipe = (SelectedRecipe + 1) % character.Recipes.Count;
-            }
-
-            // Skips bags that are too small or still too large, also after one was crafted.
-            for (int i = 0; i < character.Recipes.Count && !character.CanLearn(SelectedRecipe); i++)
-            {
-                SelectedRecipe = (SelectedRecipe + 1) % character.Recipes.Count;
-            }
+            // Scrolling up goes up in the list.
+            if (IsCraftingOpen) SelectRecipe(nextRecipe.WasPressedThisFrame() ? 1 : -ReadScroll());
 
             int? number = ReadNumber();
             bool discarding = discard.IsPressed();
@@ -225,6 +217,7 @@ namespace ProjectZ.Gameplay
 
             // There the mouse is for the panel.
             bool isMouseFree = !BuildMode.IsOpen && Panel != GamePanel.Bag && Panel != GamePanel.Map;
+            bool isWheelFree = isMouseFree && !IsCraftingOpen;
 
             Vector2 stick = move.ReadValue<Vector2>();
             Quaternion cameraYaw = Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f);
@@ -245,10 +238,23 @@ namespace ProjectZ.Gameplay
                 DiscardSlot = discarded,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 Build = order,
-                // The wheel turns the piece in build mode.
-                SwitchWeapon = BuildMode.IsOpen ? 0 : ReadSwitchWeapon()
+                SwitchWeapon = isWheelFree ? ReadSwitchWeapon() : 0
             };
             Send(intent);
+        }
+
+        /// <summary>Moves in the list, over bags that are too small or still too large.</summary>
+        private void SelectRecipe(int step)
+        {
+            int count = character.Recipes.Count;
+            if (count == 0) return;
+            if (step != 0) SelectedRecipe = (SelectedRecipe + step + count) % count;
+            // Also without a step, because the chosen bag may just have been crafted.
+            int direction = step < 0 ? -1 : 1;
+            for (int i = 0; i < count && !character.CanLearn(SelectedRecipe); i++)
+            {
+                SelectedRecipe = (SelectedRecipe + direction + count) % count;
+            }
         }
 
         /// <summary>Uses a slot in the next frame, as its number key would.</summary>

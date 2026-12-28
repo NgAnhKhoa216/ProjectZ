@@ -5,7 +5,7 @@ namespace ProjectZ.Gameplay
 {
     /// <summary>The meat of a dead animal. Its trigger collider is only on while there is some.</summary>
     [RequireComponent(typeof(Collider))]
-    public sealed class Carcass : MonoBehaviour, ISearchable
+    public sealed class Carcass : MonoBehaviour, IInteractable
     {
         private Collider reach;
         private ItemConfig item;
@@ -30,7 +30,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Copies whether the host's animal still has meat.</summary>
         public void Mirror(bool hasMeat) => SetCount(hasMeat ? 1 : 0);
 
-        public bool TakeAll(Inventory<ItemConfig> inventory)
+        public bool Interact(Inventory<ItemConfig> inventory)
         {
             SetCount(inventory.Add(item, count));
             return IsEmpty;

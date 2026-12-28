@@ -126,6 +126,9 @@ namespace ProjectZ.Core.Lan
         /// <summary>Steps of 45 degrees.</summary>
         public byte Turn;
 
+        /// <summary>Only for doors.</summary>
+        public bool IsOpen;
+
         /// <summary>From 0 to 1.</summary>
         public float Health;
     }
@@ -158,10 +161,13 @@ namespace ProjectZ.Core.Lan
         public const int MaxZombies = 85;
 
         /// <summary>Keeps the list of structures within one packet.</summary>
-        public const int MaxStructures = 100;
+        public const int MaxStructures = 128;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
         public const int MaxLootBoxes = 64;
+
+        /// <summary>Shares a byte with the direction, which only needs the lower bits.</summary>
+        private const byte OpenDoor = 128;
 
         private const float CentimetresPerMetre = 100f;
         // Height of a zombie in one byte.
@@ -398,7 +404,7 @@ namespace ProjectZ.Core.Lan
                     writer.Write(structure.Type);
                     writer.Write((short)Math.Round(structure.X * CentimetresPerMetre));
                     writer.Write((short)Math.Round(structure.Z * CentimetresPerMetre));
-                    writer.Write(structure.Turn);
+                    writer.Write((byte)(structure.Turn | (structure.IsOpen ? OpenDoor : 0)));
                     writer.Write(PackShare(structure.Health));
                 }
             });
@@ -411,7 +417,7 @@ namespace ProjectZ.Core.Lan
                 int count = ReadCount(reader, MaxStructures);
                 for (int i = 0; i < count; i++)
                 {
-                    read.Add(new StructureState
+                    var state = new StructureState
                     {
                         Id = reader.ReadUInt16(),
                         Type = reader.ReadByte(),
@@ -419,7 +425,10 @@ namespace ProjectZ.Core.Lan
                         Z = reader.ReadInt16() / CentimetresPerMetre,
                         Turn = reader.ReadByte(),
                         Health = reader.ReadByte() / 255f
-                    });
+                    };
+                    state.IsOpen = (state.Turn & OpenDoor) != 0;
+                    state.Turn &= OpenDoor - 1;
+                    read.Add(state);
                 }
             });
             structures = ok ? read : null;

@@ -5,24 +5,46 @@ using UnityEngine.Rendering;
 namespace ProjectZ.Gameplay
 {
     /// <summary>
-    /// Hides a roof while the viewer is under it. The hidden roof still casts its shadow, so
-    /// inside stays dark even by day.
+    /// A roof or an upper floor. It hides, with everything on it, while the viewer is below it, or stands
+    /// behind a high building. A hidden one still casts its shadow, so inside stays dark even by day.
     /// </summary>
-    [RequireComponent(typeof(Renderer))]
     public sealed class BuildingRoof : MonoBehaviour
     {
+        private const float StoreyHeight = 2.8f;
+
         private static readonly List<BuildingRoof> All = new List<BuildingRoof>();
+
+        // Shared, because they are only used within one call.
+        private static readonly Collider[] Found = new Collider[128];
+        private static readonly List<Renderer> Parts = new List<Renderer>();
 
         [SerializeField] private Transform viewer;
 
-        // Shared, because they are only used within one call.
-        private static readonly Collider[] Found = new Collider[64];
-        private static readonly List<Renderer> Parts = new List<Renderer>();
-
         private readonly List<Renderer> hidden = new List<Renderer>();
-        private Renderer roof;
+        private Renderer[] pieces;
+        private Bounds bounds;
+        private BuildingRoof lower;
+        private bool isFloor;
+        private Transform view;
 
-        private void Awake() => roof = GetComponent<Renderer>();
+        private void Awake()
+        {
+            pieces = GetComponentsInChildren<Renderer>();
+            bounds = pieces[0].bounds;
+            foreach (Renderer piece in pieces) bounds.Encapsulate(piece.bounds);
+        }
+
+        private void OnEnable() => All.Add(this);
+
+        private void OnDisable() => All.Remove(this);
+
+        // All others have their size by now.
+        private void Start()
+        {
+            view = Camera.main.transform;
+            lower = FindLower();
+            if (lower != null) lower.isFloor = true;
+        }
 
         private void Update()
         {
@@ -32,19 +54,32 @@ namespace ProjectZ.Gameplay
             }
 
             hidden.Clear();
-            bool isUnder = Covers(viewer.position);
-            roof.shadowCastingMode = isUnder ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-            if (isUnder) HideWhatStandsOnIt();
+            bool isHidden = ShouldHide();
+            ShadowCastingMode mode = isHidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+            foreach (Renderer piece in pieces) piece.shadowCastingMode = mode;
+            if (isHidden) HideWhatStandsOnIt();
         }
 
-        /// <summary>Boxes, zombies and teammates on the roof would otherwise float above the viewer.</summary>
+        // Nothing may float above a hidden floor, so all higher ones hide with it.
+        private bool ShouldHide() =>
+            Covers(viewer.position) || IsInTheWay() || (lower != null && lower.ShouldHide());
+
+        /// <summary>Whether this floor stands between the camera and a viewer outside the building.</summary>
+        private bool IsInTheWay()
+        {
+            if (!isFloor || IsWithin(viewer.position)) return false;
+            Vector3 body = viewer.position + Vector3.up;
+            var storey = new Bounds(bounds.center + Vector3.up * StoreyHeight / 2f,
+                bounds.size + Vector3.up * StoreyHeight);
+            return storey.IntersectRay(new Ray(body, view.position - body));
+        }
+
+        /// <summary>Walls, boxes, zombies and teammates on it would otherwise float above the viewer.</summary>
         private void HideWhatStandsOnIt()
         {
-            const float height = 3f;
-            Bounds bounds = roof.bounds;
-            // Not to the very edge, where stairs and walls begin.
-            var half = new Vector3(bounds.extents.x - 0.4f, height / 2f, bounds.extents.z - 0.4f);
-            var center = new Vector3(bounds.center.x, bounds.max.y + 0.1f + half.y, bounds.center.z);
+            const float gap = 0.1f;
+            var half = new Vector3(bounds.extents.x - gap / 2f, StoreyHeight / 2f, bounds.extents.z - gap / 2f);
+            var center = new Vector3(bounds.center.x, bounds.max.y + gap + half.y, bounds.center.z);
             int count = Physics.OverlapBoxNonAlloc(center, half, Found, Quaternion.identity, Physics.AllLayers);
             for (int i = 0; i < count; i++)
             {
@@ -57,15 +92,15 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private void OnEnable() => All.Add(this);
-
-        private void OnDisable() => All.Remove(this);
-
+        /// <summary>The outline of every building, once each.</summary>
         public static IEnumerable<Bounds> Buildings
         {
             get
             {
-                foreach (BuildingRoof building in All) yield return building.roof.bounds;
+                foreach (BuildingRoof building in All)
+                {
+                    if (building.FindLower() == null) yield return building.bounds;
+                }
             }
         }
 
@@ -74,20 +109,32 @@ namespace ProjectZ.Gameplay
         {
             foreach (BuildingRoof building in All)
             {
-                if (!building.Covers(position)) continue;
-                Vector3 size = building.roof.bounds.size;
-                return size.x * size.z;
+                if (building.Covers(position)) return building.bounds.size.x * building.bounds.size.z;
             }
 
             return 0f;
         }
 
-        private bool Covers(Vector3 position)
+        /// <summary>The next floor below in the same building, or null.</summary>
+        private BuildingRoof FindLower()
         {
-            Bounds bounds = roof.bounds;
-            return position.y < bounds.min.y
-                && position.x > bounds.min.x && position.x < bounds.max.x
-                && position.z > bounds.min.z && position.z < bounds.max.z;
+            BuildingRoof found = null;
+            foreach (BuildingRoof other in All)
+            {
+                Vector3 offset = other.bounds.center - bounds.center;
+                bool isSameBuilding = Mathf.Abs(offset.x) < 0.5f && Mathf.Abs(offset.z) < 0.5f;
+                if (!isSameBuilding || offset.y > -0.5f) continue;
+                if (found == null || other.bounds.center.y > found.bounds.center.y) found = other;
+            }
+
+            return found;
         }
+
+        private bool Covers(Vector3 position) => position.y < bounds.min.y && IsWithin(position);
+
+        /// <summary>Whether a place is within the outline, at any height.</summary>
+        private bool IsWithin(Vector3 position) =>
+            position.x > bounds.min.x && position.x < bounds.max.x
+            && position.z > bounds.min.z && position.z < bounds.max.z;
     }
 }

@@ -25,7 +25,8 @@ namespace ProjectZ.Editor
         Police,
         Farm,
         Camp,
-        School
+        School,
+        Apartment
     }
 
     public enum Species
@@ -35,10 +36,11 @@ namespace ProjectZ.Editor
         Bear
     }
 
-    /// <summary>A solid box standing on the ground.</summary>
+    /// <summary>A solid box.</summary>
     public readonly struct Block
     {
-        public Block(BlockKind kind, float x, float z, float width, float depth, float height)
+        public Block(BlockKind kind, float x, float z, float width, float depth, float height,
+            float bottom = 0f)
         {
             Kind = kind;
             X = x;
@@ -46,6 +48,7 @@ namespace ProjectZ.Editor
             Width = width;
             Depth = depth;
             Height = height;
+            Bottom = bottom;
         }
 
         public BlockKind Kind { get; }
@@ -54,19 +57,39 @@ namespace ProjectZ.Editor
         public float Width { get; }
         public float Depth { get; }
         public float Height { get; }
+
+        /// <summary>Height of its lower side above the ground.</summary>
+        public float Bottom { get; }
     }
 
-    /// <summary>A place on the ground.</summary>
+    /// <summary>A place on the ground, or on a floor or roof at the height Y.</summary>
     public readonly struct Spot
     {
-        public Spot(float x, float z)
+        public Spot(float x, float z, float y = 0f)
         {
             X = x;
+            Y = y;
             Z = z;
         }
 
         public float X { get; }
+        public float Y { get; }
         public float Z { get; }
+    }
+
+    /// <summary>A door 2 m wide, and whether its wall runs along x.</summary>
+    public readonly struct Doorway
+    {
+        public Doorway(float x, float z, bool isAlongX)
+        {
+            X = x;
+            Z = z;
+            IsAlongX = isAlongX;
+        }
+
+        public float X { get; }
+        public float Z { get; }
+        public bool IsAlongX { get; }
     }
 
     /// <summary>A flight of stairs, from the middle of its lower end.</summary>
@@ -75,8 +98,9 @@ namespace ProjectZ.Editor
         public const float Length = 4.5f;
         public const float Width = 1.8f;
 
-        public Flight(float x, float z, float directionX, float directionZ)
+        public Flight(float x, float z, float directionX, float directionZ, float y = 0f)
         {
+            Y = y;
             X = x;
             Z = z;
             DirectionX = directionX;
@@ -85,6 +109,9 @@ namespace ProjectZ.Editor
 
         public float X { get; }
         public float Z { get; }
+
+        /// <summary>Height of the floor it starts on.</summary>
+        public float Y { get; }
 
         /// <summary>Which way it goes up. One of the two is 1 or -1, the other 0.</summary>
         public float DirectionX { get; }
@@ -112,6 +139,12 @@ namespace ProjectZ.Editor
         public const float RoofThickness = 0.2f;
         public const float RoofTop = WallHeight + RoofThickness;
 
+        /// <summary>From one floor to the next.</summary>
+        public const float StoreyHeight = RoofTop;
+
+        public const float DoorWidth = 2f;
+        private const float DoorHeight = 2.3f;
+
         private const int StepCount = 12;
         private const float LandingLength = 1.5f;
 
@@ -122,7 +155,9 @@ namespace ProjectZ.Editor
         private readonly List<Block> roofs = new List<Block>();
         private readonly List<Block> walkableRoofs = new List<Block>();
         private readonly List<Flight> flights = new List<Flight>();
-        private readonly List<(Place Place, Spot Spot)> roofLoot = new List<(Place, Spot)>();
+        private readonly List<Flight> innerFlights = new List<Flight>();
+        private readonly List<Block[]> floors = new List<Block[]>();
+        private readonly List<Doorway> doors = new List<Doorway>();
         private readonly List<(Place Place, Spot Spot)> loot = new List<(Place, Spot)>();
 
         public TownLayout()
@@ -139,6 +174,7 @@ namespace ProjectZ.Editor
             AddFarm();
             AddCamp();
             AddSchool();
+            AddApartments();
             AddForest();
         }
 
@@ -150,7 +186,7 @@ namespace ProjectZ.Editor
             West
         }
 
-        /// <summary>A gap in one side of a building. Each side has at most one.</summary>
+        /// <summary>A gap in one side of a building. Those of one side are listed from low to high.</summary>
         private readonly struct Opening
         {
             public Opening(Side side, float offset, float width, bool isWindow)
@@ -178,10 +214,16 @@ namespace ProjectZ.Editor
         /// <summary>The roofs with stairs. No building with one may hold crates to climb on.</summary>
         public IReadOnlyList<Block> WalkableRoofs => walkableRoofs;
 
+        /// <summary>Stairs outside, one for each walkable roof.</summary>
         public IReadOnlyList<Flight> Flights => flights;
 
-        /// <summary>Loot boxes that stand on a walkable roof.</summary>
-        public IReadOnlyList<(Place Place, Spot Spot)> RoofLoot => roofLoot;
+        /// <summary>Stairs inside, each to the floor above.</summary>
+        public IReadOnlyList<Flight> InnerFlights => innerFlights;
+
+        /// <summary>Upper floors. Each is made of pieces that leave a hole for the stairs.</summary>
+        public IReadOnlyList<Block[]> Floors => floors;
+
+        public IReadOnlyList<Doorway> Doors => doors;
 
         public IReadOnlyList<(Place Place, Spot Spot)> Loot => loot;
 
@@ -206,7 +248,10 @@ namespace ProjectZ.Editor
             new Spot(-39f, 35f), new Spot(-13f, 34f), new Spot(-39f, 13f),
             new Spot(18f, 58f), new Spot(-61f, 11f), new Spot(-55f, 17f), new Spot(-20f, -60f),
             new Spot(20f, -60f), new Spot(57f, 11f), new Spot(57f, -11f), new Spot(60f, 3f),
-            new Spot(38f, 62f), new Spot(50f, 57f)
+            new Spot(38f, 62f), new Spot(50f, 57f), new Spot(52f, -36f), new Spot(58f, -30f),
+            new Spot(-38f, 32f, StoreyHeight), new Spot(18f, -28f, StoreyHeight), new Spot(32f, -30f, StoreyHeight),
+            new Spot(-58f, 17f, StoreyHeight), new Spot(37f, 62f, StoreyHeight), new Spot(50f, 62f, StoreyHeight),
+            new Spot(57f, -31f, StoreyHeight), new Spot(50f, -36f, StoreyHeight), new Spot(56f, -31f, StoreyHeight * 2f)
         };
 
         /// <summary>Where animals live. Deer keep to the fields, and wolves and bears to the woods.</summary>
@@ -244,14 +289,16 @@ namespace ProjectZ.Editor
         private void AddHomes()
         {
             AddBuilding(-36f, 34f, 12f, 10f, Door(Side.South, 2f, 2f), Window(Side.East, 1f, 2f));
+            AddUpperFloors(1, Side.North, -40.65f, 1f, Window(Side.South, -2f, 2f), Window(Side.East, 1f, 2f));
             AddWall(-36f, 36f, WallThickness, 6f);
-            AddLoot(Place.Home, -41f, 38f);
+            AddLoot(Place.Home, -41f, 30.2f);
+            AddLoot(Place.Home, -32f, 31f, StoreyHeight);
             AddLoot(Place.Home, -31.5f, 38f);
 
             AddBuilding(-16f, 34f, 12f, 10f, Door(Side.South, -2f, 2f), Door(Side.North, 3f, 2f),
                 Window(Side.East, 1f, 2f));
             AddStairs(-23.05f, 32f, 0f, 1f);
-            roofLoot.Add((Place.Home, new Spot(-13f, 36f)));
+            AddLoot(Place.Home, -13f, 36f, RoofTop);
             AddWall(-19f, 34f, 6f, WallThickness);
             AddLoot(Place.Home, -21f, 38f);
             AddLoot(Place.Home, -11f, 30.5f);
@@ -271,7 +318,7 @@ namespace ProjectZ.Editor
         {
             AddBuilding(26f, 28f, 28f, 20f, Door(Side.South, -6f, 4f), Door(Side.North, 8f, 2f));
             AddStairs(10.95f, 22f, 0f, 1f);
-            roofLoot.Add((Place.Market, new Spot(36f, 34f)));
+            AddLoot(Place.Market, 36f, 34f, RoofTop);
             for (int i = 0; i < 4; i++) blocks.Add(new Block(BlockKind.Shelf, 18f + i * 5f, 29f, 1.2f, 9f, 1.7f));
 
             AddLoot(Place.Market, 13.2f, 37f);
@@ -284,9 +331,12 @@ namespace ProjectZ.Editor
 
         private void AddClinic()
         {
-            AddBuilding(26f, -26f, 26f, 18f, Door(Side.North, 0f, 3f), Door(Side.East, 4f, 2f));
-            AddStairs(11.95f, -22f, 0f, -1f);
-            roofLoot.Add((Place.Clinic, new Spot(35f, -31f)));
+            AddBuilding(26f, -26f, 26f, 18f, Door(Side.North, 0f, 4f), Door(Side.East, 4f, 2f));
+            AddUpperFloors(1, Side.North, 29.5f, 1f, Window(Side.South, -6f, 3f), Window(Side.South, 6f, 3f),
+                Window(Side.East, 0f, 2f), Window(Side.West, 0f, 2f));
+            AddWall(26f, -29.5f, WallThickness, 10.5f, StoreyHeight);
+            AddLoot(Place.Clinic, 15f, -33f, StoreyHeight);
+            AddLoot(Place.Clinic, 37f, -33f, StoreyHeight);
             // Two back rooms, each behind its own door.
             AddWall(15.5f, -26f, 5f, WallThickness);
             AddWall(26f, -26f, 12f, WallThickness);
@@ -346,8 +396,9 @@ namespace ProjectZ.Editor
         {
             AddBuilding(-58f, 14f, 16f, 14f, Door(Side.South, 3f, 2f), Window(Side.East, 2f, 2f),
                 Window(Side.North, -3f, 2f));
-            AddStairs(-58.9f, 5.95f, -1f, 0f);
-            roofLoot.Add((Place.Police, new Spot(-53f, 18f)));
+            AddUpperFloors(1, Side.South, -58.5f, -1f, Window(Side.North, 0f, 4f), Window(Side.East, 2f, 2f),
+                Window(Side.West, 2f, 2f));
+            AddLoot(Place.Police, -64f, 18.5f, StoreyHeight);
             AddWall(-62.5f, 14f, 7f, WallThickness);
             AddWall(-53f, 14f, 6f, WallThickness);
             AddLoot(Place.Police, -65f, 20f);
@@ -394,10 +445,13 @@ namespace ProjectZ.Editor
         private void AddSchool()
         {
             // A corridor along the south side and two classrooms.
-            AddBuilding(44f, 60f, 26f, 14f, Door(Side.South, 0f, 3f), Door(Side.East, -5f, 2f),
+            AddBuilding(44f, 60f, 26f, 14f, Door(Side.South, 0f, 4f), Door(Side.East, -5f, 2f),
                 Window(Side.North, 0f, 6f), Window(Side.West, 2f, 2f));
-            AddStairs(40f, 51.95f, -1f, 0f);
-            roofLoot.Add((Place.School, new Spot(54f, 64f)));
+            AddUpperFloors(1, Side.South, 33f, 1f, Window(Side.North, -7f, 3f), Window(Side.North, 7f, 3f),
+                Window(Side.East, 2f, 2f), Window(Side.West, 2f, 2f));
+            AddWall(44f, 62f, WallThickness, 9.7f, StoreyHeight);
+            AddLoot(Place.School, 33f, 65.5f, StoreyHeight);
+            AddLoot(Place.School, 55f, 65.5f, StoreyHeight);
             AddWall(34f, 57f, 6f, WallThickness);
             AddWall(44f, 57f, 10f, WallThickness);
             AddWall(54f, 57f, 6f, WallThickness);
@@ -406,6 +460,25 @@ namespace ProjectZ.Editor
             AddLoot(Place.School, 42f, 65f);
             AddLoot(Place.School, 46.5f, 65f);
             AddLoot(Place.School, 56f, 66f);
+        }
+
+        private void AddApartments()
+        {
+            AddBuilding(54f, -33f, 14f, 12f, Door(Side.West, 0f, 2f), Door(Side.North, 4f, 2f),
+                Window(Side.South, -3f, 2f));
+            AddUpperFloors(2, Side.North, 49f, 1f, Window(Side.South, -3f, 2f), Window(Side.South, 3f, 2f),
+                Window(Side.East, 0f, 2f), Window(Side.West, -2f, 2f));
+            AddWall(57.5f, -33f, 6.7f, WallThickness);
+            AddWall(54f, -36f, WallThickness, 5.7f, StoreyHeight);
+            AddWall(54f, -36f, WallThickness, 5.7f, StoreyHeight * 2f);
+            AddLoot(Place.Apartment, 60f, -37.7f);
+            AddLoot(Place.Apartment, 48.2f, -37.7f);
+            AddLoot(Place.Apartment, 59.5f, -28.3f, StoreyHeight);
+            AddLoot(Place.Apartment, 48.2f, -36.5f, StoreyHeight);
+            AddLoot(Place.Apartment, 59.8f, -36.8f, StoreyHeight);
+            AddLoot(Place.Apartment, 59.4f, -30f, StoreyHeight * 2f);
+            AddLoot(Place.Apartment, 48.4f, -35.5f, StoreyHeight * 2f);
+            AddLoot(Place.Apartment, 57f, -38.2f, StoreyHeight * 2f);
         }
 
         private void AddForest()
@@ -454,14 +527,79 @@ namespace ProjectZ.Editor
 
         private void AddBuilding(float x, float z, float width, float depth, params Opening[] openings)
         {
-            AddSide(Side.North, x, z + depth / 2f, width, true, openings);
-            AddSide(Side.South, x, z - depth / 2f, width, true, openings);
-            AddSide(Side.East, x + width / 2f, z, depth, false, openings);
-            AddSide(Side.West, x - width / 2f, z, depth, false, openings);
+            AddOuterWalls(x, z, width, depth, 0f, openings);
             roofs.Add(new Block(BlockKind.Wall, x, z, width + WallThickness, depth + WallThickness, WallHeight));
         }
 
-        private void AddSide(Side side, float x, float z, float length, bool alongX, Opening[] openings)
+        private void AddOuterWalls(float x, float z, float width, float depth, float bottom, Opening[] openings)
+        {
+            AddSide(Side.North, x, z + depth / 2f, width, true, bottom, openings);
+            AddSide(Side.South, x, z - depth / 2f, width, true, bottom, openings);
+            AddSide(Side.East, x + width / 2f, z, depth, false, bottom, openings);
+            AddSide(Side.West, x - width / 2f, z, depth, false, bottom, openings);
+        }
+
+        /// <summary>
+        /// Puts more floors on the building that was added last. Their stairs lie above each other along
+        /// one of the inner walls, with room to walk around the hole at both ends.
+        /// </summary>
+        /// <param name="count">Floors on top of the ground floor.</param>
+        /// <param name="stairSide">North or south wall.</param>
+        /// <param name="startX">Where the stairs start.</param>
+        /// <param name="direction">1 when they go up to the east, -1 to the west.</param>
+        /// <param name="openings">Windows of every upper floor.</param>
+        private void AddUpperFloors(int count, Side stairSide, float startX, float direction,
+            params Opening[] openings)
+        {
+            Block ground = roofs[roofs.Count - 1];
+            roofs.RemoveAt(roofs.Count - 1);
+            float toNorth = stairSide == Side.North ? 1f : -1f;
+            float outerZ = ground.Z + toNorth * ground.Depth / 2f;
+            float innerZ = outerZ - toNorth * WallThickness;
+            float edgeZ = innerZ - toNorth * Flight.Width;
+            float west = ground.X - ground.Width / 2f;
+            float east = ground.X + ground.Width / 2f;
+            float endX = startX + direction * Flight.Length;
+            float holeWest = startX < endX ? startX : endX;
+            float holeEast = startX < endX ? endX : startX;
+            for (int i = 1; i <= count; i++)
+            {
+                float level = i * StoreyHeight;
+                floors.Add(new[]
+                {
+                    Piece(west, east, ground.Z - toNorth * ground.Depth / 2f, edgeZ, level),
+                    Piece(west, holeWest, edgeZ, outerZ, level),
+                    Piece(holeEast, east, edgeZ, outerZ, level),
+                    Piece(holeWest, holeEast, innerZ, outerZ, level)
+                });
+                AddOuterWalls(ground.X, ground.Z, ground.Width - WallThickness, ground.Depth - WallThickness, level,
+                    openings);
+                AddInnerFlight(startX, (edgeZ + innerZ) / 2f, direction, level - StoreyHeight);
+            }
+
+            roofs.Add(new Block(BlockKind.Wall, ground.X, ground.Z, ground.Width, ground.Depth,
+                WallHeight + count * StoreyHeight));
+
+            Block Piece(float fromX, float toX, float fromZ, float toZ, float top) => new Block(BlockKind.Wall,
+                (fromX + toX) / 2f, (fromZ + toZ) / 2f, toX - fromX, System.Math.Abs(toZ - fromZ), RoofThickness,
+                top - RoofThickness);
+        }
+
+        /// <summary>Thin steps, so that there is headroom below them for the stairs underneath.</summary>
+        private void AddInnerFlight(float x, float z, float direction, float y)
+        {
+            const float thickness = 0.2f;
+            const float stepLength = Flight.Length / StepCount;
+            innerFlights.Add(new Flight(x, z, direction, 0f, y));
+            for (int i = 1; i < StepCount; i++)
+            {
+                blocks.Add(new Block(BlockKind.Stairs, x + direction * (i + 0.5f) * stepLength, z, stepLength,
+                    Flight.Width, thickness, y + StoreyHeight * i / StepCount - thickness));
+            }
+        }
+
+        private void AddSide(Side side, float x, float z, float length, bool alongX, float bottom,
+            Opening[] openings)
         {
             float start = -length / 2f;
             foreach (Opening opening in openings)
@@ -470,18 +608,30 @@ namespace ProjectZ.Editor
                 float from = opening.Offset - opening.Width / 2f;
                 float to = opening.Offset + opening.Width / 2f;
                 AddPart(start, from, WallHeight);
-                if (opening.IsWindow) AddPart(from, to, SillHeight);
+                if (opening.IsWindow)
+                {
+                    AddPart(from, to, SillHeight);
+                }
+                else
+                {
+                    AddPart(from, to, WallHeight - DoorHeight, DoorHeight);
+                    for (float at = from + DoorWidth / 2f; at < to; at += DoorWidth)
+                    {
+                        doors.Add(alongX ? new Doorway(x + at, z, true) : new Doorway(x, z + at, false));
+                    }
+                }
+
                 start = to;
             }
 
             AddPart(start, length / 2f, WallHeight);
 
-            void AddPart(float from, float to, float height)
+            void AddPart(float from, float to, float height, float above = 0f)
             {
                 float middle = (from + to) / 2f;
                 blocks.Add(alongX
-                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height)
-                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height));
+                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height, bottom + above)
+                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height, bottom + above));
             }
         }
 
@@ -506,14 +656,14 @@ namespace ProjectZ.Editor
             }
         }
 
-        private void AddWall(float x, float z, float width, float depth) =>
-            blocks.Add(new Block(BlockKind.Wall, x, z, width, depth, WallHeight));
+        private void AddWall(float x, float z, float width, float depth, float bottom = 0f) =>
+            blocks.Add(new Block(BlockKind.Wall, x, z, width, depth, WallHeight, bottom));
 
         private void AddCar(float x, float z, bool alongX) => blocks.Add(
             new Block(BlockKind.Car, x, z, alongX ? 4.4f : 1.9f, alongX ? 1.9f : 4.4f, 1.5f));
 
         private void AddTree(float x, float z) => blocks.Add(new Block(BlockKind.Tree, x, z, 0.5f, 0.5f, 3f));
 
-        private void AddLoot(Place place, float x, float z) => loot.Add((place, new Spot(x, z)));
+        private void AddLoot(Place place, float x, float z, float y = 0f) => loot.Add((place, new Spot(x, z, y)));
     }
 }

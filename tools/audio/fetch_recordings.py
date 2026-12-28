@@ -40,6 +40,8 @@ ONLINE = [
     ("dog_0.7z", [("Wolf", r".")]),
     # It holds every growl twice. The other copies are FLAC.
     ("bear.zip", [("Bear", r"\.ogg$")]),
+    ("scream_horror1_0.mp3", [("Scream", r".")]),
+    ("qubodup-DoorSet.7z", [("DoorOpen", r"open"), ("DoorClose", r"clos|slam|shut")]),
     ("swishes.zip", [("Swish", r".")]),
     ("sword_-_starninjas_1.zip", [("Blade", r".")]),
 ]

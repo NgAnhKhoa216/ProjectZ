@@ -6,7 +6,7 @@ namespace ProjectZ.Gameplay
 {
     /// <summary>A searchable box. In co-op only the host rolls and hands out its contents.</summary>
     [RequireComponent(typeof(Collider))]
-    public sealed class LootContainer : MonoBehaviour, ISearchable
+    public sealed class LootContainer : MonoBehaviour, IInteractable
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
@@ -33,7 +33,7 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Moves everything that fits into the inventory. Returns false when something had to stay.</summary>
-        public bool TakeAll(Inventory<ItemConfig> inventory)
+        public bool Interact(Inventory<ItemConfig> inventory)
         {
             for (int i = contents.Count - 1; i >= 0; i--)
             {

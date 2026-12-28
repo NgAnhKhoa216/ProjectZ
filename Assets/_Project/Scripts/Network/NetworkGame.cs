@@ -290,6 +290,7 @@ namespace ProjectZ.Network
                 X = structure.transform.position.x,
                 Z = structure.transform.position.z,
                 Turn = structure.Turn,
+                IsOpen = structure.TryGetComponent(out Door door) && door.IsOpen,
                 Health = structure.Health.Current / structure.Health.Max
             }).ToArray();
             room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableSequenced);
