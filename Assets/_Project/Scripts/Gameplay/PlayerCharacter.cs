@@ -15,6 +15,8 @@ namespace ProjectZ.Gameplay
         [Tooltip("Chest-height point on the body axis. Shots start here, so the gun cannot poke through a wall.")]
         [SerializeField] private Transform shotOrigin;
 
+        private const float MinAirTime = 0.12f;
+
         private readonly Collider[] nearby = new Collider[16];
         private CharacterController controller;
         private Light flashlight;
@@ -27,6 +29,7 @@ namespace ProjectZ.Gameplay
         private float climbSeconds;
         private float climbTime;
         private float fallen;
+        private float airTime;
 
         // The box that is being searched, or null.
         private IInteractable searched;
@@ -59,6 +62,9 @@ namespace ProjectZ.Gameplay
         public bool IsCrouching { get; private set; }
         public bool IsLightOn => flashlight.enabled;
         public bool IsClimbing => climbSeconds > 0f || isShownClimbing;
+
+        /// <summary>Jumping or falling. A small step down does not count.</summary>
+        public bool IsAirborne { get; private set; }
 
         /// <summary>Climbing through a window.</summary>
         public bool IsVaulting { get; private set; }
@@ -219,11 +225,12 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Copies the host's pose of a teammate.</summary>
         public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching, bool isLightOn,
-            bool isClimbing, bool isVaulting, bool isSearching)
+            bool isClimbing, bool isVaulting, bool isSearching, bool isAirborne)
         {
             if (Health.IsDead) return;
             isShownClimbing = isClimbing;
             IsVaulting = isVaulting;
+            IsAirborne = isAirborne;
             isShownSearching = isSearching;
             SetCrouching(isCrouching);
             flashlight.enabled = isLightOn;
@@ -401,16 +408,22 @@ namespace ProjectZ.Gameplay
             if (vertical.IsGrounded && !IsClimbing && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)
             {
+                airTime = 0f;
                 Climb(deltaTime);
             }
             else
             {
                 Vector3 step = move * (speed * deltaTime);
-                step.y = vertical.Tick(deltaTime, intent.Jump);
+                bool isJumping = intent.Jump && vertical.IsGrounded && Stamina.TrySpend(config.JumpStamina);
+                step.y = vertical.Tick(deltaTime, isJumping);
                 CollisionFlags touched = controller.Move(step);
                 fallen = vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0,
                     transform.position.y);
+                airTime = vertical.IsGrounded ? 0f : isJumping ? MinAirTime : airTime + deltaTime;
             }
+
+            IsAirborne = airTime >= MinAirTime;
+            Weapons.ExtraSpread = IsAirborne ? config.AirSpreadDegrees : 0f;
 
             sprintNoiseLeft -= deltaTime;
             if (sprinting && sprintNoiseLeft <= 0f)

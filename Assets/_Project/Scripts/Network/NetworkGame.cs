@@ -90,6 +90,7 @@ namespace ProjectZ.Network
             public bool IsClimbing;
             public bool IsVaulting;
             public bool IsSearching;
+            public bool IsAirborne;
         }
 
         private sealed class ZombieReplica
@@ -360,6 +361,7 @@ namespace ProjectZ.Network
                     IsClimbing = character.IsClimbing,
                     IsVaulting = character.IsVaulting,
                     IsSearching = character.IsSearching,
+                    IsAirborne = character.IsAirborne,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
                     Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
@@ -468,7 +470,7 @@ namespace ProjectZ.Network
                 Transform body = member.Character.transform;
                 member.Character.MirrorPose(Follow(body.position, member.Position, share),
                     Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn,
-                    member.IsClimbing, member.IsVaulting, member.IsSearching);
+                    member.IsClimbing, member.IsVaulting, member.IsSearching, member.IsAirborne);
             }
 
             foreach (ZombieReplica replica in zombies.Values)
@@ -522,6 +524,7 @@ namespace ProjectZ.Network
                 member.IsClimbing = player.IsClimbing;
                 member.IsVaulting = player.IsVaulting;
                 member.IsSearching = player.IsSearching;
+                member.IsAirborne = player.IsAirborne;
                 WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
                 if (weapon != null && weapon != member.Character.Weapons.Current.Config)
                 {

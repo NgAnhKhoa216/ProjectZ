@@ -11,6 +11,15 @@ namespace ProjectZ.Tests
         private const float Threshold = 40f;
         private const float SecondsToEmpty = Max / Drain;
 
+        [Test]
+        public void TrySpend_WithoutEnough_ChangesNothing()
+        {
+            Stamina stamina = Create();
+            Assert.That(stamina.TrySpend(Max * 0.6f), Is.True);
+            Assert.That(stamina.TrySpend(Max * 0.6f), Is.False);
+            Assert.That(stamina.Current, Is.EqualTo(Max * 0.4f).Within(0.001f));
+        }
+
         private static Stamina Create() => new Stamina(Max, Drain, Regen, Threshold);
 
         [Test]

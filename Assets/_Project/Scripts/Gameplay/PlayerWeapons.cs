@@ -64,6 +64,9 @@ namespace ProjectZ.Gameplay
         public OwnedWeapon Current => owned[currentIndex];
         public float DamageMultiplier { get; set; } = 1f;
 
+        /// <summary>Degrees added to the spread of every gun.</summary>
+        public float ExtraSpread { get; set; }
+
         /// <summary>Rounds left in the inventory, or null when the current weapon needs none.</summary>
         public int? SpareRounds =>
             Current.Config.Ammo == null ? (int?)null : inventory.Count(Current.Config.Ammo);
@@ -175,7 +178,7 @@ namespace ProjectZ.Gameplay
 
         private void ShootPellet(WeaponConfig config, Vector3 aimPoint)
         {
-            float spread = Random.Range(-config.SpreadDegrees, config.SpreadDegrees);
+            float spread = Random.Range(-1f, 1f) * (config.SpreadDegrees + ExtraSpread);
             Vector3 origin = shotOrigin.position;
             Vector3 forward = (owner.forward + Vector3.up * SlopeTo(aimPoint)).normalized;
             Vector3 direction = Quaternion.Euler(0f, spread, 0f) * forward;

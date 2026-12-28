@@ -41,7 +41,7 @@ namespace ProjectZ.UI
                 session.SetPaused(false);
                 session.ReturnToMenu();
             }));
-            main.Add(UiStyle.CreateButton("Exit Game", Application.Quit));
+            main.Add(UiStyle.CreateButton("Exit Game", UiStyle.ExitGame));
             Add(panel);
             ShowSettings(false);
         }

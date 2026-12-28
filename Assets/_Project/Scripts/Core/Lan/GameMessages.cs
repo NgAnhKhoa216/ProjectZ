@@ -47,7 +47,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
 
         public float X, Y, Z, Yaw;
-        public bool IsCrouching, IsLightOn, IsClimbing, IsVaulting, IsSearching;
+        public bool IsCrouching, IsLightOn, IsClimbing, IsVaulting, IsSearching, IsAirborne;
         public float Health, MaxHealth;
 
         /// <summary>Catalog id of the weapon in hand.</summary>
@@ -285,7 +285,8 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Z);
                 writer.Write(PackYaw(player.Yaw));
                 writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
-                    | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)));
+                    | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)
+                    | (player.IsAirborne ? 32 : 0)));
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -339,6 +340,7 @@ namespace ProjectZ.Core.Lan
                     player.IsClimbing = (does & 4) != 0;
                     player.IsSearching = (does & 8) != 0;
                     player.IsVaulting = (does & 16) != 0;
+                    player.IsAirborne = (does & 32) != 0;
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();

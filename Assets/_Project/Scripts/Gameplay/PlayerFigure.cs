@@ -10,6 +10,7 @@ namespace ProjectZ.Gameplay
         private const float KickSeconds = 0.12f;
         private const float LensDistance = 0.22f;
         private const float FlashSeconds = 0.05f;
+        private const float LandSeconds = 0.22f;
 
         // Lying on the back, the body would sink half into the ground.
         private const float BodyThickness = 0.13f;
@@ -40,6 +41,8 @@ namespace ProjectZ.Gameplay
         private float kick;
         private float aimLeft;
         private float flashLeft;
+        private float landLeft;
+        private bool wasAirborne;
         private bool isStab;
         private float SwingLength => isStab ? stabSeconds : swingSeconds;
         private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
@@ -71,6 +74,8 @@ namespace ProjectZ.Gameplay
         {
             swingLeft = Mathf.Max(0f, swingLeft - Time.deltaTime);
             kick = Mathf.Max(0f, kick - Time.deltaTime / KickSeconds);
+            landLeft = wasAirborne && !character.IsAirborne ? LandSeconds : Mathf.Max(0f, landLeft - Time.deltaTime);
+            wasAirborne = character.IsAirborne;
             drawLeft -= Time.deltaTime;
             aimLeft -= Time.deltaTime;
             if (shownWeapon != character.Weapons.Current.Config)
@@ -93,6 +98,8 @@ namespace ProjectZ.Gameplay
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
                 IsCrouching = character.IsCrouching,
+                IsAirborne = character.IsAirborne && !character.IsClimbing,
+                Landing = landLeft / LandSeconds,
                 IsDead = isDead,
                 Time = Time.time
             });
@@ -119,6 +126,7 @@ namespace ProjectZ.Gameplay
 
             bool isAiming = aimLeft > 0f || character.IsCrouching;
             if (IsLongGun) return isAiming ? ArmPose.LongAim : isMoving ? ArmPose.LongLow : ArmPose.LongRest;
+            if (character.IsCrouching && aimLeft <= 0f) return ArmPose.PistolReady;
             return isAiming || !isMoving ? ArmPose.PistolAim : isSprinting ? ArmPose.PistolRun : ArmPose.PistolLow;
         }
 

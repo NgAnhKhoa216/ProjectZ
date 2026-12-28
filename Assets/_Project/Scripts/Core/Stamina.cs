@@ -30,6 +30,14 @@ namespace ProjectZ.Core
             IsExhausted = isExhausted;
         }
 
+        /// <summary>Uses some at once, for example for a jump. Returns false when there is not enough.</summary>
+        public bool TrySpend(float amount)
+        {
+            if (IsExhausted || Current < amount) return false;
+            Current -= amount;
+            return true;
+        }
+
         /// <summary>Drains or recovers. Returns true when this tick is a sprint.</summary>
         public bool Tick(float deltaTime, bool wantsSprint)
         {

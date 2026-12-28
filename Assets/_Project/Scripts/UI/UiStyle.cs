@@ -74,6 +74,16 @@ namespace ProjectZ.UI
             element.style.borderLeftColor = element.style.borderRightColor = color;
         }
 
+        /// <summary>Ends the program, or play mode in the editor, where Unity ignores a normal exit.</summary>
+        public static void ExitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         public static void Show(VisualElement element, bool isVisible) =>
             element.style.display = isVisible ? DisplayStyle.Flex : DisplayStyle.None;
     }

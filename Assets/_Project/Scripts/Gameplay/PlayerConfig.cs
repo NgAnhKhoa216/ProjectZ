@@ -40,6 +40,9 @@ namespace ProjectZ.Gameplay
         [field: Header("Jumping and climbing")]
         [field: SerializeField, Min(0f)] public float JumpHeight { get; private set; } = 1f;
 
+        /// <summary>How far shots go to either side in the air, on top of the spread of the gun.</summary>
+        [field: SerializeField, Range(0f, 90f)] public float AirSpreadDegrees { get; private set; } = 16f;
+
         /// <summary>Stronger than on Earth, or a jump feels like floating.</summary>
         [field: SerializeField, Min(1f)] public float Gravity { get; private set; } = 18f;
 
@@ -60,6 +63,7 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float StaminaDrainPerSecond { get; private set; } = 25f;
         [field: SerializeField, Min(0f)] public float StaminaRegenPerSecond { get; private set; } = 18f;
         [field: SerializeField, Min(0f)] public float StaminaRecoverThreshold { get; private set; } = 25f;
+        [field: SerializeField, Min(0f)] public float JumpStamina { get; private set; } = 25f;
 
         [field: Header("Needs")]
         [field: SerializeField, Min(1f)] public float MaxHunger { get; private set; } = 100f;

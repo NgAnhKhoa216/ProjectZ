@@ -26,7 +26,6 @@ namespace ProjectZ.Gameplay
         [SerializeField] private float shin = 0.47f;
 
         private readonly BodyPose pose = new BodyPose();
-        private readonly float[] shown = new float[BodyPose.BoneCount * 3];
         private Vector3 hipsAtRest;
         private Vector3 lastPosition;
         private float speed;
@@ -89,10 +88,10 @@ namespace ProjectZ.Gameplay
             if (isAnimal) BodyMotion.PoseAnimal(pose, state, thigh, shin);
             else BodyMotion.PoseHuman(pose, state, thigh, shin);
 
-            for (int i = 0; i < shown.Length; i++) shown[i] = Mathf.LerpAngle(shown[i], pose.Angles[i], share);
             for (int i = 0; i < bones.Length; i++)
             {
-                bones[i].localRotation = Quaternion.Euler(shown[i * 3], shown[i * 3 + 1], shown[i * 3 + 2]);
+                var wanted = Quaternion.Euler(pose.Angles[i * 3], pose.Angles[i * 3 + 1], pose.Angles[i * 3 + 2]);
+                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, wanted, share);
             }
 
             drop = Mathf.Lerp(drop, pose.HipsDrop, share);
