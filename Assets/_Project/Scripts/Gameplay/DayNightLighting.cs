@@ -6,6 +6,8 @@ namespace ProjectZ.Gameplay
     [RequireComponent(typeof(Light))]
     public sealed class DayNightLighting : MonoBehaviour
     {
+        private const float DayReflection = 0.5f;
+
         [SerializeField] private GameSession session;
         [SerializeField] private Camera viewCamera;
 
@@ -20,6 +22,8 @@ namespace ProjectZ.Gameplay
             sun.color = look.light;
             sun.intensity = look.intensity;
             RenderSettings.ambientLight = look.ambient;
+            // Windows reflect a sky that is always bright, so at night they would seem to be lit.
+            RenderSettings.reflectionIntensity = DayReflection * session.Clock.Daylight;
             RenderSettings.fogColor = look.fog;
             viewCamera.backgroundColor = look.fog;
         }

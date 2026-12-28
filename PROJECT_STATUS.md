@@ -63,7 +63,7 @@ Save compatibility comes with saves in Phase 7.
 
 | Step | Content | State |
 |---|---|---|
-| 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Written, not run in Unity |
+| 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Played by the project owner. Found: the walk looked like a dance, and windows shone at night. Both changed, not run in Unity yet. The rest works |
 | 2. Saves | Save and continue alone, then as a co-op host | Not started |
 | 3. Speed | Measure with many zombies, fix what is slow | Not started |
 | 4. Packaging | Icon, version, builds and a short guide for players | Not started |

@@ -96,10 +96,10 @@ namespace ProjectZ.Core
     /// <summary>What a figure is doing right now.</summary>
     public struct BodyState
     {
-        /// <summary>Metres per second. Negative is backward.</summary>
+        /// <summary>Metres per second.</summary>
         public float Speed;
 
-        /// <summary>Where it walks to, in degrees from where it looks. Positive is to the right. Up to about 90.</summary>
+        /// <summary>Where it walks to, in degrees from where it looks. Positive is to the right.</summary>
         public float Way;
 
         /// <summary>Place in the walking cycle, in radians.</summary>
@@ -133,7 +133,13 @@ namespace ProjectZ.Core
         private const float MaxStride = 44f;
         private const float RunFloat = 0.45f;
         private const float CrouchLean = 36f;
-        private const float HipsShare = 0.5f;
+        private const float HipsTurn = 14f;
+
+        /// <summary>Legs open less to the side than to the front.</summary>
+        private const float SideStep = 0.45f;
+
+        /// <summary>And further apart, so that they hardly cross.</summary>
+        private const float SideStance = 7f;
 
         /// <summary>From the grip of a long gun to the left hand.</summary>
         public const float ForeGrip = 0.36f;
@@ -152,11 +158,15 @@ namespace ProjectZ.Core
             return Math.Min(MaxStride, 9f + 5.8f * speed) * Math.Min(1f, speed / 0.3f);
         }
 
+        /// <summary>From 0 for a walk to 1 for a full run.</summary>
+        private static float AirShare(float speed) => Math.Max(0f, Math.Min(1f, (Math.Abs(speed) - 2f) / 4f));
+
         /// <summary>How much the phase goes on for a distance, so that feet do not slide.</summary>
         public static float PhaseFor(float distance, float speed, float legLength)
         {
             float angle = Math.Max(8f, StrideAngle(speed));
-            return distance / (4f * legLength * Sin(angle)) * 2f * (float)Math.PI;
+            // While both feet are in the air it gets further with every step.
+            return distance / (4f * legLength * Sin(angle) * (1f + 0.6f * AirShare(speed))) * 2f * (float)Math.PI;
         }
 
         public static void PoseHuman(BodyPose pose, in BodyState state, float thigh, float shin)
@@ -168,8 +178,7 @@ namespace ProjectZ.Core
                 thigh, shin);
             float run = Math.Min(1f, Math.Abs(state.Speed) / 6f);
             // Faster than a walk both feet leave the ground, so the body does not sink with every long step.
-            float air = Math.Max(0f, Math.Min(1f, (Math.Abs(state.Speed) - 2f) / 4f));
-            pose.HipsDrop = (thigh + shin - Math.Max(left, right)) * (state.IsCrouching ? 1f : 1f - RunFloat * air);
+            pose.HipsDrop = (thigh + shin - Math.Max(left, right)) * (state.IsCrouching ? 1f : 1f - RunFloat * AirShare(state.Speed));
 
             float beat = Wave(state.Phase);
             float breath = Wave(state.Time * 1.6f);
@@ -177,16 +186,14 @@ namespace ProjectZ.Core
             if (state.IsCrouching) lean += CrouchLean;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
             float turn = beat * stride * 0.16f;
-            // The hips turn halfway to where it walks, and the legs do the rest.
-            float way = state.Way * Math.Min(1f, Math.Abs(state.Speed));
-            float hips = way * HipsShare - turn;
+            // The hips turn a little to the side it walks to. The knees must not, or it looks like a dance.
+            float hips = HipsTurn * Sin(state.Way) * Math.Min(1f, state.Speed / 3f) - turn;
             pose.Set(Bone.Hips, 0f, hips, 0f);
             pose.Set(Bone.Chest, lean + breath, turn, sway);
             pose.Set(Bone.Head, state.IsUndead ? -4f + breath * 3f : -lean * 0.8f, -turn, state.IsUndead ? 14f : 0f);
             PoseArms(pose, state, beat, breath, stride, lean);
             // The arms were posed for a chest that looks ahead, so it undoes the turn of the hips.
             pose.Angles[(int)Bone.Chest * 3 + 1] -= hips;
-            pose.Angles[(int)Bone.LegL * 3 + 1] = pose.Angles[(int)Bone.LegR * 3 + 1] = way - hips;
             if (state.IsCrouching) Kneel(pose, state, thigh, shin);
             else if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
             if (state.IsDead) PoseDead(pose);
@@ -226,13 +233,19 @@ namespace ProjectZ.Core
             float strength, float thigh, float shin)
         {
             float phase = state.Phase + offset;
-            float swing = -Wave(phase) * stride * strength;
+            float swing = -Wave(phase) * stride * strength * Cos(state.Way);
+            float aside = Wave(phase) * stride * strength * SideStep * Sin(state.Way);
+            // For an animal the front and back legs of one side go the same way.
+            bool isLeft = upper == Bone.LegL || upper == Bone.ArmL;
+            aside += (isLeft ? -SideStance : SideStance) * Math.Abs(Sin(state.Way)) * Math.Min(1f, state.Speed);
             // The knee bends while the leg comes forward.
             float knee = Math.Max(0f, (float)Math.Cos(phase)) * stride * 1.45f * strength + 3f;
             if (state.IsCrouching)
             {
-                swing -= 60f;
-                knee += 94f;
+                // Close to how it squats, so that a short step does not change the whole pose.
+                bool isFront = upper == Bone.LegL;
+                swing -= isFront ? 72f : 52f;
+                knee += isFront ? 90f : 100f;
             }
 
             if (state.Arms == ArmPose.Climb)
@@ -247,9 +260,9 @@ namespace ProjectZ.Core
                 knee = upper == Bone.LegL ? 85f : 110f;
             }
 
-            pose.Set(upper, swing);
+            pose.Set(upper, swing, 0f, aside);
             pose.Set(lower, knee);
-            return thigh * Cos(swing) + shin * Cos(swing + knee);
+            return (thigh * Cos(swing) + shin * Cos(swing + knee)) * Cos(aside);
         }
 
         private static bool IsReady(ArmPose arms) =>
@@ -282,11 +295,10 @@ namespace ProjectZ.Core
         {
             int leg = (int)upper * 3;
             pose.Angles[leg] += (swing - pose.Angles[leg]) * share;
-            pose.Angles[leg + 1] *= 1f - share;
-            pose.Angles[leg + 2] = outward * share;
+            pose.Angles[leg + 2] += (outward - pose.Angles[leg + 2]) * share;
             int joint = (int)lower * 3;
             pose.Angles[joint] += (knee - pose.Angles[joint]) * share;
-            return (thigh * Cos(pose.Angles[leg]) + shin * Cos(pose.Angles[leg] + pose.Angles[joint])) * Cos(outward * share);
+            return (thigh * Cos(pose.Angles[leg]) + shin * Cos(pose.Angles[leg] + pose.Angles[joint])) * Cos(pose.Angles[leg + 2]);
         }
 
         /// <summary>

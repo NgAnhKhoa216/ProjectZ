@@ -43,14 +43,19 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void PoseHuman_WalkingSideways_LooksAheadAndStepsSideways()
+        public void PoseHuman_WalkingSideways_KeepsKneesAndChestAhead()
         {
             var pose = new BodyPose();
-            BodyMotion.PoseHuman(pose, new BodyState { Speed = 4.5f, Way = 90f }, Thigh, Shin);
+            BodyMotion.PoseHuman(pose, new BodyState { Speed = 4.5f, Way = 90f, Phase = 1.5f }, Thigh, Shin);
 
             float hips = pose.Angles[(int)Bone.Hips * 3 + 1];
-            Assert.That(hips + pose.Angles[(int)Bone.LegL * 3 + 1], Is.EqualTo(90f).Within(0.01f));
-            Assert.That(hips + pose.Angles[(int)Bone.Chest * 3 + 1], Is.EqualTo(0f).Within(0.01f));
+            Assert.That(Math.Abs(hips + pose.Angles[(int)Bone.LegL * 3 + 1]), Is.LessThan(30f));
+            Assert.That(Math.Abs(hips + pose.Angles[(int)Bone.Chest * 3 + 1]), Is.LessThan(10f));
+            Assert.That(pose.Angles[(int)Bone.LegL * 3], Is.EqualTo(0f).Within(0.01f));
+
+            float right = pose.Angles[(int)Bone.LegL * 3 + 2];
+            BodyMotion.PoseHuman(pose, new BodyState { Speed = 4.5f, Way = 90f, Phase = 1.5f + (float)Math.PI }, Thigh, Shin);
+            Assert.That(right - pose.Angles[(int)Bone.LegL * 3 + 2], Is.GreaterThan(25f), "from one side to the other");
         }
 
         [Test]
@@ -83,7 +88,8 @@ namespace ProjectZ.Tests
         [Test]
         public void PhaseFor_OneFullCycle_CoversTheDistanceOfItsSteps()
         {
-            const float speed = 4.5f;
+            // A walk, where one foot is always on the ground.
+            const float speed = 2f;
             double stride = BodyMotion.StrideAngle(speed) * Math.PI / 180.0;
             float distance = (float)(4.0 * (Thigh + Shin) * Math.Sin(stride));
 
