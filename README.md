@@ -23,7 +23,7 @@ yours. When the town itself changed, run **Project Z > Rebuild Town** instead: i
 scene again.
 
 Controls: WASD to move, Shift to sprint, C to crouch, Space to climb onto what is ahead or else to jump, mouse to aim, left button to attack, R to reload, E to search a
-loot box in reach or else open crafting (the mouse wheel or Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to drop a
+loot box, pick something up or use a door, T for crafting (the mouse wheel or Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to drop a
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 I opens the bag and your stats, M the map, and Esc the pause menu.
 

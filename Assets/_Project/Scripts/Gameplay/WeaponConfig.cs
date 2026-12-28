@@ -29,8 +29,11 @@ namespace ProjectZ.Gameplay
         /// <summary>Variations that replace the attack sound when there are any.</summary>
         [field: SerializeField] public SoundSet AttackSounds { get; private set; } = new SoundSet(0.9f, 60f);
 
-        /// <summary>Size of the placeholder model in the player's hand.</summary>
-        [field: SerializeField] public Vector3 ModelSize { get; private set; } = new Vector3(0.1f, 0.15f, 0.5f);
+        /// <summary>Played when it is taken in hand. Empty plays the general sound.</summary>
+        [field: SerializeField] public SoundSet DrawSound { get; private set; } = new SoundSet(0.8f, 12f);
+
+        /// <summary>Pointing along z, with the grip at its origin.</summary>
+        [field: SerializeField] public Mesh Model { get; private set; }
 
         [field: Header("Gun")]
         [field: SerializeField, Range(0f, 45f)] public float SpreadDegrees { get; private set; } = 2f;

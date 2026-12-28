@@ -13,6 +13,7 @@ namespace ProjectZ.UI
     {
         private const float SecondsBetweenRefreshes = 0.05f;
         private const float NoticeSeconds = 2.5f;
+        private const float WeaponNoticeSeconds = 1f;
         private const float HordeNoticeSeconds = 7f;
         private const float HurtFadeSeconds = 0.6f;
 
@@ -69,6 +70,7 @@ namespace ProjectZ.UI
         private float untilRefresh;
         private float noticeUntil;
         private float hurtLeft;
+        private WeaponConfig lastWeapon;
 
         private void Start()
         {
@@ -93,7 +95,7 @@ namespace ProjectZ.UI
             root.Add(pause = new PauseMenu(session));
 
             player.BagFull += () => ShowNotice(
-                player.BagName == "Pockets" ? "Pockets are full. Craft a bag (E)" : "Bag is full", NoticeSeconds);
+                player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full", NoticeSeconds);
             session.HordeComing += direction =>
                 ShowNotice($"A horde is coming from the {DescribeDirection(direction)}", HordeNoticeSeconds);
             player.Health.Damaged += amount =>
@@ -275,6 +277,8 @@ namespace ProjectZ.UI
         private void RefreshWeapon()
         {
             OwnedWeapon current = player.Weapons.Current;
+            if (lastWeapon != null && lastWeapon != current.Config) ShowNotice(current.Config.DisplayName, WeaponNoticeSeconds);
+            lastWeapon = current.Config;
             weaponName.text = current.Config.DisplayName;
             if (current.Melee != null)
             {
@@ -345,7 +349,7 @@ namespace ProjectZ.UI
                     i == input.SelectedRecipe, recipe.HasIngredients(player.Inventory)));
             }
 
-            Label keys = UiStyle.CreateText("Wheel  choose     F  craft     E  close", 13, TextAnchor.MiddleLeft);
+            Label keys = UiStyle.CreateText("Wheel  choose     F  craft     T  close", 13, TextAnchor.MiddleLeft);
             keys.style.color = UiStyle.Faint;
             keys.style.marginTop = 8f;
             crafting.Add(keys);

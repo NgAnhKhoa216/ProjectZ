@@ -65,7 +65,7 @@ namespace ProjectZ.UI
                 .FirstOrDefault();
             nextBag.text = next == null ? "" : $"Next: {next.Result.DisplayName}, {next.Result.BagSlots} slots.  " +
                 string.Join(", ", next.Ingredients.Select(part =>
-                    $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}")) + "  (E to craft)";
+                    $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}")) + "  (T to craft)";
         }
 
         private void AddSlot()

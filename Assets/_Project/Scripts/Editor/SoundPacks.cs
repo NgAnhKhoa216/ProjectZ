@@ -60,6 +60,18 @@ namespace ProjectZ.Editor
             ("AssaultRifle", "ReloadPistol")
         };
 
+        private static readonly (string Weapon, string Draw)[] Draws =
+        {
+            ("Pistol", "Magazine"),
+            ("Smg", "Magazine"),
+            ("Shotgun", "RackShotgun"),
+            ("HuntingRifle", "Magazine"),
+            ("AssaultRifle", "Magazine"),
+            ("Knife", "Gun"),
+            ("Machete", "Blade"),
+            ("SpikedBat", "Wood")
+        };
+
         private static readonly (string Weapon, string Shot)[] Shots =
         {
             ("Pistol", "ShotPistol"),
@@ -121,6 +133,11 @@ namespace ProjectZ.Editor
             foreach ((string weapon, string reload) in Weapons)
             {
                 Replace(Load<WeaponConfig>(weapon), "<ReloadSound>k__BackingField", LoadFolder(reload));
+            }
+
+            foreach ((string weapon, string draw) in Draws)
+            {
+                Replace(Load<WeaponConfig>(weapon), "<DrawSound>k__BackingField", LoadFolder(draw));
             }
 
             foreach ((string weapon, string shot) in Shots)

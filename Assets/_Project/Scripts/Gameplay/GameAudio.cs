@@ -41,6 +41,7 @@ namespace ProjectZ.Gameplay
 
         // The local player a moment ago, to notice what changed.
         private bool wasReloading;
+        private WeaponConfig lastWeapon;
         private int lastLevel;
         private readonly Dictionary<ItemConfig, int> lastItems = new Dictionary<ItemConfig, int>();
         private readonly Dictionary<ItemConfig, int> items = new Dictionary<ItemConfig, int>();
@@ -76,6 +77,7 @@ namespace ProjectZ.Gameplay
             structures.DoorMoved += (position, isOpen) => Play(isOpen ? bank.doorOpen : bank.doorClose, position);
             structures.Broke += position => Play(bank.structureBreak, position);
             lastLevel = localPlayer.Experience.Level;
+            lastWeapon = localPlayer.Weapons.Current.Config;
             CountItems(lastItems);
         }
 
@@ -284,6 +286,14 @@ namespace ProjectZ.Gameplay
             }
 
             wasReloading = isReloading;
+
+            WeaponConfig weapon = localPlayer.Weapons.Current.Config;
+            if (weapon != lastWeapon)
+            {
+                Play(weapon.DrawSound.Or(weapon.Kind == WeaponKind.Gun ? bank.reload : bank.use), position);
+            }
+
+            lastWeapon = weapon;
 
             if (localPlayer.Experience.Level > lastLevel) Play(bank.levelUp, position);
             lastLevel = localPlayer.Experience.Level;

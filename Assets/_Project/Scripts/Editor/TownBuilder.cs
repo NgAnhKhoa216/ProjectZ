@@ -156,20 +156,8 @@ namespace ProjectZ.Editor
         {
             foreach ((Look look, MeshShape shape) in model.Select(part => (part.Key, part.Value)))
             {
-                var corners = new Vector3[shape.Positions.Count / 3];
-                var uvs = new Vector2[corners.Length];
-                for (int i = 0; i < corners.Length; i++)
-                {
-                    corners[i] = new Vector3(shape.Positions[i * 3], shape.Positions[i * 3 + 1], shape.Positions[i * 3 + 2]);
-                    uvs[i] = new Vector2(shape.Uvs[i * 2], shape.Uvs[i * 2 + 1]);
-                }
-
-                // Larger shapes have more corners than 16 bits can count.
-                var mesh = new Mesh { name = $"{name} {look}", indexFormat = IndexFormat.UInt32, vertices = corners };
-                mesh.uv = uvs;
-                mesh.triangles = shape.Triangles.ToArray();
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
+                var mesh = new Mesh { name = $"{name} {look}" };
+                Fill(mesh, shape);
 
                 var part = new GameObject(mesh.name);
                 part.transform.SetParent(parent, false);
@@ -178,6 +166,27 @@ namespace ProjectZ.Editor
                 part.AddComponent<MeshFilter>().sharedMesh = mesh;
                 part.AddComponent<MeshRenderer>().sharedMaterial = MaterialOf(look);
             }
+        }
+
+        /// <summary>Copies a shape into a mesh, replacing what was in it.</summary>
+        internal static void Fill(Mesh mesh, MeshShape shape)
+        {
+            var corners = new Vector3[shape.Positions.Count / 3];
+            var uvs = new Vector2[corners.Length];
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = new Vector3(shape.Positions[i * 3], shape.Positions[i * 3 + 1], shape.Positions[i * 3 + 2]);
+                uvs[i] = new Vector2(shape.Uvs[i * 2], shape.Uvs[i * 2 + 1]);
+            }
+
+            mesh.Clear();
+            // Larger shapes have more corners than 16 bits can count.
+            mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = corners;
+            mesh.uv = uvs;
+            mesh.triangles = shape.Triangles.ToArray();
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
         }
 
         /// <summary>An invisible slope over the steps, which walks better than edges do.</summary>

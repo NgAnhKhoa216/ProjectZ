@@ -1,0 +1,375 @@
+using System;
+using System.Collections.Generic;
+using ProjectZ.Core;
+
+namespace ProjectZ.Editor
+{
+    /// <summary>One colour of an outfit. The number is the column in the palette.</summary>
+    public enum Dye
+    {
+        Skin,
+        Hair,
+        Shirt,
+        Trousers,
+        Shoes,
+        Detail,
+        Dark,
+        Blood
+    }
+
+    /// <summary>
+    /// A figure in its rest pose, as plain data: the place of every joint, and a shape in which each part
+    /// belongs to one joint. Outfits share the shape and differ only in their colours.
+    /// </summary>
+    public sealed class BodyModel
+    {
+        public const int Dyes = 8;
+
+        private static readonly Bone[] HumanParents =
+        {
+            Bone.Hips, Bone.Hips, Bone.Chest, Bone.Chest, Bone.ArmL, Bone.Chest, Bone.ArmR,
+            Bone.Hips, Bone.LegL, Bone.Hips, Bone.LegR
+        };
+
+        private static readonly Bone[] AnimalParents =
+        {
+            Bone.Hips, Bone.Hips, Bone.Chest, Bone.Hips, Bone.ArmL, Bone.Hips, Bone.ArmR,
+            Bone.Hips, Bone.LegL, Bone.Hips, Bone.LegR
+        };
+
+        private readonly (float X, float Y, float Z)[] joints = new (float, float, float)[BodyPose.BoneCount];
+
+        private BodyModel(bool isAnimal, float thigh, float shin)
+        {
+            IsAnimal = isAnimal;
+            Thigh = thigh;
+            Shin = shin;
+        }
+
+        public MeshShape Shape { get; } = new MeshShape();
+
+        /// <summary>The bone of every corner of the shape.</summary>
+        public List<Bone> Weights { get; } = new List<Bone>();
+
+        public bool IsAnimal { get; }
+        public float Thigh { get; }
+        public float Shin { get; }
+
+        /// <summary>Places in the rest pose, standing at 0, 0, 0 and looking along z.</summary>
+        public IReadOnlyList<(float X, float Y, float Z)> Joints => joints;
+
+        /// <summary>The hips are their own parent.</summary>
+        public Bone ParentOf(Bone bone) => (IsAnimal ? AnimalParents : HumanParents)[(int)bone];
+
+        /// <param name="width">1 is slim, 1.4 very broad.</param>
+        /// <param name="belly">Radius of a swollen belly in metres, or 0.</param>
+        /// <param name="hair">Whether it has hair.</param>
+        /// <param name="isTorn">Whether the clothes are torn and bloody.</param>
+        public static BodyModel Human(float width, float belly, bool hair, bool isTorn)
+        {
+            const float hip = 0.9f, thigh = 0.43f, shin = 0.47f, shoulder = 1.41f, elbow = 1.13f;
+            var model = new BodyModel(false, thigh, shin);
+            float side = 0.215f * width, legSide = 0.095f * width;
+            model.Joint(Bone.Hips, 0f, hip, 0f);
+            model.Joint(Bone.Chest, 0f, 1f, 0f);
+            model.Joint(Bone.Head, 0f, 1.5f, 0.01f);
+            model.Joint(Bone.ArmL, -side, shoulder, 0f);
+            model.Joint(Bone.ForearmL, -side, elbow, 0f);
+            model.Joint(Bone.ArmR, side, shoulder, 0f);
+            model.Joint(Bone.ForearmR, side, elbow, 0f);
+            model.Joint(Bone.LegL, -legSide, hip, 0f);
+            model.Joint(Bone.ShinL, -legSide, hip - thigh, 0f);
+            model.Joint(Bone.LegR, legSide, hip, 0f);
+            model.Joint(Bone.ShinR, legSide, hip - thigh, 0f);
+
+            model.Box(Bone.Hips, Dye.Trousers, 0f, 0.84f, 0f, 0.33f * width, 0.17f, 0.21f, (0.01f, 0.01f));
+            model.Box(Bone.Hips, Dye.Dark, 0f, 0.98f, 0f, 0.335f * width, 0.045f, 0.215f);
+            model.Box(Bone.Chest, Dye.Shirt, 0f, 1f, 0f, 0.31f * width, 0.3f, 0.2f, (-0.045f * width, -0.02f));
+            model.Box(Bone.Chest, Dye.Shirt, 0f, 1.3f, 0f, 0.4f * width, 0.17f, 0.24f, (0.09f, 0.05f));
+            model.Box(Bone.Chest, Dye.Skin, 0f, 1.45f, 0.005f, 0.1f, 0.08f, 0.1f);
+            if (belly > 0f) model.Blob(Bone.Chest, Dye.Shirt, 0f, 1.12f, 0.1f, belly, belly * 0.95f, 3);
+            if (isTorn)
+            {
+                model.Box(Bone.Chest, Dye.Blood, -0.05f, 1.13f, 0.02f, 0.15f, 0.15f, 0.235f + belly * 1.4f, (0.03f, 0f));
+                model.Box(Bone.Chest, Dye.Skin, 0.1f * width, 1.05f, -0.01f, 0.09f, 0.09f, 0.24f, (0.02f, 0f));
+            }
+            else
+            {
+                model.Box(Bone.Chest, Dye.Detail, 0f, 1.08f, 0.02f, 0.13f, 0.34f, 0.235f, (0.02f, 0f));
+            }
+
+            // The head: jaw, skull, nose, eyes and hair.
+            model.Box(Bone.Head, Dye.Skin, 0f, 1.52f, 0.015f, 0.14f, 0.09f, 0.16f, (-0.02f, -0.015f));
+            model.Box(Bone.Head, Dye.Skin, 0f, 1.61f, 0.01f, 0.18f, 0.15f, 0.19f, (0.02f, 0.02f));
+            model.Box(Bone.Head, Dye.Skin, 0f, 1.6f, 0.115f, 0.035f, 0.05f, 0.04f, (0.01f, 0.012f));
+            foreach (float eye in new[] { -0.045f, 0.045f })
+            {
+                model.Box(Bone.Head, isTorn ? Dye.Blood : Dye.Dark, eye, 1.645f, 0.098f, 0.03f, 0.02f, 0.02f);
+            }
+
+            if (hair)
+            {
+                model.Box(Bone.Head, Dye.Hair, 0f, 1.7f, 0f, 0.2f, 0.09f, 0.22f, (0.035f, 0.035f));
+                model.Box(Bone.Head, Dye.Hair, 0f, 1.58f, -0.075f, 0.19f, 0.15f, 0.06f);
+            }
+
+            foreach (float left in new[] { -1f, 1f })
+            {
+                bool isLeft = left < 0f;
+                Bone arm = isLeft ? Bone.ArmL : Bone.ArmR, forearm = isLeft ? Bone.ForearmL : Bone.ForearmR;
+                Bone leg = isLeft ? Bone.LegL : Bone.LegR, lower = isLeft ? Bone.ShinL : Bone.ShinR;
+                float x = left * side, legX = left * legSide;
+                float thick = 0.1f * (0.6f + 0.4f * width);
+                // Slightly over the joint, so that no gap opens when it bends.
+                model.Box(arm, Dye.Shirt, x, elbow - 0.01f, 0f, thick, 0.32f, thick + 0.01f, (-0.012f, -0.012f));
+                // One sleeve of the dead is gone.
+                model.Box(forearm, isTorn && isLeft ? Dye.Skin : Dye.Shirt, x, 0.93f, 0f, thick * 0.8f, 0.22f, thick * 0.85f,
+                    (-0.008f, -0.008f));
+                model.Box(forearm, Dye.Skin, x, 0.83f, 0.005f, thick * 0.65f, 0.11f, thick * 0.95f);
+                model.Box(leg, Dye.Trousers, legX, hip - thigh - 0.02f, 0f, 0.125f * width, thigh + 0.05f, 0.15f,
+                    (-0.018f, -0.018f));
+                model.Box(lower, Dye.Trousers, legX, 0.09f, -0.005f, 0.105f * width, shin - 0.07f, 0.12f, (-0.012f, -0.014f));
+                model.Box(lower, Dye.Shoes, legX, 0f, 0.045f, 0.11f * width, 0.1f, 0.27f, (0.008f, 0.04f));
+            }
+
+            return model;
+        }
+
+        /// <summary>The four-legged ones, with their length, height of the back and thickness in metres.</summary>
+        public static BodyModel Animal(Species species, bool isInfected)
+        {
+            bool isDeer = species == Species.Deer, isBear = species == Species.Bear;
+            float length = isDeer ? 1.15f : isBear ? 1.55f : 0.95f;
+            float back = isDeer ? 1.05f : isBear ? 1.12f : 0.74f;
+            float thick = isDeer ? 0.34f : isBear ? 0.72f : 0.28f;
+            float deep = isDeer ? 0.42f : isBear ? 0.68f : 0.32f;
+            float hip = back - deep * 0.55f;
+            float thigh = hip * 0.5f, shin = hip * 0.5f;
+            var model = new BodyModel(true, thigh, shin);
+            float front = length * 0.36f, rear = -length * 0.36f, side = thick * 0.34f;
+            float neckZ = length * 0.46f, neckY = back - deep * 0.3f;
+            float headY = isDeer ? back + 0.4f : back + (isBear ? 0.02f : 0.1f);
+            float headZ = neckZ + (isDeer ? 0.16f : isBear ? 0.32f : 0.24f);
+            model.Joint(Bone.Hips, 0f, hip, 0f);
+            model.Joint(Bone.Chest, 0f, neckY, neckZ);
+            model.Joint(Bone.Head, 0f, headY, headZ);
+
+            model.Box(Bone.Hips, Dye.Shirt, 0f, back - deep, 0f, thick, deep, length, (thick * 0.12f, length * 0.03f));
+            model.Box(Bone.Hips, Dye.Shirt, 0f, back - deep * 1.05f, front * 0.75f, thick * 1.1f, deep * 1.1f, length * 0.36f,
+                (thick * 0.14f, 0.04f));
+            model.Box(Bone.Hips, Dye.Detail, 0f, back - deep * 1.04f, 0f, thick * 0.7f, deep * 0.2f, length * 0.86f);
+            float tail = isDeer ? 0.14f : isBear ? 0.1f : 0.42f;
+            model.Box(Bone.Hips, isDeer ? Dye.Detail : Dye.Hair, 0f, back - deep * 0.3f - tail * 0.6f, -length / 2f - 0.05f,
+                0.09f, tail, 0.1f, (0.015f, 0.01f));
+            if (isInfected)
+            {
+                model.Box(Bone.Hips, Dye.Blood, 0f, back - deep * 0.7f, -length * 0.1f, thick * 1.03f, deep * 0.36f, length * 0.26f,
+                    (0f, 0.06f));
+                // Ribs.
+                for (int i = 0; i < 3; i++)
+                {
+                    model.Box(Bone.Hips, Dye.Skin, 0f, back - deep * 0.68f, -length * 0.17f + i * length * 0.07f, thick * 1.07f,
+                        deep * 0.3f, 0.025f);
+                }
+            }
+
+            // The neck in slices, because boxes only stand upright.
+            const int slices = 4;
+            float neckWide = isDeer ? 0.16f : isBear ? 0.5f : 0.22f;
+            for (int i = 0; i < slices; i++)
+            {
+                float t = (i + 0.5f) / slices;
+                float size = neckWide * (1.15f - 0.3f * t);
+                model.Box(Bone.Chest, Dye.Shirt, 0f, neckY + (headY - neckY) * t - size * 0.62f, neckZ + (headZ - neckZ) * t,
+                    size, size * 1.25f, size * 1.1f);
+            }
+
+            float skull = isDeer ? 0.17f : isBear ? 0.42f : 0.2f;
+            model.Box(Bone.Head, Dye.Shirt, 0f, headY - skull * 0.5f, headZ + skull * 0.2f, skull, skull, skull * 1.15f,
+                (skull * 0.12f, skull * 0.1f));
+            model.Box(Bone.Head, Dye.Detail, 0f, headY - skull * 0.46f, headZ + skull * 1.05f, skull * 0.55f, skull * 0.52f,
+                skull * (isBear ? 0.8f : 1.1f), (skull * 0.08f, skull * 0.06f));
+            model.Box(Bone.Head, Dye.Dark, 0f, headY - skull * 0.1f, headZ + skull * (isBear ? 1.42f : 1.55f), skull * 0.24f,
+                skull * 0.17f, skull * 0.16f);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                model.Box(Bone.Head, isInfected ? Dye.Blood : Dye.Dark, s * skull * 0.44f, headY + skull * 0.14f,
+                    headZ + skull * 0.42f, skull * 0.12f, skull * 0.15f, skull * 0.2f);
+                model.Box(Bone.Head, Dye.Hair, s * skull * (isBear ? 0.42f : 0.36f), headY + skull * 0.42f, headZ - skull * 0.05f,
+                    skull * 0.26f, skull * (isBear ? 0.28f : 0.55f), skull * 0.14f, (skull * 0.09f, 0f));
+                if (isDeer)
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        model.Box(Bone.Head, Dye.Skin, s * (0.05f + i * 0.045f), headY + 0.07f + i * 0.09f, headZ - 0.03f - i * 0.02f,
+                            0.03f, 0.12f, 0.03f);
+                    }
+
+                    model.Box(Bone.Head, Dye.Skin, s * 0.15f, headY + 0.24f, headZ + 0.05f, 0.026f, 0.15f, 0.026f);
+                }
+
+                Leg(s < 0f ? Bone.ArmL : Bone.ArmR, s < 0f ? Bone.ForearmL : Bone.ForearmR, s * side, front);
+                Leg(s < 0f ? Bone.LegL : Bone.LegR, s < 0f ? Bone.ShinL : Bone.ShinR, s * side, rear);
+            }
+
+            return model;
+
+            void Leg(Bone upper, Bone lower, float x, float z)
+            {
+                float wide = isDeer ? 0.1f : isBear ? 0.25f : 0.1f;
+                float slim = isBear ? 0.2f : 0.06f;
+                model.Joint(upper, x, hip, z);
+                model.Joint(lower, x, hip - thigh, z);
+                model.Box(upper, Dye.Shirt, x, hip - thigh - 0.01f, z, slim * 1.25f, thigh + deep * 0.3f, slim * 1.5f,
+                    ((slim * 1.25f - wide) / 2f, (slim - wide) / 1.6f));
+                model.Box(lower, Dye.Detail, x, 0f, z, slim, shin + 0.03f, slim * 1.15f, (-slim * 0.1f, -slim * 0.1f));
+                model.Box(lower, Dye.Dark, x, 0f, z + slim * 0.35f, slim * 1.3f, slim * 0.8f, slim * 1.9f, (slim * 0.1f, slim * 0.3f));
+            }
+        }
+
+        /// <summary>A weapon with its grip at 0, 0, 0, pointing along z. Null for an unknown one.</summary>
+        public static MeshShape Weapon(string name)
+        {
+            var model = new BodyModel(false, 0f, 0f);
+            void Part(Dye dye, float y, float z, float width, float height, float depth, float x = 0f) =>
+                model.Box(Bone.Hips, dye, x, y, z, width, height, depth);
+
+            // Steel is Hair, wood is Trousers, black is Dark, light steel is Skin and brass is Detail.
+            switch (name)
+            {
+                case "Pistol":
+                    Part(Dye.Dark, -0.07f, 0f, 0.035f, 0.12f, 0.055f);
+                    Part(Dye.Hair, 0.045f, 0.055f, 0.04f, 0.045f, 0.21f);
+                    break;
+                case "Shotgun":
+                    Part(Dye.Trousers, -0.06f, -0.17f, 0.045f, 0.1f, 0.3f);
+                    Part(Dye.Hair, 0f, 0.08f, 0.05f, 0.08f, 0.24f);
+                    Part(Dye.Hair, 0.04f, 0.45f, 0.03f, 0.03f, 0.55f);
+                    Part(Dye.Trousers, 0f, 0.4f, 0.055f, 0.045f, 0.22f);
+                    break;
+                case "Smg":
+                    Part(Dye.Dark, -0.08f, 0f, 0.035f, 0.12f, 0.05f);
+                    Part(Dye.Hair, 0.02f, 0.08f, 0.05f, 0.075f, 0.34f);
+                    Part(Dye.Dark, -0.17f, 0.13f, 0.03f, 0.2f, 0.05f);
+                    Part(Dye.Hair, 0.045f, 0.32f, 0.024f, 0.024f, 0.16f);
+                    Part(Dye.Dark, 0.02f, -0.19f, 0.03f, 0.05f, 0.2f);
+                    break;
+                case "HuntingRifle":
+                    Part(Dye.Trousers, -0.05f, -0.2f, 0.045f, 0.1f, 0.34f);
+                    Part(Dye.Trousers, 0f, 0.18f, 0.05f, 0.05f, 0.5f);
+                    Part(Dye.Hair, 0.045f, 0.42f, 0.026f, 0.026f, 0.85f);
+                    Part(Dye.Dark, 0.095f, 0.08f, 0.04f, 0.04f, 0.26f);
+                    break;
+                case "AssaultRifle":
+                    Part(Dye.Dark, -0.08f, 0f, 0.035f, 0.12f, 0.05f);
+                    Part(Dye.Hair, 0.02f, 0.08f, 0.05f, 0.08f, 0.36f);
+                    Part(Dye.Dark, -0.15f, 0.14f, 0.032f, 0.18f, 0.07f);
+                    Part(Dye.Trousers, 0.025f, 0.36f, 0.052f, 0.06f, 0.22f);
+                    Part(Dye.Hair, 0.05f, 0.56f, 0.024f, 0.024f, 0.22f);
+                    Part(Dye.Dark, -0.01f, -0.22f, 0.04f, 0.09f, 0.26f);
+                    break;
+                case "Knife":
+                    Part(Dye.Dark, -0.015f, 0f, 0.028f, 0.035f, 0.12f);
+                    Part(Dye.Skin, -0.015f, 0.15f, 0.01f, 0.036f, 0.19f);
+                    break;
+                case "Machete":
+                    Part(Dye.Trousers, -0.018f, 0f, 0.032f, 0.04f, 0.14f);
+                    Part(Dye.Skin, -0.025f, 0.32f, 0.01f, 0.065f, 0.5f);
+                    break;
+                case "SpikedBat":
+                    Part(Dye.Trousers, -0.02f, 0.12f, 0.04f, 0.04f, 0.4f);
+                    Part(Dye.Trousers, -0.035f, 0.54f, 0.07f, 0.07f, 0.44f);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float z = 0.4f + i * 0.08f;
+                        if (i % 2 == 0) Part(Dye.Hair, -0.004f, z, 0.17f, 0.012f, 0.012f);
+                        else Part(Dye.Hair, -0.085f, z, 0.012f, 0.17f, 0.012f);
+                    }
+
+                    break;
+                default: return null;
+            }
+
+            return model.Shape;
+        }
+
+        private void Joint(Bone bone, float x, float y, float z) => joints[(int)bone] = (x, y, z);
+
+        private void Box(Bone bone, Dye dye, float x, float bottom, float z, float width, float height, float depth,
+            (float, float) taper = default)
+        {
+            int first = Shape.Uvs.Count;
+            Shape.AddBox(x, bottom, z, width, height, depth, taper);
+            Paint(bone, dye, first);
+        }
+
+        private void Blob(Bone bone, Dye dye, float x, float y, float z, float radius, float height, int seed)
+        {
+            int first = Shape.Uvs.Count;
+            Shape.AddBlob(x, y, z, radius, height, seed);
+            Paint(bone, dye, first);
+        }
+
+        private void Paint(Bone bone, Dye dye, int first)
+        {
+            for (int i = first; i < Shape.Uvs.Count; i += 2)
+            {
+                Shape.Uvs[i] = ((int)dye + 0.5f) / Dyes;
+                Shape.Uvs[i + 1] = 0.5f / Outfits.Rows;
+                Weights.Add(bone);
+            }
+        }
+    }
+
+    /// <summary>The colours that figures wear. Each one is a row of the palette and a material.</summary>
+    public static class Outfits
+    {
+        public const int Rows = 32;
+
+        // Skin, hair, shirt, trousers, shoes, detail, dark, blood.
+        private static readonly (string Name, string Colors)[] All =
+        {
+            ("Player1", "c99c7a 3a2a20 4a6580 3d4148 2a2522 6f8296 1f1f22 6a1f1a"),
+            ("Player2", "8d6148 1f1a18 96603c 4a4236 2a2522 b78557 1f1f22 6a1f1a"),
+            ("Player3", "d8b08e 7a5530 55734c 3b3f4a 33291f 7d9a70 1f1f22 6a1f1a"),
+            ("Player4", "b98564 2a2320 6d4a70 3f3a35 2a2522 93709a 1f1f22 6a1f1a"),
+            ("Zombie1", "8a9478 3a3428 7b4038 3f434d 26221f 5a3028 1c1c1c 58140f"),
+            ("Zombie2", "97987f 5a4a30 4d6172 4b4436 26221f 5a3028 1c1c1c 58140f"),
+            ("Zombie3", "7f8b72 24211d a09a86 34373d 2b241d 5a3028 1c1c1c 58140f"),
+            ("Zombie4", "929a80 6a6458 596b45 5a5348 26221f 5a3028 1c1c1c 58140f"),
+            ("Zombie5", "868f7c 2c2622 a07a3c 3a3a44 2b241d 5a3028 1c1c1c 58140f"),
+            ("Zombie6", "8c8f78 47382a 6a5470 484c50 26221f 5a3028 1c1c1c 58140f"),
+            ("Runner", "a3a582 2a2622 b59b46 2e333c b8b4a8 5a3028 1c1c1c 6a140f"),
+            ("Screamer", "c2c6ba dcd8cc c9c6bc 8f8d86 8a7f72 5a3028 1c1c1c 8a1a12"),
+            ("Tank", "6f7a68 201d1a 3a3d42 2c2e33 1c1a18 5a3028 1c1c1c 58140f"),
+            ("Bloater", "a0a368 3c3624 8d8a58 4d4a3a 26221f 5a3028 1c1c1c 6c5a18"),
+            ("Stalker", "5e645c 141414 1f2124 191a1d 111111 5a3028 0f0f10 a01810"),
+            ("Deer", "c9b48e 5f4330 8a6040 6b4a32 2a2018 b49a78 1c1512 6a1f1a"),
+            ("InfectedDeer", "b8ab8c 3f3a2c 5d5a44 6b4a32 2a2018 6f6a54 1c1512 7a1a12"),
+            ("Wolf", "c9c2b2 3f4044 6c6c6e 6b4a32 2a2018 98958c 16161a 6a1f1a"),
+            ("InfectedWolf", "b8b09a 2c2e2a 4c5048 6b4a32 2a2018 66685a 141414 8a1a12"),
+            ("Bear", "c9b48e 2c1f18 463225 6b4a32 1f1712 6b5038 120e0c 6a1f1a"),
+            ("InfectedBear", "b8ab8c 23231c 3a3c30 6b4a32 1f1712 54543f 120e0c 8a1a12"),
+            ("Weapon", "b4b8ba 4a4e52 7a5636 6b4a32 2a2018 a8894c 232426 6a1f1a")
+        };
+
+        public static int Count => All.Length;
+
+        public static string NameOf(int row) => All[row].Name;
+
+        /// <summary>Row of an outfit by name.</summary>
+        public static int Find(string name)
+        {
+            int row = Array.FindIndex(All, outfit => outfit.Name == name);
+            if (row < 0) throw new ArgumentException($"No outfit is called {name}", nameof(name));
+            return row;
+        }
+
+        /// <summary>Colour from 0 to 255 per part.</summary>
+        public static (byte R, byte G, byte B) ColorOf(int row, int dye)
+        {
+            int color = Convert.ToInt32(All[row].Colors.Split(' ')[dye], 16);
+            return ((byte)(color >> 16), (byte)(color >> 8), (byte)color);
+        }
+    }
+}

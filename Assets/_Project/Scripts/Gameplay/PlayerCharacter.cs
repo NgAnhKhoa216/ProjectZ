@@ -65,8 +65,11 @@ namespace ProjectZ.Gameplay
 
         public bool IsUnaware => false;
 
-        public float WalkSpeed => config.MoveSpeed;
-        public float SprintSpeed => config.MoveSpeed * config.SprintMultiplier;
+        /// <summary>With the weapon in hand.</summary>
+        public float WalkSpeed =>
+            config.MoveSpeed * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
+
+        public float SprintSpeed => WalkSpeed * config.SprintMultiplier;
 
         /// <summary>From levels, as a part of the weapon's damage.</summary>
         public float DamageBonus => config.DamageBonusPerLevel * (Experience.Level - 1);
@@ -109,6 +112,7 @@ namespace ProjectZ.Gameplay
             // Within the body. Further ahead it would shine through a wall or door that the player leans on.
             flashlight.transform.localPosition = new Vector3(0f, 1.5f, 0.1f);
             flashlight.shadowNearPlane = 0.1f;
+            flashlight.enabled = false;
             vertical = new VerticalMotion(config.Gravity, config.JumpHeight);
             Health = new Health(config.MaxHealth);
             Health.Died += OnDied;
@@ -238,7 +242,7 @@ namespace ProjectZ.Gameplay
             Vector3 move = Vector3.ClampMagnitude(new Vector3(intent.Move.x, 0f, intent.Move.z), 1f);
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && move != Vector3.zero);
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier : 1f;
-            float speed = config.MoveSpeed * factor;
+            float speed = WalkSpeed * factor;
             if (intent.Jump && vertical.IsGrounded && !IsClimbing) TryStartClimb(move);
             if (IsClimbing)
             {

@@ -38,6 +38,10 @@ Look: `TownModel` turns the plan of the town into low-poly shapes, and `TownLook
 nearly grey texture. Both are plain data without Unity types, so the town can be drawn and tested without the editor.
 What is solid comes only from the plan. `WallCutaway` hides the walls between the camera and the player. The camera is orthographic, so nothing gets smaller with distance.
 
+Figures: `BodyModel` is the shape of a person, animal or weapon, `BodyMotion` in Core calculates the turn of every joint,
+and `Figure` applies it. A figure measures its own movement, so it needs no extra network messages and feet do not slide.
+All outfits share one palette texture with a row for each.
+
 Dropped items: `DroppedItems` keeps up to 100 stacks on the ground, and the host sends the list to the guests.
 
 Floors: `TownLayout` gives every block a height. An upper floor is made of pieces around the hole for its stairs, and

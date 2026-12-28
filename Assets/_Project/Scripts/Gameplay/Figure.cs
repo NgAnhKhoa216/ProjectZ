@@ -1,0 +1,79 @@
+using ProjectZ.Core;
+using UnityEngine;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// The joints of a person or an animal. It measures its own movement, so it walks the same way on
+    /// the host's and on a guest's computer.
+    /// </summary>
+    public sealed class Figure : MonoBehaviour
+    {
+        /// <summary>How fast the joints follow a new pose. Higher is snappier.</summary>
+        private const float FollowRate = 16f;
+
+        /// <summary>A longer step in one frame means that it was put somewhere else.</summary>
+        private const float MaxStep = 1f;
+
+        [Tooltip("In the order of the Bone enum.")]
+        [SerializeField] private Transform[] bones;
+        [SerializeField] private Renderer skin;
+        [SerializeField] private bool isAnimal;
+        [SerializeField] private float thigh = 0.43f;
+        [SerializeField] private float shin = 0.47f;
+
+        private readonly BodyPose pose = new BodyPose();
+        private readonly float[] shown = new float[BodyPose.BoneCount * 3];
+        private Vector3 hipsAtRest;
+        private Vector3 lastPosition;
+        private float speed;
+        private float phase;
+        private float drop;
+
+        public Renderer Skin => skin;
+        public Transform RightHand => bones[(int)Bone.ForearmR];
+
+        private void Awake()
+        {
+            hipsAtRest = bones[0].localPosition;
+            lastPosition = transform.position;
+            // Otherwise a whole horde would walk in step.
+            phase = Random.Range(0f, 6f);
+        }
+
+        /// <summary>Call once per frame. The speed and the step are filled in here.</summary>
+        public void Show(BodyState state)
+        {
+            float deltaTime = Time.deltaTime;
+            if (deltaTime <= 0f) return;
+            Vector3 moved = transform.position - lastPosition;
+            lastPosition = transform.position;
+            moved.y = 0f;
+            float share = 1f - Mathf.Exp(-FollowRate * deltaTime);
+            if (moved.magnitude < MaxStep)
+            {
+                // The parent is the character. The figure itself can lie on the ground.
+                float direction = Vector3.Dot(moved, transform.parent.forward) < -0.3f * moved.magnitude ? -1f : 1f;
+                float now = state.IsDead ? 0f : moved.magnitude / deltaTime * direction;
+                speed = Mathf.Lerp(speed, now, share);
+                // The model of a large zombie is scaled, and so are its steps.
+                float leg = (thigh + shin) * transform.lossyScale.x;
+                phase = Mathf.Repeat(phase + BodyMotion.PhaseFor(moved.magnitude * direction, speed, leg), Mathf.PI * 2f);
+            }
+
+            state.Speed = speed;
+            state.Phase = phase;
+            if (isAnimal) BodyMotion.PoseAnimal(pose, state, thigh, shin);
+            else BodyMotion.PoseHuman(pose, state, thigh, shin);
+
+            for (int i = 0; i < shown.Length; i++) shown[i] = Mathf.LerpAngle(shown[i], pose.Angles[i], share);
+            for (int i = 0; i < bones.Length; i++)
+            {
+                bones[i].localRotation = Quaternion.Euler(shown[i * 3], shown[i * 3 + 1], shown[i * 3 + 2]);
+            }
+
+            drop = Mathf.Lerp(drop, pose.HipsDrop, share);
+            bones[0].localPosition = hipsAtRest + Vector3.down * drop;
+        }
+    }
+}

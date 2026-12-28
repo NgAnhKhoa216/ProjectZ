@@ -46,12 +46,6 @@ namespace ProjectZ.Network
         private const float HeightError = 0.3f;
         private const float SecondsOfWrongHeight = 0.4f;
 
-        private static readonly Color[] BodyColors =
-        {
-            new Color(0.25f, 0.4f, 0.6f), new Color(0.6f, 0.35f, 0.2f), new Color(0.3f, 0.55f, 0.3f),
-            new Color(0.55f, 0.3f, 0.55f)
-        };
-
         private readonly Dictionary<ushort, ZombieReplica> zombies = new Dictionary<ushort, ZombieReplica>();
         private readonly HashSet<ushort> reported = new HashSet<ushort>();
         private readonly InputBuffer localInput = new InputBuffer();
@@ -91,7 +85,7 @@ namespace ProjectZ.Network
             public Vector3 Position;
             public Quaternion Rotation;
             public bool IsCrouching;
-            public bool IsLightOn = true;
+            public bool IsLightOn;
         }
 
         private sealed class ZombieReplica
@@ -159,7 +153,7 @@ namespace ProjectZ.Network
                 PlayerCharacter character = isLocal ? own : CopyAsTeammate(own);
                 character.DisplayName = players[i].Name;
                 character.Teleport(center + new Vector3(i % 2 == 0 ? -1f : 1f, 0f, i < 2 ? -1f : 1f));
-                Tint(character, BodyColors[i % BodyColors.Length]);
+                character.GetComponentInChildren<PlayerFigure>().Wear(i);
                 members[i] = new Member
                 {
                     Id = players[i].Id,
@@ -181,15 +175,6 @@ namespace ProjectZ.Network
             Crosshair.Show();
             session.AddPlayer(copy);
             return copy;
-        }
-
-        private static void Tint(PlayerCharacter character, Color color)
-        {
-            Transform body = character.transform.Find("Body");
-            if (body == null) return;
-            var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", color);
-            body.GetComponent<Renderer>().SetPropertyBlock(block);
         }
 
         private void Update()

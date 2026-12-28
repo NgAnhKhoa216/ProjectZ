@@ -56,6 +56,7 @@ namespace ProjectZ.Editor
             SaveOpenScene(ScenePath);
             TownBuilder.CreateIfMissing();
             MenuBuilder.CreateIfMissing();
+            AssetDatabase.SaveAssets();
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(MenuBuilder.ScenePath, true),
@@ -106,27 +107,27 @@ namespace ProjectZ.Editor
         {
             // Materials and prefabs that exist are kept, so the standard zombie stays as it was tuned.
             ZombieController standard = ZombiePrefab("Zombie", LoadOrCreate<ZombieConfig>(
-                $"{Root}/Configs/StandardZombie.asset"), 1f, new Color(0.35f, 0.45f, 0.3f));
+                $"{Root}/Configs/StandardZombie.asset"), 1f);
             ZombieController runner = ZombiePrefab("Runner", LoadOrCreate<ZombieConfig>(
                 $"{Root}/Configs/RunnerZombie.asset", ("MaxHealth", 55f), ("MoveSpeed", 5.2f), ("DetectRange", 16f),
                 ("AttackDamage", 9f), ("WindupSeconds", 0.35f), ("RecoverSeconds", 0.6f), ("Experience", 15)),
-                0.85f, new Color(0.65f, 0.6f, 0.25f));
+                0.85f);
             ZombieController screamer = ZombiePrefab("Screamer", LoadOrCreate<ZombieConfig>(
                 $"{Root}/Configs/ScreamerZombie.asset", ("MaxHealth", 70f), ("MoveSpeed", 2.4f), ("DetectRange", 18f),
                 ("ScreamRange", 30f), ("AttackDamage", 8f), ("Experience", 20)),
-                0.95f, new Color(0.6f, 0.65f, 0.75f));
+                0.95f);
             ZombieController tank = ZombiePrefab("Tank", LoadOrCreate<ZombieConfig>(
                 $"{Root}/Configs/TankZombie.asset", ("MaxHealth", 450f), ("MoveSpeed", 1.9f), ("AttackDamage", 40f),
                 ("AttackRange", 1.9f), ("AttackReach", 2.6f), ("WindupSeconds", 0.9f), ("RecoverSeconds", 1.4f),
-                ("Experience", 50)), 1.45f, new Color(0.3f, 0.25f, 0.35f));
+                ("Experience", 50)), 1.45f);
             ZombieController bloater = ZombiePrefab("Bloater", LoadOrCreate<ZombieConfig>(
                 $"{Root}/Configs/BloaterZombie.asset", ("MaxHealth", 130f), ("MoveSpeed", 2.1f),
                 ("AttackDamage", 12f), ("BurstRange", 3.2f), ("BurstDamage", 45f), ("Experience", 25)),
-                1.2f, new Color(0.55f, 0.6f, 0.2f));
+                1.2f);
             ZombieController stalker = ZombiePrefab("Stalker", LoadOrCreate<ZombieConfig>(
                 $"{Root}/Configs/StalkerZombie.asset", ("MaxHealth", 80f), ("MoveSpeed", 4.6f), ("DetectRange", 22f),
                 ("ViewDegrees", 360f), ("AttackDamage", 22f), ("WindupSeconds", 0.35f), ("IsSilent", true),
-                ("Experience", 30)), 0.95f, new Color(0.13f, 0.13f, 0.16f));
+                ("Experience", 30)), 0.95f);
 
             FillSpawns(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
             FillSpawns(LoadOrCreate<SpawnConfig>(TownBuilder.SpawnConfigPath,
@@ -216,7 +217,7 @@ namespace ProjectZ.Editor
             entry.FindPropertyRelative("nightOnly").boolValue = nightOnly;
         }
 
-        private static ZombieController ZombiePrefab(string name, ZombieConfig config, float scale, Color color)
+        private static ZombieController ZombiePrefab(string name, ZombieConfig config, float scale)
         {
             string path = $"{Root}/Prefabs/{name}.prefab";
             var existing = AssetDatabase.LoadAssetAtPath<ZombieController>(path);
@@ -235,20 +236,13 @@ namespace ProjectZ.Editor
             agent.acceleration = 20f;
 
             Transform body = Child(root.transform, "Body", Vector3.zero);
-            Material material = CreateMaterial("Zombie", Color.white);
-            GameObject torso = Shape(PrimitiveType.Capsule, body, "Torso",
-                Vector3.up * 0.9f, new Vector3(0.7f, 0.9f, 0.7f), material, false);
-            Shape(PrimitiveType.Cube, body, "Arms",
-                new Vector3(0f, 1.25f, 0.5f), new Vector3(0.6f, 0.12f, 0.6f), material, false);
 
             var controller = root.AddComponent<ZombieController>();
             Set(controller, "config", config);
             Set(controller, "eyes", Child(root.transform, "Eyes", Vector3.up * 1.6f));
             var view = root.AddComponent<ZombieView>();
             Set(view, "body", body);
-            Set(view, "bodyRenderer", torso.GetComponent<Renderer>());
             var serialized = new SerializedObject(view);
-            Property(serialized, "normal").colorValue = color;
             if (config.BurstRange > 0f)
             {
                 GameObject burst = Shape(PrimitiveType.Sphere, root.transform, "Burst", Vector3.up * 0.8f, Vector3.zero,
@@ -295,17 +289,16 @@ namespace ProjectZ.Editor
             if (pistol.Ammo == null) Set(pistol, "<Ammo>k__BackingField", ammo);
 
             WeaponConfig knife = Weapon("Knife", ("DisplayName", "Knife"), ("Kind", (int)WeaponKind.Melee),
-                ("Damage", 25f), ("Range", 1.5f), ("SecondsBetweenShots", 0.45f), ("ArcDegrees", 60f),
-                ("ModelSize", new Vector3(0.04f, 0.08f, 0.35f)));
+                ("Damage", 25f), ("Range", 1.5f), ("SecondsBetweenShots", 0.45f), ("ArcDegrees", 60f));
             WeaponConfig bat = Weapon("SpikedBat", ("DisplayName", "Spiked bat"), ("Kind", (int)WeaponKind.Melee),
                 ("Damage", 55f), ("Range", 1.9f), ("SecondsBetweenShots", 0.75f), ("ArcDegrees", 120f),
-                ("MaxHits", 25), ("ModelSize", new Vector3(0.1f, 0.1f, 0.9f)));
+                ("MaxHits", 25));
             WeaponConfig shotgun = Weapon("Shotgun", ("DisplayName", "Shotgun"), ("Damage", 16f), ("Range", 12f),
                 ("SecondsBetweenShots", 0.85f), ("SpreadDegrees", 9f), ("Pellets", 7), ("MagazineSize", 5),
-                ("ReloadSeconds", 2.2f), ("Ammo", shells), ("ModelSize", new Vector3(0.1f, 0.14f, 0.9f)));
+                ("ReloadSeconds", 2.2f), ("Ammo", shells));
             WeaponConfig smg = Weapon("Smg", ("DisplayName", "SMG"), ("Damage", 18f), ("Range", 18f),
                 ("SecondsBetweenShots", 0.09f), ("SpreadDegrees", 5f), ("MagazineSize", 30),
-                ("ReloadSeconds", 1.8f), ("Ammo", ammo), ("ModelSize", new Vector3(0.1f, 0.2f, 0.6f)));
+                ("ReloadSeconds", 1.8f), ("Ammo", ammo));
 
             ItemConfig batItem = Item("SpikedBatItem", ("DisplayName", "Spiked bat"), ("MaxStack", 1), ("Weapon", bat));
             ItemConfig shotgunItem = Item("ShotgunItem",
@@ -317,15 +310,13 @@ namespace ProjectZ.Editor
                 ("DisplayName", "First aid kit"), ("MaxStack", 2), ("HealthRestored", 100f));
             WeaponConfig rifle = Weapon("HuntingRifle", ("DisplayName", "Hunting rifle"), ("Damage", 110f),
                 ("Range", 40f), ("SecondsBetweenShots", 1.1f), ("SpreadDegrees", 0.3f), ("Pierce", 2),
-                ("MagazineSize", 5), ("ReloadSeconds", 2.6f), ("NoiseRange", 35f), ("Ammo", rifleAmmo),
-                ("ModelSize", new Vector3(0.09f, 0.13f, 1.15f)));
+                ("MagazineSize", 5), ("ReloadSeconds", 2.6f), ("NoiseRange", 35f), ("Ammo", rifleAmmo));
             WeaponConfig assault = Weapon("AssaultRifle", ("DisplayName", "Assault rifle"), ("Damage", 34f),
                 ("Range", 28f), ("SecondsBetweenShots", 0.12f), ("SpreadDegrees", 3f), ("MagazineSize", 30),
-                ("ReloadSeconds", 2.1f), ("NoiseRange", 30f), ("Ammo", rifleAmmo),
-                ("ModelSize", new Vector3(0.1f, 0.2f, 0.85f)));
+                ("ReloadSeconds", 2.1f), ("NoiseRange", 30f), ("Ammo", rifleAmmo));
             WeaponConfig machete = Weapon("Machete", ("DisplayName", "Machete"), ("Kind", (int)WeaponKind.Melee),
                 ("Damage", 45f), ("Range", 1.7f), ("SecondsBetweenShots", 0.5f), ("ArcDegrees", 90f),
-                ("MaxHits", 40), ("ModelSize", new Vector3(0.03f, 0.1f, 0.65f)));
+                ("MaxHits", 40));
             ItemConfig rifleItem = Item("HuntingRifleItem",
                 ("DisplayName", "Hunting rifle"), ("MaxStack", 1), ("Weapon", rifle));
             ItemConfig assaultItem = Item("AssaultRifleItem",
@@ -349,6 +340,9 @@ namespace ProjectZ.Editor
 
             CreateZombies();
             AnimalBuilder.CreateAnimals(player, wood);
+            FigureBuilder.DressZombies();
+            FigureBuilder.DressAnimals();
+            FigureBuilder.ShapeWeapons();
 
             // Loot: six boxes per restock roughly cover one player's food and water, but not ammo for every zombie.
             TownBuilder.CreateLootTables(ammo, shells, bandage, food, water, cloth, wood, scrap, shotgunItem, smgItem);
@@ -503,7 +497,7 @@ namespace ProjectZ.Editor
         /// <summary>Adds the parts that every playable scene needs and that it does not have yet.</summary>
         internal static void CompleteOpenScene()
         {
-            AddWeaponViewToScene();
+            FigureBuilder.DressPlayer(FindInScene<PlayerCharacter>("Player").gameObject);
             AddDayNightToScene();
             AddCatalogToScene();
             AddHudToScene();
@@ -810,18 +804,6 @@ namespace ProjectZ.Editor
             }
         }
 
-        /// <summary>Makes the gun box in the player's hand follow the current weapon, once.</summary>
-        private static void AddWeaponViewToScene()
-        {
-            GameObject player = GameObject.Find("Player");
-            Transform model = player == null ? null : player.transform.Find("Gun");
-            if (model == null) throw new InvalidOperationException($"{ScenePath} has no 'Player/Gun' object");
-            if (model.GetComponent<WeaponView>() == null)
-            {
-                Set(model.gameObject.AddComponent<WeaponView>(), "character", player.GetComponent<PlayerCharacter>());
-            }
-        }
-
         /// <summary>Starts the day/night cycle on the scene's directional light, once.</summary>
         private static void AddDayNightToScene()
         {
@@ -970,13 +952,6 @@ namespace ProjectZ.Editor
             controller.center = Vector3.up * 0.95f;
             controller.height = 1.8f;
             controller.radius = 0.4f;
-
-            Material body = CreateMaterial("Player", new Color(0.25f, 0.4f, 0.6f));
-            Material metal = CreateMaterial("Gun", new Color(0.1f, 0.1f, 0.1f));
-            Shape(PrimitiveType.Capsule, root.transform, "Body",
-                Vector3.up * 0.9f, new Vector3(0.7f, 0.9f, 0.7f), body, false);
-            Shape(PrimitiveType.Cube, root.transform, "Gun",
-                new Vector3(0.2f, 1.2f, 0.55f), new Vector3(0.1f, 0.15f, 0.5f), metal, false);
 
             var flashlight = Child(root.transform, "Flashlight", new Vector3(0f, 1.5f, 0.45f)).gameObject
                 .AddComponent<Light>();

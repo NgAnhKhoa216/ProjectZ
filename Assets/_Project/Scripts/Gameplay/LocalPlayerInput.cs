@@ -42,11 +42,12 @@ namespace ProjectZ.Gameplay
         private int? requestedDiscard;
         private InputAction sprint;
         private InputAction interact;
+        private InputAction openCrafting;
         private InputAction discard;
         private InputAction crouch;
         private InputAction jump;
         private bool isCrouching;
-        private bool isLightOn = true;
+        private bool isLightOn;
         private float untilGuard;
         private InputAction nextWeapon;
         private InputAction scrollWeapon;
@@ -88,6 +89,7 @@ namespace ProjectZ.Gameplay
             map = Add("Map", InputActionType.Button, "<Keyboard>/m");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
+            openCrafting = Add("Crafting", InputActionType.Button, "<Keyboard>/t");
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
             discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
             crouch = Add("Crouch", InputActionType.Button, "<Keyboard>/c");
@@ -186,10 +188,7 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
-            // One key: it searches a box in reach, and opens or closes crafting otherwise.
-            bool interacting = interact.WasPressedThisFrame();
-            bool searching = interacting && !IsCraftingOpen && character.ReachableLoot != null;
-            if (interacting && !searching) Toggle(GamePanel.Crafting);
+            if (openCrafting.WasPressedThisFrame()) Toggle(GamePanel.Crafting);
             if (bag.WasPressedThisFrame()) Toggle(GamePanel.Bag);
             if (map.WasPressedThisFrame()) Toggle(GamePanel.Map);
 
@@ -233,7 +232,7 @@ namespace ProjectZ.Gameplay
                 Jump = jump.WasPressedThisFrame(),
                 Fire = fire.IsPressed() && isMouseFree,
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,
-                Interact = searching,
+                Interact = interact.WasPressedThisFrame(),
                 UseSlot = used,
                 DiscardSlot = discarded,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
