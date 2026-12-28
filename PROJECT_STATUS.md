@@ -56,7 +56,7 @@ Save compatibility comes with saves in Phase 7.
 | 6. Height | Jumping, climbing on crates, cars, fences and through windows, outside stairs to 5 roofs, shooting down, gun echoes by surroundings | Works, reported by the project owner. A box on a roof showed through, fixed in step 7 |
 | 7. Bags and screens | Pockets and three bags, bag and stats screen, mini map and map, pause menu, real gun and swing recordings | Works, reported by the project owner |
 | 8. Doors and floors | Doors that open, break and can be built, inner stairs, upper floors in 5 buildings, an apartment block with 3 storeys | Works, reported by the project owner |
-| 9. Look of the town | Isometric camera, low-poly houses, streets, cars and trees with muted textures, items can be dropped | Written, not run in Unity |
+| 9. Look of the town | Isometric camera, low-poly houses, streets, cars and trees with muted textures, items can be dropped | Played by the project owner. Found: hidden on the stairs, a vent without a body, light through doors, lost behind walls. Fixed, not run in Unity |
 | 10. Look of the living | Animated player, zombies and animals with different clothes | Not started |
 | 11. Look of small things | Weapons, loot, furniture, blood, muzzle flash | Not started |
 
@@ -92,6 +92,7 @@ Save compatibility comes with saves in Phase 7.
 - Zombies use stairs but do not climb. Falling does no damage. Structures can only be built on the ground.
 - Animals and zombies ignore each other. Deer have no sound.
 - Zombies cannot climb through windows, so those need no barricade.
+- A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
 - 63 of 64 loot boxes are used. More need a larger field in the network snapshot.
 - Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.

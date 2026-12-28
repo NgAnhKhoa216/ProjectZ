@@ -92,6 +92,8 @@ namespace ProjectZ.Gameplay
             int count = Physics.OverlapBoxNonAlloc(center, half, Found, Quaternion.identity, Physics.AllLayers);
             for (int i = 0; i < count; i++)
             {
+                // Whoever is still on the stairs belongs to the floor below, even if the head is above this one.
+                if (Found[i].bounds.min.y < bounds.min.y + Thickness / 2f) continue;
                 Found[i].GetComponentsInChildren(Parts);
                 foreach (Renderer part in Parts)
                 {

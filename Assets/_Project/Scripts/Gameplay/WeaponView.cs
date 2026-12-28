@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ProjectZ.Gameplay
 {
@@ -15,6 +16,8 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             restPosition = transform.localPosition;
+            // It is right in front of the flashlight and would darken half of the beam.
+            GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             character.Weapons.Swung += StartSwing;
         }
 

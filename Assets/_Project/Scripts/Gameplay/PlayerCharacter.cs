@@ -106,6 +106,9 @@ namespace ProjectZ.Gameplay
         {
             controller = GetComponent<CharacterController>();
             flashlight = GetComponentInChildren<Light>();
+            // Within the body. Further ahead it would shine through a wall or door that the player leans on.
+            flashlight.transform.localPosition = new Vector3(0f, 1.5f, 0.1f);
+            flashlight.shadowNearPlane = 0.1f;
             vertical = new VerticalMotion(config.Gravity, config.JumpHeight);
             Health = new Health(config.MaxHealth);
             Health.Died += OnDied;

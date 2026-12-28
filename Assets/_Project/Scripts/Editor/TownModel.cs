@@ -90,6 +90,12 @@ namespace ProjectZ.Editor
                 case BlockKind.Crate: AddCrate(model, block); break;
                 case BlockKind.Barrier: AddBarrier(model, block); break;
                 case BlockKind.Fence: AddFence(model, block); break;
+                case BlockKind.Lamp: AddLamp(model, block); break;
+                case BlockKind.Bin: AddBin(model, block); break;
+                case BlockKind.Vent: Box(model.Of(Look.DarkMetal), block); break;
+                case BlockKind.Hydrant:
+                    model.Of(Look.Hydrant).AddCylinder(block.X, block.Height / 2f, block.Z, block.Width / 2f, block.Height, 1);
+                    break;
                 default:
                     Box(model.Of(block.Bottom > 0f ? Look.Planks : Look.Concrete), block);
                     break;
@@ -105,7 +111,7 @@ namespace ProjectZ.Editor
             model.Of(roof.IsGable ? Look.Planks : roof.Look).AddBox(
                 roof.X, roof.Height, roof.Z, roof.Width, TownLayout.RoofThickness, roof.Depth);
             if (roof.IsGable) AddGable(model, roof, top);
-            else AddFlatRoofDetails(model, roof, top);
+            else AddRoofEdge(model, roof, top);
             return model;
         }
 
@@ -243,7 +249,7 @@ namespace ProjectZ.Editor
                 alongX ? (x + along, y, z + across) : (x + across, y, z + along);
         }
 
-        private static void AddFlatRoofDetails(Model model, in Block roof, float top)
+        private static void AddRoofEdge(Model model, in Block roof, float top)
         {
             // Only at the sides away from the stairs would look odd, so the edge is low enough to step over.
             const float edge = 0.12f;
@@ -254,10 +260,6 @@ namespace ProjectZ.Editor
                 trim.AddBox(roof.X, top, roof.Z + side * (roof.Depth - wide) / 2f, roof.Width, edge, wide);
                 trim.AddBox(roof.X + side * (roof.Width - wide) / 2f, top, roof.Z, wide, edge, roof.Depth - wide * 2f);
             }
-
-            MeshShape metal = model.Of(Look.DarkMetal);
-            metal.AddBox(roof.X - roof.Width * 0.22f, top, roof.Z + roof.Depth * 0.18f, 1.3f, 0.7f, 1f, (0.05f, 0.05f));
-            metal.AddCylinder(roof.X + roof.Width * 0.12f, top + 0.3f, roof.Z - roof.Depth * 0.2f, 0.18f, 0.6f, 1);
         }
 
         private static void AddCar(Model model, in Block block, int seed)
@@ -486,19 +488,6 @@ namespace ProjectZ.Editor
                 model.Of(i % 5 == 0 ? Look.LeavesDry : Look.Leaves).AddBlob(x, size * 0.5f, z, size, size * 0.8f, i);
             }
 
-            for (int i = 0; i < 12; i++)
-            {
-                float along = -60f + i * 11f + (i > 5 ? 0.5f : 0f);
-                float side = i % 2 == 0 ? RoadHalf + 0.4f : -RoadHalf - 0.4f;
-                if (Math.Abs(along) < RoadHalf + 3f) continue;
-                AddLamp(model, side, along, side > 0f ? -1f : 1f, 0f);
-                AddLamp(model, along, -side, 0f, side > 0f ? 1f : -1f);
-                float corner = side + Math.Sign(side) * 0.9f;
-                if (i % 3 == 0) model.Of(Look.Hydrant).AddCylinder(corner, 0.35f, along + 2f, 0.14f, 0.7f, 1);
-                else AddBin(model, corner, along + 2f);
-                if (i % 3 != 1) AddBin(model, along + 3f, -corner);
-            }
-
             bool IsFree(float x, float z, float margin)
             {
                 float edge = RoadHalf + SidewalkWidth + margin;
@@ -528,8 +517,12 @@ namespace ProjectZ.Editor
             }
         }
 
-        private static void AddLamp(Model model, float x, float z, float toX, float toZ)
+        private static void AddLamp(Model model, in Block block)
         {
+            float x = block.X, z = block.Z;
+            // The arm reaches over the nearer road.
+            bool isNorthSouth = Math.Abs(x) < Math.Abs(z);
+            float toX = isNorthSouth ? -Math.Sign(x) : 0f, toZ = isNorthSouth ? 0f : -Math.Sign(z);
             MeshShape metal = model.Of(Look.DarkMetal);
             metal.AddCylinder(x, 2.3f, z, 0.07f, 4.6f, 1, 6);
             metal.AddBox(x + toX * 0.6f, 4.5f, z + toZ * 0.6f, 0.08f + Math.Abs(toX) * 1.2f, 0.08f,
@@ -537,8 +530,9 @@ namespace ProjectZ.Editor
             model.Of(Look.Trim).AddBox(x + toX * 1.1f, 4.42f, z + toZ * 1.1f, 0.34f, 0.09f, 0.34f);
         }
 
-        private static void AddBin(Model model, float x, float z)
+        private static void AddBin(Model model, in Block block)
         {
+            float x = block.X, z = block.Z;
             model.Of(Look.DarkMetal).AddCylinder(x, 0.42f, z, 0.28f, 0.84f, 1);
             model.Of(Look.Concrete).AddCylinder(x, 0.88f, z, 0.31f, 0.08f, 1);
         }

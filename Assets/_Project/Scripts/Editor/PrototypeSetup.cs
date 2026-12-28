@@ -509,6 +509,7 @@ namespace ProjectZ.Editor
             AddHudToScene();
             AddStructuresToScene();
             AddDropsToScene();
+            AddCutawayToScene();
             AddAudioToScene();
         }
 
@@ -587,6 +588,13 @@ namespace ProjectZ.Editor
             // The order is the number in network messages.
             Set(manager, "types", Array.ConvertAll(StructureFiles, file =>
                 (Object)AssetDatabase.LoadAssetAtPath<StructureConfig>($"{Root}/Configs/{file}.asset")));
+        }
+
+        private static void AddCutawayToScene()
+        {
+            var camera = FindInScene<Camera>("Main Camera");
+            if (camera.GetComponent<WallCutaway>() != null) return;
+            Set(camera.gameObject.AddComponent<WallCutaway>(), "target", FindInScene<Transform>("Player"));
         }
 
         private static void AddDropsToScene()

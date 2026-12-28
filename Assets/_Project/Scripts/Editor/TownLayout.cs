@@ -11,7 +11,11 @@ namespace ProjectZ.Editor
         Crate,
         Car,
         Tree,
-        Stairs
+        Stairs,
+        Lamp,
+        Bin,
+        Hydrant,
+        Vent
     }
 
     public enum Place
@@ -193,6 +197,8 @@ namespace ProjectZ.Editor
             AddSchool();
             AddApartments();
             AddForest();
+            // Last, because they keep away from everything else.
+            AddStreetThings();
         }
 
         private enum Side
@@ -520,6 +526,42 @@ namespace ProjectZ.Editor
             AddLoot(Place.Apartment, 57f, -38.2f, StoreyHeight * 2f);
         }
 
+        private void AddStreetThings()
+        {
+            const float curb = 4.4f;
+            const float side = 5.3f;
+            for (int i = 0; i < 12; i++)
+            {
+                float along = -60f + i * 11f;
+                float sign = i % 2 == 0 ? 1f : -1f;
+                TryAdd(BlockKind.Lamp, sign * curb, along, 0.2f, 4.6f);
+                TryAdd(BlockKind.Lamp, along, -sign * curb, 0.2f, 4.6f);
+                if (i % 3 == 0) TryAdd(BlockKind.Hydrant, sign * side, along + 2f, 0.3f, 0.7f);
+                else TryAdd(BlockKind.Bin, sign * side, along + 2f, 0.55f, 0.92f);
+                if (i % 3 != 1) TryAdd(BlockKind.Bin, along + 3f, -sign * side, 0.55f, 0.92f);
+            }
+
+            void TryAdd(BlockKind kind, float x, float z, float size, float height)
+            {
+                const float crossing = 7f;
+                const float room = 1.1f;
+                if (System.Math.Abs(x) < crossing && System.Math.Abs(z) < crossing) return;
+                foreach (Doorway door in doors)
+                {
+                    if (System.Math.Abs(door.X - x) < 2.5f && System.Math.Abs(door.Z - z) < 2.5f) return;
+                }
+
+                // Zombies have to fit in between.
+                foreach (Block block in blocks)
+                {
+                    if (System.Math.Abs(block.X - x) < block.Width / 2f + room
+                        && System.Math.Abs(block.Z - z) < block.Depth / 2f + room) return;
+                }
+
+                blocks.Add(new Block(kind, x, z, size, size, height));
+            }
+        }
+
         private void AddForest()
         {
             // The southwest corner. Uneven, but the same every time.
@@ -689,8 +731,14 @@ namespace ProjectZ.Editor
         /// </summary>
         private void AddStairs(float x, float z, float directionX, float directionZ)
         {
-            walkableRoofs.Add(roofs[roofs.Count - 1]);
+            Block roof = roofs[roofs.Count - 1];
+            walkableRoofs.Add(roof);
             roofs.RemoveAt(roofs.Count - 1);
+            // Solid, because people walk up here.
+            blocks.Add(new Block(BlockKind.Vent, roof.X - roof.Width * 0.22f, roof.Z + roof.Depth * 0.18f, 1.3f, 1f, 0.7f,
+                RoofTop));
+            blocks.Add(new Block(BlockKind.Vent, roof.X + roof.Width * 0.12f, roof.Z - roof.Depth * 0.2f, 0.4f, 0.4f, 0.6f,
+                RoofTop));
             flights.Add(new Flight(x, z, directionX, directionZ));
             const float stepLength = Flight.Length / StepCount;
             for (int i = 1; i < StepCount; i++) AddStep(i * stepLength, stepLength, RoofTop * i / StepCount);
