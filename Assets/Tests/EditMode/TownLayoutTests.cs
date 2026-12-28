@@ -164,6 +164,37 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Furniture_StandsFreeAndNotInADoorOrBelowTheStairs()
+        {
+            foreach (Block item in Town.Blocks.Where(block => block.Kind >= BlockKind.Bed))
+            {
+                string name = $"{item.Kind} at ({item.X}, {item.Bottom}, {item.Z})";
+                foreach (Block other in Town.Blocks)
+                {
+                    if (other.Equals(item) || other.Bottom >= item.Bottom + 1f
+                        || other.Bottom + other.Height <= item.Bottom + 0.01f) continue;
+                    bool overlaps = Math.Abs(item.X - other.X) < (item.Width + other.Width) / 2f - 0.01f
+                        && Math.Abs(item.Z - other.Z) < (item.Depth + other.Depth) / 2f - 0.01f;
+                    Assert.That(overlaps, Is.False, $"{name} stands in a {other.Kind} at ({other.X}, {other.Z})");
+                }
+
+                foreach (Flight flight in Town.InnerFlights.Where(flight => Math.Abs(flight.Y - item.Bottom) < 0.01f
+                    || Math.Abs(flight.Y + TownLayout.StoreyHeight - item.Bottom) < 0.01f))
+                {
+                    float middle = flight.X + flight.DirectionX * Flight.Length / 2f;
+                    Assert.That(Inside(middle - item.X, flight.Z - item.Z, item.Width + Flight.Length,
+                        item.Depth + Flight.Width, 0f), Is.False, $"{name} is on the stairs");
+                }
+
+                foreach (Doorway door in Town.Doors.Where(door => item.Bottom < 1f))
+                {
+                    Assert.That(Inside(door.X - item.X, door.Z - item.Z, item.Width, item.Depth, 0.9f), Is.False,
+                        $"{name} is in front of a door");
+                }
+            }
+        }
+
+        [Test]
         public void Blocks_StayInsideTheTown()
         {
             foreach (Block block in Town.Blocks.Where(block => block.Kind != BlockKind.Fence))

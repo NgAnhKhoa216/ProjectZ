@@ -14,6 +14,10 @@ namespace ProjectZ.Gameplay
         private const float SecondsPerCubicMetre = 3f;
 
         [SerializeField] private LootTable table;
+
+        [Tooltip("Shown while there is something in it, and once it is empty. Without them the body changes its color.")]
+        [SerializeField] private GameObject closed;
+        [SerializeField] private GameObject opened;
         [SerializeField] private Renderer body;
         [SerializeField] private Color filled = new Color(0.75f, 0.6f, 0.2f);
         [SerializeField] private Color emptied = new Color(0.22f, 0.2f, 0.17f);
@@ -94,6 +98,13 @@ namespace ProjectZ.Gameplay
 
         private void Paint()
         {
+            if (closed != null)
+            {
+                closed.SetActive(!IsEmpty);
+                opened.SetActive(IsEmpty);
+                return;
+            }
+
             var block = new MaterialPropertyBlock();
             block.SetColor(BaseColor, IsEmpty ? emptied : filled);
             body.SetPropertyBlock(block);

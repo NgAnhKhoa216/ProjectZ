@@ -9,6 +9,7 @@ namespace ProjectZ.Gameplay
     {
         private const float KickSeconds = 0.12f;
         private const float LensDistance = 0.22f;
+        private const float FlashSeconds = 0.05f;
 
         // Lying on the back, the body would sink half into the ground.
         private const float BodyThickness = 0.13f;
@@ -19,6 +20,7 @@ namespace ProjectZ.Gameplay
         [SerializeField] private PlayerCharacter character;
         [SerializeField] private MeshFilter weapon;
         [SerializeField] private Transform torch;
+        [SerializeField] private GameObject flash;
         [SerializeField] private Material[] outfits;
         [SerializeField, Min(0.01f)] private float swingSeconds = 0.26f;
         [SerializeField, Min(0.01f)] private float stabSeconds = 0.5f;
@@ -37,6 +39,7 @@ namespace ProjectZ.Gameplay
         private float swingLeft;
         private float kick;
         private float aimLeft;
+        private float flashLeft;
         private bool isStab;
         private float SwingLength => isStab ? stabSeconds : swingSeconds;
         private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
@@ -57,6 +60,7 @@ namespace ProjectZ.Gameplay
             {
                 kick = 1f;
                 aimLeft = aimSeconds;
+                flashLeft = FlashSeconds;
             };
         }
 
@@ -125,6 +129,9 @@ namespace ProjectZ.Gameplay
             weapon.gameObject.SetActive(isVisible);
             // A long gun has its light on the barrel, also while it is off.
             torch.gameObject.SetActive(isVisible && (character.IsLightOn || IsLongGun));
+            // Shown before it is counted down, so that a slow computer shows it too.
+            flash.SetActive(isVisible && flashLeft > 0f);
+            flashLeft -= Time.deltaTime;
             Quaternion facing = character.transform.rotation;
             if (!isVisible)
             {
@@ -134,6 +141,15 @@ namespace ProjectZ.Gameplay
 
             Quaternion turn = facing * figure.WeaponTurn;
             weapon.transform.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), turn);
+            if (flash.activeSelf)
+            {
+                Bounds gun = shownWeapon.Model.bounds;
+                // A new angle for every shot, or fast weapons would seem to have a lamp in front.
+                flash.transform.SetPositionAndRotation(
+                    weapon.transform.position + turn * new Vector3(0f, gun.max.y - 0.02f, gun.max.z),
+                    turn * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f)));
+            }
+
             if (IsLongGun)
             {
                 torch.SetPositionAndRotation(

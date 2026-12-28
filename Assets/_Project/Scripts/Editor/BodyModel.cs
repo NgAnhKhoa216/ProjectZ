@@ -228,6 +228,32 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>A weapon with its grip at 0, 0, 0, pointing along z. Null for an unknown one.</summary>
+        /// <summary>A long flame forward and four short ones to the sides. The muzzle is at 0, 0, 0.</summary>
+        public static MeshShape MuzzleFlash()
+        {
+            var shape = new MeshShape();
+            Flame(0f, 0f, 0.34f, 0.05f);
+            for (int i = 0; i < 4; i++)
+            {
+                double angle = Math.PI * (0.25 + i * 0.5);
+                Flame((float)Math.Cos(angle) * 0.13f, (float)Math.Sin(angle) * 0.13f, 0.12f, 0.03f);
+            }
+
+            return shape;
+
+            // A pyramid with its base at the muzzle.
+            void Flame(float x, float y, float z, float half)
+            {
+                (float X, float Y, float Z) tip = (x, y, z);
+                var corners = new (float X, float Y, float Z)[] { (-half, -half, 0f), (half, -half, 0f), (half, half, 0f), (-half, half, 0f) };
+                for (int i = 0; i < 4; i++)
+                {
+                    (float X, float Y, float Z) a = corners[i], b = corners[(i + 1) % 4];
+                    shape.AddFace(((a.X + b.X) / 2f, (a.Y + b.Y) / 2f, 0f), a, b, tip);
+                }
+            }
+        }
+
         public static MeshShape Weapon(string name)
         {
             var model = new BodyModel(false, 0f, 0f);

@@ -15,7 +15,13 @@ namespace ProjectZ.Editor
         Lamp,
         Bin,
         Hydrant,
-        Vent
+        Vent,
+        Bed,
+        Sofa,
+        Table,
+        Desk,
+        Counter,
+        Hay
     }
 
     public enum Place
@@ -74,7 +80,7 @@ namespace ProjectZ.Editor
         /// <summary>For a roof: the walls below it.</summary>
         public Look WallLook { get; }
 
-        /// <summary>For a roof: whether it is sloped.</summary>
+        /// <summary>For a roof: whether it is sloped. For a sofa: whether its back is in the north or east.</summary>
         public bool IsGable { get; }
     }
 
@@ -178,6 +184,10 @@ namespace ProjectZ.Editor
         public const float StoreyHeight = RoofTop;
 
         public const float DoorWidth = 2f;
+
+        /// <summary>Of the solid part. Zombies step onto anything that is lower than 0.75 m.</summary>
+        public const float FurnitureHeight = 0.85f;
+
         private const float DoorHeight = 2.3f;
 
         private const int StepCount = 12;
@@ -220,6 +230,7 @@ namespace ProjectZ.Editor
             AddSchool();
             AddApartments();
             AddForest();
+            AddFurniture();
             // Last, because they keep away from everything else.
             AddStreetThings();
         }
@@ -549,6 +560,90 @@ namespace ProjectZ.Editor
             AddLoot(Place.Apartment, 59.4f, -30f, StoreyHeight * 2f);
             AddLoot(Place.Apartment, 48.4f, -35.5f, StoreyHeight * 2f);
             AddLoot(Place.Apartment, 57f, -38.2f, StoreyHeight * 2f);
+        }
+
+        private void AddFurniture()
+        {
+            // Homes.
+            Put(BlockKind.Sofa, -41.3f, 33.5f, 0.9f, 2f);
+            Put(BlockKind.Table, -31.4f, 31.8f, 1f, 1.5f);
+            Put(BlockKind.Counter, -34.6f, 38.4f, 2.2f, 0.7f);
+            Put(BlockKind.Bed, -40.8f, 30.2f, 2f, 1.5f, 1);
+            Put(BlockKind.Bed, -31f, 37.7f, 1.5f, 2f, 1);
+            Put(BlockKind.Table, -34.8f, 35f, 1.4f, 0.9f, 1);
+
+            Put(BlockKind.Bed, -20.8f, 35.2f, 2f, 1.5f);
+            Put(BlockKind.Sofa, -21.3f, 31.6f, 0.9f, 2f);
+            Put(BlockKind.Table, -14.4f, 31f, 1.4f, 0.9f);
+
+            Put(BlockKind.Bed, -40.8f, 12.6f, 2f, 1.5f);
+            Put(BlockKind.Sofa, -31.2f, 18.3f, 2f, 0.9f, 0, true);
+            Put(BlockKind.Counter, -35.4f, 11.2f, 0.7f, 2.2f);
+
+            Put(BlockKind.Bed, -11.1f, 15.7f, 1.5f, 2f);
+            Put(BlockKind.Table, -11.6f, 10.4f, 1.4f, 0.9f);
+            Put(BlockKind.Sofa, -18.6f, 9.7f, 2f, 0.9f);
+
+            Put(BlockKind.Bed, 13.3f, -63.4f, 2f, 1.5f);
+            Put(BlockKind.Table, 17f, -57.4f, 1.4f, 0.9f);
+            Put(BlockKind.Counter, 18.2f, -64f, 2.2f, 0.7f);
+
+            // The apartments, which are alike.
+            Put(BlockKind.Sofa, 53.4f, -38.4f, 2f, 0.9f);
+            Put(BlockKind.Counter, 60.4f, -30.6f, 0.7f, 2.2f);
+            for (int floor = 1; floor <= 2; floor++)
+            {
+                Put(BlockKind.Bed, 51.6f, -37.8f, 1.5f, 2f, floor);
+                Put(BlockKind.Table, 56.4f, -34.4f, 1.4f, 0.9f, floor);
+                Put(BlockKind.Sofa, 60.3f, floor == 1 ? -31.6f : -35.8f, 0.9f, 2f, floor, true);
+            }
+
+            // Work.
+            Put(BlockKind.Counter, 28f, 20.4f, 4f, 0.8f);
+            Put(BlockKind.Counter, 17.6f, -22.6f, 3f, 0.8f);
+            Put(BlockKind.Bed, 14f, -29.8f, 1f, 2f);
+            Put(BlockKind.Bed, 25.1f, -29f, 1f, 2f);
+            Put(BlockKind.Bed, 27f, -29f, 1f, 2f);
+            Put(BlockKind.Bed, 38f, -29.8f, 1f, 2f);
+            Put(BlockKind.Bed, 14.4f, -20.4f, 2f, 1f, 1);
+            Put(BlockKind.Bed, 14.4f, -23.4f, 2f, 1f, 1);
+            Put(BlockKind.Bed, 14.4f, -29f, 2f, 1f, 1);
+            Put(BlockKind.Bed, 37.6f, -22.6f, 2f, 1f, 1);
+            Put(BlockKind.Desk, 31f, -33.4f, 1.6f, 0.8f, 1);
+
+            Put(BlockKind.Desk, -63f, 17f, 1.6f, 0.8f);
+            Put(BlockKind.Desk, -53f, 17f, 1.6f, 0.8f);
+            Put(BlockKind.Desk, -52f, 10.6f, 1.6f, 0.8f);
+            Put(BlockKind.Desk, -53f, 12f, 1.6f, 0.8f, 1);
+            Put(BlockKind.Desk, -57f, 12f, 1.6f, 0.8f, 1);
+            Put(BlockKind.Table, -53.6f, 18f, 1.8f, 1f, 1);
+
+            foreach (float room in new[] { 0f, 13f })
+            {
+                foreach (float z in new[] { 59.4f, 62.6f })
+                {
+                    Put(BlockKind.Desk, 34.2f + room, z, 1.3f, 0.7f);
+                    Put(BlockKind.Desk, 40.6f + room, z, 1.3f, 0.7f);
+                    Put(BlockKind.Desk, 34.2f + room, z, 1.3f, 0.7f, 1);
+                    Put(BlockKind.Desk, 40.6f + room, z, 1.3f, 0.7f, 1);
+                }
+            }
+
+            Put(BlockKind.Counter, 20.6f, 57.6f, 2.2f, 0.7f);
+            Put(BlockKind.Desk, 43f, 11f, 1.6f, 0.8f);
+            Put(BlockKind.Desk, 43f, -11f, 1.6f, 0.8f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                Put(BlockKind.Bed, 57.6f, side * 13.6f, 2f, 1f);
+                Put(BlockKind.Bed, 60.8f, side * 13.6f, 2f, 1f);
+            }
+
+            Put(BlockKind.Hay, -24.6f, -58f, 1.4f, 0.9f);
+            Put(BlockKind.Hay, -12f, -55.2f, 1.4f, 0.9f);
+            Put(BlockKind.Hay, -22.4f, -64.8f, 1.4f, 0.9f);
+
+            void Put(BlockKind kind, float x, float z, float width, float depth, int floor = 0, bool isTurned = false) =>
+                blocks.Add(new Block(kind, x, z, width, depth, FurnitureHeight, floor * StoreyHeight, isGable: isTurned));
         }
 
         private void AddStreetThings()

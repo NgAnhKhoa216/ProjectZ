@@ -516,6 +516,7 @@ namespace ProjectZ.Editor
             AddDropsToScene();
             AddCutawayToScene();
             AddAudioToScene();
+            AddBloodToScene();
         }
 
         /// <summary>
@@ -581,6 +582,15 @@ namespace ProjectZ.Editor
             Set(audio, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
             Set(audio, "structures", FindInScene<StructureManager>("Structures"));
             Set(audio, "viewCamera", camera);
+        }
+
+        private static void AddBloodToScene()
+        {
+            if (GameObject.Find("Blood") != null) return;
+            var blood = new GameObject("Blood").AddComponent<Blood>();
+            Set(blood, "session", FindInScene<GameSession>("Game Session"));
+            Set(blood, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
+            Set(blood, "material", CreateMaterial("Blood", new Color(0.23f, 0.02f, 0.02f)));
         }
 
         private static void AddStructuresToScene()

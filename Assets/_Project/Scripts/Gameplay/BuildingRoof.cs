@@ -28,6 +28,7 @@ namespace ProjectZ.Gameplay
         private Bounds bounds;
         private BuildingRoof lower;
         private bool isFloor;
+        private bool isHidden;
         private Transform view;
 
         private void Awake()
@@ -62,7 +63,7 @@ namespace ProjectZ.Gameplay
         // After every floor has shown its things again. A zombie on the stairs belongs to two floors.
         private void LateUpdate()
         {
-            bool isHidden = ShouldHide();
+            isHidden = ShouldHide();
             ShadowCastingMode mode = isHidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
             foreach (Renderer piece in pieces) piece.shadowCastingMode = mode;
             if (isHidden) HideWhatStandsOnIt();
@@ -101,6 +102,17 @@ namespace ProjectZ.Gameplay
                     hidden.Add(part);
                 }
             }
+        }
+
+        /// <summary>Whether a place is on a floor or roof that is hidden at the moment.</summary>
+        public static bool Hides(Vector3 position)
+        {
+            foreach (BuildingRoof building in All)
+            {
+                if (building.isHidden && position.y > building.bounds.min.y && building.IsWithin(position)) return true;
+            }
+
+            return false;
         }
 
         /// <summary>The outline of every building, once each.</summary>

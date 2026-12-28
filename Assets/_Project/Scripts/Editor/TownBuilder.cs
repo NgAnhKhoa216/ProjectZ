@@ -15,8 +15,6 @@ namespace ProjectZ.Editor
         internal const string ScenePath = Root + "/Scenes/Town.unity";
         internal const string SpawnConfigPath = Root + "/Configs/TownSpawns.asset";
 
-        private const float LootHeight = 0.8f;
-
         /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
         [MenuItem("Project Z/Rebuild Town")]
         private static void Rebuild()
@@ -48,7 +46,7 @@ namespace ProjectZ.Editor
             CreateLighting();
             Transform town = CreateGround(layout);
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
-            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, place, spot);
+            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, layout, place, spot);
             foreach (Flight flight in layout.Flights.Concat(layout.InnerFlights)) CreateSlope(town, flight);
             foreach (Pane pane in layout.Panes) CreatePane(town, pane);
             CreateBorder(TownLayout.HalfSize);
@@ -250,17 +248,6 @@ namespace ProjectZ.Editor
             return material;
         }
 
-        /// <summary>Small, normal or large. Larger ones take longer to search. Homes have few large ones.</summary>
-        private static Vector3 LootSize(Place place, Spot spot)
-        {
-            bool isHome = place == Place.Home || place == Place.Apartment;
-            float chance = MeshShape.Noise((int)(spot.X * 53f + spot.Z * 17f + spot.Y)) - (isHome ? 0.25f : 0f);
-            if (chance < 0.25f) return new Vector3(0.7f, 0.6f, 0.6f);
-            return chance < 0.65f
-                ? new Vector3(1f, LootHeight, 0.75f)
-                : new Vector3(TownLayout.LootWidth, 1.3f, TownLayout.LootDepth);
-        }
-
         /// <summary>What the inspector does when Surface Type is set to Transparent.</summary>
         private static void MakeTransparent(Material material, float alpha)
         {
@@ -279,15 +266,22 @@ namespace ProjectZ.Editor
             material.renderQueue = (int)RenderQueue.Transparent;
         }
 
-        private static void CreateLootBox(Transform parent, Place place, Spot spot)
+        private static void CreateLootBox(Transform parent, TownLayout layout, Place place, Spot spot)
         {
-            Vector3 size = LootSize(place, spot);
-            GameObject box = Shape(PrimitiveType.Cube, parent, $"{place} Loot",
-                new Vector3(spot.X, spot.Y + size.y / 2f, spot.Z), size,
-                CreateMaterial("Loot", Color.white), true);
-            var container = box.AddComponent<LootContainer>();
+            (float width, float height, float depth) = FurnitureModel.LootSize(place, spot);
+            Transform box = CreateSolid(parent, $"{place} Loot", new Vector3(spot.X, spot.Y + height / 2f, spot.Z),
+                new Vector3(width, height, depth));
+            if (FurnitureModel.FacesNorth(layout, spot)) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            Transform closed = Child(box, "Closed", Vector3.zero);
+            Show(closed, "Closed", FurnitureModel.OfLoot(place, width, height, depth, false), false);
+            Transform opened = Child(box, "Opened", Vector3.zero);
+            Show(opened, "Opened", FurnitureModel.OfLoot(place, width, height, depth, true), false);
+            opened.gameObject.SetActive(false);
+
+            var container = box.gameObject.AddComponent<LootContainer>();
             Set(container, "table", AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place)));
-            Set(container, "body", box.GetComponent<Renderer>());
+            Set(container, "closed", closed.gameObject);
+            Set(container, "opened", opened.gameObject);
         }
 
         private static void CreateRoof(Transform parent, Block roof, Transform viewer, bool isSolid)

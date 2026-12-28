@@ -42,6 +42,10 @@ Figures: `BodyModel` is the shape of a person, animal or weapon, `BodyMotion` in
 and `Figure` applies it. A figure measures its own movement, so it needs no extra network messages and feet do not slide.
 `BodyMotion.PutHand` bends the arm to a given place, so hands meet the weapon in every pose. All outfits share one palette texture with a row for each.
 
+Loot and furniture: `FurnitureModel` holds their shapes, `TownLayout.AddFurniture` says where furniture stands. A
+`LootContainer` switches between a closed and an opened shape. `Blood` watches damage like `GameAudio` does, so it needs
+no network message.
+
 Windows: `WindowPane` breaks for good on any hit. Its solid glass is on the layer of the characters, so shots hit it and
 zombies look through. The host sends one bit per window. Climbing through is a movement, which guests predict.
 

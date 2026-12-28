@@ -66,7 +66,7 @@ namespace ProjectZ.Editor
         internal static void DressPlayer(GameObject player)
         {
             // What the first version had.
-            foreach (string old in new[] { "Gun", "Body", "Weapon", "Torch" })
+            foreach (string old in new[] { "Gun", "Body", "Weapon", "Torch", "Flash" })
             {
                 Transform part = player.transform.Find(old);
                 if (part != null) Object.DestroyImmediate(part.gameObject);
@@ -84,7 +84,28 @@ namespace ProjectZ.Editor
             Set(view, "character", player.GetComponent<PlayerCharacter>());
             Set(view, "weapon", weapon);
             Set(view, "torch", torch.transform);
+            Set(view, "flash", CreateFlash(player.transform));
             Set(view, "outfits", Enumerable.Range(1, 4).Select(number => (Object)Outfit($"Player{number}")).ToArray());
+        }
+
+        /// <summary>The fire in front of a gun, with the light that it throws around.</summary>
+        private static GameObject CreateFlash(Transform parent)
+        {
+            Transform flash = Child(parent, "Flash", Vector3.zero);
+            Mesh mesh = LoadOrCreateMesh("WeaponFlash");
+            TownBuilder.Fill(mesh, BodyModel.MuzzleFlash());
+            EditorUtility.SetDirty(mesh);
+            flash.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var look = flash.gameObject.AddComponent<MeshRenderer>();
+            look.sharedMaterial = CreateMaterial("Tracer", new Color(1f, 0.85f, 0.4f), "Universal Render Pipeline/Unlit");
+            look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var glow = flash.gameObject.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.75f, 0.4f);
+            glow.range = 8f;
+            glow.intensity = 25f;
+            flash.gameObject.SetActive(false);
+            return flash.gameObject;
         }
 
         private static MeshFilter CreateHeld(Transform parent, string name)

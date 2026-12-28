@@ -43,7 +43,8 @@ namespace ProjectZ.Editor
         Hydrant,
         Goods,
         Signs,
-        WindowGlass
+        WindowGlass,
+        Cardboard
     }
 
     /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>
@@ -93,6 +94,12 @@ namespace ProjectZ.Editor
                 case BlockKind.Fence: AddFence(model, block); break;
                 case BlockKind.Lamp: AddLamp(model, block); break;
                 case BlockKind.Bin: AddBin(model, block); break;
+                case BlockKind.Bed:
+                case BlockKind.Sofa:
+                case BlockKind.Table:
+                case BlockKind.Desk:
+                case BlockKind.Counter:
+                case BlockKind.Hay: return FurnitureModel.OfFurniture(block);
                 case BlockKind.Vent: Box(model.Of(Look.DarkMetal), block); break;
                 case BlockKind.Hydrant:
                     model.Of(Look.Hydrant).AddCylinder(block.X, block.Height / 2f, block.Z, block.Width / 2f, block.Height, 1);
