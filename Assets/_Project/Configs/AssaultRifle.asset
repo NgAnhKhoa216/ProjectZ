@@ -27,7 +27,14 @@ MonoBehaviour:
     volume: 0.9
     range: 60
     pitchVariation: 0.08
-  <ModelSize>k__BackingField: {x: 0.1, y: 0.2, z: 0.85}
+  <DrawSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 2c704a4dd32a65bd1b723051e57279d6, type: 3}
+    - {fileID: 8300000, guid: 1d14431e92a0caf63ad107e4126edd79, type: 3}
+    volume: 0.8
+    range: 12
+    pitchVariation: 0.08
+  <Model>k__BackingField: {fileID: 4300000, guid: 15b44cea65d3e95289dd89860575fc2c, type: 2}
   <SpreadDegrees>k__BackingField: 3
   <Pellets>k__BackingField: 1
   <Pierce>k__BackingField: 0

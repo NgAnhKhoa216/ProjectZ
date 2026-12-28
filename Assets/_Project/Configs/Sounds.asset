@@ -98,6 +98,15 @@ MonoBehaviour:
     volume: 0.6
     range: 10
     pitchVariation: 0.08
+  search:
+    clips:
+    - {fileID: 8300000, guid: d38b8ead06eea5aca86646c2af1d7cc8, type: 3}
+    - {fileID: 8300000, guid: 5079952b27626622da1c12ca24524c19, type: 3}
+    - {fileID: 8300000, guid: 0c96b5fefe79d1cf8a9079e5d49d9cee, type: 3}
+    - {fileID: 8300000, guid: b8695c21438aee5e9b2e8d942c9361c8, type: 3}
+    volume: 0.5
+    range: 10
+    pitchVariation: 0.08
   use:
     clips:
     - {fileID: 8300000, guid: 8a950e6abfc59e4c8b6dbaa75de7ff4a, type: 3}
@@ -242,6 +251,25 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 3f126ee7659112aef8d1f772e4923f84, type: 3}
     volume: 0.8
     range: 22
+    pitchVariation: 0.08
+  glass:
+    clips:
+    - {fileID: 8300000, guid: 00cc747926a8a2976945bb9f0785dc82, type: 3}
+    - {fileID: 8300000, guid: b2589ece3f73bf7c48fe9648f6d6312d, type: 3}
+    - {fileID: 8300000, guid: 2bfae070d5f39772198435a152c9645e, type: 3}
+    - {fileID: 8300000, guid: 5a6b3418575471ca589a92f888e656dc, type: 3}
+    - {fileID: 8300000, guid: bda637279cf892c678c53f7a30522cee, type: 3}
+    volume: 0.95
+    range: 38
+    pitchVariation: 0.08
+  vault:
+    clips:
+    - {fileID: 8300000, guid: d38b8ead06eea5aca86646c2af1d7cc8, type: 3}
+    - {fileID: 8300000, guid: 5079952b27626622da1c12ca24524c19, type: 3}
+    - {fileID: 8300000, guid: 0c96b5fefe79d1cf8a9079e5d49d9cee, type: 3}
+    - {fileID: 8300000, guid: b8695c21438aee5e9b2e8d942c9361c8, type: 3}
+    volume: 0.7
+    range: 14
     pitchVariation: 0.08
   musicCalm: {fileID: 8300000, guid: 43a4b9d2ecbbdb18f9798f6bee44ef79, type: 3}
   musicDanger: {fileID: 8300000, guid: fc673c062d2dccc0bbefcfe7e7c104b1, type: 3}

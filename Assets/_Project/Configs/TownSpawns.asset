@@ -59,4 +59,4 @@ MonoBehaviour:
   hordeSize: 8
   hordeSizePerLevel: 2
   maxHordeSize: 28
-  balanceVersion: 1
+  balanceVersion: 2
