@@ -42,7 +42,7 @@ ONLINE = [
     ("bear.zip", [("Bear", r"\.ogg$")]),
     ("scream_horror1_0.mp3", [("Scream", r".")]),
     ("qubodup-DoorSet.7z", [("DoorOpen", r"open"), ("DoorClose", r"clos|slam|shut")]),
-    ("glass_breaking.wav", [("GlassBreak", r".")]),
+    ("glass_breaking.wav", [("GlassSmash", r".")]),
     ("swishes.zip", [("Swish", r".")]),
     ("sword_-_starninjas_1.zip", [("Blade", r".")]),
 ]

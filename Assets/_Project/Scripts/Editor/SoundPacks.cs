@@ -106,7 +106,9 @@ namespace ProjectZ.Editor
 
             Replace(bank, "zombieScream", LoadFolder("Scream"));
             Replace(bank, "search", LoadFolder("Cloth"));
-            Replace(bank, "glass", LoadFolder("GlassBreak"));
+            // Never without one: an earlier pack only had taps on glass, and is gone.
+            AudioClip[] glass = LoadFolder("GlassSmash");
+            Replace(bank, "glass", glass.Length > 0 ? glass : new[] { PrototypeSetup.LoadSound("Glass") });
             Replace(bank, "vault", LoadFolder("Cloth"));
             Replace(bank, "doorOpen", LoadFolder("DoorOpen"));
             Replace(bank, "doorClose", LoadFolder("DoorClose"));

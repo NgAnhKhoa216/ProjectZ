@@ -801,7 +801,9 @@ namespace ProjectZ.Editor
             void FillSet(string field, params string[] sounds)
             {
                 SerializedProperty clips = Property(bank, field).FindPropertyRelative("clips");
-                if (clips.arraySize > 0) return;
+                // A link to a deleted file counts as empty.
+                if (clips.arraySize > 0 && clips.GetArrayElementAtIndex(0).objectReferenceValue != null) return;
+                clips.ClearArray();
                 foreach (string sound in sounds) Append(clips).objectReferenceValue = LoadSound(sound);
             }
 
