@@ -36,7 +36,7 @@ namespace ProjectZ.Gameplay
         public event Action<Vector3> Smashed;
 
         public bool IsBroken { get; private set; }
-        public string Verb => IsBroken ? "Climb through" : "Smash window";
+        public string Verb => IsBroken ? "Climb through" : null;
         public bool IsEmpty => false;
         public float Seconds => 0f;
         public bool IsUnaware => false;
@@ -56,12 +56,9 @@ namespace ProjectZ.Gameplay
 
         public void TakeDamage(float amount) => Smash();
 
-        // Climbing is a movement, which guests predict, so the character does that itself.
-        public bool Interact(PlayerCharacter player)
-        {
-            Smash();
-            return true;
-        }
+        // Climbing is a movement, which guests predict, so the character does that itself. Whole glass only
+        // breaks by a weapon or a jump: this key is also for searching, and a slip would call zombies.
+        public bool Interact(PlayerCharacter player) => true;
 
         public void Smash()
         {

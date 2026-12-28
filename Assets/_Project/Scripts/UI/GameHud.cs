@@ -437,9 +437,10 @@ namespace ProjectZ.UI
         {
             bool isDead = player.Health.IsDead;
             bool isSearching = player.SearchProgress > 0f;
+            string verb = player.ReachableLoot?.Verb;
             if (isSearching) prompt.text = "Searching...";
-            else if (player.ReachableLoot != null) prompt.text = $"E   {player.ReachableLoot.Verb}";
-            UiStyle.Show(prompt, !isDead && (isSearching || player.ReachableLoot != null));
+            else if (verb != null) prompt.text = $"E   {verb}";
+            UiStyle.Show(prompt, !isDead && (isSearching || verb != null));
             UiStyle.Show(searchBar, !isDead && isSearching);
             searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
             UiStyle.Show(notice, !isDead && Time.time < noticeUntil);

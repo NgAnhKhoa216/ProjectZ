@@ -3,7 +3,7 @@ namespace ProjectZ.Gameplay
     /// <summary>Something that the interact key works on, such as a loot box or a door.</summary>
     public interface IInteractable
     {
-        /// <summary>What the key does here, such as "Search".</summary>
+        /// <summary>What the key does here, such as "Search". Null when it does nothing at the moment.</summary>
         string Verb { get; }
 
         /// <summary>Whether the key would do nothing now.</summary>

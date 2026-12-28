@@ -27,7 +27,7 @@ loot box, pick something up or use a door, T for crafting (the mouse wheel or Ta
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 I opens the bag and your stats, M the map, where a click sets or removes a mark, and Esc the pause menu with the settings.
 
-E also opens and closes doors, smashes windows and climbs through them. Doors are quieter while crouching or walking
+E also opens and closes doors and climbs through broken windows. A weapon breaks the glass, and so does jumping through. Doors are quieter while crouching or walking
 slowly. Zombies cannot open them, but they break them down.
 
 In build mode: Tab picks a piece, the mouse wheel or R turns it in steps of 45 degrees, a click places it or repairs the one under the cursor for 1 wood, and F
