@@ -18,9 +18,19 @@ MonoBehaviour:
   <Range>k__BackingField: 25
   <SecondsBetweenShots>k__BackingField: 0.25
   <AttackSound>k__BackingField: {fileID: 8300000, guid: 2b0ab2b999f4e2268b1d5d3bc6720abb, type: 3}
+  <AttackSounds>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 82a6ddf8f1e47c8078a370d621c7c05f, type: 3}
+    - {fileID: 8300000, guid: 10d8ae6df08bf9b7b8db82cb5f4235d3, type: 3}
+    - {fileID: 8300000, guid: 1b4c4e19427d163ad8216e7ffcc0c916, type: 3}
+    - {fileID: 8300000, guid: bd4235fbefcaa8931a885b0ce8865646, type: 3}
+    volume: 0.9
+    range: 60
+    pitchVariation: 0.08
   <ModelSize>k__BackingField: {x: 0.1, y: 0.15, z: 0.5}
   <SpreadDegrees>k__BackingField: 2
   <Pellets>k__BackingField: 1
+  <Pierce>k__BackingField: 0
   <MagazineSize>k__BackingField: 12
   <ReloadSeconds>k__BackingField: 1.4
   <NoiseRange>k__BackingField: 22

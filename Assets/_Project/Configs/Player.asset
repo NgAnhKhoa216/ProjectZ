@@ -22,6 +22,11 @@ MonoBehaviour:
   <CrouchSpeedMultiplier>k__BackingField: 0.5
   <CrouchHeight>k__BackingField: 0.7
   <CrouchDetectFactor>k__BackingField: 0.5
+  <JumpHeight>k__BackingField: 1
+  <Gravity>k__BackingField: 18
+  <MaxClimbHeight>k__BackingField: 2.05
+  <MinClimbSeconds>k__BackingField: 0.3
+  <ClimbSecondsPerMetre>k__BackingField: 0.35
   <MaxStamina>k__BackingField: 100
   <StaminaDrainPerSecond>k__BackingField: 25
   <StaminaRegenPerSecond>k__BackingField: 18
@@ -32,7 +37,7 @@ MonoBehaviour:
   <MaxThirst>k__BackingField: 100
   <SecondsToDehydrate>k__BackingField: 240
   <DehydratedDamagePerSecond>k__BackingField: 2
-  <InventorySlots>k__BackingField: 8
+  <InventorySlots>k__BackingField: 4
   <StartingRounds>k__BackingField: 24
   <StartingMelee>k__BackingField: {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
   recipes:
@@ -43,7 +48,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 83b486928b51ca22897ca579b320cff9, type: 2}
   - {fileID: 11400000, guid: 41bb7fac7a831e2e99329e18bf70012a, type: 2}
   - {fileID: 11400000, guid: 1528c0ec076405f0ea7df0ff4e61cddf, type: 2}
+  - {fileID: 11400000, guid: ff78f4e30387f86e8912248d7a1282a2, type: 2}
+  - {fileID: 11400000, guid: 9efffc3c57c68390cb73e5da38888e17, type: 2}
+  - {fileID: 11400000, guid: 5b52edf7afb408f0f84fdd5a4e3af798, type: 2}
   <FirstLevelCost>k__BackingField: 50
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5
   <DamageBonusPerLevel>k__BackingField: 0.05
+  balanceVersion: 1

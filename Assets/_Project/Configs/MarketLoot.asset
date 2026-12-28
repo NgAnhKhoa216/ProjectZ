@@ -22,7 +22,7 @@ MonoBehaviour:
     min: 1
     max: 2
   - item: {fileID: 11400000, guid: d9aa9dc8bb5fbd579805db4c091eac43, type: 2}
-    chance: 0.15
+    chance: 0.5
     min: 1
-    max: 2
+    max: 3
   <RestockSeconds>k__BackingField: 600
