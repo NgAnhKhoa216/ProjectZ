@@ -18,12 +18,30 @@ namespace ProjectZ.Core
         public int day;
         public float hour;
         public int kills;
+
+        /// <summary>The one who plays at the computer with the file. In co-op the host, with 0 health when dead.</summary>
         public PlayerSave player = new PlayerSave();
+
+        /// <summary>The living others of a co-op game, also those who left it.</summary>
+        public List<PlayerSave> team = new List<PlayerSave>();
         public List<StructureSave> structures = new List<StructureSave>();
         public List<LootSave> loot = new List<LootSave>();
         public List<StackSave> drops = new List<StackSave>();
         public List<PlaceSave> brokenWindows = new List<PlaceSave>();
         public List<PlaceSave> marks = new List<PlaceSave>();
+
+        /// <summary>
+        /// Finds a teammate by name and takes them out of the list, so that two with the same name get one
+        /// each. Null for somebody new.
+        /// </summary>
+        public PlayerSave TakeTeammate(string name)
+        {
+            int index = team.FindIndex(saved => string.Equals(saved.name, name, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) return null;
+            PlayerSave found = team[index];
+            team.RemoveAt(index);
+            return found;
+        }
     }
 
     [Serializable]
@@ -37,6 +55,8 @@ namespace ProjectZ.Core
     [Serializable]
     public sealed class PlayerSave
     {
+        /// <summary>Empty when played alone.</summary>
+        public string name = "";
         public PlaceSave place;
         public float health;
         public float maxHealth;

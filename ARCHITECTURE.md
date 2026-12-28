@@ -48,7 +48,8 @@ no network message.
 
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
-file is `save.json` in Unity's folder for persistent data. Items and weapons are catalog numbers, so only add to the end
+files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the
+host restores their characters by name before the first message goes out. Items and weapons are catalog numbers, so only add to the end
 of the catalog and of the structure types.
 
 Windows: `WindowPane` breaks for good on any hit. Its solid glass is on the layer of the characters, so shots hit it and

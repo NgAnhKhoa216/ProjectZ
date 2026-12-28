@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 7, Finalization. Phase 6 works. Step 1 of Phase 7 works. Step 2 is written for playing alone
-and needs a playtest.
+**Current phase:** Phase 7, Finalization. Phase 6 works. Step 1 of Phase 7 works. Step 2 works when
+playing alone, and is written for co-op, which needs a playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -65,7 +65,7 @@ Save compatibility comes with saves in Phase 7.
 | Step | Content | State |
 |---|---|---|
 | 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Played by the project owner. Found: the walk looked like a dance, and windows shone at night. Both changed. Works, reported by the project owner |
-| 2. Saves | Alone: saved every minute, on pause and on exit, Continue and New Game in the menu, death ends the run. As a co-op host: not started | Alone: written, not run in Unity. With it: crouching with a gun on one knee, as in a picture of the project owner, a jump of its own that costs 25 stamina, shots in the air spread 16 degrees more, Exit Game also ends play mode |
+| 2. Saves | Alone and for a co-op host, each in its own file: saved every minute, on pause and on the way out. Continue in the menu and in the LAN menu, friends are found by name, the run ends when everybody is dead. With it: crouching with a gun on one knee, a jump of its own that costs 25 stamina, shots in the air spread 16 degrees more, Exit Game also ends play mode, the interact key no longer breaks windows | Alone: works, reported by the project owner. Co-op: written, not run in Unity |
 | 3. Speed | Measure with many zombies, fix what is slow | Not started |
 | 4. Packaging | Icon, version, builds and a short guide for players | Not started |
 
@@ -73,7 +73,7 @@ Save compatibility comes with saves in Phase 7.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 160 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 161 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -114,13 +114,14 @@ Save compatibility comes with saves in Phase 7.
   a plain letter or digit may not notice it during play. Works, reported by the project owner.
 - KDE's Shake Cursor draws a huge arrow over the game when the mouse moves fast. Turning it off in System Settings works.
   Whether keeping the mouse inside the window also stops it is not known yet.
-- Co-op games are not saved. In a saved game zombies, animals, corpses and blood are not kept, and new ones come.
+- In a saved game zombies, animals, corpses and blood are not kept, and new ones come.
+- Only the host has the file of a co-op game. Friends are found by name, so two with the same name can get each
+  other's things. Who was dead when it was saved starts over.
 - Loot and need numbers are first guesses and need playtesting.
 - Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 200 disappears.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype**, which adds the saver to the Town scene. Start from the Menu scene and
-   playtest saving. A game started in the Town scene itself is not saved.
+1. Make new builds for both PCs, and playtest saving a co-op game.
 2. Have Antigravity and Codex review `2e31baf..HEAD`.
-3. Phase 7 step 2, second part: saves for a co-op host.
+3. Phase 7 step 3: speed with many zombies.

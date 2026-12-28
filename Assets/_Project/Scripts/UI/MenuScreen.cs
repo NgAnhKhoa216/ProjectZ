@@ -37,6 +37,9 @@ namespace ProjectZ.UI
         private Button readyButton;
         private Button startButton;
         private bool isLanOpen;
+
+        /// <summary>What the room goes on with. Null for a new game.</summary>
+        private SaveData roomSave;
         private bool isSettingsOpen;
 
         // After RoomSession.Awake, and once the document has its root.
@@ -64,20 +67,16 @@ namespace ProjectZ.UI
         private VisualElement CreateMainPage()
         {
             VisualElement page = Page("PROJECT Z");
-            SaveData saved = GameSaver.Read(out string problem);
+            SaveData saved = GameSaver.Read(false, out string problem);
             if (saved != null)
             {
                 page.Add(UiStyle.CreateButton($"Continue   (Day {saved.day}, level {saved.player.level})",
                     () => GameSaver.Play(gameScene, saved), true));
             }
 
-            page.Add(CreateNewGameButton(saved != null || problem.Length > 0));
-            if (problem.Length > 0)
-            {
-                Label warning = Text(problem, 14);
-                warning.style.color = UiStyle.Warning;
-                page.Add(warning);
-            }
+            page.Add(CreateStartButton("New Game", saved != null || problem.Length > 0,
+                () => GameSaver.Play(gameScene, null)));
+            AddProblem(page, problem);
 
             page.Add(UiStyle.CreateButton("LAN Co-op", () => ShowLan(true)));
             page.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
@@ -86,15 +85,24 @@ namespace ProjectZ.UI
             return page;
         }
 
-        private Button CreateNewGameButton(bool hasSave)
+        private static void AddProblem(VisualElement page, string problem)
+        {
+            if (problem.Length == 0) return;
+            Label warning = Text(problem, 14);
+            warning.style.color = UiStyle.Warning;
+            page.Add(warning);
+        }
+
+        /// <summary>Asks once more when a saved game would be lost.</summary>
+        private static Button CreateStartButton(string title, bool hasSave, Action start)
         {
             bool isSure = !hasSave;
             Button button = null;
-            button = UiStyle.CreateButton("New Game", () =>
+            button = UiStyle.CreateButton(title, () =>
             {
                 if (isSure)
                 {
-                    GameSaver.Play(gameScene, null);
+                    start();
                     return;
                 }
 
@@ -112,7 +120,14 @@ namespace ProjectZ.UI
 
             nameField = UiStyle.CreateField("Your name", PlayerPrefs.GetString(NameKey, ""), PlayerName.MaxLength);
             lanForm.Add(nameField);
-            lanForm.Add(UiStyle.CreateButton("Create Room", () => session.CreateRoom(SaveName()), true));
+            SaveData saved = GameSaver.Read(true, out string problem);
+            if (saved != null)
+            {
+                lanForm.Add(UiStyle.CreateButton($"Continue Saved Room   (Day {saved.day})", () => CreateRoom(saved), true));
+            }
+
+            lanForm.Add(CreateStartButton("Create Room", saved != null || problem.Length > 0, () => CreateRoom(null)));
+            AddProblem(lanForm, problem);
 
             codeField = UiStyle.CreateField("Room code", "", RoomCode.Length);
             lanForm.Add(Spaced(codeField));
@@ -143,7 +158,7 @@ namespace ProjectZ.UI
             page.Add(lobbyMessage = Text("", 16));
             lobbyMessage.style.color = UiStyle.Warning;
             page.Add(readyButton = UiStyle.CreateButton("Ready", ToggleReady, true));
-            page.Add(startButton = UiStyle.CreateButton("", session.StartGame));
+            page.Add(startButton = UiStyle.CreateButton("", StartRoom));
             page.Add(UiStyle.CreateButton("Leave Room", session.Leave));
             return page;
         }
@@ -174,7 +189,7 @@ namespace ProjectZ.UI
         {
             codeLabel.text = session.Code == null ? "Joined by address" : $"Room {session.Code}";
             addressLabel.text = session.IsHost
-                ? $"Address: {string.Join(" or ", LanAddresses.Own())}   Port: {LanProtocol.GamePort}"
+                ? $"Address: {string.Join(" or ", LanAddresses.Own())}   Port: {LanProtocol.GamePort}{DescribeSave()}"
                 : "";
             lobbyMessage.text = session.Message;
             readyButton.text = IsLocalReady() ? "Not Ready" : "Ready";
@@ -190,6 +205,26 @@ namespace ProjectZ.UI
                 string ready = player.IsReady ? "Ready" : "Not ready";
                 playerList.Add(Text($"{player.Name}{self}{role}   -   {ready}", 20));
             }
+        }
+
+        /// <summary>Friends need the same name as before to get their things back.</summary>
+        private string DescribeSave()
+        {
+            if (roomSave == null) return "";
+            string names = string.Join(", ", roomSave.team.Select(saved => saved.name));
+            return $"\nDay {roomSave.day}, with {(names.Length == 0 ? "nobody else" : names)}. Friends need the same name as before.";
+        }
+
+        private void CreateRoom(SaveData saved)
+        {
+            roomSave = saved;
+            session.CreateRoom(SaveName());
+        }
+
+        private void StartRoom()
+        {
+            GameSaver.PrepareRoom(roomSave);
+            session.StartGame();
         }
 
         private void ToggleReady() => session.SetReady(!IsLocalReady());

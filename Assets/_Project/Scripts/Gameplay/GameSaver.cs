@@ -8,9 +8,10 @@ using UnityEngine.SceneManagement;
 namespace ProjectZ.Gameplay
 {
     /// <summary>
-    /// Saves a game that is played alone: every minute, when it is paused, and when the program ends.
-    /// Death ends the run and removes the file. Zombies and animals are not saved, new ones come. Runs
-    /// before everything else, so that others already start with the loaded state.
+    /// Saves a game that is played alone or hosted, each in its own file: every minute, when the pause menu
+    /// opens, and on the way out. When everybody is dead the run is over and the file is removed. Zombies and
+    /// animals are not saved, new ones come. Runs before everything else, so that others already start with
+    /// the loaded state.
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public sealed class GameSaver : MonoBehaviour
@@ -30,7 +31,8 @@ namespace ProjectZ.Gameplay
         [SerializeField] private StructureManager structures;
         [SerializeField] private DroppedItems drops;
 
-        private readonly SaveFile file = OpenFile();
+        private readonly List<PlayerSave> absent = new List<PlayerSave>();
+        private SaveFile file;
         private LootContainer[] containers;
         private float untilSave = SecondsBetweenSaves;
         private bool wasPaused;
@@ -49,13 +51,17 @@ namespace ProjectZ.Gameplay
             SceneManager.LoadScene(saved == null ? scene : saved.scene);
         }
 
+        /// <summary>Call right before a room starts its game.</summary>
+        /// <param name="saved">Null for a new game.</param>
+        public static void PrepareRoom(SaveData saved) => toLoad = saved;
+
         /// <summary>The saved game, or null. The problem is empty when there simply is none.</summary>
-        public static SaveData Read(out string problem)
+        public static SaveData Read(bool isCoop, out string problem)
         {
             problem = "";
             try
             {
-                foreach (string text in OpenFile().Read())
+                foreach (string text in OpenFile(isCoop).Read())
                 {
                     SaveData data = Parse(text);
                     if (data != null) return data;
@@ -71,7 +77,8 @@ namespace ProjectZ.Gameplay
             return null;
         }
 
-        private static SaveFile OpenFile() => new SaveFile(Path.Combine(Application.persistentDataPath, "save.json"));
+        private static SaveFile OpenFile(bool isCoop) => new SaveFile(
+            Path.Combine(Application.persistentDataPath, isCoop ? "coop.json" : "save.json"));
 
         private static SaveData Parse(string text)
         {
@@ -79,7 +86,7 @@ namespace ProjectZ.Gameplay
             {
                 var data = JsonUtility.FromJson<SaveData>(text);
                 bool isUsable = data != null && data.version >= 1 && data.version <= SaveData.CurrentVersion
-                    && data.player.health > 0f && Application.CanStreamedLevelBeLoaded(data.scene);
+                    && (data.player.health > 0f || data.team.Count > 0) && Application.CanStreamedLevelBeLoaded(data.scene);
                 return isUsable ? data : null;
             }
             catch (ArgumentException error)
@@ -96,7 +103,8 @@ namespace ProjectZ.Gameplay
             SaveData data = toLoad;
             toLoad = null;
             Status = "";
-            if (!session.IsSolo || !isFromMenu)
+            // Only the host knows everything.
+            if (session.IsReplica || (session.IsSolo && !isFromMenu))
             {
                 // Pressing Play in the scene itself must not replace a real saved game.
                 if (session.IsSolo) Status = "Not saved, because this game was not started from the menu.";
@@ -104,6 +112,9 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            file = OpenFile(!session.IsSolo);
+            session.Leaving += SaveIfAlive;
+            session.PlayerLeft += Remember;
             containers = ArenaNavMesh.World.GetComponentsInChildren<LootContainer>();
             if (data != null) Load(data);
         }
@@ -120,12 +131,25 @@ namespace ProjectZ.Gameplay
             untilSave -= Time.unscaledDeltaTime;
             bool isJustPaused = session.IsPaused && !wasPaused;
             wasPaused = session.IsPaused;
-            if (isJustPaused || (untilSave <= 0f && !session.IsPaused)) Save();
+            // Alone nothing happens during a pause.
+            bool isStanding = session.IsPaused && session.IsSolo;
+            if (isJustPaused || (untilSave <= 0f && !isStanding)) Save();
         }
 
         private void OnApplicationQuit()
         {
-            if (enabled && !session.IsOver) Save();
+            if (enabled) SaveIfAlive();
+        }
+
+        private void SaveIfAlive()
+        {
+            if (!session.IsOver) Save();
+        }
+
+        /// <summary>Somebody who leaves can go on another time.</summary>
+        private void Remember(PlayerCharacter left)
+        {
+            if (!left.Health.IsDead) absent.Add(left.Describe(session.Catalog));
         }
 
         private void Save()
@@ -161,6 +185,12 @@ namespace ProjectZ.Gameplay
                 player = player.Describe(catalog),
                 structures = structures.Describe()
             };
+            data.team.AddRange(absent);
+            foreach (PlayerCharacter teammate in session.Players)
+            {
+                if (teammate != player && !teammate.Health.IsDead) data.team.Add(teammate.Describe(catalog));
+            }
+
             foreach (LootContainer container in containers) data.loot.Add(container.Describe(catalog));
             foreach (Vector3 mark in session.MapMarks) data.marks.Add(ToSave(mark));
             foreach (WindowPane window in WindowPane.All)
@@ -183,7 +213,7 @@ namespace ProjectZ.Gameplay
         {
             ContentCatalog catalog = session.Catalog;
             session.Mirror(data.day, data.hour, data.kills);
-            player.Restore(data.player, catalog);
+            LoadPlayers(data, catalog);
             structures.Restore(data.structures);
             spawner.KeepsAwayAtStart = true;
             foreach (PlaceSave mark in data.marks) session.MapMarks.Add(ToVector(mark));
@@ -202,7 +232,35 @@ namespace ProjectZ.Gameplay
             foreach (PlaceSave place in data.brokenWindows)
             {
                 WindowPane window = FindAt(WindowPane.All, place);
-                if (window != null) window.Mirror(true);
+                if (window != null) window.Mirror(true, true);
+            }
+        }
+
+        /// <summary>Whoever is new, or died, starts over next to somebody who was there.</summary>
+        private void LoadPlayers(SaveData data, ContentCatalog catalog)
+        {
+            var fresh = new List<PlayerCharacter>();
+            PlayerCharacter known = null;
+            foreach (PlayerCharacter one in session.Players)
+            {
+                PlayerSave save = one == player ? data.player : data.TakeTeammate(one.DisplayName);
+                if (save == null || !(save.health > 0f))
+                {
+                    fresh.Add(one);
+                    continue;
+                }
+
+                one.Restore(save, catalog);
+                if (known == null || one == player) known = one;
+            }
+
+            absent.AddRange(data.team);
+            if (known == null) return;
+            for (int i = 0; i < fresh.Count; i++)
+            {
+                fresh[i].Teleport(known.transform.position);
+                // Not through a wall.
+                fresh[i].Nudge(Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward);
             }
         }
 

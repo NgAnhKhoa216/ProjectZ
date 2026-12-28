@@ -488,11 +488,12 @@ namespace ProjectZ.Network
         {
             // Snapshots can arrive late or twice.
             if (!GameMessages.TryReadWorld(bytes, out WorldSnapshot world) || world.Tick <= tick) return;
+            bool isFirst = tick == 0;
             tick = world.Tick;
             session.Mirror(world.Day, world.Hour, world.Kills);
             session.MirrorHorde(world.Hordes, world.HordeDirection);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot & (1UL << i)) != 0);
-            for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows & (1UL << i)) != 0);
+            for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows & (1UL << i)) != 0, isFirst);
             ApplyPlayers(world.Players);
             ApplyZombies(world.Zombies);
         }

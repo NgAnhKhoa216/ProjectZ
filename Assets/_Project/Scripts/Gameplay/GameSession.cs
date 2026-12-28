@@ -114,7 +114,17 @@ namespace ProjectZ.Gameplay
 
         public void AddPlayer(PlayerCharacter player) => players.Add(player);
 
-        public void RemovePlayer(PlayerCharacter player) => players.Remove(player);
+        /// <summary>Raised while the character still exists.</summary>
+        public event Action<PlayerCharacter> PlayerLeft;
+
+        /// <summary>Raised before the way back to the menu begins.</summary>
+        public event Action Leaving;
+
+        public void RemovePlayer(PlayerCharacter player)
+        {
+            players.Remove(player);
+            PlayerLeft?.Invoke(player);
+        }
 
         /// <summary>From now on time and kills only change through Mirror.</summary>
         public void BecomeReplica() => IsReplica = true;
@@ -140,6 +150,7 @@ namespace ProjectZ.Gameplay
 
         public void ReturnToMenu()
         {
+            Leaving?.Invoke();
             if (ReturnToMenuHandler != null) ReturnToMenuHandler();
             // The menu is always the first scene of the build.
             else SceneManager.LoadScene(0);

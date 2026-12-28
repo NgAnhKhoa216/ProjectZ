@@ -242,6 +242,7 @@ namespace ProjectZ.Gameplay
         {
             var save = new PlayerSave
             {
+                name = DisplayName,
                 place = GameSaver.ToSave(transform.position),
                 health = Health.Current, maxHealth = Health.Max,
                 hunger = Hunger.Current, thirst = Thirst.Current,

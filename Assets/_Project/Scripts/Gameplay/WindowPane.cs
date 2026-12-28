@@ -49,9 +49,11 @@ namespace ProjectZ.Gameplay
         public void BecomeReplica() => isReplica = true;
 
         /// <summary>Copies the host's window.</summary>
-        public void Mirror(bool isBroken)
+        /// <param name="isBroken">Whether its glass is out.</param>
+        /// <param name="isOld">Whether that happened before this game started, so nobody hears it.</param>
+        public void Mirror(bool isBroken, bool isOld = false)
         {
-            if (isBroken && !IsBroken) Break();
+            if (isBroken && !IsBroken) Break(isOld);
         }
 
         public void TakeDamage(float amount) => Smash();
@@ -62,7 +64,7 @@ namespace ProjectZ.Gameplay
 
         public void Smash()
         {
-            if (!isReplica && !IsBroken) Break();
+            if (!isReplica && !IsBroken) Break(false);
         }
 
         /// <summary>Where the feet are after climbing out on the other side, still at the height of the sill.</summary>
@@ -91,12 +93,12 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private void Break()
+        private void Break(bool isSilent)
         {
             IsBroken = true;
             intact.SetActive(false);
             broken.SetActive(true);
-            Smashed?.Invoke(transform.position);
+            if (!isSilent) Smashed?.Invoke(transform.position);
         }
     }
 }
