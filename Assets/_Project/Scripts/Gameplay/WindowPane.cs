@@ -20,6 +20,7 @@ namespace ProjectZ.Gameplay
 
         // Keeps the shoulders inside the opening.
         private const float SideMargin = 0.45f;
+        private const float BodyRadius = 0.45f;
 
         private static readonly List<WindowPane> all = new List<WindowPane>();
 
@@ -78,6 +79,19 @@ namespace ProjectZ.Gameplay
             landing = transform.TransformPoint(Mathf.Clamp(local.x, -room, room), sill + 0.06f, side * LandingDistance);
             float height = landing.y - feet.y;
             return Mathf.Abs(local.z) <= MaxDistance && height > 0f && height <= MaxSillHeight;
+        }
+
+        /// <summary>Breaks the glass at a place where somebody is about to stand, such as on the sill.</summary>
+        public static void SmashAt(Vector3 feet)
+        {
+            foreach (WindowPane window in all)
+            {
+                // At the feet the glass may just have ended, so it looks a little higher.
+                Vector3 local = window.transform.InverseTransformPoint(feet + Vector3.up * 0.5f);
+                Vector3 size = window.GetComponent<BoxCollider>().size;
+                if (Mathf.Abs(local.x) < size.x / 2f && Mathf.Abs(local.y) < size.y / 2f
+                    && Mathf.Abs(local.z) < BodyRadius) window.Smash();
+            }
         }
 
         private void Break()

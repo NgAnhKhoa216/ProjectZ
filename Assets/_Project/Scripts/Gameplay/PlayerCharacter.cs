@@ -404,6 +404,7 @@ namespace ProjectZ.Gameplay
         {
             Vector3 direction = move == Vector3.zero ? transform.forward : move.normalized;
             if (!Ledge.TryFind(controller, direction, config.MaxClimbHeight, out climbTo)) return;
+            WindowPane.SmashAt(climbTo);
             climbFrom = transform.position;
             climbTime = 0f;
             climbSeconds = Mathf.Max(config.MinClimbSeconds, (climbTo.y - climbFrom.y) * config.ClimbSecondsPerMetre);

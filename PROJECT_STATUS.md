@@ -77,6 +77,8 @@ Save compatibility comes with saves in Phase 7.
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
+| Codex review of `25202bd..c0167d5` | 1 finding rejected: C# does compare enum values with `<`, and the code compiles and runs |
+| Antigravity review of `25202bd..c0167d5` | Too many windows are now reported. The blocked landing was checked already, but it led to a real bug: climbing onto a sill through whole glass, fixed |
 | Codex review of `66987ce..65c4e87` | No findings |
 | Antigravity review of `66987ce..65c4e87` | 1 finding confirmed and fixed: something between two hidden floors could show for one frame |
 | Codex review of `9e63a58..9c2f521` | 1 finding confirmed and fixed: a horde could contain a member without a type, which stopped the horde with an error |
@@ -111,5 +113,4 @@ Save compatibility comes with saves in Phase 7.
 
 1. Run `tools/audio/fetch_recordings.py`. In Unity, run **Project Z > Set Up Prototype**, **Rebuild Town** and
    **Use Recorded Sounds**, and playtest windows, doors and falling.
-2. Have Antigravity and Codex review `25202bd..HEAD`.
-3. Phase 6 step 11: loot, furniture, blood and muzzle flash.
+2. Phase 6 step 11: loot, furniture, blood and muzzle flash.

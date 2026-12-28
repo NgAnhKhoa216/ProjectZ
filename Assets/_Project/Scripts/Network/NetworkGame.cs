@@ -112,8 +112,13 @@ namespace ProjectZ.Network
             containers = Find<LootContainer>(scene)
                 .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ToArray();
             windows = Find<WindowPane>(scene).OrderBy(window => window.transform.position.x)
-                .ThenBy(window => window.transform.position.z).ThenBy(window => window.transform.position.y)
-                .Take(GameMessages.MaxWindows).ToArray();
+                .ThenBy(window => window.transform.position.z).ThenBy(window => window.transform.position.y).ToArray();
+            if (windows.Length > GameMessages.MaxWindows)
+            {
+                Debug.LogError($"Only {GameMessages.MaxWindows} windows fit in a snapshot.", session);
+                Array.Resize(ref windows, GameMessages.MaxWindows);
+            }
+
             if (session.Catalog == null || structures == null || drops == null)
             {
                 Debug.LogError("The scene has no content catalog, structures or dropped items. " +
