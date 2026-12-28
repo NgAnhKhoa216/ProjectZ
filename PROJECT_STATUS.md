@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 7, Finalization. Phase 6 works. Step 1 of Phase 7 works. Step 2 works when
-playing alone, and is written for co-op, which needs a playtest.
+**Current phase:** Phase 7, Finalization. Phase 6 works. Steps 1 and 2 of Phase 7 work. Step 3 starts
+with a measurement.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -65,15 +65,15 @@ Save compatibility comes with saves in Phase 7.
 | Step | Content | State |
 |---|---|---|
 | 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Played by the project owner. Found: the walk looked like a dance, and windows shone at night. Both changed. Works, reported by the project owner |
-| 2. Saves | Alone and for a co-op host, each in its own file: saved every minute, on pause and on the way out. Continue in the menu and in the LAN menu, friends are found by name, the run ends when everybody is dead. With it: crouching with a gun on one knee, a jump of its own that costs 25 stamina, shots in the air spread 16 degrees more, Exit Game also ends play mode, the interact key no longer breaks windows | Alone: works, reported by the project owner. Co-op: written, not run in Unity |
-| 3. Speed | Measure with many zombies, fix what is slow | Not started |
+| 2. Saves | Alone and for a co-op host, each in its own file: saved every minute, on pause and on the way out. Continue in the menu and in the LAN menu, friends are found by name, the run ends when everybody is dead. With it: crouching with a gun on one knee, a jump of its own that costs 25 stamina, shots in the air spread 16 degrees more, Exit Game also ends play mode, the interact key no longer breaks windows | Works alone and in co-op, reported by the project owner |
+| 3. Speed | Measure with many zombies, fix what is slow | **Project Z > Speed Test** is written and writes `docs/speed-test.txt`. Not run in Unity |
 | 4. Packaging | Icon, version, builds and a short guide for players | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 161 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 163 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -124,5 +124,5 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Make new builds for both PCs, and playtest saving a co-op game.
-2. Phase 7 step 3: speed with many zombies.
+1. Open the Town scene, press Play, run **Project Z > Speed Test** and push `docs/speed-test.txt`.
+2. Phase 7 step 3: fix what the measurement shows.

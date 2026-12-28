@@ -176,6 +176,19 @@ namespace ProjectZ.Gameplay
 
         public bool IsReplica { get; private set; }
 
+        /// <summary>Fills up to this many zombies around a place, all on their way to it. For the speed test.</summary>
+        public void SpawnCrowd(int size, Vector3 target)
+        {
+            const float nearest = 8f, furthest = 16f;
+            for (int i = alive.Count; i < Mathf.Min(size, MaxTotal); i++)
+            {
+                Vector3 wanted = target + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward
+                    * Random.Range(nearest, furthest);
+                if (!NavMesh.SamplePosition(wanted, out NavMeshHit hit, 4f, NavMesh.AllAreas)) continue;
+                Create(config.CommonPrefab, hit.position, Quaternion.identity, alive).Hear(target);
+            }
+        }
+
         /// <summary>Creates an animal. It does not count towards the limits for zombies.</summary>
         public ZombieController CreateAnimal(ZombieController prefab, Vector3 position) =>
             Create(prefab, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), animals);
