@@ -126,7 +126,6 @@ namespace ProjectZ.Gameplay
 
             bool isAiming = aimLeft > 0f || character.IsCrouching;
             if (IsLongGun) return isAiming ? ArmPose.LongAim : isMoving ? ArmPose.LongLow : ArmPose.LongRest;
-            if (character.IsCrouching && aimLeft <= 0f) return ArmPose.PistolReady;
             return isAiming || !isMoving ? ArmPose.PistolAim : isSprinting ? ArmPose.PistolRun : ArmPose.PistolLow;
         }
 

@@ -34,9 +34,6 @@ namespace ProjectZ.Core
         /// <summary>One hand, muzzle up, for a sprint.</summary>
         PistolRun,
 
-        /// <summary>In front of the chest with the elbows out, for sneaking.</summary>
-        PistolReady,
-
         /// <summary>A long gun at the shoulder.</summary>
         LongAim,
 
@@ -290,8 +287,8 @@ namespace ProjectZ.Core
         }
 
         /// <summary>
-        /// Standing still it squats with one foot in front, the other on its toes and the knees apart. To
-        /// shoot it goes down on one knee.
+        /// Standing still it squats with one foot in front, the other on its toes and the knees apart. With
+        /// a gun it goes down on one knee.
         /// </summary>
         private static void Kneel(BodyPose pose, in BodyState state, float thigh, float shin)
         {
@@ -441,12 +438,6 @@ namespace ProjectZ.Core
                     HoldInRight(pose, 0.05f, 1.4f + bob, 0.57f - back, up, 0f, 30f);
                     if (state.HasTorch) PutHand(pose, false, -0.07f, 1.35f + bob, 0.48f, 30f);
                     else PutHand(pose, false, 0f, 1.37f + bob, 0.55f - back, 30f);
-                    break;
-
-                case ArmPose.PistolReady:
-                    HoldInRight(pose, 0.06f, 1.27f + bob, 0.3f - back, up, 0f, 72f);
-                    if (state.HasTorch) PutHand(pose, false, -0.12f, 1.27f + bob, 0.32f, 60f);
-                    else PutHand(pose, false, 0f, 1.24f + bob, 0.29f - back, 72f);
                     break;
 
                 case ArmPose.PistolLow:
