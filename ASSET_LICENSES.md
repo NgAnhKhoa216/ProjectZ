@@ -19,9 +19,10 @@ All folders are in `Assets/_Project/Audio`. `tools/audio/fetch_recordings.py` fi
 | The Free Firearm Sound Library | ShotPistol, ShotSmg, ShotShotgun, ShotRifle, ShotAssault | Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney | CC0 1.0 | https://opengameart.org/content/the-free-firearm-sound-library |
 | Horror scream1 | Scream | vinrax | CC0 1.0 | https://opengameart.org/content/horror-scream1 |
 | Door Open, Door Close Set | DoorOpen, DoorClose | qubodup | CC0 1.0 | https://opengameart.org/content/door-open-door-close-set |
+| Glass Break | GlassBreak | Till Behrend | CC0 1.0 | https://opengameart.org/content/glass-break |
 | Swishes Sound Pack | Swish | artisticdude | CC0 1.0 | https://opengameart.org/content/swishes-sound-pack |
 | 20 Sword Sound Effects | Blade | starninjas | CC0 1.0 | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
-| Impact Sounds | Footsteps, Punch, Can, Wood, Metal, GlassBreak | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds |
+| Impact Sounds | Footsteps, Punch, Can, Wood, Metal | Kenney | CC0 1.0 | https://kenney.nl/assets/impact-sounds |
 | RPG Audio | Cloth, Bandage, Gun | Kenney | CC0 1.0 | https://kenney.nl/assets/rpg-audio |
 
 CC0 allows commercial use and needs no credit.

@@ -95,7 +95,8 @@ def glass():
         ring = t[: len(t) - start]
         pitch = 2200 + 6500 * rng.random()
         out[start:] += np.sin(2 * np.pi * pitch * ring) * decay(ring, 0.012 + 0.05 * rng.random()) * (0.1 + 0.3 * rng.random())
-    return out
+    # Pushed hard, because the peaks are short and the rest would drown in other sounds.
+    return np.tanh(out * 2.5)
 
 
 def burst():
