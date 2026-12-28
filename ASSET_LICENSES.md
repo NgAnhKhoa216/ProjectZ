@@ -33,4 +33,6 @@ anyone may use them, also to earn money.
 The textures in `Assets/_Project/Textures` are our own, made by `tools/art/generate_textures.py`. The font on the signs
 is the one inside Pillow, Aileron, which is CC0.
 
+The icon is our own, a picture of the zombie model.
+
 The other sounds are our own, made by `tools/audio/generate_sounds.py`.

@@ -72,6 +72,12 @@ namespace ProjectZ.Editor
             PlayerSettings.productName = "Project Z";
             // Part of the folder for settings and saves, so a change after the first save would lose them.
             if (PlayerSettings.companyName == "DefaultCompany") PlayerSettings.companyName = "Project Z";
+            // Unity's own first number. A newer one, set for a release, stays.
+            if (PlayerSettings.bundleVersion == "1.0") PlayerSettings.bundleVersion = "0.9.0";
+            PlayerSettings.resizableWindow = true;
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/Icon.png");
+            if (icon == null) throw new InvalidOperationException("The icon Textures/Icon.png is missing");
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
             // No public API for this one. 1 = Input System package only; takes effect after a restart.

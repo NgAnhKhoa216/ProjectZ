@@ -54,6 +54,9 @@ Use the menus **Project Z > Build Windows** and **Project Z > Build Linux**. Out
 
 Use `BuildWindows` for the Windows build.
 
+For a release run **Project Z > Build Both** and then `python3 tools/release/package.py`. It packs both builds with a guide
+for players into `Builds/Release/`. The version is the one in Project Settings > Player.
+
 The town's textures are our own, made by `tools/art/generate_textures.py`.
 
 ## LAN multiplayer

@@ -1,7 +1,7 @@
 # Project Status
 
-**Current phase:** Phase 7, Finalization. Phase 6 works. Steps 1 and 2 of Phase 7 work. Step 3 starts
-with a measurement.
+**Current phase:** Phase 7, Finalization. Phase 6 works. Steps 1 to 3 of Phase 7 work. Step 4,
+packaging, is written and needs a test with a real release.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -66,8 +66,8 @@ Save compatibility comes with saves in Phase 7.
 |---|---|---|
 | 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Played by the project owner. Found: the walk looked like a dance, and windows shone at night. Both changed. Works, reported by the project owner |
 | 2. Saves | Alone and for a co-op host, each in its own file: saved every minute, on pause and on the way out. Continue in the menu and in the LAN menu, friends are found by name, the run ends when everybody is dead. With it: crouching with a gun on one knee, a jump of its own that costs 25 stamina, shots in the air spread 16 degrees more, Exit Game also ends play mode, the interact key no longer breaks windows | Works alone and in co-op, reported by the project owner |
-| 3. Speed | Measure with many zombies, fix what is slow | Measured in the editor on a laptop with Intel UHD graphics, while recording the screen: 52 fps in the quiet town, 38 fps with 71 creatures. About 14 of 26 ms were the game, the rest the editor. Hidden zombies are not posed any more, and the HUD refreshes half as often. Next is a real build with **Show FPS** |
-| 4. Packaging | Icon, version, builds and a short guide for players | Not started |
+| 3. Speed | Measure with many zombies, fix what is slow | Measured in the editor on a laptop with Intel UHD graphics, while recording the screen: 52 fps in the quiet town, 38 fps with 71 creatures. About 14 of 26 ms were the game, the rest the editor. Hidden zombies are not posed any more, and the HUD refreshes half as often. A real build stays above 60 fps on the same laptop, reported by the project owner. Done |
+| 4. Packaging | Icon, version 0.9.0, Build Both, `tools/release/package.py` with a guide and the licences for players, co-op goes on in the background, 0.8 s rest between jumps | Written, not run in Unity. The packing script was tested with a made-up build |
 
 ## Test results
 
@@ -124,5 +124,7 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Make a build, turn on **Show FPS** and turn off VSync in the settings, and note the numbers in fullscreen.
-2. Phase 7 step 3: decide whether weak graphics chips need a setting for shadows or resolution.
+1. Run **Project Z > Set Up Prototype**, **Build Both** and `python3 tools/release/package.py`, and test both files on
+   the two computers, best on one that never had the game.
+2. Have Antigravity and Codex review `b158c00..HEAD`.
+3. When nothing serious is left, set the version to 1.0.0 in the Player settings and pack the release.

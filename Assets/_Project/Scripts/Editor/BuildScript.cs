@@ -13,6 +13,14 @@ namespace ProjectZ.Editor
         [MenuItem("Project Z/Build Linux")]
         public static void BuildLinux() => Build(BuildTarget.StandaloneLinux64, "Builds/Linux/ProjectZ.x86_64");
 
+        /// <summary>For a release. tools/release/package.py packs the result.</summary>
+        [MenuItem("Project Z/Build Both")]
+        public static void BuildBoth()
+        {
+            BuildWindows();
+            BuildLinux();
+        }
+
         private static void Build(BuildTarget target, string path)
         {
             BuildReport report = BuildPipeline.BuildPlayer(

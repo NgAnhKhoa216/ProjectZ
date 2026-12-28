@@ -481,6 +481,8 @@ namespace ProjectZ.Network
         {
             State = state;
             Message = message;
+            // Otherwise the game would stop for everybody when the host looks at another window.
+            Application.runInBackground = state != RoomState.Offline;
             Changed?.Invoke();
         }
     }

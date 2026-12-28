@@ -81,7 +81,7 @@ namespace ProjectZ.UI
             page.Add(UiStyle.CreateButton("LAN Co-op", () => ShowLan(true)));
             page.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
             page.Add(UiStyle.CreateButton("Exit Game", UiStyle.ExitGame));
-            page.Add(Text($"LAN version {LanProtocol.Version}", 13));
+            page.Add(Text($"Version {Application.version}     LAN {LanProtocol.Version}", 13));
             return page;
         }
 

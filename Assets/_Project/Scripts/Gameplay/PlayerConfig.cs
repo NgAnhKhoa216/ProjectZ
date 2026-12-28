@@ -65,6 +65,9 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float StaminaRecoverThreshold { get; private set; } = 25f;
         [field: SerializeField, Min(0f)] public float JumpStamina { get; private set; } = 25f;
 
+        /// <summary>From landing to the next jump. Climbing does not wait.</summary>
+        [field: SerializeField, Min(0f)] public float JumpRestSeconds { get; private set; } = 0.8f;
+
         [field: Header("Needs")]
         [field: SerializeField, Min(1f)] public float MaxHunger { get; private set; } = 100f;
         [field: SerializeField, Min(1f)] public float SecondsToStarve { get; private set; } = 360f;

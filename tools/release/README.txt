@@ -1,0 +1,68 @@
+PROJECT Z  -  version {version}
+
+A zombie survival game for 1 player, or 2 to 4 players in the same local network.
+
+
+START
+
+Windows:  Extract the whole zip file first. Then open ProjectZ.exe.
+          Windows may warn about an unknown publisher, because the game has no
+          paid certificate. "More info" shows the button to run it.
+
+Linux:    Extract the archive and run ProjectZ.x86_64 in it, in a terminal:
+              ./ProjectZ.x86_64
+          If it says "Permission denied", run this once:
+              chmod +x ProjectZ.x86_64
+          Do not use Wine, Proton or Lutris. This is a real Linux program.
+
+
+CONTROLS
+
+W A S D          Walk                    Left Shift    Sprint
+Mouse            Aim                     Left Ctrl     Walk slowly (tap or hold)
+Left button      Shoot or hit            C             Crouch
+R                Reload                  Space         Jump, climb, through windows
+E                Search, pick up, doors  F             Flashlight
+Q or wheel       Change weapon           1 to 8        Use an item
+T                Craft                   X + number    Drop an item
+B                Build                   I             Bag and stats
+M                Map, click for a mark   Esc           Pause and settings
+
+
+GOOD TO KNOW
+
+- Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
+- A crouching hit on a zombie that has not noticed you does 4 times the damage.
+- Eat and drink before the bars are empty.
+- The game saves by itself every minute, in the pause menu and on exit.
+- Death is final. When everybody is dead, the saved game is gone.
+
+
+PLAYING TOGETHER
+
+Everybody needs the same version and the same local network, for example the
+same Wi-Fi. It does not work over the internet by itself.
+
+1. One player chooses LAN Co-op, then Create Room, and tells the others the
+   6-digit code.
+2. The others choose LAN Co-op, type the code and choose Join by Code.
+3. When everybody is ready, the host starts the game.
+
+If the room is not found, type the host's address and choose Join by Address.
+On the host's computer the firewall must allow the game, on Windows for private
+networks. It uses UDP ports 7777 and 47777.
+
+To go on with a saved game, the host chooses Continue Saved Room. Friends need
+the same name as before to get their things back.
+
+
+SAVED GAMES AND LOG FILES
+
+Windows:  %USERPROFILE%\AppData\LocalLow\Project Z\Project Z
+Linux:    ~/.config/unity3d/Project Z/Project Z
+
+If the game crashes, Player.log in that folder says why. Send it along when you
+report a problem.
+
+
+The sounds and their authors are listed in LICENSES.md. Made with Unity.

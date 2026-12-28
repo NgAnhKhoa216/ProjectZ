@@ -30,6 +30,8 @@ namespace ProjectZ.Gameplay
         private float climbTime;
         private float fallen;
         private float airTime;
+        private bool hasJumped;
+        private float jumpRestLeft;
 
         // The box that is being searched, or null.
         private IInteractable searched;
@@ -415,12 +417,20 @@ namespace ProjectZ.Gameplay
             else
             {
                 Vector3 step = move * (speed * deltaTime);
-                bool isJumping = intent.Jump && vertical.IsGrounded && Stamina.TrySpend(config.JumpStamina);
+                bool isJumping = intent.Jump && vertical.IsGrounded && jumpRestLeft <= 0f
+                    && Stamina.TrySpend(config.JumpStamina);
                 step.y = vertical.Tick(deltaTime, isJumping);
                 CollisionFlags touched = controller.Move(step);
                 fallen = vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0,
                     transform.position.y);
                 airTime = vertical.IsGrounded ? 0f : isJumping ? MinAirTime : airTime + deltaTime;
+                hasJumped |= isJumping;
+                jumpRestLeft -= deltaTime;
+                if (hasJumped && vertical.IsGrounded)
+                {
+                    hasJumped = false;
+                    jumpRestLeft = config.JumpRestSeconds;
+                }
             }
 
             IsAirborne = airTime >= MinAirTime;
