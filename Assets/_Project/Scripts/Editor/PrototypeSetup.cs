@@ -70,6 +70,8 @@ namespace ProjectZ.Editor
         private static void ConfigurePlayer()
         {
             PlayerSettings.productName = "Project Z";
+            // Part of the folder for settings and saves, so a change after the first save would lose them.
+            if (PlayerSettings.companyName == "DefaultCompany") PlayerSettings.companyName = "Project Z";
             PlayerSettings.colorSpace = ColorSpace.Linear;
 
             // No public API for this one. 1 = Input System package only; takes effect after a restart.

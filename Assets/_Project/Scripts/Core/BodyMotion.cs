@@ -99,6 +99,9 @@ namespace ProjectZ.Core
         /// <summary>Metres per second. Negative is backward.</summary>
         public float Speed;
 
+        /// <summary>Where it walks to, in degrees from where it looks. Positive is to the right. Up to about 90.</summary>
+        public float Way;
+
         /// <summary>Place in the walking cycle, in radians.</summary>
         public float Phase;
 
@@ -128,6 +131,9 @@ namespace ProjectZ.Core
     public static class BodyMotion
     {
         private const float MaxStride = 44f;
+        private const float RunFloat = 0.45f;
+        private const float CrouchLean = 36f;
+        private const float HipsShare = 0.5f;
 
         /// <summary>From the grip of a long gun to the left hand.</summary>
         public const float ForeGrip = 0.36f;
@@ -160,20 +166,29 @@ namespace ProjectZ.Core
             // The dead drag one leg.
             float right = Step(pose, Bone.LegR, Bone.ShinR, state, stride, (float)Math.PI, state.IsUndead ? 0.5f : 1f,
                 thigh, shin);
-            pose.HipsDrop = thigh + shin - Math.Max(left, right);
+            float run = Math.Min(1f, Math.Abs(state.Speed) / 6f);
+            // Faster than a walk both feet leave the ground, so the body does not sink with every long step.
+            float air = Math.Max(0f, Math.Min(1f, (Math.Abs(state.Speed) - 2f) / 4f));
+            pose.HipsDrop = (thigh + shin - Math.Max(left, right)) * (state.IsCrouching ? 1f : 1f - RunFloat * air);
 
             float beat = Wave(state.Phase);
             float breath = Wave(state.Time * 1.6f);
-            float run = Math.Min(1f, Math.Abs(state.Speed) / 6f);
             float lean = state.IsUndead ? 13f : 2f + run * 9f;
-            if (state.IsCrouching) lean += 24f;
+            if (state.IsCrouching) lean += CrouchLean;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
             float turn = beat * stride * 0.16f;
-            pose.Set(Bone.Hips, 0f, -turn, 0f);
-            pose.Set(Bone.Chest, lean + breath, turn * 2f, sway);
+            // The hips turn halfway to where it walks, and the legs do the rest.
+            float way = state.Way * Math.Min(1f, Math.Abs(state.Speed));
+            float hips = way * HipsShare - turn;
+            pose.Set(Bone.Hips, 0f, hips, 0f);
+            pose.Set(Bone.Chest, lean + breath, turn, sway);
             pose.Set(Bone.Head, state.IsUndead ? -4f + breath * 3f : -lean * 0.8f, -turn, state.IsUndead ? 14f : 0f);
             PoseArms(pose, state, beat, breath, stride, lean);
-            if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
+            // The arms were posed for a chest that looks ahead, so it undoes the turn of the hips.
+            pose.Angles[(int)Bone.Chest * 3 + 1] -= hips;
+            pose.Angles[(int)Bone.LegL * 3 + 1] = pose.Angles[(int)Bone.LegR * 3 + 1] = way - hips;
+            if (state.IsCrouching) Kneel(pose, state, thigh, shin);
+            else if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
             if (state.IsDead) PoseDead(pose);
         }
 
@@ -216,8 +231,8 @@ namespace ProjectZ.Core
             float knee = Math.Max(0f, (float)Math.Cos(phase)) * stride * 1.45f * strength + 3f;
             if (state.IsCrouching)
             {
-                swing -= 52f;
-                knee += 92f;
+                swing -= 60f;
+                knee += 94f;
             }
 
             if (state.Arms == ArmPose.Climb)
@@ -244,14 +259,34 @@ namespace ProjectZ.Core
         private static void TakeStance(BodyPose pose, in BodyState state, float thigh, float shin)
         {
             float share = 1f - Math.Min(1f, Math.Abs(state.Speed));
-            if (share <= 0f || state.IsCrouching) return;
-            pose.Set(Bone.LegL, -22f * share, 0f, -7f * share);
-            pose.Set(Bone.ShinL, 16f * share);
-            pose.Set(Bone.LegR, 10f * share, 0f, 8f * share);
-            pose.Set(Bone.ShinR, 14f * share);
-            float left = (thigh * Cos(22f * share) + shin * Cos(6f * share)) * Cos(7f * share);
-            float right = (thigh * Cos(10f * share) + shin * Cos(24f * share)) * Cos(8f * share);
-            pose.HipsDrop = thigh + shin - Math.Max(left, right);
+            float left = PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -22f, 16f, -7f, thigh, shin);
+            float right = PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, 10f, 14f, 8f, thigh, shin);
+            if (share > 0f) pose.HipsDrop = thigh + shin - Math.Max(left, right);
+        }
+
+        /// <summary>
+        /// Standing still it squats with one foot flat in front and the other behind on its toes. The knees
+        /// point outward.
+        /// </summary>
+        private static void Kneel(BodyPose pose, in BodyState state, float thigh, float shin)
+        {
+            float share = 1f - Math.Min(1f, Math.Abs(state.Speed));
+            float left = PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -84f, 88f, -14f, thigh, shin);
+            float right = PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, -42f, 112f, 16f, thigh, shin);
+            if (share > 0f) pose.HipsDrop = thigh + shin - Math.Max(left, right);
+        }
+
+        /// <summary>Blends a step into a fixed place. Returns how far below the hip the foot is there.</summary>
+        private static float PlaceLeg(BodyPose pose, Bone upper, Bone lower, float share, float swing, float knee,
+            float outward, float thigh, float shin)
+        {
+            int leg = (int)upper * 3;
+            pose.Angles[leg] += (swing - pose.Angles[leg]) * share;
+            pose.Angles[leg + 1] *= 1f - share;
+            pose.Angles[leg + 2] = outward * share;
+            int joint = (int)lower * 3;
+            pose.Angles[joint] += (knee - pose.Angles[joint]) * share;
+            return (thigh * Cos(pose.Angles[leg]) + shin * Cos(pose.Angles[leg] + pose.Angles[joint])) * Cos(outward * share);
         }
 
         /// <summary>
@@ -323,6 +358,8 @@ namespace ProjectZ.Core
             switch (state.Arms)
             {
                 case ArmPose.PistolAim:
+                    // Leaning forward, the hands would be in front of the face.
+                    if (state.IsCrouching) bob -= 0.13f;
                     HoldInRight(pose, 0.05f, 1.4f + bob, 0.48f - back, up, 0f);
                     if (state.HasTorch) PutHand(pose, false, -0.07f, 1.35f + bob, 0.42f);
                     else PutHand(pose, false, 0f, 1.37f + bob, 0.46f - back);

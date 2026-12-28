@@ -12,6 +12,9 @@ namespace ProjectZ.Gameplay
         /// <summary>How fast the joints follow a new pose. Higher is snappier.</summary>
         private const float FollowRate = 16f;
 
+        /// <summary>How fast the legs follow a new direction.</summary>
+        private const float SteerRate = 12f;
+
         /// <summary>A longer step in one frame means that it was put somewhere else.</summary>
         private const float MaxStep = 1f;
 
@@ -27,6 +30,9 @@ namespace ProjectZ.Gameplay
         private Vector3 hipsAtRest;
         private Vector3 lastPosition;
         private float speed;
+        private float way;
+        private Vector3 velocity;
+        private bool isBackward;
         private float phase;
         private float drop;
         private float weaponPitch;
@@ -69,16 +75,23 @@ namespace ProjectZ.Gameplay
             float share = 1f - Mathf.Exp(-FollowRate * deltaTime);
             if (moved.magnitude < MaxStep)
             {
+                // Smoothed as a direction in the world, so that a new one turns the legs instead of swapping them.
+                Vector3 now = state.IsDead ? Vector3.zero : moved / deltaTime;
+                velocity = Vector3.Lerp(velocity, now, 1f - Mathf.Exp(-SteerRate * deltaTime));
                 // The parent is the character. The figure itself can lie on the ground.
-                float direction = Vector3.Dot(moved, transform.parent.forward) < -0.3f * moved.magnitude ? -1f : 1f;
-                float now = state.IsDead ? 0f : moved.magnitude / deltaTime * direction;
-                speed = Mathf.Lerp(speed, now, share);
+                float angle = Vector3.SignedAngle(transform.parent.forward, velocity, Vector3.up);
+                // The gap keeps it from changing all the time on the way to one side.
+                isBackward = Mathf.Abs(angle) > (isBackward ? 80f : 110f);
+                float direction = isBackward ? -1f : 1f;
+                way = Mathf.LerpAngle(way, isBackward ? Mathf.DeltaAngle(180f, angle) : angle, share);
+                speed = velocity.magnitude * direction;
                 // The model of a large zombie is scaled, and so are its steps.
                 float leg = (thigh + shin) * transform.lossyScale.x;
                 phase = Mathf.Repeat(phase + BodyMotion.PhaseFor(moved.magnitude * direction, speed, leg), Mathf.PI * 2f);
             }
 
             state.Speed = speed;
+            state.Way = Mathf.DeltaAngle(0f, way);
             state.Phase = phase;
             if (isAnimal) BodyMotion.PoseAnimal(pose, state, thigh, shin);
             else BodyMotion.PoseHuman(pose, state, thigh, shin);

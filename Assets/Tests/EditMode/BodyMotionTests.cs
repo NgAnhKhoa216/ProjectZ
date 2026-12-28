@@ -13,7 +13,6 @@ namespace ProjectZ.Tests
 
         [TestCase(0f, false)]
         [TestCase(1.15f, false)]
-        [TestCase(6.75f, false)]
         [TestCase(2f, true)]
         public void PoseHuman_InEveryStep_TheLowerFootIsOnTheGround(float speed, bool isCrouching)
         {
@@ -27,6 +26,42 @@ namespace ProjectZ.Tests
                 float right = FootBelowHip(pose, Bone.LegR, Bone.ShinR);
                 Assert.That(Math.Max(left, right) + pose.HipsDrop, Is.EqualTo(Thigh + Shin).Within(0.001f), $"{phase}");
             }
+        }
+
+        [Test]
+        public void PoseHuman_Running_NeverPutsAFootBelowTheGround()
+        {
+            var pose = new BodyPose();
+            for (float phase = 0f; phase < 6.3f; phase += 0.1f)
+            {
+                BodyMotion.PoseHuman(pose, new BodyState { Speed = 6.75f, Phase = phase }, Thigh, Shin);
+
+                float left = FootBelowHip(pose, Bone.LegL, Bone.ShinL);
+                float right = FootBelowHip(pose, Bone.LegR, Bone.ShinR);
+                Assert.That(Math.Max(left, right) + pose.HipsDrop, Is.LessThanOrEqualTo(Thigh + Shin + 0.001f), $"{phase}");
+            }
+        }
+
+        [Test]
+        public void PoseHuman_WalkingSideways_LooksAheadAndStepsSideways()
+        {
+            var pose = new BodyPose();
+            BodyMotion.PoseHuman(pose, new BodyState { Speed = 4.5f, Way = 90f }, Thigh, Shin);
+
+            float hips = pose.Angles[(int)Bone.Hips * 3 + 1];
+            Assert.That(hips + pose.Angles[(int)Bone.LegL * 3 + 1], Is.EqualTo(90f).Within(0.01f));
+            Assert.That(hips + pose.Angles[(int)Bone.Chest * 3 + 1], Is.EqualTo(0f).Within(0.01f));
+        }
+
+        [Test]
+        public void PoseHuman_CrouchingStill_StandsOnTheFrontFoot()
+        {
+            var pose = new BodyPose();
+            BodyMotion.PoseHuman(pose, new BodyState { IsCrouching = true }, Thigh, Shin);
+
+            float left = FootBelowHip(pose, Bone.LegL, Bone.ShinL) * (float)Math.Cos(pose.Angles[(int)Bone.LegL * 3 + 2] * Math.PI / 180.0);
+            Assert.That(left + pose.HipsDrop, Is.EqualTo(Thigh + Shin).Within(0.001f));
+            Assert.That(pose.HipsDrop, Is.GreaterThan(0.35f));
         }
 
         [Test]

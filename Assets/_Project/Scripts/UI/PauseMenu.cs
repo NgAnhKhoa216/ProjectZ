@@ -10,6 +10,8 @@ namespace ProjectZ.UI
         private readonly GameSession session;
         private readonly Label hint;
         private readonly Button restart;
+        private readonly VisualElement main = new VisualElement();
+        private readonly VisualElement settings;
 
         public PauseMenu(GameSession session)
         {
@@ -23,27 +25,42 @@ namespace ProjectZ.UI
             VisualElement panel = UiStyle.CreatePanel(22f);
             panel.style.width = 300f;
             panel.Add(UiStyle.CreateText("Paused", 28));
-            panel.Add(hint = UiStyle.CreateText("", 14));
+            panel.Add(main);
+            panel.Add(settings = new SettingsPage(() => ShowSettings(false)));
+            main.Add(hint = UiStyle.CreateText("", 14));
             hint.style.color = UiStyle.Warning;
-            panel.Add(UiStyle.CreateButton("Continue", () => session.SetPaused(false), true));
-            panel.Add(restart = UiStyle.CreateButton("Restart", () =>
+            main.Add(UiStyle.CreateButton("Continue", () => session.SetPaused(false), true));
+            main.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
+            main.Add(restart = UiStyle.CreateButton("Restart", () =>
             {
                 session.SetPaused(false);
                 session.Restart();
             }));
-            panel.Add(UiStyle.CreateButton("Main Menu", () =>
+            main.Add(UiStyle.CreateButton("Main Menu", () =>
             {
                 session.SetPaused(false);
                 session.ReturnToMenu();
             }));
-            panel.Add(UiStyle.CreateButton("Exit Game", Application.Quit));
+            main.Add(UiStyle.CreateButton("Exit Game", Application.Quit));
             Add(panel);
+            ShowSettings(false);
+        }
+
+        private void ShowSettings(bool isOpen)
+        {
+            UiStyle.Show(settings, isOpen);
+            UiStyle.Show(main, !isOpen);
         }
 
         public void Refresh()
         {
             UiStyle.Show(this, session.IsPaused);
-            if (!session.IsPaused) return;
+            if (!session.IsPaused)
+            {
+                ShowSettings(false);
+                return;
+            }
+
             hint.text = session.IsSolo ? "" : session.IsReplica
                 ? "The game goes on while this is open."
                 : "The game goes on while this is open. If you leave, it ends for everyone.";

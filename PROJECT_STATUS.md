@@ -1,7 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 6, Game Content and Presentation. Steps 1 to 10 work. Step 11 is written and
-needs a playtest.
+**Current phase:** Phase 7, Finalization. Phase 6 works. Step 1 of Phase 7 is written and needs a playtest.
 
 ## Phase 1, Playable Prototype: complete
 
@@ -58,13 +57,22 @@ Save compatibility comes with saves in Phase 7.
 | 8. Doors and floors | Doors that open, break and can be built, inner stairs, upper floors in 5 buildings, an apartment block with 3 storeys | Works, reported by the project owner |
 | 9. Look of the town | Isometric camera, low-poly houses, streets, cars and trees with muted textures, items can be dropped | Played by the project owner. Found: hidden on the stairs, a vent without a body, light through doors, lost behind walls. All fixed and working |
 | 10. Look of the living | Low-poly people, zombies and animals that walk, aim, swing, climb and fall, 8 weapon models, sound and name on weapon change, T for crafting, faster with a blade, flashlight off at the start. Second round: 13 weapon poses with hands on the weapon, flashlight in hand or on the gun, stab, slow walk, strikes that can be dodged, search time by box size. Third round: glass that breaks, climbing through windows, quiet doors, fall damage | Works, reported by the project owner |
-| 11. Look of small things | Fridges, drawers, lockers, chests and cartons to search, which stand open once empty; beds, sofas, tables, desks, counters and hay; blood; muzzle flash with light | Played by the project owner. Found: bodies on hidden floors showed, too little blood. Both changed, not run in Unity yet |
+| 11. Look of small things | Fridges, drawers, lockers, chests and cartons to search, which stand open once empty; beds, sofas, tables, desks, counters and hay; blood; muzzle flash with light | Played by the project owner. Found: bodies on hidden floors showed, too little blood. Both fixed and working |
+
+## Phase 7
+
+| Step | Content | State |
+|---|---|---|
+| 1. Settings | Volume, sounds, music, fullscreen and VSync in the main and pause menu. With it: marks on the map, a new crouch, jumping stands up, legs step where the player walks | Written, not run in Unity |
+| 2. Saves | Save and continue alone, then as a co-op host | Not started |
+| 3. Speed | Measure with many zombies, fix what is slow | Not started |
+| 4. Packaging | Icon, version, builds and a short guide for players | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 154 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 156 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -97,7 +105,7 @@ Save compatibility comes with saves in Phase 7.
 - A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
 - 63 of 64 loot boxes are used. More need a larger field in the network snapshot.
-- Company name is still Unity's `DefaultCompany`. It is part of the save path, so set it before Phase 7 adds saves.
+- Marks on the map are lost on a restart, and teammates do not see them.
 - Items cannot be moved between slots, and only whole stacks can be dropped. The oldest of more than 100 dropped
   stacks disappears.
 - In co-op a dead player stays dead until the host restarts.
@@ -105,13 +113,12 @@ Save compatibility comes with saves in Phase 7.
   a plain letter or digit may not notice it during play. Works, reported by the project owner.
 - KDE's Shake Cursor draws a huge arrow over the game when the mouse moves fast. Turning it off in System Settings works.
   Whether keeping the mouse inside the window also stops it is not known yet.
-- The menu has no Continue or Settings yet. They come with Phase 7.
+- The menu has no Continue yet. It comes with saves.
 - Loot and need numbers are first guesses and need playtesting.
 - Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 200 disappears.
 
 ## Next tasks
 
-1. Run `tools/audio/fetch_recordings.py`. In Unity, run **Project Z > Set Up Prototype**, **Rebuild Town** and
-   **Use Recorded Sounds**, and playtest loot, furniture, blood and muzzle flash.
+1. Run **Project Z > Set Up Prototype**, which sets the company name, and playtest Phase 7 step 1.
 2. Have Antigravity and Codex review `2e31baf..HEAD`.
-3. Phase 7: saves, settings, optimisation and packaging.
+3. Phase 7 step 2: saves.

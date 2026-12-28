@@ -20,6 +20,7 @@ namespace ProjectZ.UI
         private VisualElement mainPage;
         private VisualElement lanPage;
         private VisualElement lobbyPage;
+        private VisualElement settingsPage;
         private VisualElement lanForm;
         private VisualElement foundRooms;
         private VisualElement playerList;
@@ -35,6 +36,7 @@ namespace ProjectZ.UI
         private Button readyButton;
         private Button startButton;
         private bool isLanOpen;
+        private bool isSettingsOpen;
 
         // After RoomSession.Awake, and once the document has its root.
         private void Start()
@@ -45,6 +47,8 @@ namespace ProjectZ.UI
             root.style.justifyContent = Justify.Center;
             root.style.color = UiStyle.Text;
             root.Add(mainPage = CreateMainPage());
+            root.Add(settingsPage = Page("Settings"));
+            settingsPage.Add(new SettingsPage(() => ShowSettings(false)));
             root.Add(lanPage = CreateLanPage());
             root.Add(lobbyPage = CreateLobbyPage());
 
@@ -61,6 +65,7 @@ namespace ProjectZ.UI
             VisualElement page = Page("PROJECT Z");
             page.Add(UiStyle.CreateButton("Single Player", () => SceneManager.LoadScene(gameScene), true));
             page.Add(UiStyle.CreateButton("LAN Co-op", () => ShowLan(true)));
+            page.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
             page.Add(UiStyle.CreateButton("Exit Game", Application.Quit));
             page.Add(Text($"LAN version {LanProtocol.Version}", 13));
             return page;
@@ -114,7 +119,8 @@ namespace ProjectZ.UI
         {
             bool inRoom = session.State == RoomState.InRoom;
             bool isBusy = session.State == RoomState.Searching || session.State == RoomState.Connecting;
-            UiStyle.Show(mainPage, !inRoom && !isLanOpen);
+            UiStyle.Show(mainPage, !inRoom && !isLanOpen && !isSettingsOpen);
+            UiStyle.Show(settingsPage, !inRoom && !isLanOpen && isSettingsOpen);
             UiStyle.Show(lanPage, !inRoom && isLanOpen);
             UiStyle.Show(lobbyPage, inRoom);
 
@@ -160,6 +166,12 @@ namespace ProjectZ.UI
         private void ShowLan(bool isOpen)
         {
             isLanOpen = isOpen;
+            Refresh();
+        }
+
+        private void ShowSettings(bool isOpen)
+        {
+            isSettingsOpen = isOpen;
             Refresh();
         }
 

@@ -208,6 +208,7 @@ namespace ProjectZ.Gameplay
             if (craft.WasPressedThisFrame() && !hasPanel) isLightOn = !isLightOn;
 
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
+            if (jump.WasPressedThisFrame()) isCrouching = false;
             // A tap switches it, and holding works as well.
             if (walk.WasPressedThisFrame())
             {

@@ -118,7 +118,7 @@ namespace ProjectZ.Gameplay
             nextVoice = (nextVoice + 1) % voices.Length;
             voice.transform.position = position;
             voice.clip = clip;
-            voice.volume = set.volume * volumeFactor;
+            voice.volume = set.volume * volumeFactor * GameSettings.Effects;
             voice.maxDistance = set.range;
             voice.pitch = 1f + Random.Range(-set.pitchVariation, set.pitchVariation);
             voice.Play();
@@ -346,12 +346,12 @@ namespace ProjectZ.Gameplay
 
             float wanted = Mathf.Clamp01(chasing / (float)bank.zombiesForFullDanger);
             danger = Mathf.MoveTowards(danger, wanted, Time.deltaTime / bank.musicFadeSeconds);
-            musicCalm.volume = bank.musicVolume * (1f - danger);
-            musicDanger.volume = bank.musicVolume * danger;
+            musicCalm.volume = bank.musicVolume * GameSettings.Music * (1f - danger);
+            musicDanger.volume = bank.musicVolume * GameSettings.Music * danger;
 
             float daylight = session.Clock.Daylight;
-            ambienceDay.volume = bank.ambienceVolume * daylight;
-            ambienceNight.volume = bank.ambienceVolume * (1f - daylight);
+            ambienceDay.volume = bank.ambienceVolume * GameSettings.Effects * daylight;
+            ambienceNight.volume = bank.ambienceVolume * GameSettings.Effects * (1f - daylight);
         }
     }
 }

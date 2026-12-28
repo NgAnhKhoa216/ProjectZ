@@ -13,7 +13,11 @@ namespace ProjectZ.UI
     internal sealed class MapView : VisualElement
     {
         private static readonly Color Self = new Color(1f, 0.85f, 0.35f);
+        private static readonly Color Mark = new Color(0.95f, 0.3f, 0.2f);
         private static readonly Color Teammate = new Color(0.4f, 0.7f, 1f);
+
+        private const int MaxMarks = 8;
+        private const float MarkSize = 12f;
 
         private readonly GameSession session;
         private readonly PlayerCharacter player;
@@ -24,23 +28,29 @@ namespace ProjectZ.UI
         private readonly float turn;
         private readonly VisualElement world = new VisualElement();
         private readonly VisualElement self;
+        private readonly List<Vector3> marks;
+        private readonly List<VisualElement> markDots = new List<VisualElement>();
         private readonly Dictionary<PlayerCharacter, VisualElement> team =
             new Dictionary<PlayerCharacter, VisualElement>();
 
+        /// <param name="marks">Places the player marked. Shared by both maps, and changed by clicks on the large one.</param>
         /// <param name="size">Width and height on the screen.</param>
         /// <param name="scale">Size of one metre on the screen.</param>
         /// <param name="isWhole">Whether it shows the whole map with names, and does not follow the player.</param>
-        public MapView(GameSession session, PlayerCharacter player, MapPainter map, float size, float scale, bool isWhole)
+        public MapView(GameSession session, PlayerCharacter player, MapPainter map, List<Vector3> marks,
+            float size, float scale, bool isWhole)
         {
             this.session = session;
             this.player = player;
+            this.marks = marks;
             this.size = size;
             this.scale = scale;
             this.isWhole = isWhole;
             area = map.Area;
             turn = -Camera.main.transform.eulerAngles.y;
 
-            pickingMode = PickingMode.Ignore;
+            pickingMode = isWhole ? PickingMode.Position : PickingMode.Ignore;
+            if (isWhole) RegisterCallback<PointerDownEvent>(click => ToggleMark(world.WorldToLocal(click.position)));
             style.width = style.height = size;
             style.overflow = Overflow.Hidden;
             style.backgroundColor = UiStyle.Panel;
@@ -76,6 +86,7 @@ namespace ProjectZ.UI
             MoveDot(self, position);
             self.style.rotate = new Rotate(new Angle(player.transform.eulerAngles.y));
 
+            ShowMarks(center);
             foreach (PlayerCharacter gone in team.Keys.Where(other => !session.Players.Contains(other)).ToArray())
             {
                 team[gone].RemoveFromHierarchy();
@@ -90,12 +101,46 @@ namespace ProjectZ.UI
             }
         }
 
+        private void ToggleMark(Vector2 place)
+        {
+            int marked = marks.FindIndex(mark => Vector2.Distance(ToMap(mark), place) < MarkSize);
+            if (marked >= 0)
+            {
+                marks.RemoveAt(marked);
+                return;
+            }
+
+            if (marks.Count == MaxMarks) marks.RemoveAt(0);
+            marks.Add(new Vector3(area.min.x + place.x / scale, 0f, area.max.z - place.y / scale));
+        }
+
+        private void ShowMarks(Vector2 center)
+        {
+            while (markDots.Count < marks.Count)
+            {
+                VisualElement dot = CreateDot(Mark, MarkSize);
+                UiStyle.SetBorder(dot, 2f, Color.white);
+                markDots.Add(dot);
+            }
+
+            for (int i = 0; i < markDots.Count; i++)
+            {
+                UiStyle.Show(markDots[i], i < marks.Count);
+                if (i >= marks.Count) continue;
+                Vector2 place = ToMap(marks[i]);
+                // One that is too far for the small map stays at its edge and shows the way.
+                if (!isWhole) place = center + Vector2.ClampMagnitude(place - center, size / 2f - MarkSize);
+                PutDot(markDots[i], place);
+            }
+        }
+
         private Vector2 ToMap(Vector3 position) =>
             new Vector2(position.x - area.min.x, area.max.z - position.z) * scale;
 
-        private void MoveDot(VisualElement dot, Vector3 position)
+        private void MoveDot(VisualElement dot, Vector3 position) => PutDot(dot, ToMap(position));
+
+        private static void PutDot(VisualElement dot, Vector2 place)
         {
-            Vector2 place = ToMap(position);
             float half = dot.style.width.value.value / 2f;
             dot.style.left = place.x - half;
             dot.style.top = place.y - half;

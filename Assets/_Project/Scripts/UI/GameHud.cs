@@ -65,6 +65,7 @@ namespace ProjectZ.UI
         private VisualElement crafting;
         private VisualElement slotRow;
         private VisualElement mapCover;
+        private readonly List<Vector3> marks = new List<Vector3>();
         private MapView miniMap;
         private MapView map;
         private SurvivorScreen survivor;
@@ -204,14 +205,15 @@ namespace ProjectZ.UI
         private void AddMaps(VisualElement root)
         {
             var painter = new MapPainter(ArenaNavMesh.World);
-            root.Add(miniMap = new MapView(session, player, painter, MiniMapSize, MiniMapScale, false));
+            root.Add(miniMap = new MapView(session, player, painter, marks, MiniMapSize, MiniMapScale, false));
             Place(miniMap, right: Edge, top: Edge);
 
             mapCover = new VisualElement();
             Place(mapCover, 0f, 0f, 0f, 0f);
             mapCover.style.alignItems = Align.Center;
             mapCover.style.justifyContent = Justify.Center;
-            mapCover.Add(map = new MapView(session, player, painter, MapSize, MapScale, true));
+            mapCover.Add(map = new MapView(session, player, painter, marks, MapSize, MapScale, true));
+            mapCover.Add(UiStyle.CreateText("Click to set a mark. Click a mark to remove it.", 15));
             root.Add(mapCover);
         }
 
