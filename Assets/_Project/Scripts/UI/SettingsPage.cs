@@ -15,7 +15,12 @@ namespace ProjectZ.UI
             AddVolume("Music", GameSettings.Music, GameSettings.SetMusic);
             AddSwitch("Fullscreen", Screen.fullScreen, GameSettings.SetFullscreen);
             AddSwitch("VSync", GameSettings.IsVSyncOn, GameSettings.SetVSync);
-            Add(UiStyle.CreateButton("Back", onBack, true));
+            Add(UiStyle.CreateButton("Back", () =>
+            {
+                // Otherwise Unity only writes them on a normal exit, and a crash would lose them.
+                PlayerPrefs.Save();
+                onBack();
+            }, true));
         }
 
         private void AddVolume(string title, float value, Action<float> set)
