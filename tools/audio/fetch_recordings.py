@@ -42,6 +42,7 @@ ONLINE = [
     ("bear.zip", [("Bear", r"\.ogg$")]),
     ("scream_horror1_0.mp3", [("Scream", r".")]),
     ("qubodup-DoorSet.7z", [("DoorOpen", r"open"), ("DoorClose", r"clos|slam|shut")]),
+    ("glass_breaking.wav", [("GlassBreak", r".")]),
     ("swishes.zip", [("Swish", r".")]),
     ("sword_-_starninjas_1.zip", [("Blade", r".")]),
 ]
@@ -59,8 +60,7 @@ GRUNTS = "death%20pain%20grunts.wav"
 KENNEY = [
     ("kenney_impact-sounds*.zip", "https://kenney.nl/assets/impact-sounds", [
         ("Footsteps", r"footstep_concrete"), ("Punch", r"impactPunch_medium"), ("Can", r"impactTin_medium"),
-        ("Wood", r"impactWood_(light|medium)"), ("Metal", r"impactMetal_light"),
-        ("GlassBreak", r"impactGlass_heavy")]),
+        ("Wood", r"impactWood_(light|medium)"), ("Metal", r"impactMetal_light")]),
     ("kenney_rpg-audio*.zip", "https://kenney.nl/assets/rpg-audio", [
         ("Cloth", r"^cloth\d"), ("Bandage", r"clothBelt"), ("Gun", r"metalLatch|metalClick")]),
 ]

@@ -8,6 +8,7 @@ namespace ProjectZ.Gameplay
     public sealed class PlayerFigure : MonoBehaviour
     {
         private const float KickSeconds = 0.12f;
+        private const float LensDistance = 0.22f;
 
         // Lying on the back, the body would sink half into the ground.
         private const float BodyThickness = 0.13f;
@@ -124,9 +125,13 @@ namespace ProjectZ.Gameplay
             weapon.gameObject.SetActive(isVisible);
             // A long gun has its light on the barrel, also while it is off.
             torch.gameObject.SetActive(isVisible && (character.IsLightOn || IsLongGun));
-            if (!isVisible) return;
-
             Quaternion facing = character.transform.rotation;
+            if (!isVisible)
+            {
+                character.PlaceLight(character.ShotOrigin + facing * Vector3.forward * LensDistance);
+                return;
+            }
+
             Quaternion turn = facing * figure.WeaponTurn;
             weapon.transform.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), turn);
             if (IsLongGun)
@@ -138,6 +143,9 @@ namespace ProjectZ.Gameplay
             {
                 torch.SetPositionAndRotation(figure.LeftHand.TransformPoint(handOffset), facing);
             }
+
+            // In front of the hands, or they would throw a shadow into the beam.
+            character.PlaceLight(torch.position + torch.forward * LensDistance);
         }
     }
 }

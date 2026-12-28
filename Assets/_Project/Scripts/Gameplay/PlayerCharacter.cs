@@ -131,8 +131,6 @@ namespace ProjectZ.Gameplay
         {
             controller = GetComponent<CharacterController>();
             flashlight = GetComponentInChildren<Light>();
-            // Within the body. Further ahead it would shine through a wall or door that the player leans on.
-            flashlight.transform.localPosition = new Vector3(0f, 1.5f, 0.1f);
             flashlight.shadowNearPlane = 0.1f;
             flashlight.enabled = false;
             vertical = new VerticalMotion(config.Gravity, config.JumpHeight);
@@ -297,6 +295,24 @@ namespace ProjectZ.Gameplay
             StopSearch();
             controller.enabled = false;
             transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
+        }
+
+        /// <summary>Moves the flashlight to its lens, but not into a wall or door, which it would shine through.</summary>
+        public void PlaceLight(Vector3 lens)
+        {
+            // Further from a wall than the distance at which the light begins to see shadows.
+            const float margin = 0.15f;
+            Vector3 body = transform.position;
+            body.y = lens.y;
+            Vector3 way = lens - body;
+            float reach = way.magnitude;
+            if (Physics.Raycast(body, way, out RaycastHit wall, reach + margin, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore))
+            {
+                reach = Mathf.Max(0f, Mathf.Min(reach, wall.distance - margin));
+            }
+
+            flashlight.transform.position = body + way.normalized * reach;
         }
 
         /// <summary>Lets everything within this many metres hear that somebody is here.</summary>

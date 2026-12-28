@@ -80,7 +80,7 @@ namespace ProjectZ.Gameplay
             structures.Hit += position => Play(bank.structureHit, position);
             structures.DoorMoved += door => Play(door.IsOpen ? bank.doorOpen : bank.doorClose,
                 door.transform.position, null, door.IsQuiet ? QuietVolume : 1f);
-            foreach (WindowPane window in WindowPane.All) window.Smashed += place => Play(bank.glass, place);
+            foreach (WindowPane window in WindowPane.All) window.Smashed += place => Play(bank.glass.Or(bank.structureBreak), place);
             structures.Broke += position => Play(bank.structureBreak, position);
             lastLevel = localPlayer.Experience.Level;
             lastWeapon = localPlayer.Weapons.Current.Config;
