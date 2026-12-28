@@ -10,6 +10,9 @@ namespace ProjectZ.Gameplay
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
+        private const float SecondsToOpen = 0.6f;
+        private const float SecondsPerCubicMetre = 3f;
+
         [SerializeField] private LootTable table;
         [SerializeField] private Renderer body;
         [SerializeField] private Color filled = new Color(0.75f, 0.6f, 0.2f);
@@ -17,10 +20,22 @@ namespace ProjectZ.Gameplay
 
         private readonly List<ItemStack<ItemConfig>> contents = new List<ItemStack<ItemConfig>>();
         private float restockLeft;
+        private bool isSearched;
 
         private bool? mirroredEmpty;
 
         public string Verb => "Search";
+        /// <summary>Longer for a larger box. What was left after a search is taken at once.</summary>
+        public float Seconds
+        {
+            get
+            {
+                if (isSearched) return 0f;
+                Vector3 size = GetComponent<Collider>().bounds.size;
+                return SecondsToOpen + SecondsPerCubicMetre * size.x * size.y * size.z;
+            }
+        }
+
         public bool IsEmpty => mirroredEmpty ?? contents.Count == 0;
 
         private void Start() => Restock();
@@ -35,6 +50,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Moves everything that fits into the inventory. Returns false when something had to stay.</summary>
         public bool Interact(Inventory<ItemConfig> inventory)
         {
+            isSearched = true;
             for (int i = contents.Count - 1; i >= 0; i--)
             {
                 int left = inventory.Add(contents[i].Item, contents[i].Count);
@@ -64,6 +80,7 @@ namespace ProjectZ.Gameplay
 
         private void Restock()
         {
+            isSearched = false;
             foreach (LootTable.Entry entry in table.Entries)
             {
                 if (Random.value > entry.chance) continue;

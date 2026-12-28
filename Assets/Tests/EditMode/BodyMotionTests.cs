@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using ProjectZ.Core;
 using ProjectZ.Editor;
@@ -25,6 +26,22 @@ namespace ProjectZ.Tests
                 float left = FootBelowHip(pose, Bone.LegL, Bone.ShinL);
                 float right = FootBelowHip(pose, Bone.LegR, Bone.ShinR);
                 Assert.That(Math.Max(left, right) + pose.HipsDrop, Is.EqualTo(Thigh + Shin).Within(0.001f), $"{phase}");
+            }
+        }
+
+        [Test]
+        public void PoseHuman_EveryArmPose_BendsTheElbowsTheRightWay()
+        {
+            var pose = new BodyPose();
+            for (ArmPose arms = ArmPose.PistolAim; arms <= ArmPose.Search; arms++)
+            {
+                BodyMotion.PoseHuman(pose, new BodyState { Arms = arms, Swing = 0.5f }, Thigh, Shin);
+                foreach (Bone elbow in new[] { Bone.ForearmL, Bone.ForearmR })
+                {
+                    Assert.That(pose.Angles[(int)elbow * 3], Is.InRange(-165f, 0f), $"{arms} {elbow}");
+                }
+
+                Assert.That(pose.Angles.All(angle => !float.IsNaN(angle)), Is.True, $"{arms}");
             }
         }
 

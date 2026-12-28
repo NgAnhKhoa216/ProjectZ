@@ -48,19 +48,25 @@ namespace ProjectZ.Editor
                 "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat"
             })
             {
-                Mesh mesh = LoadOrCreateMesh($"Weapon{name}");
-                TownBuilder.Fill(mesh, BodyModel.Weapon(name));
-                EditorUtility.SetDirty(mesh);
+                Mesh mesh = SaveWeapon(name);
                 Set(AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{Root}/Configs/{name}.asset"),
                     "<Model>k__BackingField", mesh);
             }
+        }
+
+        private static Mesh SaveWeapon(string name)
+        {
+            Mesh mesh = LoadOrCreateMesh($"Weapon{name}");
+            TownBuilder.Fill(mesh, BodyModel.Weapon(name));
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         /// <summary>Dresses the player of the open scene, and puts a weapon in the hand.</summary>
         internal static void DressPlayer(GameObject player)
         {
             // What the first version had.
-            foreach (string old in new[] { "Gun", "Body", "Weapon" })
+            foreach (string old in new[] { "Gun", "Body", "Weapon", "Torch" })
             {
                 Transform part = player.transform.Find(old);
                 if (part != null) Object.DestroyImmediate(part.gameObject);
@@ -70,17 +76,25 @@ namespace ProjectZ.Editor
             Transform body = Child(player.transform, "Body", Vector3.zero);
             Build(body, model, mesh, Outfit("Player1"));
 
-            Transform weapon = Child(player.transform, "Weapon", Vector3.zero);
-            var shape = weapon.gameObject.AddComponent<MeshFilter>();
-            var look = weapon.gameObject.AddComponent<MeshRenderer>();
-            look.sharedMaterial = Outfit("Weapon");
-            // It is right in front of the flashlight and would darken half of the beam.
-            look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            MeshFilter weapon = CreateHeld(player.transform, "Weapon");
+            MeshFilter torch = CreateHeld(player.transform, "Torch");
+            torch.sharedMesh = SaveWeapon("Torch");
 
             var view = body.gameObject.AddComponent<PlayerFigure>();
             Set(view, "character", player.GetComponent<PlayerCharacter>());
-            Set(view, "weapon", shape);
+            Set(view, "weapon", weapon);
+            Set(view, "torch", torch.transform);
             Set(view, "outfits", Enumerable.Range(1, 4).Select(number => (Object)Outfit($"Player{number}")).ToArray());
+        }
+
+        private static MeshFilter CreateHeld(Transform parent, string name)
+        {
+            Transform held = Child(parent, name, Vector3.zero);
+            var look = held.gameObject.AddComponent<MeshRenderer>();
+            look.sharedMaterial = Outfit("Weapon");
+            // It is right in front of the flashlight and would darken half of the beam.
+            look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return held.gameObject.AddComponent<MeshFilter>();
         }
 
         private static void DressPrefab(string name, BodyModel model, Mesh mesh, params string[] outfits)

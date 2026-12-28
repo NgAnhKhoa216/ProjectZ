@@ -25,6 +25,7 @@ namespace ProjectZ.Gameplay
         public bool IsOpen { get; private set; }
         public string Verb => IsOpen ? "Close door" : "Open door";
         public bool IsEmpty => false;
+        public float Seconds => 0f;
 
         public bool Interact(Inventory<ItemConfig> inventory)
         {

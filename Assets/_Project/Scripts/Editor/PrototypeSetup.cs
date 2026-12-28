@@ -25,7 +25,7 @@ namespace ProjectZ.Editor
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         /// <summary>Raise it when Rebalance gets new numbers.</summary>
-        private const int BalanceVersion = 1;
+        private const int BalanceVersion = 2;
 
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
         internal const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
@@ -156,9 +156,20 @@ namespace ProjectZ.Editor
         private static void Rebalance()
         {
             var town = LoadOrCreate<SpawnConfig>(TownBuilder.SpawnConfigPath);
-            if (Property(new SerializedObject(town), "balanceVersion").intValue >= BalanceVersion) return;
+            int version = Property(new SerializedObject(town), "balanceVersion").intValue;
+            if (version >= BalanceVersion) return;
 
-            Zombie("Standard", ("MoveSpeed", 1.15f), ("AttackDamage", 34f), ("WindupSeconds", 0.6f));
+            // Version 2: a strike that can be dodged.
+            Zombie("Standard", ("WindupSeconds", 0.75f), ("AttackReach", 1.65f));
+            if (version == 1)
+            {
+                var done = new SerializedObject(town);
+                Property(done, "balanceVersion").intValue = BalanceVersion;
+                done.ApplyModifiedPropertiesWithoutUndo();
+                return;
+            }
+
+            Zombie("Standard", ("MoveSpeed", 1.15f), ("AttackDamage", 34f));
             Zombie("Runner", ("MoveSpeed", 3.3f), ("AttackDamage", 18f));
             Zombie("Screamer", ("MoveSpeed", 1.2f), ("AttackDamage", 15f));
             Zombie("Tank", ("MoveSpeed", 1f), ("AttackDamage", 70f));
@@ -758,6 +769,7 @@ namespace ProjectZ.Editor
             FillSet("playerDeath", "PlayerDeath");
             FillSet("pickup", "Pickup");
             FillSet("use", "Use");
+            FillSet("search", "Pickup");
             FillSet("levelUp", "LevelUp");
             FillSet("zombieGroan", "ZombieGroan1", "ZombieGroan2", "ZombieGroan3", "ZombieGroan4");
             FillSet("zombieAttack", "ZombieAttack1", "ZombieAttack2", "ZombieAttack3");

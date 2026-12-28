@@ -105,6 +105,7 @@ namespace ProjectZ.Editor
             Replace(bank, "playerDeath", LoadFolder("Death"));
 
             Replace(bank, "zombieScream", LoadFolder("Scream"));
+            Replace(bank, "search", LoadFolder("Cloth"));
             Replace(bank, "doorOpen", LoadFolder("DoorOpen"));
             Replace(bank, "doorClose", LoadFolder("DoorClose"));
             Replace(bank, "structureWork", LoadFolder("Craft"));

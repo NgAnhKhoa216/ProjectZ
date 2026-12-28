@@ -128,7 +128,17 @@ namespace ProjectZ.Gameplay
 
             // Only the infected have the stubbornness to break things.
             bool isBlocked = blocker != null && config.Kind == CreatureKind.Zombie;
-            ZombieHit hit = Brain.Tick(Time.deltaTime, distance, visible, HasArrived, isBlocked);
+            bool isAhead = visible && IsAhead(target);
+            // It has to face somebody before it can strike.
+            if (visible && !isAhead && Brain.State == ZombieState.Chase && distance <= config.AttackRange)
+            {
+                TurnTo(target);
+                distance = config.AttackRange + 0.01f;
+            }
+
+            // It does not turn any more once it has raised its arms.
+            bool isOpen = visible && (isAhead || Brain.State != ZombieState.Windup);
+            ZombieHit hit = Brain.Tick(Time.deltaTime, distance, isOpen, HasArrived, isBlocked);
             if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage);
             else if (hit == ZombieHit.Obstacle) structures.Damage(blocker, config.AttackDamage);
             Move();
@@ -272,6 +282,22 @@ namespace ProjectZ.Gameplay
             Vector2 offset = Random.insideUnitCircle * config.WanderRadius;
             var wanted = new Vector3(center.x + offset.x, center.y, center.z + offset.y);
             if (NavMesh.SamplePosition(wanted, out NavMeshHit hit, 2f, NavMesh.AllAreas)) GoTo(hit.position);
+        }
+
+        private void TurnTo(PlayerCharacter target)
+        {
+            Vector3 offset = target.transform.position - transform.position;
+            offset.y = 0f;
+            if (offset == Vector3.zero) return;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset),
+                config.TurnDegreesPerSecond * Time.deltaTime);
+        }
+
+        private bool IsAhead(PlayerCharacter target)
+        {
+            Vector3 offset = target.transform.position - transform.position;
+            offset.y = 0f;
+            return Vector3.Angle(transform.forward, offset) <= config.AttackDegrees * 0.5f;
         }
 
         private bool CanSee(PlayerCharacter target)

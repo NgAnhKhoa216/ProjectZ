@@ -24,9 +24,41 @@ namespace ProjectZ.Core
     public enum ArmPose
     {
         Relaxed,
-        Pistol,
-        Rifle,
-        Blade,
+
+        /// <summary>Both hands on the pistol, at eye height.</summary>
+        PistolAim,
+
+        /// <summary>Both hands, pointing at the ground ahead.</summary>
+        PistolLow,
+
+        /// <summary>One hand, muzzle up, for a sprint.</summary>
+        PistolRun,
+
+        /// <summary>A long gun at the shoulder.</summary>
+        LongAim,
+
+        /// <summary>A long gun pointing down across the body.</summary>
+        LongLow,
+
+        /// <summary>A long gun resting at the hip.</summary>
+        LongRest,
+
+        /// <summary>A blade in front, with the free hand as a guard.</summary>
+        BladeGuard,
+
+        /// <summary>A blade held away from the body, for a sprint.</summary>
+        BladeRun,
+
+        /// <summary>A blade held backward at the chest, for sneaking.</summary>
+        BladeSneak,
+
+        Swing,
+
+        /// <summary>From above into somebody who has not noticed.</summary>
+        Stab,
+
+        /// <summary>Both hands in a box.</summary>
+        Search,
         Reach,
         Raise,
         Slam,
@@ -42,6 +74,12 @@ namespace ProjectZ.Core
         public float[] Angles { get; } = new float[BoneCount * 3];
 
         public float HipsDrop { get; set; }
+
+        /// <summary>Where the weapon points, from the direction the figure looks. Positive is down.</summary>
+        public float WeaponPitch { get; set; }
+
+        /// <summary>Positive is to the right.</summary>
+        public float WeaponYaw { get; set; }
 
         public void Set(Bone bone, float x, float y = 0f, float z = 0f)
         {
@@ -63,8 +101,11 @@ namespace ProjectZ.Core
 
         public ArmPose Arms;
 
-        /// <summary>Progress of a melee swing from 0 to 1, or 0 without one.</summary>
+        /// <summary>Progress of a swing or a stab from 0 to 1.</summary>
         public float Swing;
+
+        /// <summary>Whether the left hand holds a flashlight. A long gun has its own.</summary>
+        public bool HasTorch;
 
         /// <summary>From 1 right after a shot down to 0.</summary>
         public float Kick;
@@ -84,6 +125,16 @@ namespace ProjectZ.Core
     public static class BodyMotion
     {
         private const float MaxStride = 44f;
+
+        /// <summary>From the grip of a long gun to the left hand.</summary>
+        public const float ForeGrip = 0.36f;
+
+        // Where the body model has its joints, in metres.
+        private const float ChestHeight = 1f;
+        private const float ShoulderHeight = 1.41f;
+        private const float ShoulderSide = 0.215f;
+        private const float UpperArm = 0.28f;
+        private const float Forearm = 0.27f;
 
         /// <summary>How far each leg swings to the front and to the back, in degrees.</summary>
         public static float StrideAngle(float speed)
@@ -119,6 +170,7 @@ namespace ProjectZ.Core
             pose.Set(Bone.Chest, lean + breath, turn * 2f, sway);
             pose.Set(Bone.Head, state.IsUndead ? -4f + breath * 3f : -lean * 0.8f, -turn, state.IsUndead ? 14f : 0f);
             PoseArms(pose, state, beat, breath, stride, lean);
+            if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
             if (state.IsDead) PoseDead(pose);
         }
 
@@ -176,27 +228,165 @@ namespace ProjectZ.Core
             return thigh * Cos(swing) + shin * Cos(swing + knee);
         }
 
+        private static bool IsReady(ArmPose arms) =>
+            arms == ArmPose.PistolAim || arms == ArmPose.LongAim || (arms >= ArmPose.BladeGuard && arms <= ArmPose.Stab);
+
+        /// <summary>Feet apart while it stands and is ready to fight.</summary>
+        private static void TakeStance(BodyPose pose, in BodyState state, float thigh, float shin)
+        {
+            float share = 1f - Math.Min(1f, Math.Abs(state.Speed));
+            if (share <= 0f || state.IsCrouching) return;
+            pose.Set(Bone.LegL, -22f * share, 0f, -7f * share);
+            pose.Set(Bone.ShinL, 16f * share);
+            pose.Set(Bone.LegR, 10f * share, 0f, 8f * share);
+            pose.Set(Bone.ShinR, 14f * share);
+            float left = (thigh * Cos(22f * share) + shin * Cos(6f * share)) * Cos(7f * share);
+            float right = (thigh * Cos(10f * share) + shin * Cos(24f * share)) * Cos(8f * share);
+            pose.HipsDrop = thigh + shin - Math.Max(left, right);
+        }
+
+        /// <summary>
+        /// Turns the shoulder and elbow so that the hand gets to a place, or as close as the arm reaches. The
+        /// place is in metres from the ground below the figure, as if it stood upright and looked along z.
+        /// </summary>
+        private static void PutHand(BodyPose pose, bool isRight, float x, float y, float z)
+        {
+            // Into the space of the chest, which leans and turns.
+            int chest = (int)Bone.Chest * 3;
+            (x, y, z) = TurnBack(x, y - ChestHeight, z, pose.Angles[chest], pose.Angles[chest + 1], pose.Angles[chest + 2]);
+            x -= isRight ? ShoulderSide : -ShoulderSide;
+            y -= ShoulderHeight - ChestHeight;
+
+            float reach = (float)Math.Sqrt(x * x + y * y + z * z);
+            reach = Math.Max(0.12f, Math.Min(UpperArm + Forearm - 0.005f, reach));
+            // The law of cosines gives the bend of the elbow.
+            float bend = 180f - Degrees(Math.Acos(Clamp(
+                (UpperArm * UpperArm + Forearm * Forearm - reach * reach) / (2f * UpperArm * Forearm))));
+            float ahead = Degrees(Math.Atan2(Forearm * Sin(bend), UpperArm + Forearm * Cos(bend)));
+            float wanted = Degrees(Math.Atan2(Math.Sqrt(x * x + z * z), -y));
+            pose.Set(isRight ? Bone.ArmR : Bone.ArmL, ahead - wanted, Degrees(Math.Atan2(x, z)));
+            pose.Set(isRight ? Bone.ForearmR : Bone.ForearmL, -bend);
+        }
+
+        /// <summary>Undoes a turn that was made around z, then x, then y.</summary>
+        private static (float, float, float) TurnBack(float x, float y, float z, float ax, float ay, float az)
+        {
+            (x, z) = (x * Cos(ay) - z * Sin(ay), x * Sin(ay) + z * Cos(ay));
+            (y, z) = (y * Cos(ax) + z * Sin(ax), -y * Sin(ax) + z * Cos(ax));
+            return (x * Cos(az) + y * Sin(az), -x * Sin(az) + y * Cos(az), z);
+        }
+
+        private static void HoldLongGun(BodyPose pose, float x, float y, float z, float pitch, float yaw)
+        {
+            pose.WeaponPitch = pitch;
+            pose.WeaponYaw = yaw;
+            PutHand(pose, true, x, y, z);
+            PutHand(pose, false, x + Sin(yaw) * Cos(pitch) * ForeGrip, y - Sin(pitch) * ForeGrip,
+                z + Cos(yaw) * Cos(pitch) * ForeGrip);
+        }
+
+        private static void HoldInRight(BodyPose pose, float x, float y, float z, float pitch, float yaw)
+        {
+            pose.WeaponPitch = pitch;
+            pose.WeaponYaw = yaw;
+            PutHand(pose, true, x, y, z);
+        }
+
+        /// <summary>The left hand swings along, or holds up a flashlight.</summary>
+        private static void FreeLeft(BodyPose pose, in BodyState state, float beat, float stride, float lean)
+        {
+            if (state.HasTorch)
+            {
+                PutHand(pose, false, -0.15f, 1.31f, 0.36f);
+                return;
+            }
+
+            pose.Set(Bone.ArmL, beat * stride * 0.9f - lean * 0.5f, 0f, -9f);
+            pose.Set(Bone.ForearmL, -18f - stride * 0.8f);
+        }
+
         private static void PoseArms(BodyPose pose, in BodyState state, float beat, float breath, float stride, float lean)
         {
+            float bob = beat * stride * 0.0006f + breath * 0.004f;
+            // A kick pushes back and turns the muzzle up.
+            float back = state.Kick * 0.05f;
+            float up = state.Kick * -11f;
             switch (state.Arms)
             {
-                case ArmPose.Pistol:
-                    // The chest leans, but the gun stays level.
-                    pose.Set(Bone.ArmR, -86f - lean - state.Kick * 14f, -13f);
-                    pose.Set(Bone.ForearmR, -3f);
-                    pose.Set(Bone.ArmL, -82f - lean - state.Kick * 14f, 27f);
-                    pose.Set(Bone.ForearmL, -8f);
+                case ArmPose.PistolAim:
+                    HoldInRight(pose, 0.05f, 1.4f + bob, 0.48f - back, up, 0f);
+                    if (state.HasTorch) PutHand(pose, false, -0.07f, 1.35f + bob, 0.42f);
+                    else PutHand(pose, false, 0f, 1.37f + bob, 0.46f - back);
                     break;
 
-                case ArmPose.Rifle:
-                    pose.Set(Bone.ArmR, -32f - lean - state.Kick * 6f, -8f, -10f);
-                    pose.Set(Bone.ForearmR, -66f);
-                    pose.Set(Bone.ArmL, -70f - lean - state.Kick * 6f, 34f);
-                    pose.Set(Bone.ForearmL, -16f);
+                case ArmPose.PistolLow:
+                    HoldInRight(pose, 0.06f, 1.08f + bob, 0.36f, 34f, 0f);
+                    if (state.HasTorch) PutHand(pose, false, -0.13f, 1.2f + bob, 0.36f);
+                    else PutHand(pose, false, 0f, 1.05f + bob, 0.34f);
                     break;
 
-                case ArmPose.Blade:
-                    PoseBlade(pose, state, beat, stride, lean);
+                case ArmPose.PistolRun:
+                    HoldInRight(pose, 0.33f, 1.38f + bob * 2f, 0.24f, -58f, 0f);
+                    FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
+                case ArmPose.LongAim:
+                    // The left shoulder goes forward, and the head stays on the target.
+                    pose.Set(Bone.Chest, lean + breath * 0.5f, 28f);
+                    pose.Set(Bone.Head, -lean * 0.8f, -28f, 6f);
+                    HoldLongGun(pose, 0.09f, 1.38f + bob, 0.2f - back, up * 0.5f, 0f);
+                    break;
+
+                case ArmPose.LongLow:
+                    pose.Set(Bone.Chest, lean + breath, 14f + beat * 4f);
+                    HoldLongGun(pose, 0.15f, 1.22f + bob, 0.08f, 28f, -20f);
+                    break;
+
+                case ArmPose.LongRest:
+                    pose.Set(Bone.Chest, lean + breath, 14f);
+                    HoldLongGun(pose, 0.2f, 1.05f + bob, 0.04f, 12f, -40f);
+                    break;
+
+                case ArmPose.BladeGuard:
+                    HoldInRight(pose, 0.17f, 1.2f + bob, 0.4f, -48f, -8f);
+                    if (state.HasTorch) PutHand(pose, false, -0.15f, 1.36f + bob, 0.38f);
+                    else PutHand(pose, false, -0.16f, 1.45f + bob, 0.27f);
+                    break;
+
+                case ArmPose.BladeRun:
+                    HoldInRight(pose, 0.44f, 1.2f + bob * 2f, 0.2f, -62f, 12f);
+                    FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
+                case ArmPose.BladeSneak:
+                    HoldInRight(pose, -0.02f, 1.27f + bob, 0.34f, 22f, 105f);
+                    if (state.HasTorch) PutHand(pose, false, -0.17f, 1.33f + bob, 0.38f);
+                    else PutHand(pose, false, -0.17f, 1.18f + bob, 0.34f);
+                    break;
+
+                case ArmPose.Swing:
+                    // Out to the right, then across to the left.
+                    float across = 1f - 2f * Math.Min(1f, state.Swing);
+                    float angle = across * 68f - 4f;
+                    pose.Set(Bone.Chest, lean + 6f, across * 34f);
+                    HoldInRight(pose, Sin(angle) * 0.5f, 1.24f + across * 0.08f, Cos(angle) * 0.5f, 4f, angle);
+                    FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
+                case ArmPose.Stab:
+                    // High up for the first part, then down with the whole body.
+                    float fall = Math.Max(0f, Math.Min(1f, (state.Swing - 0.22f) / 0.2f));
+                    pose.Set(Bone.Chest, lean - 8f + fall * 30f, 12f - fall * 26f);
+                    HoldInRight(pose, 0.27f - fall * 0.22f, 1.72f - fall * 0.55f, 0.17f + fall * 0.33f, 28f + fall * 34f, -10f);
+                    PutHand(pose, false, -0.12f, 1.25f, 0.4f);
+                    break;
+
+                case ArmPose.Search:
+                    float rummage = Wave(state.Time * 7f) * 0.06f;
+                    pose.Set(Bone.Chest, 34f, 0f);
+                    pose.Set(Bone.Head, 12f);
+                    PutHand(pose, true, 0.14f, 0.86f + rummage, 0.62f - rummage);
+                    PutHand(pose, false, -0.14f, 0.86f - rummage, 0.62f + rummage);
                     break;
 
                 case ArmPose.Reach:
@@ -238,24 +428,6 @@ namespace ProjectZ.Core
             }
         }
 
-        private static void PoseBlade(BodyPose pose, in BodyState state, float beat, float stride, float lean)
-        {
-            pose.Set(Bone.ArmL, beat * stride * 0.6f - lean * 0.5f, 0f, -9f);
-            pose.Set(Bone.ForearmL, -28f);
-            if (state.Swing <= 0f)
-            {
-                pose.Set(Bone.ArmR, -24f - lean, -4f, 8f);
-                pose.Set(Bone.ForearmR, -62f);
-                return;
-            }
-
-            // Out to the right, then across to the left.
-            float across = 1f - 2f * Math.Min(1f, state.Swing);
-            pose.Set(Bone.Chest, lean + 6f, across * 42f);
-            pose.Set(Bone.ArmR, -82f - lean, across * 48f - 14f);
-            pose.Set(Bone.ForearmR, -8f);
-        }
-
         private static void PoseDead(BodyPose pose)
         {
             pose.HipsDrop = 0f;
@@ -271,6 +443,10 @@ namespace ProjectZ.Core
             pose.Set(Bone.LegR, 0f, 0f, 16f);
             pose.Set(Bone.ShinR, 0f, 0f, -26f);
         }
+
+        private static float Degrees(double radians) => (float)(radians * 180.0 / Math.PI);
+
+        private static double Clamp(double cosine) => Math.Max(-1.0, Math.Min(1.0, cosine));
 
         private static float Wave(float angle) => (float)Math.Sin(angle);
 

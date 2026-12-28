@@ -47,6 +47,8 @@ namespace ProjectZ.Gameplay
         private InputAction crouch;
         private InputAction jump;
         private bool isCrouching;
+        private bool isWalking;
+        private InputAction walk;
         private bool isLightOn;
         private float untilGuard;
         private InputAction nextWeapon;
@@ -93,6 +95,8 @@ namespace ProjectZ.Gameplay
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
             discard = Add("Discard", InputActionType.Button, "<Keyboard>/x");
             crouch = Add("Crouch", InputActionType.Button, "<Keyboard>/c");
+            // A switch, not held: Ctrl with W, S or D is a shortcut in many programs, the editor included.
+            walk = Add("Walk", InputActionType.Button, "<Keyboard>/leftCtrl");
             jump = Add("Jump", InputActionType.Button, "<Keyboard>/space");
             nextRecipe = Add("Next Recipe", InputActionType.Button, "<Keyboard>/tab");
             build = Add("Build", InputActionType.Button, "<Keyboard>/b");
@@ -203,7 +207,8 @@ namespace ProjectZ.Gameplay
             if (craft.WasPressedThisFrame() && !hasPanel) isLightOn = !isLightOn;
 
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
-            if (sprint.IsPressed()) isCrouching = false;
+            if (walk.WasPressedThisFrame()) isWalking = !isWalking;
+            if (sprint.IsPressed()) isCrouching = isWalking = false;
 
             // Scrolling up goes up in the list.
             if (IsCraftingOpen) SelectRecipe(nextRecipe.WasPressedThisFrame() ? 1 : -ReadScroll());
@@ -228,6 +233,7 @@ namespace ProjectZ.Gameplay
                 AimPoint = ReadAimPoint(),
                 Sprint = sprint.IsPressed(),
                 Crouch = isCrouching,
+                Walk = isWalking,
                 Light = isLightOn,
                 Jump = jump.WasPressedThisFrame(),
                 Fire = fire.IsPressed() && isMouseFree,

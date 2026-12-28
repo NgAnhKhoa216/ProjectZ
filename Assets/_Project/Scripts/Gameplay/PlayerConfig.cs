@@ -22,6 +22,12 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 900f;
         [field: SerializeField, Min(0f)] public float InteractRange { get; private set; } = 2f;
 
+        [field: Header("Walking slowly")]
+        [field: SerializeField, Range(0.1f, 1f)] public float SlowWalkMultiplier { get; private set; } = 0.45f;
+
+        /// <summary>How far zombies notice somebody who walks slowly, as a part of their normal range.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float SlowWalkDetectFactor { get; private set; } = 0.75f;
+
         [field: Header("Crouching")]
         [field: SerializeField, Range(0.1f, 1f)] public float CrouchSpeedMultiplier { get; private set; } = 0.5f;
 

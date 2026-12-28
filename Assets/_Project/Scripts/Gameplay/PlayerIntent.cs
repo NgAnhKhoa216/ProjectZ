@@ -14,6 +14,9 @@ namespace ProjectZ.Gameplay
         public Vector3 AimPoint { get; set; }
         public bool Sprint { get; set; }
         public bool Crouch { get; set; }
+
+        /// <summary>Slowly and upright.</summary>
+        public bool Walk { get; set; }
         public bool Light { get; set; }
 
         /// <summary>Climbs onto what is ahead, or jumps when there is nothing.</summary>

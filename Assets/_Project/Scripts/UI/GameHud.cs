@@ -54,6 +54,8 @@ namespace ProjectZ.UI
         private Label rounds;
         private Label owned;
         private Label prompt;
+        private VisualElement searchBar;
+        private VisualElement searchFill;
         private Label notice;
         private Label endTitle;
         private Label endHint;
@@ -239,6 +241,14 @@ namespace ProjectZ.UI
             Place(column, left: 0f, right: 0f, bottom: 170f);
             column.style.alignItems = Align.Center;
             column.Add(prompt = UiStyle.CreateText("", 20));
+            column.Add(searchBar = new VisualElement());
+            searchBar.style.width = 220f;
+            searchBar.style.height = 10f;
+            searchBar.style.marginTop = 6f;
+            searchBar.style.backgroundColor = UiStyle.Panel;
+            searchBar.Add(searchFill = new VisualElement());
+            searchFill.style.height = new Length(100f, LengthUnit.Percent);
+            searchFill.style.backgroundColor = UiStyle.Warning;
             column.Add(notice = UiStyle.CreateText("", 20));
             notice.style.color = UiStyle.Warning;
             return column;
@@ -262,7 +272,8 @@ namespace ProjectZ.UI
         {
             health.Set(player.Health.Current, player.Health.Max);
             stamina.Set(player.Stamina.Current, player.Stamina.Max,
-                player.Stamina.IsExhausted ? "exhausted" : player.IsCrouching ? "crouching" : null);
+                player.Stamina.IsExhausted ? "exhausted" : player.IsCrouching ? "crouching"
+                : player.IsWalkingSlowly ? "slow" : null);
             hunger.Set(player.Hunger.Current, player.Hunger.Max, player.Hunger.IsEmpty ? "starving" : null);
             thirst.Set(player.Thirst.Current, player.Thirst.Max, player.Thirst.IsEmpty ? "dehydrated" : null);
             experience.SetPlain($"Level {player.Experience.Level}", player.Experience.Points,
@@ -424,8 +435,12 @@ namespace ProjectZ.UI
         private void RefreshMessages()
         {
             bool isDead = player.Health.IsDead;
-            if (player.ReachableLoot != null) prompt.text = $"E   {player.ReachableLoot.Verb}";
-            UiStyle.Show(prompt, !isDead && player.ReachableLoot != null);
+            bool isSearching = player.SearchProgress > 0f;
+            if (isSearching) prompt.text = "Searching...";
+            else if (player.ReachableLoot != null) prompt.text = $"E   {player.ReachableLoot.Verb}";
+            UiStyle.Show(prompt, !isDead && (isSearching || player.ReachableLoot != null));
+            UiStyle.Show(searchBar, !isDead && isSearching);
+            searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
             UiStyle.Show(notice, !isDead && Time.time < noticeUntil);
 
             UiStyle.Show(end, isDead);

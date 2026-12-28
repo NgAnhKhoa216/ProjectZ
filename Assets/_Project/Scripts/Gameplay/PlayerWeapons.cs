@@ -54,7 +54,8 @@ namespace ProjectZ.Gameplay
         /// <summary>Raised per pellet with its start and end point.</summary>
         public event Action<Vector3, Vector3> Fired;
 
-        public event Action Swung;
+        /// <summary>Raised per swing. True when it was a stab into somebody who had not noticed.</summary>
+        public event Action<bool> Swung;
 
         /// <summary>Raised once per shot with how far it is heard.</summary>
         public event Action<float> ShotHeard;
@@ -107,7 +108,7 @@ namespace ProjectZ.Gameplay
         public void ShowShot(Vector3 from, Vector3 to) => Fired?.Invoke(from, to);
 
         /// <summary>Shows a swing that the host decided.</summary>
-        public void ShowSwing() => Swung?.Invoke();
+        public void ShowSwing(bool isStab) => Swung?.Invoke(isStab);
 
         private static bool Contains(IReadOnlyList<(WeaponConfig Config, int Left, bool IsReloading)> weapons,
             WeaponConfig config)
@@ -214,16 +215,17 @@ namespace ProjectZ.Gameplay
             melee.Tick(deltaTime);
             if (!intent.Fire || !melee.TrySwing()) return;
 
-            if (HitEverythingInArc(Current.Config, intent.Crouch)) melee.RegisterHit();
-            Swung?.Invoke();
+            if (HitEverythingInArc(Current.Config, intent.Crouch, out bool isStab)) melee.RegisterHit();
+            Swung?.Invoke(isStab);
             if (!melee.IsBroken) return;
 
             owned.RemoveAt(currentIndex);
             currentIndex = 0;
         }
 
-        private bool HitEverythingInArc(WeaponConfig config, bool isSneaking)
+        private bool HitEverythingInArc(WeaponConfig config, bool isSneaking, out bool isStab)
         {
+            isStab = false;
             bool hitAny = false;
             int count = Physics.OverlapSphereNonAlloc(shotOrigin.position, config.Range, inReach,
                 Physics.AllLayers, QueryTriggerInteraction.Ignore);
@@ -242,7 +244,9 @@ namespace ProjectZ.Gameplay
                 if (Physics.Linecast(shotOrigin.position, other.bounds.center, Physics.DefaultRaycastLayers,
                         QueryTriggerInteraction.Ignore)) continue;
 
-                float sneak = isSneaking && target.IsUnaware ? config.SneakMultiplier : 1f;
+                bool isUnaware = isSneaking && target.IsUnaware;
+                isStab |= isUnaware;
+                float sneak = isUnaware ? config.SneakMultiplier : 1f;
                 target.TakeDamage(config.Damage * DamageMultiplier * sneak);
                 hitAny = true;
             }

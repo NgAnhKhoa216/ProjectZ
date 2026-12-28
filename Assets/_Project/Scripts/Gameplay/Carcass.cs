@@ -13,6 +13,7 @@ namespace ProjectZ.Gameplay
 
         public string Verb => "Take meat";
         public bool IsEmpty => count == 0;
+        public float Seconds => 2f;
 
         private void Awake()
         {

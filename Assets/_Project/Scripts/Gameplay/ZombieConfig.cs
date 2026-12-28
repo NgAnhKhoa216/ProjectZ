@@ -41,6 +41,12 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float AttackDamage { get; private set; } = 15f;
         [field: SerializeField, Min(0f)] public float AttackRange { get; private set; } = 1.4f;
         [field: SerializeField, Min(0f)] public float AttackReach { get; private set; } = 1.8f;
+        /// <summary>It strikes straight ahead, so stepping aside in time avoids the hit.</summary>
+        [field: SerializeField, Range(0f, 360f)] public float AttackDegrees { get; private set; } = 110f;
+
+        /// <summary>How fast it turns to somebody who has slipped past.</summary>
+        [field: SerializeField, Min(1f)] public float TurnDegreesPerSecond { get; private set; } = 200f;
+
         [field: SerializeField, Min(0f)] public float WindupSeconds { get; private set; } = 0.5f;
         [field: SerializeField, Min(0f)] public float RecoverSeconds { get; private set; } = 0.8f;
 

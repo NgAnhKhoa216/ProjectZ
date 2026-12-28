@@ -56,6 +56,7 @@ namespace ProjectZ.Gameplay
         public SoundSet playerHurt = new SoundSet(0.8f, 25f);
         public SoundSet playerDeath = new SoundSet(0.9f, 40f);
         public SoundSet pickup = new SoundSet(0.6f, 10f);
+        public SoundSet search = new SoundSet(0.5f, 10f);
         public SoundSet use = new SoundSet(0.6f, 10f);
         public SoundSet levelUp = new SoundSet(0.6f, 10f);
 

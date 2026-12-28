@@ -21,7 +21,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
         public float MoveX, MoveZ;
         public float AimX, AimY, AimZ;
-        public bool Sprint, Crouch, Light, Jump, Fire, Reload, Interact;
+        public bool Sprint, Crouch, Light, Jump, Walk, Fire, Reload, Interact;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
 
         public BuildAction Build;
@@ -47,7 +47,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
 
         public float X, Y, Z, Yaw;
-        public bool IsCrouching, IsLightOn;
+        public bool IsCrouching, IsLightOn, IsClimbing, IsSearching;
         public float Health, MaxHealth;
 
         /// <summary>Catalog id of the weapon in hand.</summary>
@@ -110,6 +110,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Goes up each time something did not fit in the bag.</summary>
         public byte BagFullCount;
+
+        /// <summary>How far the search of a box is, from 0 to 1.</summary>
+        public float SearchProgress;
 
         public byte CurrentWeapon;
         public readonly List<SlotState> Slots = new List<SlotState>();
@@ -201,7 +204,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.AimZ);
                 writer.Write((byte)((input.Sprint ? 1 : 0) | (input.Crouch ? 2 : 0) | (input.Fire ? 4 : 0)
                     | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)
-                    | (input.Light ? 32 : 0) | (input.Jump ? 64 : 0)));
+                    | (input.Light ? 32 : 0) | (input.Jump ? 64 : 0) | (input.Walk ? 128 : 0)));
                 writer.Write(input.UseSlot);
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
@@ -234,6 +237,7 @@ namespace ProjectZ.Core.Lan
                 read.Interact = (flags & 16) != 0;
                 read.Light = (flags & 32) != 0;
                 read.Jump = (flags & 64) != 0;
+                read.Walk = (flags & 128) != 0;
                 read.UseSlot = reader.ReadSByte();
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
@@ -269,8 +273,8 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Y);
                 writer.Write(player.Z);
                 writer.Write(PackYaw(player.Yaw));
-                writer.Write(player.IsCrouching);
-                writer.Write(player.IsLightOn);
+                writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
+                    | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0)));
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -308,20 +312,24 @@ namespace ProjectZ.Core.Lan
                 int players = ReadCount(reader, LanProtocol.MaxPlayers);
                 for (int i = 0; i < players; i++)
                 {
-                    read.Players.Add(new PlayerSnapshot
+                    var player = new PlayerSnapshot
                     {
                         Index = reader.ReadByte(),
                         Sequence = reader.ReadUInt32(),
                         X = ReadFinite(reader),
                         Y = ReadFinite(reader),
                         Z = ReadFinite(reader),
-                        Yaw = reader.ReadByte() / YawSteps,
-                        IsCrouching = reader.ReadBoolean(),
-                        IsLightOn = reader.ReadBoolean(),
-                        Health = ReadFinite(reader),
-                        MaxHealth = ReadFinite(reader),
-                        Weapon = reader.ReadByte()
-                    });
+                        Yaw = reader.ReadByte() / YawSteps
+                    };
+                    byte does = reader.ReadByte();
+                    player.IsCrouching = (does & 1) != 0;
+                    player.IsLightOn = (does & 2) != 0;
+                    player.IsClimbing = (does & 4) != 0;
+                    player.IsSearching = (does & 8) != 0;
+                    player.Health = ReadFinite(reader);
+                    player.MaxHealth = ReadFinite(reader);
+                    player.Weapon = reader.ReadByte();
+                    read.Players.Add(player);
                 }
 
                 int zombies = ReadCount(reader, MaxZombies);
@@ -353,6 +361,7 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.Level);
             writer.Write(state.Points);
             writer.Write(state.BagFullCount);
+            writer.Write(PackShare(state.SearchProgress));
             writer.Write((byte)state.Slots.Count);
             foreach (SlotState slot in state.Slots)
             {
@@ -382,6 +391,7 @@ namespace ProjectZ.Core.Lan
                 read.Level = reader.ReadUInt16();
                 read.Points = reader.ReadInt32();
                 read.BagFullCount = reader.ReadByte();
+                read.SearchProgress = reader.ReadByte() / 255f;
                 int slots = reader.ReadByte();
                 for (int i = 0; i < slots; i++)
                 {

@@ -15,6 +15,7 @@ namespace ProjectZ.Gameplay
     {
         private const int VoiceCount = 32;
         private const float EarHeight = 1.6f;
+        private const float SecondsBetweenRummages = 0.7f;
         private const float SecondsBetweenTails = 0.25f;
         private const int HordeVoices = 9;
         private const float HordeDistance = 9f;
@@ -41,6 +42,7 @@ namespace ProjectZ.Gameplay
 
         // The local player a moment ago, to notice what changed.
         private bool wasReloading;
+        private float untilRummage;
         private WeaponConfig lastWeapon;
         private int lastLevel;
         private readonly Dictionary<ItemConfig, int> lastItems = new Dictionary<ItemConfig, int>();
@@ -130,7 +132,7 @@ namespace ProjectZ.Gameplay
                 PlayAttack(player);
                 PlayTail(walker);
             };
-            player.Weapons.Swung += () => PlayAttack(player);
+            player.Weapons.Swung += _ => PlayAttack(player);
             player.Health.Damaged += amount =>
             {
                 if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
@@ -286,6 +288,13 @@ namespace ProjectZ.Gameplay
             }
 
             wasReloading = isReloading;
+
+            untilRummage -= Time.deltaTime;
+            if (localPlayer.IsSearching && untilRummage <= 0f)
+            {
+                untilRummage = SecondsBetweenRummages;
+                Play(bank.search, position);
+            }
 
             WeaponConfig weapon = localPlayer.Weapons.Current.Config;
             if (weapon != lastWeapon)

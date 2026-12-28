@@ -86,6 +86,8 @@ namespace ProjectZ.Network
             public Quaternion Rotation;
             public bool IsCrouching;
             public bool IsLightOn;
+            public bool IsClimbing;
+            public bool IsSearching;
         }
 
         private sealed class ZombieReplica
@@ -200,8 +202,10 @@ namespace ProjectZ.Network
                     FromX = from.x, FromY = from.y, FromZ = from.z,
                     ToX = to.x, ToY = to.y, ToZ = to.z
                 });
-                member.Character.Weapons.Swung += () =>
-                    SendAction(new ActionMessage { Player = member.Index, Kind = ActionKind.Swing });
+                member.Character.Weapons.Swung += isStab => SendAction(new ActionMessage
+                {
+                    Player = member.Index, Kind = ActionKind.Swing, Subject = (byte)(isStab ? 1 : 0)
+                });
                 member.Character.ItemUsed += item => SendAction(new ActionMessage
                 {
                     Player = member.Index, Kind = ActionKind.UseItem, Subject = session.Catalog.IdOf(item)
@@ -337,6 +341,8 @@ namespace ProjectZ.Network
                     Yaw = character.transform.eulerAngles.y,
                     IsCrouching = character.IsCrouching,
                     IsLightOn = character.IsLightOn,
+                    IsClimbing = character.IsClimbing,
+                    IsSearching = character.IsSearching,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
                     Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
@@ -376,7 +382,8 @@ namespace ProjectZ.Network
                 Thirst = character.Thirst.Current,
                 Level = (ushort)character.Experience.Level,
                 Points = character.Experience.Points,
-                BagFullCount = member.BagFullCount
+                BagFullCount = member.BagFullCount,
+                SearchProgress = character.SearchProgress
             };
             foreach (ItemStack<ItemConfig> slot in character.Inventory.Slots)
             {
@@ -442,7 +449,8 @@ namespace ProjectZ.Network
                 if (member == null || member == local) continue;
                 Transform body = member.Character.transform;
                 member.Character.MirrorPose(Follow(body.position, member.Position, share),
-                    Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn);
+                    Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn,
+                    member.IsClimbing, member.IsSearching);
             }
 
             foreach (ZombieReplica replica in zombies.Values)
@@ -492,6 +500,8 @@ namespace ProjectZ.Network
                 member.Rotation = Quaternion.Euler(0f, player.Yaw, 0f);
                 member.IsCrouching = player.IsCrouching;
                 member.IsLightOn = player.IsLightOn;
+                member.IsClimbing = player.IsClimbing;
+                member.IsSearching = player.IsSearching;
                 WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
                 if (weapon != null && weapon != member.Character.Weapons.Current.Config)
                 {
@@ -571,6 +581,7 @@ namespace ProjectZ.Network
 
             PlayerCharacter character = local.Character;
             character.Weapons.Mirror(weapons, state.CurrentWeapon);
+            character.MirrorSearch(state.SearchProgress);
             character.Stamina.Mirror(state.Stamina, state.IsExhausted);
             character.Hunger.Mirror(state.Hunger);
             character.Thirst.Mirror(state.Thirst);
@@ -610,7 +621,7 @@ namespace ProjectZ.Network
                     break;
 
                 case ActionKind.Swing:
-                    character.Weapons.ShowSwing();
+                    character.Weapons.ShowSwing(action.Subject == 1);
                     break;
 
                 case ActionKind.UseItem:
@@ -640,6 +651,7 @@ namespace ProjectZ.Network
             Sprint = intent.Sprint,
             Crouch = intent.Crouch,
             Light = intent.Light,
+            Walk = intent.Walk,
             Jump = intent.Jump,
             Fire = intent.Fire,
             Reload = intent.Reload,
@@ -663,6 +675,7 @@ namespace ProjectZ.Network
             Sprint = input.Sprint,
             Crouch = input.Crouch,
             Light = input.Light,
+            Walk = input.Walk,
             Jump = input.Jump,
             Fire = input.Fire,
             Reload = input.Reload,

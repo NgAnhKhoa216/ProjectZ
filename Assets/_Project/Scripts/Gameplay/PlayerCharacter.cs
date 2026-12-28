@@ -27,6 +27,14 @@ namespace ProjectZ.Gameplay
         private float climbSeconds;
         private float climbTime;
 
+        // The box that is being searched, or null.
+        private IInteractable searched;
+        private float searchTime;
+
+        // Of a teammate, as the host reports it.
+        private bool isShownClimbing;
+        private bool isShownSearching;
+
         /// <summary>Raised for anything zombies can hear, with the place and how far it carries.</summary>
         public event Action<Vector3, float> NoiseMade;
 
@@ -49,7 +57,13 @@ namespace ProjectZ.Gameplay
         public Vector3 ShotOrigin => shotOrigin.position;
         public bool IsCrouching { get; private set; }
         public bool IsLightOn => flashlight.enabled;
-        public bool IsClimbing => climbSeconds > 0f;
+        public bool IsClimbing => climbSeconds > 0f || isShownClimbing;
+        public bool IsWalkingSlowly { get; private set; }
+
+        /// <summary>How far the search of a box is, from 0 to 1.</summary>
+        public float SearchProgress { get; private set; }
+
+        public bool IsSearching => SearchProgress > 0f || isShownSearching;
 
         /// <summary>What this player can build on. Set by the manager itself. Null in a scene without one.</summary>
         public StructureManager Structures { get; set; }
@@ -61,7 +75,8 @@ namespace ProjectZ.Gameplay
         public string DisplayName { get; set; } = "";
 
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
-        public float DetectFactor => IsCrouching ? config.CrouchDetectFactor : 1f;
+        public float DetectFactor => IsCrouching ? config.CrouchDetectFactor
+            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f;
 
         public bool IsUnaware => false;
 
@@ -116,6 +131,7 @@ namespace ProjectZ.Gameplay
             vertical = new VerticalMotion(config.Gravity, config.JumpHeight);
             Health = new Health(config.MaxHealth);
             Health.Died += OnDied;
+            Health.Damaged += OnDamaged;
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
                 config.StaminaRecoverThreshold);
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
@@ -141,10 +157,7 @@ namespace ProjectZ.Gameplay
             Move(intent, deltaTime);
 
             ReachableLoot = FindReachableLoot();
-            if (intent.Interact && ReachableLoot != null && !ReachableLoot.Interact(Inventory))
-            {
-                BagFull?.Invoke();
-            }
+            TickSearch(intent, deltaTime);
 
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
@@ -153,7 +166,7 @@ namespace ProjectZ.Gameplay
 
             PlayerIntent armed = intent;
             // Both hands are busy.
-            armed.Fire &= !IsClimbing;
+            armed.Fire &= !IsClimbing && !IsSearching;
             Weapons.Tick(armed, deltaTime);
         }
 
@@ -195,13 +208,19 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Copies the host's pose of a teammate.</summary>
-        public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching, bool isLightOn)
+        public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching, bool isLightOn,
+            bool isClimbing, bool isSearching)
         {
             if (Health.IsDead) return;
+            isShownClimbing = isClimbing;
+            isShownSearching = isSearching;
             SetCrouching(isCrouching);
             flashlight.enabled = isLightOn;
             transform.SetPositionAndRotation(position, rotation);
         }
+
+        /// <summary>Copies how far the host is with searching a box.</summary>
+        public void MirrorSearch(float progress) => SearchProgress = progress;
 
         /// <summary>Repeats the host's notice that something did not fit.</summary>
         public void MirrorBagFull() => BagFull?.Invoke();
@@ -212,8 +231,57 @@ namespace ProjectZ.Gameplay
         /// <summary>Shows that the host's copy of this player crafted something.</summary>
         public void ShowCrafted(RecipeConfig recipe) => Crafted?.Invoke(recipe);
 
+        /// <summary>
+        /// The key starts a search. Moving, shooting, getting hurt or pressing the key again stops it.
+        /// </summary>
+        private void TickSearch(in PlayerIntent intent, float deltaTime)
+        {
+            if (searched == null)
+            {
+                if (!intent.Interact || ReachableLoot == null) return;
+                if (ReachableLoot.Seconds <= 0f)
+                {
+                    Take(ReachableLoot);
+                    return;
+                }
+
+                searched = ReachableLoot;
+                searchTime = 0f;
+            }
+            else if (intent.Interact || intent.Fire || intent.Move != Vector3.zero || ReachableLoot != searched)
+            {
+                StopSearch();
+                return;
+            }
+
+            searchTime += deltaTime;
+            SearchProgress = Mathf.Clamp01(searchTime / searched.Seconds);
+            if (SearchProgress < 1f) return;
+            IInteractable box = searched;
+            StopSearch();
+            Take(box);
+        }
+
+        private void Take(IInteractable from)
+        {
+            if (!from.Interact(Inventory)) BagFull?.Invoke();
+        }
+
+        private void StopSearch()
+        {
+            searched = null;
+            SearchProgress = 0f;
+        }
+
+        private void OnDamaged(float amount)
+        {
+            // Hunger hurts a little all the time.
+            if (amount >= 1f && searched != null) StopSearch();
+        }
+
         private void OnDied()
         {
+            StopSearch();
             controller.enabled = false;
             transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
         }
@@ -240,8 +308,10 @@ namespace ProjectZ.Gameplay
         {
             // Clamped here, not in the input code: an intent from the network is not trusted.
             Vector3 move = Vector3.ClampMagnitude(new Vector3(intent.Move.x, 0f, intent.Move.z), 1f);
+            IsWalkingSlowly = intent.Walk && !intent.Sprint && !IsCrouching;
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && move != Vector3.zero);
-            float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier : 1f;
+            float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
+                : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = WalkSpeed * factor;
             if (intent.Jump && vertical.IsGrounded && !IsClimbing) TryStartClimb(move);
             if (IsClimbing)

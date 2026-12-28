@@ -17,8 +17,13 @@ namespace ProjectZ.Gameplay
 
         [SerializeField] private PlayerCharacter character;
         [SerializeField] private MeshFilter weapon;
+        [SerializeField] private Transform torch;
         [SerializeField] private Material[] outfits;
         [SerializeField, Min(0.01f)] private float swingSeconds = 0.26f;
+        [SerializeField, Min(0.01f)] private float stabSeconds = 0.5f;
+
+        [Tooltip("A gun stays up this long after a shot. Then it is lowered while moving.")]
+        [SerializeField, Min(0f)] private float aimSeconds = 1.2f;
 
         [Tooltip("The weapon is out of sight this long while it is changed.")]
         [SerializeField, Min(0f)] private float drawSeconds = 0.18f;
@@ -30,6 +35,11 @@ namespace ProjectZ.Gameplay
         private float drawLeft;
         private float swingLeft;
         private float kick;
+        private float aimLeft;
+        private bool isStab;
+        private float SwingLength => isStab ? stabSeconds : swingSeconds;
+        private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
+            && shownWeapon.Model.bounds.size.z > LongGun;
 
         private void Awake() => figure = GetComponent<Figure>();
 
@@ -37,8 +47,16 @@ namespace ProjectZ.Gameplay
         {
             shownWeapon = character.Weapons.Current.Config;
             weapon.sharedMesh = shownWeapon.Model;
-            character.Weapons.Swung += () => swingLeft = swingSeconds;
-            character.Weapons.Fired += (from, to) => kick = 1f;
+            character.Weapons.Swung += stab =>
+            {
+                isStab = stab;
+                swingLeft = SwingLength;
+            };
+            character.Weapons.Fired += (from, to) =>
+            {
+                kick = 1f;
+                aimLeft = aimSeconds;
+            };
         }
 
         /// <summary>Gives every player in co-op different clothes.</summary>
@@ -49,6 +67,7 @@ namespace ProjectZ.Gameplay
             swingLeft = Mathf.Max(0f, swingLeft - Time.deltaTime);
             kick = Mathf.Max(0f, kick - Time.deltaTime / KickSeconds);
             drawLeft -= Time.deltaTime;
+            aimLeft -= Time.deltaTime;
             if (shownWeapon != character.Weapons.Current.Config)
             {
                 shownWeapon = character.Weapons.Current.Config;
@@ -65,7 +84,8 @@ namespace ProjectZ.Gameplay
             figure.Show(new BodyState
             {
                 Arms = PickArms(),
-                Swing = swingLeft > 0f ? 1f - swingLeft / swingSeconds : 0f,
+                Swing = swingLeft > 0f ? 1f - swingLeft / SwingLength : 0f,
+                HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
                 IsCrouching = character.IsCrouching,
                 IsDead = isDead,
@@ -77,23 +97,46 @@ namespace ProjectZ.Gameplay
         private ArmPose PickArms()
         {
             if (character.IsClimbing) return ArmPose.Climb;
+            if (character.IsSearching) return ArmPose.Search;
             if (drawLeft > 0f) return ArmPose.Relaxed;
-            if (shownWeapon.Kind == WeaponKind.Melee) return ArmPose.Blade;
-            return shownWeapon.Model != null && shownWeapon.Model.bounds.size.z > LongGun ? ArmPose.Rifle : ArmPose.Pistol;
+
+            float speed = Mathf.Abs(figure.Speed);
+            bool isSprinting = speed > character.WalkSpeed * 1.2f;
+            bool isMoving = speed > 0.4f;
+            if (shownWeapon.Kind == WeaponKind.Melee)
+            {
+                if (swingLeft > 0f) return isStab ? ArmPose.Stab : ArmPose.Swing;
+                return character.IsCrouching ? ArmPose.BladeSneak
+                    : isSprinting ? ArmPose.BladeRun
+                    : ArmPose.BladeGuard;
+            }
+
+            bool isAiming = aimLeft > 0f || character.IsCrouching;
+            if (IsLongGun) return isAiming ? ArmPose.LongAim : isMoving ? ArmPose.LongLow : ArmPose.LongRest;
+            return isAiming || !isMoving ? ArmPose.PistolAim : isSprinting ? ArmPose.PistolRun : ArmPose.PistolLow;
         }
 
         private void HoldWeapon()
         {
-            bool isVisible = drawLeft <= 0f && !character.IsClimbing && !character.Health.IsDead;
+            bool isBusy = character.IsClimbing || character.IsSearching || character.Health.IsDead;
+            bool isVisible = drawLeft <= 0f && !isBusy;
             weapon.gameObject.SetActive(isVisible);
+            // A long gun has its light on the barrel, also while it is off.
+            torch.gameObject.SetActive(isVisible && (character.IsLightOn || IsLongGun));
             if (!isVisible) return;
 
-            Transform hand = figure.RightHand;
-            weapon.transform.position = hand.TransformPoint(handOffset);
-            // A blade follows the hand, up at rest and outward in a swing. A gun always points ahead.
-            weapon.transform.rotation = shownWeapon.Kind == WeaponKind.Melee
-                ? hand.rotation * Quaternion.Euler(swingLeft > 0f ? 75f : 0f, 0f, 0f)
-                : character.transform.rotation * Quaternion.Euler(-12f * kick, 0f, 0f);
+            Quaternion facing = character.transform.rotation;
+            Quaternion turn = facing * figure.WeaponTurn;
+            weapon.transform.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), turn);
+            if (IsLongGun)
+            {
+                torch.SetPositionAndRotation(
+                    weapon.transform.position + turn * new Vector3(0f, -0.03f, BodyMotion.ForeGrip + 0.06f), turn);
+            }
+            else
+            {
+                torch.SetPositionAndRotation(figure.LeftHand.TransformPoint(handOffset), facing);
+            }
         }
     }
 }

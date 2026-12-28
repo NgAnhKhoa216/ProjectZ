@@ -219,11 +219,22 @@ namespace ProjectZ.Editor
             return material;
         }
 
+        /// <summary>Small, normal or large. Larger ones take longer to search. Homes have few large ones.</summary>
+        private static Vector3 LootSize(Place place, Spot spot)
+        {
+            bool isHome = place == Place.Home || place == Place.Apartment;
+            float chance = MeshShape.Noise((int)(spot.X * 53f + spot.Z * 17f + spot.Y)) - (isHome ? 0.25f : 0f);
+            if (chance < 0.25f) return new Vector3(0.7f, 0.6f, 0.6f);
+            return chance < 0.65f
+                ? new Vector3(1f, LootHeight, 0.75f)
+                : new Vector3(TownLayout.LootWidth, 1.3f, TownLayout.LootDepth);
+        }
+
         private static void CreateLootBox(Transform parent, Place place, Spot spot)
         {
+            Vector3 size = LootSize(place, spot);
             GameObject box = Shape(PrimitiveType.Cube, parent, $"{place} Loot",
-                new Vector3(spot.X, spot.Y + LootHeight / 2f, spot.Z),
-                new Vector3(TownLayout.LootWidth, LootHeight, TownLayout.LootDepth),
+                new Vector3(spot.X, spot.Y + size.y / 2f, spot.Z), size,
                 CreateMaterial("Loot", Color.white), true);
             var container = box.AddComponent<LootContainer>();
             Set(container, "table", AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place)));

@@ -17,6 +17,7 @@ namespace ProjectZ.Gameplay
 
         public string Verb => $"Pick up {Item.DisplayName}  x{Count}";
         public bool IsEmpty => Count == 0;
+        public float Seconds => 0f;
 
         public void Set(ushort id, ItemConfig item, int count)
         {

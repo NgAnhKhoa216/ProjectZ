@@ -29,9 +29,18 @@ namespace ProjectZ.Gameplay
         private float speed;
         private float phase;
         private float drop;
+        private float weaponPitch;
+        private float weaponYaw;
 
         public Renderer Skin => skin;
         public Transform RightHand => bones[(int)Bone.ForearmR];
+        public Transform LeftHand => bones[(int)Bone.ForearmL];
+
+        /// <summary>Metres per second. Negative is backward.</summary>
+        public float Speed => speed;
+
+        /// <summary>Where the weapon points, from the direction the character looks.</summary>
+        public Quaternion WeaponTurn => Quaternion.Euler(weaponPitch, weaponYaw, 0f);
 
         private void Awake()
         {
@@ -73,6 +82,8 @@ namespace ProjectZ.Gameplay
             }
 
             drop = Mathf.Lerp(drop, pose.HipsDrop, share);
+            weaponPitch = Mathf.LerpAngle(weaponPitch, pose.WeaponPitch, share);
+            weaponYaw = Mathf.LerpAngle(weaponYaw, pose.WeaponYaw, share);
             bones[0].localPosition = hipsAtRest + Vector3.down * drop;
         }
     }

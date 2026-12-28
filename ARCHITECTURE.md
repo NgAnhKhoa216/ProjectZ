@@ -40,7 +40,10 @@ What is solid comes only from the plan. `WallCutaway` hides the walls between th
 
 Figures: `BodyModel` is the shape of a person, animal or weapon, `BodyMotion` in Core calculates the turn of every joint,
 and `Figure` applies it. A figure measures its own movement, so it needs no extra network messages and feet do not slide.
-All outfits share one palette texture with a row for each.
+`BodyMotion.PutHand` bends the arm to a given place, so hands meet the weapon in every pose. All outfits share one palette texture with a row for each.
+
+Searching: `IInteractable.Seconds` says how long the interact key takes. The host counts it in `PlayerCharacter`, and guests
+get the progress with their own state.
 
 Dropped items: `DroppedItems` keeps up to 100 stacks on the ground, and the host sends the list to the guests.
 

@@ -287,6 +287,11 @@ namespace ProjectZ.Editor
                     }
 
                     break;
+                case "Torch":
+                    Part(Dye.Dark, -0.02f, 0.02f, 0.04f, 0.04f, 0.17f);
+                    Part(Dye.Hair, -0.032f, 0.13f, 0.064f, 0.064f, 0.06f);
+                    Part(Dye.Skin, -0.025f, 0.163f, 0.05f, 0.05f, 0.008f);
+                    break;
                 default: return null;
             }
 
