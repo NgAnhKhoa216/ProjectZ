@@ -5,24 +5,41 @@ using UnityEngine.InputSystem;
 
 namespace ProjectZ.Gameplay
 {
+    /// <summary>What is open next to the game. Only one at a time.</summary>
+    public enum GamePanel
+    {
+        None,
+        Crafting,
+        Bag,
+        Map
+    }
+
     /// <summary>Turns keyboard and mouse into a <see cref="PlayerIntent"/> for the local player.</summary>
     [RequireComponent(typeof(PlayerCharacter))]
     public sealed class LocalPlayerInput : MonoBehaviour
     {
+        /// <summary>Slots that a number key uses.</summary>
+        public const int NumberKeys = 8;
+
         private const float SecondsBetweenGuards = 2f;
 
         [SerializeField] private Camera viewCamera;
         [SerializeField] private GameSession session;
 
         private readonly List<InputAction> actions = new List<InputAction>();
-        private readonly InputAction[] numbers = new InputAction[8];
+        private readonly InputAction[] numbers = new InputAction[NumberKeys];
         private PlayerCharacter character;
         private InputAction move;
         private InputAction point;
         private InputAction fire;
         private InputAction reload;
         private InputAction restart;
-        private InputAction backToMenu;
+        private InputAction menu;
+        private InputAction bag;
+        private InputAction map;
+        private bool wasPaused;
+        private int? requestedUse;
+        private int? requestedDiscard;
         private InputAction sprint;
         private InputAction interact;
         private InputAction discard;
@@ -39,7 +56,9 @@ namespace ProjectZ.Gameplay
         private InputAction build;
 
         /// <summary>The panel has its own keys. Number keys always mean inventory slots.</summary>
-        public bool IsCraftingOpen { get; private set; }
+        public bool IsCraftingOpen => Panel == GamePanel.Crafting;
+
+        public GamePanel Panel { get; private set; }
 
         public int SelectedRecipe { get; private set; }
 
@@ -64,7 +83,9 @@ namespace ProjectZ.Gameplay
 
             // Not R: a reload tapped at the moment of death would skip the death screen.
             restart = Add("Restart", InputActionType.Button, "<Keyboard>/enter");
-            backToMenu = Add("Back To Menu", InputActionType.Button, "<Keyboard>/escape");
+            menu = Add("Menu", InputActionType.Button, "<Keyboard>/escape");
+            bag = Add("Bag", InputActionType.Button, "<Keyboard>/i");
+            map = Add("Map", InputActionType.Button, "<Keyboard>/m");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
             // Not Ctrl: Ctrl+number switches editor windows in Play mode.
@@ -108,11 +129,12 @@ namespace ProjectZ.Gameplay
             untilGuard = 0f;
             if (!hasFocus) TypingToolGuard.Disable();
             // Some desktops show the pointer again, and let the mouse go, after switching windows.
-            else if (enabled) Crosshair.Show();
+            else if (enabled && !session.IsPaused) Crosshair.Show();
         }
 
         private void OnGUI()
         {
+            if (session.IsPaused) return;
             // In front of the HUD.
             GUI.depth = -1;
             Crosshair.Draw(point.ReadValue<Vector2>());
@@ -135,20 +157,46 @@ namespace ProjectZ.Gameplay
             if (character.Health.IsDead && BuildMode.IsOpen) BuildMode.Close();
             if (session.IsOver)
             {
+                if (session.IsPaused) session.SetPaused(false);
+                FollowPause();
                 if (restart.WasPressedThisFrame()) session.Restart();
-                else if (backToMenu.WasPressedThisFrame()) session.ReturnToMenu();
+                else if (menu.WasPressedThisFrame()) session.ReturnToMenu();
+                return;
+            }
+
+            if (menu.WasPressedThisFrame())
+            {
+                bool isAnythingOpen = Panel != GamePanel.None || BuildMode.IsOpen;
+                if (isAnythingOpen && !session.IsPaused)
+                {
+                    Panel = GamePanel.None;
+                    if (BuildMode.IsOpen) BuildMode.Close();
+                }
+                else
+                {
+                    session.SetPaused(!session.IsPaused);
+                }
+            }
+
+            FollowPause();
+            if (session.IsPaused)
+            {
+                // In co-op the character stays in the game, so it has to be told to stand still.
+                if (!session.IsSolo) StandStill();
                 return;
             }
 
             // One key: it searches a box in reach, and opens or closes crafting otherwise.
             bool interacting = interact.WasPressedThisFrame();
             bool searching = interacting && !IsCraftingOpen && character.ReachableLoot != null;
-            if (interacting && !searching) IsCraftingOpen = !IsCraftingOpen;
+            if (interacting && !searching) Toggle(GamePanel.Crafting);
+            if (bag.WasPressedThisFrame()) Toggle(GamePanel.Bag);
+            if (map.WasPressedThisFrame()) Toggle(GamePanel.Map);
 
-            // The two panels share their place and some keys.
+            // Building shares its place and some keys with the panels.
             if (build.WasPressedThisFrame()) BuildMode.Toggle();
-            if (build.WasPressedThisFrame() && BuildMode.IsOpen) IsCraftingOpen = false;
-            else if (IsCraftingOpen && BuildMode.IsOpen) BuildMode.Close();
+            if (build.WasPressedThisFrame() && BuildMode.IsOpen) Panel = GamePanel.None;
+            else if (Panel != GamePanel.None && BuildMode.IsOpen) BuildMode.Close();
             BuildOrder? order = BuildMode.IsOpen ? ReadBuildOrder() : null;
 
             // The same key crafts and takes down while one of the panels is open.
@@ -163,8 +211,20 @@ namespace ProjectZ.Gameplay
                 SelectedRecipe = (SelectedRecipe + 1) % character.Recipes.Count;
             }
 
+            // Skips bags that are too small or still too large, also after one was crafted.
+            for (int i = 0; i < character.Recipes.Count && !character.CanLearn(SelectedRecipe); i++)
+            {
+                SelectedRecipe = (SelectedRecipe + 1) % character.Recipes.Count;
+            }
+
             int? number = ReadNumber();
             bool discarding = discard.IsPressed();
+            int? used = discarding ? requestedUse : number ?? requestedUse;
+            int? discarded = discarding ? number ?? requestedDiscard : requestedDiscard;
+            requestedUse = requestedDiscard = null;
+
+            // There the mouse is for the panel.
+            bool isMouseFree = !BuildMode.IsOpen && Panel != GamePanel.Bag && Panel != GamePanel.Map;
 
             Vector2 stick = move.ReadValue<Vector2>();
             Quaternion cameraYaw = Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f);
@@ -178,18 +238,47 @@ namespace ProjectZ.Gameplay
                 Crouch = isCrouching,
                 Light = isLightOn,
                 Jump = jump.WasPressedThisFrame(),
-                Fire = fire.IsPressed() && !BuildMode.IsOpen,
+                Fire = fire.IsPressed() && isMouseFree,
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,
                 Interact = searching,
-                UseSlot = discarding ? null : number,
-                DiscardSlot = discarding ? number : null,
+                UseSlot = used,
+                DiscardSlot = discarded,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 Build = order,
                 // The wheel turns the piece in build mode.
                 SwitchWeapon = BuildMode.IsOpen ? 0 : ReadSwitchWeapon()
             };
+            Send(intent);
+        }
+
+        /// <summary>Uses a slot in the next frame, as its number key would.</summary>
+        public void RequestUse(int slot) => requestedUse = slot;
+
+        /// <summary>Throws the content of a slot away in the next frame.</summary>
+        public void RequestDiscard(int slot) => requestedDiscard = slot;
+
+        private void Toggle(GamePanel panel) => Panel = Panel == panel ? GamePanel.None : panel;
+
+        private void Send(in PlayerIntent intent)
+        {
             if (IntentHandler != null) IntentHandler(intent, Time.deltaTime);
             else character.Simulate(intent, Time.deltaTime);
+        }
+
+        private void StandStill() => Send(new PlayerIntent
+        {
+            AimPoint = character.ShotOrigin + character.transform.forward,
+            Crouch = isCrouching,
+            Light = isLightOn
+        });
+
+        /// <summary>The pause menu needs the normal pointer.</summary>
+        private void FollowPause()
+        {
+            if (wasPaused == session.IsPaused) return;
+            wasPaused = session.IsPaused;
+            if (wasPaused) Crosshair.Hide();
+            else Crosshair.Show();
         }
 
         private BuildOrder? ReadBuildOrder()

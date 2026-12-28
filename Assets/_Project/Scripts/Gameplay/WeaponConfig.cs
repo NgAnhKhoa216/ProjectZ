@@ -26,6 +26,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Played per shot or swing. None is silent.</summary>
         [field: SerializeField] public AudioClip AttackSound { get; private set; }
 
+        /// <summary>Variations that replace the attack sound when there are any.</summary>
+        [field: SerializeField] public SoundSet AttackSounds { get; private set; } = new SoundSet(0.9f, 60f);
+
         /// <summary>Size of the placeholder model in the player's hand.</summary>
         [field: SerializeField] public Vector3 ModelSize { get; private set; } = new Vector3(0.1f, 0.15f, 0.5f);
 

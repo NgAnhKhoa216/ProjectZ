@@ -19,8 +19,10 @@ namespace ProjectZ.UI
         /// <summary>Smaller losses, such as hunger, would keep the screen red all the time.</summary>
         private const float VisibleDamage = 1f;
 
-        private const float SlotWidth = 92f;
-        private const float SlotHeight = 62f;
+        private const float MiniMapSize = 170f;
+        private const float MiniMapScale = 2.6f;
+        private const float MapSize = 640f;
+        private const float MapScale = 3.15f;
         private const float Edge = 18f;
 
         private static readonly Color HealthColor = new Color(0.62f, 0.16f, 0.13f);
@@ -37,9 +39,7 @@ namespace ProjectZ.UI
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
 
-        private readonly List<Label> slotKeys = new List<Label>();
-        private readonly List<Label> slotNames = new List<Label>();
-        private readonly List<VisualElement> slots = new List<VisualElement>();
+        private readonly List<SlotView> slots = new List<SlotView>();
         private readonly Dictionary<PlayerCharacter, StatBar> teammates = new Dictionary<PlayerCharacter, StatBar>();
         private LocalPlayerInput input;
         private StatBar health;
@@ -60,6 +60,12 @@ namespace ProjectZ.UI
         private VisualElement hurt;
         private VisualElement team;
         private VisualElement crafting;
+        private VisualElement slotRow;
+        private VisualElement mapCover;
+        private MapView miniMap;
+        private MapView map;
+        private SurvivorScreen survivor;
+        private PauseMenu pause;
         private float untilRefresh;
         private float noticeUntil;
         private float hurtLeft;
@@ -76,14 +82,18 @@ namespace ProjectZ.UI
             root.Add(CreateClock());
             root.Add(CreateVitals());
             root.Add(CreateWeapon());
-            root.Add(CreateSlots());
+            root.Add(slotRow = CreateSlotRow());
             root.Add(CreateMessages());
             root.Add(crafting = UiStyle.CreatePanel(12f));
             Place(crafting, right: Edge, top: Edge);
             crafting.style.width = 330f;
+            AddMaps(root);
+            root.Add(survivor = new SurvivorScreen(session, player, input));
             root.Add(end = CreateEnd());
+            root.Add(pause = new PauseMenu(session));
 
-            player.BagFull += () => ShowNotice("Bag is full", NoticeSeconds);
+            player.BagFull += () => ShowNotice(
+                player.BagName == "Pockets" ? "Pockets are full. Craft a bag (E)" : "Bag is full", NoticeSeconds);
             session.HordeComing += direction =>
                 ShowNotice($"A horde is coming from the {DescribeDirection(direction)}", HordeNoticeSeconds);
             player.Health.Damaged += amount =>
@@ -97,6 +107,7 @@ namespace ProjectZ.UI
             hurtLeft = Mathf.Max(0f, hurtLeft - Time.deltaTime);
             hurt.style.opacity = hurtLeft / HurtFadeSeconds;
 
+            RefreshMaps();
             untilRefresh -= Time.unscaledDeltaTime;
             if (untilRefresh > 0f) return;
             untilRefresh = SecondsBetweenRefreshes;
@@ -107,6 +118,10 @@ namespace ProjectZ.UI
             RefreshCrafting();
             RefreshBuilding();
             RefreshMessages();
+            bool isBagOpen = input.Panel == GamePanel.Bag && !player.Health.IsDead;
+            UiStyle.Show(survivor, isBagOpen);
+            if (isBagOpen) survivor.Refresh();
+            pause.Refresh();
         }
 
         // ---- Layout. Sizes are for a height of 720, which the panel scales to the screen. ----
@@ -182,32 +197,37 @@ namespace ProjectZ.UI
             return panel;
         }
 
-        private VisualElement CreateSlots()
+        private void AddMaps(VisualElement root)
+        {
+            var painter = new MapPainter(ArenaNavMesh.World);
+            root.Add(miniMap = new MapView(session, player, painter, MiniMapSize, MiniMapScale, false));
+            Place(miniMap, right: Edge, top: Edge);
+
+            mapCover = new VisualElement();
+            Place(mapCover, 0f, 0f, 0f, 0f);
+            mapCover.style.alignItems = Align.Center;
+            mapCover.style.justifyContent = Justify.Center;
+            mapCover.Add(map = new MapView(session, player, painter, MapSize, MapScale, true));
+            root.Add(mapCover);
+        }
+
+        private void RefreshMaps()
+        {
+            bool isMapOpen = input.Panel == GamePanel.Map && !player.Health.IsDead;
+            // The crafting and building panels need its corner.
+            bool isMiniMapOpen = input.Panel == GamePanel.None && !input.BuildMode.IsOpen && !player.Health.IsDead;
+            UiStyle.Show(mapCover, isMapOpen);
+            UiStyle.Show(miniMap, isMiniMapOpen);
+            if (isMapOpen) map.Refresh();
+            if (isMiniMapOpen) miniMap.Refresh();
+        }
+
+        private static VisualElement CreateSlotRow()
         {
             var row = new VisualElement();
             Place(row, left: 0f, right: 0f, bottom: Edge);
             row.style.flexDirection = FlexDirection.Row;
             row.style.justifyContent = Justify.Center;
-            for (int i = 0; i < player.Inventory.Slots.Count; i++)
-            {
-                VisualElement slot = UiStyle.CreatePanel(4f);
-                slot.style.width = SlotWidth;
-                slot.style.height = SlotHeight;
-                slot.style.marginLeft = slot.style.marginRight = 2f;
-                UiStyle.SetBorder(slot, 1f, new Color(1f, 1f, 1f, 0.12f));
-
-                Label key = UiStyle.CreateText("", 12, TextAnchor.MiddleLeft);
-                key.style.color = UiStyle.Faint;
-                Label itemName = UiStyle.CreateText("", 14);
-                itemName.style.flexGrow = 1f;
-                slot.Add(key);
-                slot.Add(itemName);
-                row.Add(slot);
-                slots.Add(slot);
-                slotKeys.Add(key);
-                slotNames.Add(itemName);
-            }
-
             return row;
         }
 
@@ -275,16 +295,15 @@ namespace ProjectZ.UI
 
         private void RefreshSlots()
         {
-            for (int i = 0; i < slots.Count; i++)
+            // A better bag adds slots. What is beyond the number keys is only in the bag.
+            while (slots.Count < Mathf.Min(LocalPlayerInput.NumberKeys, player.Inventory.Slots.Count))
             {
-                ItemStack<ItemConfig> stack = player.Inventory.Slots[i];
-                slotKeys[i].text = stack.IsEmpty ? $"{i + 1}" : $"{i + 1}    x{stack.Count}";
-                slotNames[i].text = stack.IsEmpty ? "" : stack.Item.DisplayName;
-                // Two words go on two lines, so only a long word needs a smaller size.
-                int longestWord = slotNames[i].text.Split(' ').Max(word => word.Length);
-                slotNames[i].style.fontSize = longestWord > 9 ? 11 : 14;
-                slots[i].style.opacity = stack.IsEmpty ? 0.5f : 1f;
+                var slot = new SlotView($"{slots.Count + 1}") { pickingMode = PickingMode.Ignore };
+                slots.Add(slot);
+                slotRow.Add(slot);
             }
+
+            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i]);
         }
 
         private void RefreshTeam()
@@ -319,8 +338,10 @@ namespace ProjectZ.UI
             crafting.Add(UiStyle.CreateText("Crafting", 20, TextAnchor.MiddleLeft));
             for (int i = 0; i < player.Recipes.Count; i++)
             {
+                if (!player.CanLearn(i)) continue;
                 RecipeConfig recipe = player.Recipes[i];
-                crafting.Add(CreateChoice($"{recipe.Result.DisplayName}  x{recipe.ResultCount}", recipe.Ingredients,
+                string amount = recipe.Result.BagSlots > 0 ? $"{recipe.Result.BagSlots} slots" : $"x{recipe.ResultCount}";
+                crafting.Add(CreateChoice($"{recipe.Result.DisplayName}  {amount}", recipe.Ingredients,
                     i == input.SelectedRecipe, recipe.HasIngredients(player.Inventory)));
             }
 

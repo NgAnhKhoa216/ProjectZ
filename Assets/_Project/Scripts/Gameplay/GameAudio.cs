@@ -139,8 +139,9 @@ namespace ProjectZ.Gameplay
 
         private void PlayAttack(PlayerCharacter player)
         {
-            AudioClip clip = player.Weapons.Current.Config.AttackSound;
-            if (clip != null) Play(bank.weapon, player.transform.position, clip);
+            WeaponConfig weapon = player.Weapons.Current.Config;
+            if (weapon.AttackSounds.clips.Length > 0) Play(weapon.AttackSounds, player.transform.position);
+            else if (weapon.AttackSound != null) Play(bank.weapon, player.transform.position, weapon.AttackSound);
         }
 
         /// <summary>The echo of a shot, which depends on where it was fired.</summary>

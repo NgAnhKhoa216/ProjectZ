@@ -34,6 +34,13 @@ Animals are the same component with another `CreatureKind`: a predator attacks w
 infected animal is a zombie in an animal's body. Each lives at an `AnimalHome` that refills when no player is near.
 Their numbers in network messages start at 128. `ISearchable` is what the interact key works on: loot boxes and meat.
 
+Bags: a player starts with pockets. Crafting an item with `BagSlots` makes the inventory grow at once, and only the next
+larger bag can be crafted. A guest's inventory grows to the number of slots that the host reports.
+
+Map: `MapPainter` paints it from the boxes of the open scene when the game starts, so it always fits the town.
+
+Pause: `GameSession.SetPaused` stops the time only for a player who is alone.
+
 Height: `VerticalMotion` holds the jump and the fall, and `Ledge` finds what can be climbed. Buildings with a `Flight` of
 stairs in `TownLayout` have a solid roof that is part of the NavMesh. Other roofs are not solid. Shots travel level and
 only leave that plane for a target on another level. `Reach` says how far someone standing higher is for an attacker.

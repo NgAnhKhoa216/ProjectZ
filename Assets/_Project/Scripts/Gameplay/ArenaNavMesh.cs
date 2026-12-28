@@ -12,8 +12,12 @@ namespace ProjectZ.Gameplay
 
         private NavMeshDataInstance instance;
 
+        /// <summary>Parent of everything solid in the open scene.</summary>
+        public static Transform World { get; private set; }
+
         private void OnEnable()
         {
+            World = transform;
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(transform, Physics.AllLayers, NavMeshCollectGeometry.PhysicsColliders,
                 0, new List<NavMeshBuildMarkup>(), sources);

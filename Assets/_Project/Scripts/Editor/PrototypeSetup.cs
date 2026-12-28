@@ -352,6 +352,14 @@ namespace ProjectZ.Editor
             TownBuilder.CreateOuterLootTables(ammo, shells, rifleAmmo, bandage, firstAid, food, water, cloth, wood,
                 scrap, shotgunItem, smgItem, rifleItem, assaultItem, macheteItem);
 
+            ItemConfig smallBag = Item("SmallBag", ("DisplayName", "Small bag"), ("MaxStack", 1), ("BagSlots", 8));
+            ItemConfig backpack = Item("Backpack", ("DisplayName", "Backpack"), ("MaxStack", 1), ("BagSlots", 12));
+            ItemConfig bigPack = Item("HikingPack",
+                ("DisplayName", "Hiking backpack"), ("MaxStack", 1), ("BagSlots", 16));
+            AddRecipe(player, Recipe("SmallBagRecipe", smallBag, 1, (cloth, 3)));
+            AddRecipe(player, Recipe("BackpackRecipe", backpack, 1, (cloth, 6), (scrap, 2)));
+            AddRecipe(player, Recipe("HikingPackRecipe", bigPack, 1, (cloth, 10), (scrap, 4), (wood, 2)));
+
             LootTable table = LoadLootTable();
             AddLoot(table, ammo, 0.8f, 12, 24);
             AddLoot(table, bandage, 0.25f, 1, 1);
@@ -363,6 +371,41 @@ namespace ProjectZ.Editor
             AddLoot(table, scrap, 0.4f, 1, 2);
             AddLoot(table, shotgunItem, 0.08f, 1, 1);
             AddLoot(table, smgItem, 0.05f, 1, 1);
+            StartWithPockets(player, cloth);
+        }
+
+        /// <summary>
+        /// Takes the full bag away, once, and puts enough cloth for the first one into the homes near the
+        /// start. Later changes made by hand stay.
+        /// </summary>
+        private static void StartWithPockets(PlayerConfig player, ItemConfig cloth)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty version = Property(serialized, "balanceVersion");
+            if (version.intValue >= 1) return;
+            version.intValue = 1;
+            Property(serialized, "<InventorySlots>k__BackingField").intValue = 4;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            MoreCloth("PrototypeLoot", 0.7f, 2);
+            MoreCloth("HomeLoot", 0.9f, 2);
+            MoreCloth("MarketLoot", 0.5f, 1);
+
+            void MoreCloth(string file, float chance, int min)
+            {
+                var table = new SerializedObject(LoadOrCreate<LootTable>($"{Root}/Configs/{file}.asset"));
+                SerializedProperty entries = Property(table, "entries");
+                for (int i = 0; i < entries.arraySize; i++)
+                {
+                    SerializedProperty entry = entries.GetArrayElementAtIndex(i);
+                    if (entry.FindPropertyRelative("item").objectReferenceValue != cloth) continue;
+                    entry.FindPropertyRelative("chance").floatValue = chance;
+                    entry.FindPropertyRelative("min").intValue = min;
+                    entry.FindPropertyRelative("max").intValue = 3;
+                }
+
+                table.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         /// <summary>Adds a recipe at the end, unless the player already knows it.</summary>

@@ -41,7 +41,10 @@ namespace ProjectZ.Gameplay
         {
             ItemStack<ItemConfig>[] cost = Array.ConvertAll(
                 ingredients, part => new ItemStack<ItemConfig>(part.item, part.count));
-            return inventory.TryExchange(cost, Result, ResultCount);
+            if (Result.BagSlots == 0) return inventory.TryExchange(cost, Result, ResultCount);
+            if (!inventory.TrySpend(cost)) return false;
+            inventory.Grow(Result.BagSlots);
+            return true;
         }
     }
 }

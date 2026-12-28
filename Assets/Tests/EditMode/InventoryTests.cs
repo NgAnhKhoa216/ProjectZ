@@ -48,6 +48,20 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Grow_AddsEmptySlotsAndKeepsTheItems()
+        {
+            Inventory<string> bag = Create(1);
+            bag.Add(Food, 1);
+
+            bag.Grow(3);
+            bag.Grow(2);
+
+            Assert.That(bag.Slots.Count, Is.EqualTo(3));
+            Assert.That(bag.Count(Food), Is.EqualTo(1));
+            Assert.That(bag.Add(Ammo, MaxStack * 2), Is.Zero);
+        }
+
+        [Test]
         public void Take_AcrossStacks_ReturnsOnlyWhatExists()
         {
             Inventory<string> bag = Create(3);

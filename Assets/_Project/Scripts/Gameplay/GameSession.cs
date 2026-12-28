@@ -52,6 +52,27 @@ namespace ProjectZ.Gameplay
             if (!IsOver && !IsReplica) Clock.Tick(Time.deltaTime);
         }
 
+        /// <summary>Whether nobody else plays, so that the game can stand still.</summary>
+        public bool IsSolo => ReturnToMenuHandler == null;
+
+        /// <summary>Whether the pause menu is open. In co-op the game goes on behind it.</summary>
+        public bool IsPaused { get; private set; }
+
+        public void SetPaused(bool isPaused)
+        {
+            IsPaused = isPaused;
+            if (!IsSolo) return;
+            Time.timeScale = isPaused ? 0f : 1f;
+            AudioListener.pause = isPaused;
+        }
+
+        private void OnDestroy()
+        {
+            // Both outlive the scene.
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+        }
+
         /// <summary>The highest level in the team, which sets how dangerous the town is.</summary>
         public int TeamLevel
         {

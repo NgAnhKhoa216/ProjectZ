@@ -562,6 +562,7 @@ namespace ProjectZ.Network
             character.Hunger.Mirror(state.Hunger);
             character.Thirst.Mirror(state.Thirst);
             character.Experience.Mirror(state.Level, state.Points);
+            character.Inventory.Grow(state.Slots.Count);
             for (int i = 0; i < Mathf.Min(state.Slots.Count, character.Inventory.Slots.Count); i++)
             {
                 character.Inventory.MirrorSlot(i, session.Catalog.ItemAt(state.Slots[i].Item), state.Slots[i].Count);

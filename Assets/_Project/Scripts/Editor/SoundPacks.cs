@@ -45,7 +45,10 @@ namespace ProjectZ.Editor
             ("ShellsRecipe", "Craft"),
             ("RifleAmmoRecipe", "Craft"),
             ("FirstAidKitRecipe", "Cloth"),
-            ("CookedMeatRecipe", "Craft")
+            ("CookedMeatRecipe", "Craft"),
+            ("SmallBagRecipe", "Cloth"),
+            ("BackpackRecipe", "Cloth"),
+            ("HikingPackRecipe", "Cloth")
         };
 
         private static readonly (string Weapon, string Reload)[] Weapons =
@@ -55,6 +58,16 @@ namespace ProjectZ.Editor
             ("Shotgun", "ReloadShotgun"),
             ("HuntingRifle", "ReloadPistol"),
             ("AssaultRifle", "ReloadPistol")
+        };
+
+        private static readonly (string Weapon, string Shot)[] Shots =
+        {
+            ("Pistol", "ShotPistol"),
+            ("Smg", "ShotSmg"),
+            ("Shotgun", "ShotShotgun"),
+            ("HuntingRifle", "ShotRifle"),
+            ("AssaultRifle", "ShotAssault"),
+            ("Machete", "Blade")
         };
 
         private static readonly (string Animal, string Voice)[] Animals =
@@ -106,6 +119,18 @@ namespace ProjectZ.Editor
             {
                 Replace(Load<WeaponConfig>(weapon), "<ReloadSound>k__BackingField", LoadFolder(reload));
             }
+
+            foreach ((string weapon, string shot) in Shots)
+            {
+                Replace(Load<WeaponConfig>(weapon), "<AttackSounds>k__BackingField", LoadFolder(shot));
+            }
+
+            // A short swish for the light knife, and a long one for the heavy bat.
+            AudioClip[] swishes = LoadFolder("Swish");
+            int few = Mathf.Min(4, swishes.Length);
+            Replace(Load<WeaponConfig>("Knife"), "<AttackSounds>k__BackingField", swishes.Take(few).ToArray());
+            Replace(Load<WeaponConfig>("SpikedBat"), "<AttackSounds>k__BackingField",
+                swishes.Skip(swishes.Length - few).ToArray());
 
             foreach ((string animal, string voice) in Animals)
             {

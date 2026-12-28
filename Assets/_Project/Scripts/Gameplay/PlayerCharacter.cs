@@ -62,6 +62,40 @@ namespace ProjectZ.Gameplay
 
         public bool IsUnaware => false;
 
+        public float WalkSpeed => config.MoveSpeed;
+        public float SprintSpeed => config.MoveSpeed * config.SprintMultiplier;
+
+        /// <summary>From levels, as a part of the weapon's damage.</summary>
+        public float DamageBonus => config.DamageBonusPerLevel * (Experience.Level - 1);
+
+        public string BagName
+        {
+            get
+            {
+                foreach (RecipeConfig recipe in Recipes)
+                {
+                    if (recipe.Result.BagSlots == Inventory.Slots.Count) return recipe.Result.DisplayName;
+                }
+
+                return "Pockets";
+            }
+        }
+
+        /// <summary>Whether a recipe makes sense now. Of the bags, only the next larger one does.</summary>
+        public bool CanLearn(int index)
+        {
+            int slots = Recipes[index].Result.BagSlots;
+            if (slots == 0) return true;
+            if (slots <= Inventory.Slots.Count) return false;
+            foreach (RecipeConfig other in Recipes)
+            {
+                int between = other.Result.BagSlots;
+                if (between > Inventory.Slots.Count && between < slots) return false;
+            }
+
+            return true;
+        }
+
         /// <summary>Closest box or carcass in reach that still holds something, or null.</summary>
         public ISearchable ReachableLoot { get; private set; }
 
@@ -300,7 +334,7 @@ namespace ProjectZ.Gameplay
 
         private void Craft(int index)
         {
-            if (index < 0 || index >= Recipes.Count) return;
+            if (index < 0 || index >= Recipes.Count || !CanLearn(index)) return;
 
             RecipeConfig recipe = Recipes[index];
             if (recipe.TryCraft(Inventory)) Crafted?.Invoke(recipe);

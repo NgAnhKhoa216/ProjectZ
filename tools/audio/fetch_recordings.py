@@ -3,12 +3,15 @@
 Usage: python3 tools/audio/fetch_recordings.py
 Then run Project Z > Use Recorded Sounds in Unity. Needs only Python. Safe to run again.
 Kenney's site has no lasting link, so its two packs are taken from your Downloads folder.
+The gun recordings are one download of 194 MB, which is kept for the next time.
 """
+import array
 import fnmatch
 import io
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -37,7 +40,19 @@ ONLINE = [
     ("dog_0.7z", [("Wolf", r".")]),
     # It holds every growl twice. The other copies are FLAC.
     ("bear.zip", [("Bear", r"\.ogg$")]),
+    ("swishes.zip", [("Swish", r".")]),
+    ("sword_-_starninjas_1.zip", [("Blade", r".")]),
 ]
+# Folder, names of real guns to look for, and seconds to keep of one shot.
+GUNS = "Prepared%20SFX%20Library.7z"
+SHOTS = [
+    ("ShotPistol", r"1911|walther|ppq|bersa", 0.8),
+    ("ShotSmg", r"ppsh|carlgustav|gustav|m45b?smg", 0.45),
+    ("ShotShotgun", r"benelli|nova|charlesdaly|model12|shotgun|12ga", 1.2),
+    ("ShotRifle", r"tikka|mosin|savage|springfield1917", 1.3),
+    ("ShotAssault", r"ar15|ak47", 0.55),
+]
+SHOTS_PER_GUN = 4
 GRUNTS = "death%20pain%20grunts.wav"
 KENNEY = [
     ("kenney_impact-sounds*.zip", "https://kenney.nl/assets/impact-sounds", [
@@ -60,6 +75,9 @@ def download(name):
         request = urllib.request.Request(OGA + name, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(request, timeout=60) as response:
             data = response.read()
+            expected = response.headers.get("Content-Length")
+            if expected and len(data) != int(expected):
+                raise OSError("the download stopped early")
     except OSError as error:
         problems.append(f"Could not download {OGA + name} ({error}). Save it as {path} and run this again.")
         return None
@@ -80,7 +98,7 @@ def read_sounds(path):
         return [(os.path.basename(path), f.read())]
 
 
-def read_7z(path):
+def read_7z(path, keep_folders=False):
     tools = [["bsdtar", "-xf", path, "-C"], ["7z", "x", "-y", path], ["7zz", "x", "-y", path], ["7za", "x", "-y", path]]
     for tool in tools:
         if not shutil.which(tool[0]):
@@ -94,7 +112,8 @@ def read_7z(path):
                 for name in files:
                     if SOUND.search(name):
                         with open(os.path.join(parent, name), "rb") as f:
-                            found.append((name, f.read()))
+                            label = os.path.relpath(os.path.join(parent, name), folder) if keep_folders else name
+                            found.append((label, f.read()))
             return sorted(found)
     problems.append(f"Nothing here can open {path}. Install 7zip (sudo apt install 7zip) and run this again.")
     return []
@@ -114,6 +133,108 @@ def write(group, name, data):
         return
     with open(os.path.join(folder, name), "wb") as f:
         f.write(data)
+
+
+def read_wav(data):
+    """Returns the rate, one channel in 16 bits, and all text around the sound. Reads PCM of 16 to 32 bits."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return None
+    rate = channels = width = 0
+    sound, text = b"", []
+    at = 12
+    while at + 8 <= len(data):
+        kind, size = data[at:at + 4], struct.unpack("<I", data[at + 4:at + 8])[0]
+        body = data[at + 8:at + 8 + size]
+        if kind == b"fmt ":
+            code, channels, rate, _, _, bits = struct.unpack("<HHIIHH", body[:16])
+            # The extended header has the real code further on. 1 is plain numbers.
+            if code == 0xFFFE:
+                code = struct.unpack("<H", body[24:26])[0]
+            width = bits // 8
+            if code != 1 or width not in (2, 3, 4):
+                return None
+        elif kind == b"data":
+            sound = body
+        else:
+            text.append(body.decode("latin-1"))
+        at += 8 + size + size % 2
+    if not sound or not rate:
+        return None
+    # The two highest bytes of the first channel.
+    step = width * channels
+    count = len(sound) // step
+    pairs = bytearray(count * 2)
+    pairs[0::2] = sound[width - 2:count * step:step]
+    pairs[1::2] = sound[width - 1:count * step:step]
+    samples = array.array("h", bytes(pairs))
+    if sys.byteorder == "big":
+        samples.byteswap()
+    return rate, samples, " ".join(text)
+
+
+def cut_shot(rate, samples, seconds):
+    """Returns the first shot as a WAV, without what comes before and without the next shot."""
+    peak = max(max(samples), -min(samples))
+    if peak < 1000:
+        return None
+    first = next(i for i, v in enumerate(samples) if abs(v) > peak * 0.35)
+    start = max(0, first - rate * 3 // 1000)
+    end = min(len(samples), start + int(seconds * rate))
+
+    # The next shot is where it gets loud again after having been quiet.
+    block = rate // 100
+    was_quiet = False
+    for at in range(first + block * 5, end - block, block):
+        level = max(abs(v) for v in samples[at:at + block])
+        if level < peak * 0.12:
+            was_quiet = True
+        elif was_quiet and level > peak * 0.35:
+            end = at - block
+            break
+
+    # Half the rate is plenty, and Unity then loads it faster.
+    shot = samples[start:end]
+    if rate > 48000:
+        shot = array.array("h", ((shot[i] + shot[i + 1]) // 2 for i in range(0, len(shot) - 1, 2)))
+        rate //= 2
+    gain = 31000 / max(1, max(max(shot), -min(shot)))
+    fade = max(1, len(shot) // 3)
+    shot = array.array("h", (
+        int(v * gain * min(1.0, (len(shot) - i) / fade)) for i, v in enumerate(shot)))
+    if sys.byteorder == "big":
+        shot.byteswap()
+    out = io.BytesIO()
+    with wave.open(out, "wb") as target:
+        target.setnchannels(1)
+        target.setsampwidth(2)
+        target.setframerate(rate)
+        target.writeframes(shot.tobytes())
+    return out.getvalue()
+
+
+def sort_guns(path):
+    """Finds each gun by its folder, its file name or the description inside the file."""
+    recordings = []
+    for name, data in read_7z(path, keep_folders=True):
+        wav = read_wav(data)
+        if wav:
+            recordings.append((name, *wav))
+    for group, pattern, seconds in SHOTS:
+        found = [r for r in recordings if re.search(pattern, plain(r[0]))] \
+            or [r for r in recordings if re.search(pattern, plain(r[3]))]
+        # Close ones are clear. The game adds its own echo.
+        close = [r for r in found if not re.search(r"far|distan|medium|behind|suppress", r[0], re.I)] or found
+        cuts = [cut_shot(rate, samples, seconds) for _, rate, samples, _ in close[:SHOTS_PER_GUN]]
+        cuts = [cut for cut in cuts if cut]
+        for i, cut in enumerate(cuts):
+            write(group, f"{group}_{i + 1}.wav", cut)
+        if not cuts:
+            problems.append(f"{group}: no recording matches '{pattern}'. Send this list to whoever maintains this "
+                            "script: " + ", ".join(name for name, *_ in recordings[:80]))
+
+
+def plain(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
 def sort_into(path, groups):
@@ -176,6 +297,11 @@ def main():
         path = download(name)
         if path:
             sort_into(path, groups)
+
+    path = download(GUNS)
+    if path:
+        print("Cutting single shots out of the gun recordings")
+        sort_guns(path)
 
     path = download(GRUNTS)
     if path:

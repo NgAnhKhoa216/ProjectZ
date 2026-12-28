@@ -17,10 +17,10 @@ namespace ProjectZ.Core
         public bool IsEmpty => Count == 0;
     }
 
-    /// <summary>A fixed number of slots holding stacks of items.</summary>
+    /// <summary>Slots holding stacks of items. A better bag adds slots, and they never get fewer.</summary>
     public sealed class Inventory<T> where T : class
     {
-        private readonly ItemStack<T>[] slots;
+        private ItemStack<T>[] slots;
         private readonly Func<T, int> maxStack;
 
         public Inventory(int slotCount, Func<T, int> maxStack)
@@ -31,6 +31,12 @@ namespace ProjectZ.Core
         }
 
         public IReadOnlyList<ItemStack<T>> Slots => slots;
+
+        /// <summary>Grows to this many slots. Does nothing when there are as many already.</summary>
+        public void Grow(int slotCount)
+        {
+            if (slotCount > slots.Length) Array.Resize(ref slots, slotCount);
+        }
 
         /// <summary>Adds what fits, filling existing stacks first. Returns how many did not fit.</summary>
         public int Add(T item, int count)
