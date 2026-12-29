@@ -47,6 +47,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>On top of the spread of the gun, without aiming.</summary>
         [field: SerializeField, Range(0f, 45f)] public float HipSpreadDegrees { get; private set; } = 4f;
+        /// <summary>How often a shot hits the head, from the hip and with a steady hand.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float HipHeadChance { get; private set; } = 0.07f;
+        [field: SerializeField, Range(0f, 1f)] public float AimHeadChance { get; private set; } = 0.28f;
         [field: SerializeField, Range(0.1f, 1f)] public float AimSpeedMultiplier { get; private set; } = 0.5f;
 
         [field: Header("Jumping and climbing")]

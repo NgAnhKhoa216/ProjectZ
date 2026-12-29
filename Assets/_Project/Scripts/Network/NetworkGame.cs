@@ -18,6 +18,7 @@ namespace ProjectZ.Network
     {
         private const string InputName = "ProjectZ.Input";
         private const string WorldName = "ProjectZ.World";
+        private const string CrowdName = "ProjectZ.Crowd";
         private const string OwnerName = "ProjectZ.Owner";
         private const string ActionName = "ProjectZ.Action";
         private const string StructuresName = "ProjectZ.Structures";
@@ -73,6 +74,8 @@ namespace ProjectZ.Network
         private float untilOwner;
         private uint sequence;
         private uint tick;
+        private uint crowdTick;
+        private uint crowdParts;
         private byte noticeCount;
         private bool hasOwnerState;
 
@@ -150,7 +153,8 @@ namespace ProjectZ.Network
         {
             if (room == null) return;
             room.PlayerLeft -= OnPlayerLeft;
-            foreach (string message in new[] { InputName, WorldName, OwnerName, ActionName, StructuresName, DropsName })
+            LooseProp.Knocked -= SendKnock;
+            foreach (string message in new[] { InputName, WorldName, CrowdName, OwnerName, ActionName, StructuresName, DropsName })
             {
                 room.StopListening(message);
             }
@@ -208,6 +212,13 @@ namespace ProjectZ.Network
             session.RestartHandler = room.StartGame;
             room.PlayerLeft += OnPlayerLeft;
             room.Listen(InputName, OnInput);
+            LooseProp.Knocked += SendKnock;
+            for (int i = 0; i < windows.Length; i++)
+            {
+                byte number = (byte)i;
+                windows[i].Beaten += place => SendAction(new ActionMessage { Kind = ActionKind.Beat, Subject = number });
+            }
+
             foreach (Member member in members)
             {
                 member.LastHeard = Time.time;
@@ -275,6 +286,7 @@ namespace ProjectZ.Network
             {
                 untilSend = SecondsBetweenWorlds;
                 room.SendToGuests(WorldName, GameMessages.WriteWorld(DescribeWorld()), NetworkDelivery.Unreliable);
+                SendCrowd();
             }
 
             SendStructures();
@@ -332,6 +344,12 @@ namespace ProjectZ.Network
             }).ToArray();
             room.SendToGuests(DropsName, GameMessages.WriteDrops(states), NetworkDelivery.ReliableSequenced);
         }
+
+        private void SendKnock(LooseProp prop, Vector3 velocity) => SendAction(new ActionMessage
+        {
+            Player = (byte)(prop.Number >> 8), Kind = ActionKind.Knock, Subject = (byte)prop.Number,
+            ToX = velocity.x, ToY = velocity.y, ToZ = velocity.z
+        });
 
         private void SendAction(in ActionMessage action) =>
             room.SendToGuests(ActionName, GameMessages.WriteAction(action), NetworkDelivery.ReliableSequenced);
@@ -407,11 +425,17 @@ namespace ProjectZ.Network
                 world.Cars.Add(state);
             }
 
-            // The living first, so that only corpses are left out if there are ever too many.
-            foreach (ZombieController zombie in spawner.Spawned.OrderBy(zombie => zombie.Health.IsDead))
+            return world;
+        }
+
+        /// <summary>All zombies and animals, in as many packets as they need.</summary>
+        private void SendCrowd()
+        {
+            var all = new List<ZombieSnapshot>();
+            foreach (ZombieController zombie in spawner.Spawned)
             {
                 Vector3 position = zombie.transform.position;
-                world.Zombies.Add(new ZombieSnapshot
+                all.Add(new ZombieSnapshot
                 {
                     Id = zombie.Id,
                     Type = zombie.Type,
@@ -422,11 +446,18 @@ namespace ProjectZ.Network
                     State = zombie.Brain.State,
                     Health = zombie.Health.IsDead
                         ? zombie.HasMeat ? 1f : 0f
-                        : zombie.Health.Current / zombie.Health.Max
+                        : zombie.Health.Current / zombie.Health.Max,
+                    Lost = zombie.Limbs.Lost
                 });
             }
 
-            return world;
+            int parts = Mathf.Max(1, Mathf.CeilToInt(all.Count / (float)GameMessages.ZombiesPerPacket));
+            for (int part = 0; part < parts; part++)
+            {
+                var crowd = new CrowdSnapshot { Tick = tick, Part = (byte)part, Parts = (byte)parts };
+                crowd.Zombies.AddRange(all.Skip(part * GameMessages.ZombiesPerPacket).Take(GameMessages.ZombiesPerPacket));
+                room.SendToGuests(CrowdName, GameMessages.WriteCrowd(crowd), NetworkDelivery.Unreliable);
+            }
         }
 
         private OwnerState DescribeOwner(Member member)
@@ -493,6 +524,7 @@ namespace ProjectZ.Network
             foreach (Vehicle car in Vehicle.All) car.BecomeReplica();
             local.Character.GetComponent<LocalPlayerInput>().IntentHandler = Predict;
             room.Listen(WorldName, OnWorld);
+            room.Listen(CrowdName, OnCrowd);
             room.Listen(OwnerName, OnOwner);
             room.Listen(ActionName, OnAction);
             room.Listen(StructuresName, OnStructures);
@@ -560,7 +592,6 @@ namespace ProjectZ.Network
             for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows[i / 64] & (1UL << (i % 64))) != 0, isFirst);
             ApplyCars(world.Cars);
             ApplyPlayers(world.Players);
-            ApplyZombies(world.Zombies);
         }
 
         private void ApplyCars(List<CarSnapshot> cars)
@@ -661,9 +692,29 @@ namespace ProjectZ.Network
             history.Shift(error.x, error.y, error.z);
         }
 
+        private void OnCrowd(ulong sender, byte[] bytes)
+        {
+            if (!GameMessages.TryReadCrowd(bytes, out CrowdSnapshot crowd) || crowd.Tick < crowdTick) return;
+            if (crowd.Tick > crowdTick)
+            {
+                crowdTick = crowd.Tick;
+                crowdParts = 0;
+                reported.Clear();
+            }
+
+            crowdParts |= 1u << crowd.Part;
+            ApplyZombies(crowd.Zombies);
+            // Whoever is in none of the parts is gone. When one got lost, the next moment tells.
+            if (crowdParts != (crowd.Parts == 32 ? uint.MaxValue : (1u << crowd.Parts) - 1u)) return;
+            foreach (ushort id in zombies.Keys.Where(id => !reported.Contains(id)).ToArray())
+            {
+                Destroy(zombies[id].Zombie.gameObject);
+                zombies.Remove(id);
+            }
+        }
+
         private void ApplyZombies(List<ZombieSnapshot> snapshots)
         {
-            reported.Clear();
             foreach (ZombieSnapshot snapshot in snapshots)
             {
                 var position = new Vector3(snapshot.X, snapshot.Y, snapshot.Z);
@@ -681,13 +732,7 @@ namespace ProjectZ.Network
                 reported.Add(snapshot.Id);
                 replica.Position = position;
                 replica.Rotation = rotation;
-                replica.Zombie.Mirror(snapshot.State, snapshot.Health);
-            }
-
-            foreach (ushort id in zombies.Keys.Where(id => !reported.Contains(id)).ToArray())
-            {
-                Destroy(zombies[id].Zombie.gameObject);
-                zombies.Remove(id);
+                replica.Zombie.Mirror(snapshot.State, snapshot.Health, snapshot.Lost);
             }
         }
 
@@ -745,6 +790,18 @@ namespace ProjectZ.Network
         private void OnAction(ulong sender, byte[] bytes)
         {
             if (!GameMessages.TryReadAction(bytes, out ActionMessage action)) return;
+            if (action.Kind == ActionKind.Beat)
+            {
+                if (action.Subject < windows.Length) windows[action.Subject].ShowBeat();
+                return;
+            }
+
+            if (action.Kind == ActionKind.Knock)
+            {
+                LooseProp.Knock(action.Player << 8 | action.Subject, new Vector3(action.ToX, action.ToY, action.ToZ));
+                return;
+            }
+
             PlayerCharacter character = action.Player < members.Length ? members[action.Player]?.Character : null;
             if (character == null) return;
 

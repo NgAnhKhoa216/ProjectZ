@@ -18,9 +18,21 @@ namespace ProjectZ.Gameplay
         private const float MaxDistance = 1.5f;
         private const float MaxSillHeight = 1.4f;
 
+        /// <summary>From the floor to the glass, as the town is built.</summary>
+        private const float SillHeight = 0.95f;
+
+        /// <summary>From the middle of the glass to the floor at most.</summary>
+        private const float MaxFloorHeight = 2.5f;
+
         // Keeps the shoulders inside the opening.
         private const float SideMargin = 0.45f;
         private const float BodyRadius = 0.45f;
+
+        /// <summary>Strikes of a zombie that the glass takes.</summary>
+        private const int Strikes = 3;
+
+        /// <summary>Metres from the wall to where a zombie starts to climb.</summary>
+        private const float ClimbDistance = 0.95f;
 
         private static readonly List<WindowPane> all = new List<WindowPane>();
 
@@ -28,12 +40,17 @@ namespace ProjectZ.Gameplay
         [SerializeField] private GameObject broken;
 
         private bool isReplica;
+        private int strikesTaken;
+        private float freeAt;
 
         /// <summary>Every window of the open scene.</summary>
         public static IReadOnlyList<WindowPane> All => all;
 
         /// <summary>Raised with the place when the glass breaks.</summary>
         public event Action<Vector3> Smashed;
+
+        /// <summary>Raised with the place when a zombie beats on the glass and it holds.</summary>
+        public event Action<Vector3> Beaten;
 
         public bool IsBroken { get; private set; }
         public string Verb => IsBroken ? "Climb through" : null;
@@ -65,6 +82,61 @@ namespace ProjectZ.Gameplay
         public void Smash()
         {
             if (!isReplica && !IsBroken) Break(false);
+        }
+
+        /// <summary>A zombie strikes the glass, which holds for a few times.</summary>
+        public void Beat()
+        {
+            if (IsBroken) return;
+            if (++strikesTaken >= Strikes) Smash();
+            else ShowBeat();
+        }
+
+        /// <summary>Lets everybody hear a strike that the glass took.</summary>
+        public void ShowBeat() => Beaten?.Invoke(transform.position);
+
+        /// <summary>Only one zombie at a time fits through. Returns false while another one is in it.</summary>
+        public bool TryEnter(float seconds)
+        {
+            if (!IsBroken || Time.time < freeAt) return false;
+            freeAt = Time.time + seconds;
+            return true;
+        }
+
+        /// <summary>Both places on the floor from which a zombie can climb through.</summary>
+        public void GetFloor(out Vector3 front, out Vector3 back)
+        {
+            float floor = -GetComponent<BoxCollider>().size.y / 2f - SillHeight;
+            front = transform.TransformPoint(0f, floor, ClimbDistance);
+            back = transform.TransformPoint(0f, floor, -ClimbDistance);
+        }
+
+        /// <summary>The window around a place, or null.</summary>
+        public static WindowPane Near(Vector3 place)
+        {
+            foreach (WindowPane window in all)
+            {
+                Vector3 local = window.transform.InverseTransformPoint(place);
+                if (Mathf.Abs(local.x) < 1f && Mathf.Abs(local.z) < 0.5f && Mathf.Abs(local.y) < MaxFloorHeight) return window;
+            }
+
+            return null;
+        }
+
+        /// <summary>The whole glass that a straight line goes through, or null.</summary>
+        public static WindowPane Between(Vector3 from, Vector3 to)
+        {
+            foreach (WindowPane window in all)
+            {
+                if (window.IsBroken) continue;
+                Vector3 a = window.transform.InverseTransformPoint(from), b = window.transform.InverseTransformPoint(to);
+                if (a.z * b.z >= 0f) continue;
+                Vector3 hit = Vector3.Lerp(a, b, a.z / (a.z - b.z));
+                Vector3 size = window.GetComponent<BoxCollider>().size;
+                if (Mathf.Abs(hit.x) <= size.x / 2f && Mathf.Abs(hit.y) <= size.y / 2f) return window;
+            }
+
+            return null;
         }
 
         /// <summary>Where the feet are after climbing out on the other side, still at the height of the sill.</summary>

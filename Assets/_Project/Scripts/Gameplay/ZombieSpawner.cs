@@ -10,13 +10,17 @@ namespace ProjectZ.Gameplay
     /// <summary>Creates zombies at fixed points near the players and passes noises on to the living ones.</summary>
     public sealed class ZombieSpawner : MonoBehaviour
     {
-        /// <summary>Keeps a snapshot, which also holds corpses, within one network packet.</summary>
-        private const int MaxTotal = 60;
+        /// <summary>What a laptop can still show and calculate.</summary>
+        private const int MaxTotal = 120;
 
         /// <summary>One in this many members of a horde is of another type, if the level allows one.</summary>
-        private const int HordeMix = 6;
+        private const int HordeMix = 5;
 
-        private const float HordeRadius = 5f;
+        private const float HordeRadius = 7f;
+
+        /// <summary>How long a horde hunts, and how often it learns where the players are now.</summary>
+        private const float HuntSeconds = 100f;
+        private const float SecondsBetweenScents = 8f;
 
         /// <summary>Metres at which the zombies of a building appear. Further than anybody sees.</summary>
         private const float ResidentDistance = 55f;
@@ -43,6 +47,9 @@ namespace ProjectZ.Gameplay
         private readonly List<ZombieController> spawned = new List<ZombieController>();
         private float timer;
         private float untilHorde;
+        private readonly List<ZombieController> horde = new List<ZombieController>();
+        private float huntLeft;
+        private float untilScent;
         private ushort lastId;
 
         /// <summary>Raised for every new zombie, on the host and on guests.</summary>
@@ -103,6 +110,7 @@ namespace ProjectZ.Gameplay
             int level = session.TeamLevel;
             bool isNight = session.Clock.IsNight;
             TickHorde(level);
+            TickHunt();
             untilResidents -= Time.deltaTime;
             if (untilResidents <= 0f)
             {
@@ -131,6 +139,22 @@ namespace ProjectZ.Gameplay
             SendHorde(level);
         }
 
+        /// <summary>A horde does not give up just because nobody is in sight any more.</summary>
+        private void TickHunt()
+        {
+            if (huntLeft <= 0f) return;
+            huntLeft -= Time.deltaTime;
+            untilScent -= Time.deltaTime;
+            if (untilScent > 0f) return;
+            untilScent = SecondsBetweenScents;
+            horde.RemoveAll(zombie => zombie == null || zombie.Health.IsDead);
+            foreach (ZombieController zombie in horde)
+            {
+                PlayerCharacter target = session.FindNearestLivingPlayer(zombie.transform.position, out _);
+                if (target != null) zombie.Hear(target.transform.position);
+            }
+        }
+
         /// <summary>A crowd of the size for this level sets out right now.</summary>
         public void SendHorde(int level)
         {
@@ -139,6 +163,8 @@ namespace ProjectZ.Gameplay
             if (origin == null || size <= 0 || config.CommonPrefab == null) return;
 
             PlayerCharacter target = session.FindNearestLivingPlayer(origin.position, out _);
+            huntLeft = HuntSeconds;
+            untilScent = SecondsBetweenScents;
             for (int i = 0; i < size; i++)
             {
                 Vector2 offset = Random.insideUnitCircle * HordeRadius;
@@ -151,7 +177,9 @@ namespace ProjectZ.Gameplay
                     : null;
                 // Also when no other type appears at this level and time.
                 if (prefab == null) prefab = config.CommonPrefab;
-                Create(prefab, place, origin.rotation, alive).Hear(target.transform.position);
+                ZombieController member = Create(prefab, place, origin.rotation, alive);
+                member.Hear(target.transform.position);
+                horde.Add(member);
             }
 
             Vector3 from = origin.position - target.transform.position;

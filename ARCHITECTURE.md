@@ -155,7 +155,12 @@ teammates are copies of it.
 - Players cannot hurt each other. Nobody can join a running game.
 
 These are our own messages over Netcode, not network objects. That keeps the format and the prediction testable without
-Unity, at the cost of writing the smoothing ourselves. `GameMessages.MaxZombies` keeps a snapshot within one packet.
+Unity, at the cost of writing the smoothing ourselves. Zombies and animals travel in `CrowdSnapshot`s of up to
+`GameMessages.ZombiesPerPacket` each, so a large horde takes several packets.
+
+`ArenaNavMesh` adds a link through every window with a floor on both sides, in an area of its own. `ZombieController`
+allows itself that area only while it is after something. `ZombieLimbs` decides on the host what a zombie loses, and
+`Gib` and `LooseProp` are loose pieces that every computer lets fly by itself.
 
 ## Save data (planned, Phase 7)
 

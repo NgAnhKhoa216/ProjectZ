@@ -97,8 +97,14 @@ namespace ProjectZ.Gameplay
             structures.Hit += position => Play(bank.structureHit, position);
             structures.DoorMoved += door => Play(door.IsOpen ? bank.doorOpen : bank.doorClose,
                 door.transform.position, null, door.IsQuiet ? QuietVolume : 1f);
-            foreach (WindowPane window in WindowPane.All) window.Smashed += place => Play(bank.glass.Or(bank.structureBreak), place);
+            foreach (WindowPane window in WindowPane.All)
+            {
+                window.Smashed += place => Play(bank.glass.Or(bank.structureBreak), place);
+                window.Beaten += place => Play(bank.structureHit, place, null, 1.35f);
+            }
+
             structures.Broke += position => Play(bank.structureBreak, position);
+            LooseProp.Knocked += OnKnocked;
             lastLevel = localPlayer.Experience.Level;
             lastWeapon = localPlayer.Weapons.Current.Config;
             CountItems(lastItems);
@@ -121,6 +127,10 @@ namespace ProjectZ.Gameplay
                 car.DoorUsed += () => Play(bank.doorClose, car.transform.position);
             }
         }
+
+        private void OnDestroy() => LooseProp.Knocked -= OnKnocked;
+
+        private void OnKnocked(LooseProp prop, Vector3 velocity) => Play(bank.crash, prop.transform.position, null, 0.7f);
 
         private AudioSource CreateSource(string sourceName, float spatialBlend)
         {
@@ -246,6 +256,11 @@ namespace ProjectZ.Gameplay
                 if (hitFrame == Time.frameCount) return;
                 hitFrame = Time.frameCount;
                 Play(bank.zombieHit, zombie.transform.position);
+            };
+            zombie.LostPart += lost =>
+            {
+                bool isHead = (lost & LostParts.Head) != 0;
+                Play(isHead ? bank.zombieBurst : bank.zombieHit, zombie.transform.position, null, isHead ? 0.55f : 1f);
             };
             zombie.Brain.StateChanged += (from, to) =>
             {

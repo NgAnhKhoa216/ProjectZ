@@ -108,8 +108,22 @@ namespace ProjectZ.Core.Lan
         public float X, Y, Z, Yaw;
         public ZombieState State;
 
-        /// <summary>From 0 to 1. For a dead animal: 1 while there is still meat to take.</summary>
+        /// <summary>From 0 to 1. For a dead one: 1 while there is still something to take.</summary>
         public float Health;
+        public LostParts Lost;
+    }
+
+    /// <summary>
+    /// The zombies and animals of one moment. A large crowd comes in several parts, because only so many
+    /// fit into one packet.
+    /// </summary>
+    public sealed class CrowdSnapshot
+    {
+        public uint Tick;
+
+        /// <summary>Counted from 0, and how many there are.</summary>
+        public byte Part, Parts = 1;
+        public readonly List<ZombieSnapshot> Zombies = new List<ZombieSnapshot>();
     }
 
     /// <summary>Everything that moves, sent many times a second. A lost one is replaced by the next.</summary>
@@ -140,7 +154,6 @@ namespace ProjectZ.Core.Lan
 
         public readonly List<PlayerSnapshot> Players = new List<PlayerSnapshot>();
         public readonly List<CarSnapshot> Cars = new List<CarSnapshot>();
-        public readonly List<ZombieSnapshot> Zombies = new List<ZombieSnapshot>();
     }
 
     /// <summary>A car at one moment, with the players in it.</summary>
@@ -249,7 +262,13 @@ namespace ProjectZ.Core.Lan
         Swing,
         UseItem,
         Craft,
-        Cough
+        Cough,
+
+        /// <summary>A car knocked over a prop. Player and Subject are its number, and the line is its speed.</summary>
+        Knock,
+
+        /// <summary>A zombie beats on a window. Subject is its number.</summary>
+        Beat
     }
 
     /// <summary>Something a player did that others can see or hear.</summary>
@@ -268,8 +287,8 @@ namespace ProjectZ.Core.Lan
     /// <summary>Writes and reads the messages of a running game, with the same guarantees as LanMessages.</summary>
     public static class GameMessages
     {
-        /// <summary>Keeps a snapshot within one unreliable packet.</summary>
-        public const int MaxZombies = 85;
+        /// <summary>Keeps one part of a crowd within one unreliable packet.</summary>
+        public const int ZombiesPerPacket = 90;
 
         /// <summary>Keeps the list of structures within one packet.</summary>
         public const int MaxStructures = 128;
@@ -421,12 +440,18 @@ namespace ProjectZ.Core.Lan
                 writer.Write(PackShare(car.Health));
                 writer.Write((ushort)(car.Riders | (car.IsLightOn ? CarLight : 0) | (car.IsGlassBroken ? CarGlass : 0)));
             }
+        });
 
-            int count = Math.Min(world.Zombies.Count, MaxZombies);
+        public static byte[] WriteCrowd(CrowdSnapshot crowd) => LanMessages.Write(LanMessages.Kind.Crowd, writer =>
+        {
+            writer.Write(crowd.Tick);
+            writer.Write(crowd.Part);
+            writer.Write(crowd.Parts);
+            int count = Math.Min(crowd.Zombies.Count, ZombiesPerPacket);
             writer.Write((byte)count);
             for (int i = 0; i < count; i++)
             {
-                ZombieSnapshot zombie = world.Zombies[i];
+                ZombieSnapshot zombie = crowd.Zombies[i];
                 writer.Write(zombie.Id);
                 writer.Write(zombie.Type);
                 writer.Write((short)Math.Round(zombie.X * CentimetresPerMetre));
@@ -435,8 +460,39 @@ namespace ProjectZ.Core.Lan
                 writer.Write(PackYaw(zombie.Yaw));
                 writer.Write((byte)zombie.State);
                 writer.Write(PackShare(zombie.Health));
+                writer.Write((byte)zombie.Lost);
             }
         });
+
+        public static bool TryReadCrowd(byte[] bytes, out CrowdSnapshot crowd)
+        {
+            var read = new CrowdSnapshot();
+            bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Crowd, reader =>
+            {
+                read.Tick = reader.ReadUInt32();
+                read.Part = reader.ReadByte();
+                read.Parts = reader.ReadByte();
+                if (read.Part >= read.Parts || read.Parts > 32) throw new FormatException("No such part of a crowd");
+                int zombies = ReadCount(reader, ZombiesPerPacket);
+                for (int i = 0; i < zombies; i++)
+                {
+                    read.Zombies.Add(new ZombieSnapshot
+                    {
+                        Id = reader.ReadUInt16(),
+                        Type = reader.ReadByte(),
+                        X = reader.ReadInt16() / CentimetresPerMetre,
+                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        Y = reader.ReadByte() / HeightSteps,
+                        Yaw = reader.ReadByte() / YawSteps,
+                        State = ReadState(reader),
+                        Health = reader.ReadByte() / 255f,
+                        Lost = (LostParts)reader.ReadByte()
+                    });
+                }
+            });
+            crowd = ok ? read : null;
+            return ok;
+        }
 
         public static bool TryReadWorld(byte[] bytes, out WorldSnapshot world)
         {
@@ -504,22 +560,6 @@ namespace ProjectZ.Core.Lan
                     car.IsGlassBroken = (riders & CarGlass) != 0;
                     car.Riders = (ushort)(riders & (CarLight - 1));
                     read.Cars.Add(car);
-                }
-
-                int zombies = ReadCount(reader, MaxZombies);
-                for (int i = 0; i < zombies; i++)
-                {
-                    read.Zombies.Add(new ZombieSnapshot
-                    {
-                        Id = reader.ReadUInt16(),
-                        Type = reader.ReadByte(),
-                        X = reader.ReadInt16() / CentimetresPerMetre,
-                        Z = reader.ReadInt16() / CentimetresPerMetre,
-                        Y = reader.ReadByte() / HeightSteps,
-                        Yaw = reader.ReadByte() / YawSteps,
-                        State = ReadState(reader),
-                        Health = reader.ReadByte() / 255f
-                    });
                 }
             });
             world = ok ? read : null;
@@ -748,7 +788,7 @@ namespace ProjectZ.Core.Lan
             {
                 read.Player = reader.ReadByte();
                 read.Kind = (ActionKind)reader.ReadByte();
-                if (read.Kind > ActionKind.Cough) throw new FormatException("Unknown action");
+                if (read.Kind > ActionKind.Beat) throw new FormatException("Unknown action");
                 read.Subject = reader.ReadByte();
                 read.FromX = ReadFinite(reader);
                 read.FromY = ReadFinite(reader);
@@ -784,7 +824,7 @@ namespace ProjectZ.Core.Lan
         private static ZombieState ReadState(BinaryReader reader)
         {
             var state = (ZombieState)reader.ReadByte();
-            if (state > ZombieState.Staggered) throw new FormatException("Unknown zombie state");
+            if (state > ZombieState.Climbing) throw new FormatException("Unknown zombie state");
             return state;
         }
     }

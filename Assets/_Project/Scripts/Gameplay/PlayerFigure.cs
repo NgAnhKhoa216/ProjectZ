@@ -152,7 +152,7 @@ namespace ProjectZ.Gameplay
                 Landing = landLeft / LandSeconds,
                 IsDead = isDead,
                 Time = Time.time
-            });
+            }, Time.deltaTime);
             HoldWeapon();
         }
 

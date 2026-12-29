@@ -57,6 +57,9 @@ GOOD TO KNOW
   campfire (B) and feed it with wood (E). Painkillers help against a fever. A
   heat wave makes thirsty, so stay in the shade of a house.
 - Rain and thunder cover your noise, and zombies see less in the fog.
+- Zombies smash windows and climb in. A barricade behind the window stops them
+  for a while.
+- Aim for a better chance to hit the head. A zombie without a leg still crawls.
 - Dead zombies can be searched (E). Police zombies often have ammo.
 - In a car you are safe until zombies have broken the windows. Scrap closes them.
 - Cars need fuel. Use a fuel can next to one or in it, and scrap repairs the

@@ -40,6 +40,11 @@ namespace ProjectZ.Gameplay
         public Transform RightHand => bones[(int)Bone.ForearmR];
         public Transform LeftHand => bones[(int)Bone.ForearmL];
 
+        public Transform JointOf(Bone bone) => bones[(int)bone];
+
+        /// <summary>Takes a part away with everything that hangs on it.</summary>
+        public void Remove(Bone bone) => bones[(int)bone].localScale = Vector3.zero;
+
         /// <summary>Metres per second.</summary>
         public float Speed => speed;
 
@@ -60,11 +65,12 @@ namespace ProjectZ.Gameplay
             if (isLying) skin.forceRenderingOff = BuildingRoof.Hides(transform.position);
         }
 
-        /// <summary>Call once per frame. The speed and the step are filled in here.</summary>
-        public void Show(BodyState state)
+        /// <summary>The speed and the step are filled in here.</summary>
+        /// <param name="state">What it does.</param>
+        /// <param name="deltaTime">Seconds since the last call.</param>
+        public void Show(BodyState state, float deltaTime)
         {
             isLying = state.IsDead || state.IsSleeping;
-            float deltaTime = Time.deltaTime;
             if (deltaTime <= 0f) return;
             Vector3 moved = transform.position - lastPosition;
             lastPosition = transform.position;

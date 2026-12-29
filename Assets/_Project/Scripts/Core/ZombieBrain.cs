@@ -12,7 +12,10 @@ namespace ProjectZ.Core
         Dead,
 
         /// <summary>Thrown back by a hard strike. It cannot do anything for a moment.</summary>
-        Staggered
+        Staggered,
+
+        /// <summary>On its way through a window.</summary>
+        Climbing
     }
 
     /// <summary>What a finished swing connected with.</summary>
@@ -61,6 +64,7 @@ namespace ProjectZ.Core
     /// Chase to Windup: target visible in attack range. Chase to Search: target unseen for too long.
     /// Chase or Search to Windup as well: something built by players is in the way.
     /// Any living state to Staggered: Stagger, and from there to Chase.
+    /// Chase or Search to Climbing: Climb, and from there to Chase.
     /// Windup to Recover: swing finished, hit or miss. Recover to Chase: pause over.
     /// Any state to Dead: Kill.
     /// </summary>
@@ -127,6 +131,7 @@ namespace ProjectZ.Core
 
                 case ZombieState.Recover:
                 case ZombieState.Staggered:
+                case ZombieState.Climbing:
                     timer -= deltaTime;
                     if (timer <= 0f) Enter(ZombieState.Chase);
                     return ZombieHit.None;
@@ -145,9 +150,19 @@ namespace ProjectZ.Core
         /// <summary>A hard strike. It also stops an attack that has begun.</summary>
         public void Stagger(float seconds)
         {
-            if (State == ZombieState.Dead) return;
+            // On a window sill there is no way back.
+            if (State == ZombieState.Dead || State == ZombieState.Climbing) return;
             Enter(ZombieState.Staggered);
             timer = seconds;
+        }
+
+        /// <summary>Starts to climb. Returns false unless it is after something and has its hands free.</summary>
+        public bool Climb(float seconds)
+        {
+            if (State != ZombieState.Chase && State != ZombieState.Search) return false;
+            Enter(ZombieState.Climbing);
+            timer = seconds;
+            return true;
         }
 
         /// <summary>Reports a noise. Returns true when the zombie will go and look.</summary>

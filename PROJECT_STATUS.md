@@ -97,8 +97,8 @@ The release waits for these. The order is the wish of the project owner.
 |---|---|---|
 | 1. Bugs and small things | Messages when somebody cannot sleep, no sleep with 4 zombies within 20 m, crates and cabinets instead of white boxes, 12 shelf parts to search in the supermarket, a bloody explosion with camera shake, falling down at 0 health, the goals of the story at the left side, zoom and drag on the map, 14 random starts | Works in a first look, reported by the project owner |
 | 1b. After the first look | Kneeling to search anything low, dead zombies with things in their pockets, police and medic zombies, slower turning, goods with real shapes, radio parts hidden in random boxes, zombies that beat the windows of a car in before they reach the people | Works in a first look, reported by the project owner |
-| 2a. Fighting | Two strikes of its own for knife, bat and machete, and a strong attack that throws zombies back. 11 new zombie bodies with 15 outfits, 4 ways to walk, 3 ways to strike, flinching, staggering, falling on the back or the face. Two headlights, no flashlight while down | Written, not run in Unity |
-| 2b. Windows and hordes | Zombies that break windows and climb in, larger hordes | Not started |
+| 2a. Fighting | Two strikes of its own for knife, bat and machete, and a strong attack that throws zombies back. 11 new zombie bodies with 15 outfits, 4 ways to walk, 3 ways to strike, flinching, staggering, falling on the back or the face. Two headlights, no flashlight while down | Seen in play by the project owner, who asked for better deaths and kneeling, see 2b |
+| 2b. Windows, hordes, limbs | Zombies beat window glass in, climb through one by one, and break a barricade behind it first. Up to 120 zombies instead of 60, larger hordes that hunt for 100 seconds. Heads burst, arms and legs come off, without a leg they crawl. They die on their knees and then on their face. Kneeling instead of a wide squat. Cars knock over lamps, bins, hydrants and grave stones. Fix: the floor vanished for a frame when crouching upstairs | Written, not run in Unity |
 | 3. Vehicles | Trucks, motorbikes and more, with different fuel left, and weather that changes how they drive | Not started |
 | 4. Nature | New trees and grass, an axe to chop trees | Not started |
 | 5. The really big map | Not a square, with full buildings. The scene file has 47 MB already, so the town must no longer be stored as shapes in the scene | Not started |
@@ -108,7 +108,7 @@ The release waits for these. The order is the wish of the project owner.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 203 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 211 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -140,7 +140,9 @@ The release waits for these. The order is the wish of the project owner.
 
 - Zombies use stairs but do not climb. Broken glass does not come back. Structures can only be built on the ground.
 - Animals and zombies ignore each other. Deer have no sound.
-- Zombies cannot climb through windows, so those need no barricade.
+- 31 of 35 windows on the ground can be climbed by zombies. The giant and those without a leg cannot climb.
+- Knocked over lamps and bins stand again after loading a saved game.
+- Whether a laptop keeps up with 120 zombies is not measured yet. Project Z > Speed Test now uses 110.
 - A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
 - 116 of 128 loot boxes, 60 of 128 windows and 58 of 128 structures (doors) are used by the town.
@@ -166,6 +168,6 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 28. The goods in the supermarket need Rebuild Town once more. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
+   version is 29. The goods in the supermarket need Rebuild Town once more. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
 2. The next round of the second wish list.
 3. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.

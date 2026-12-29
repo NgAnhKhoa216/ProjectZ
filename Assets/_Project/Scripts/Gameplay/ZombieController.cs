@@ -13,7 +13,18 @@ namespace ProjectZ.Gameplay
         /// <summary>Time to search a body that has something.</summary>
         private const float SecondsWithPockets = 45f;
 
+        private const float CrawlingEyes = 0.5f;
+        private const float CrawlingSpeed = 0.5f;
         private const float RepathDistance = 0.25f;
+
+        /// <summary>Far away a rough direction is enough, and a crowd has less to calculate.</summary>
+        private const float RepathShare = 0.08f;
+
+        private const float ClimbSeconds = 1.2f;
+        private const float ClimbHeight = 1.05f;
+
+        /// <summary>After this the next one can follow through the same window.</summary>
+        private const float SecondsInWindow = 0.8f;
         private const float ArriveDistance = 0.6f;
 
         // A ball in front of the chest that finds what stands in the way.
@@ -41,6 +52,10 @@ namespace ProjectZ.Gameplay
         private StructureManager structures;
         private Carcass carcass;
         private Vector3 push;
+        private WindowPane pane;
+        private Vector3 climbFrom;
+        private Vector3 climbTo;
+        private float climbed;
 
         [Tooltip("What a dead one carries. One for each outfit, in the same order.")]
         [SerializeField] private LootTable[] pockets = new LootTable[0];
@@ -52,6 +67,10 @@ namespace ProjectZ.Gameplay
 
         public ZombieBrain Brain { get; private set; }
         public Health Health { get; private set; }
+        public ZombieLimbs Limbs { get; } = new ZombieLimbs();
+
+        /// <summary>Raised with what it just lost, before the health changes.</summary>
+        public event Action<LostParts> LostPart;
         public bool IsUnaware =>
             !IsFleeing && (Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search);
 
@@ -66,6 +85,9 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
+            agent.autoTraverseOffMeshLink = false;
+            // The better ones cost too much in a crowd.
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.LowQualityObstacleAvoidance;
             carcass = GetComponentInChildren<Carcass>();
             Brain = new ZombieBrain(config.ToTuning());
             Brain.StateChanged += OnStateChanged;
@@ -104,8 +126,11 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Copies the host's state. Health is a part of the maximum, from 0 to 1.</summary>
-        public void Mirror(ZombieState state, float health)
+        public void Mirror(ZombieState state, float health, LostParts lost)
         {
+            LostParts before = Limbs.Lost;
+            Limbs.Mirror(lost);
+            NoticeLoss(before);
             if (state == ZombieState.Dead)
             {
                 // Of a dead one it tells whether there is meat.
@@ -120,12 +145,18 @@ namespace ProjectZ.Gameplay
         private void Update()
         {
             if (Health.IsDead) return;
+            if (Brain.State == ZombieState.Climbing)
+            {
+                ClimbOn();
+                return;
+            }
 
             PlayerCharacter target = session.FindNearestLivingPlayer(transform.position, out float distance);
             bool visible = target != null && CanSee(target);
             if (visible) lastKnownTarget = target.transform.position;
 
             blocker = FindBlocker();
+            FindWindow();
             if (config.Kind == CreatureKind.Prey)
             {
                 if (visible && distance <= config.DetectRange) FleeFrom(target.transform.position);
@@ -134,24 +165,83 @@ namespace ProjectZ.Gameplay
             }
 
             // Only the infected have the stubbornness to break things.
-            bool isBlocked = blocker != null && config.Kind == CreatureKind.Zombie;
+            bool isBlocked = (blocker != null || pane != null && !pane.IsBroken) && config.Kind == CreatureKind.Zombie;
+            // Nobody is hit through whole glass.
+            WindowPane glass = visible && distance <= config.AttackReach && config.Kind == CreatureKind.Zombie
+                ? WindowPane.Between(eyes.position, target.ShotOrigin)
+                : null;
+            if (glass != null)
+            {
+                pane = glass;
+                isBlocked = true;
+                distance = config.AttackReach + 0.01f;
+                TurnTo(glass.transform.position);
+            }
+
             bool isAhead = visible && IsAhead(target);
             // It has to face somebody before it can strike.
             if (visible && !isAhead && Brain.State == ZombieState.Chase && distance <= config.AttackRange)
             {
-                TurnTo(target);
+                TurnTo(target.transform.position);
                 distance = config.AttackRange + 0.01f;
             }
 
             // It does not turn any more once it has raised its arms.
             bool isOpen = visible && (isAhead || Brain.State != ZombieState.Windup);
             ZombieHit hit = Brain.Tick(Time.deltaTime, distance, isOpen, HasArrived, isBlocked);
-            if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage);
-            else if (hit == ZombieHit.Obstacle) structures.Damage(blocker, config.AttackDamage);
+            if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage * Limbs.Strength);
+            else if (hit == ZombieHit.Obstacle && blocker != null) structures.Damage(blocker, config.AttackDamage);
+            else if (hit == ZombieHit.Obstacle) pane.Beat();
+            if (glass == null && pane != null && blocker == null && TryClimb()) return;
             Move();
             if (Brain.State != ZombieState.Staggered) return;
             agent.Move(push * Time.deltaTime);
             push = Vector3.MoveTowards(push, Vector3.zero, push.magnitude * 6f * Time.deltaTime);
+        }
+
+        /// <summary>Notes the window it stands at, and turns to it. Null when it does not want to go through one.</summary>
+        private void FindWindow()
+        {
+            pane = null;
+            if (!agent.isOnOffMeshLink) return;
+            OffMeshLinkData link = agent.currentOffMeshLinkData;
+            if (Brain.State != ZombieState.Idle && CanClimb) pane = WindowPane.Near((link.startPos + link.endPos) / 2f);
+            if (pane == null)
+            {
+                // It has lost interest or a leg. Without this it would wait here forever.
+                agent.Warp(transform.position);
+                return;
+            }
+
+            TurnTo(link.endPos);
+            // Somebody has built something behind the window.
+            if (blocker == null) blocker = StructureAt(link.endPos + Vector3.up * BlockHeight);
+        }
+
+        /// <summary>A giant does not fit, and without a leg nobody gets up there.</summary>
+        private bool CanClimb => config.Kind == CreatureKind.Zombie && !config.IsUnstoppable && !Limbs.IsCrawling;
+
+        private bool TryClimb()
+        {
+            if (!pane.IsBroken || Brain.State != ZombieState.Chase && Brain.State != ZombieState.Search) return false;
+            if (!pane.TryEnter(SecondsInWindow)) return false;
+            OffMeshLinkData link = agent.currentOffMeshLinkData;
+            climbFrom = transform.position;
+            climbTo = link.endPos + Vector3.up * agent.baseOffset;
+            climbed = 0f;
+            return Brain.Climb(ClimbSeconds);
+        }
+
+        private void ClimbOn()
+        {
+            climbed = Mathf.Min(1f, climbed + Time.deltaTime / ClimbSeconds);
+            Vector3 place = Vector3.Lerp(climbFrom, climbTo, Mathf.SmoothStep(0f, 1f, climbed));
+            transform.position = place + Vector3.up * (ClimbHeight * Mathf.Sin(climbed * Mathf.PI));
+            TurnTo(climbTo);
+            Brain.Tick(Time.deltaTime, float.PositiveInfinity, false, false, false);
+            if (Brain.State == ZombieState.Climbing) return;
+            transform.position = climbTo;
+            agent.CompleteOffMeshLink();
         }
 
         /// <summary>A strong attack throws it back.</summary>
@@ -164,8 +254,21 @@ namespace ProjectZ.Gameplay
             Brain.Stagger(seconds);
         }
 
-        public void TakeDamage(float amount)
+        public void TakeDamage(float amount) => TakeHit(amount, HitZone.Body);
+
+        /// <summary>A strike or shot that lands somewhere on it.</summary>
+        public void TakeHit(float amount, HitZone zone)
         {
+            if (Health.IsDead) return;
+            // Animals stay whole, one that bursts does so anyway, and a giant only has a weak head.
+            bool isWhole = config.Kind != CreatureKind.Zombie || config.BurstRange > 0f;
+            if (!isWhole && (!config.IsUnstoppable || zone == HitZone.Head))
+            {
+                LostParts before = Limbs.Lost;
+                amount = Limbs.Hit(zone, amount, Health.Current, Health.Max, Random.value);
+                NoticeLoss(before);
+            }
+
             if (!Health.TakeDamage(amount) || Health.IsDead) return;
 
             // Being hit gives the attacker's position away.
@@ -179,6 +282,15 @@ namespace ProjectZ.Gameplay
 
             lastKnownTarget = target.transform.position;
             Brain.Alert();
+        }
+
+        private void NoticeLoss(LostParts before)
+        {
+            LostParts now = Limbs.Lost & ~before;
+            if (now == LostParts.None) return;
+            // It looks around from down there.
+            if (Limbs.IsCrawling) eyes.localPosition = new Vector3(0f, CrawlingEyes, 0.6f);
+            LostPart?.Invoke(now);
         }
 
         /// <summary>
@@ -208,6 +320,11 @@ namespace ProjectZ.Gameplay
 
             float scale = transform.localScale.x;
             Vector3 center = transform.position + ahead.normalized * (BlockDistance * scale) + Vector3.up * BlockHeight;
+            return StructureAt(center, scale);
+        }
+
+        private Structure StructureAt(Vector3 center, float scale = 1f)
+        {
             int count = Physics.OverlapSphereNonAlloc(center, BlockRadius * scale, Nearby,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
@@ -225,7 +342,11 @@ namespace ProjectZ.Gameplay
             bool isSwinging = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover
                 || Brain.State == ZombieState.Staggered;
             agent.isStopped = isSwinging || blocker != null;
-            agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f);
+            // Only one that is after somebody goes through windows.
+            int ways = CanClimb && Brain.State != ZombieState.Idle ? NavMesh.AllAreas : NavMesh.AllAreas & ~(1 << ArenaNavMesh.WindowArea);
+            if (agent.areaMask != ways) agent.areaMask = ways;
+            agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f)
+                * (Limbs.IsCrawling ? CrawlingSpeed : 1f);
 
             switch (Brain.State)
             {
@@ -257,6 +378,7 @@ namespace ProjectZ.Gameplay
         private void MovePrey()
         {
             fleeLeft -= Time.deltaTime;
+            agent.areaMask = NavMesh.AllAreas & ~(1 << ArenaNavMesh.WindowArea);
             agent.speed = config.MoveSpeed * (IsFleeing ? 1f : config.WanderSpeedFactor);
             agent.isStopped = blocker != null;
             if (!IsFleeing) Wander();
@@ -292,7 +414,8 @@ namespace ProjectZ.Gameplay
 
         private void GoTo(Vector3 position)
         {
-            if ((agent.destination - position).sqrMagnitude > RepathDistance * RepathDistance)
+            float tolerance = Mathf.Max(RepathDistance, Vector3.Distance(transform.position, position) * RepathShare);
+            if ((agent.destination - position).sqrMagnitude > tolerance * tolerance)
             {
                 agent.SetDestination(position);
             }
@@ -305,9 +428,9 @@ namespace ProjectZ.Gameplay
             if (NavMesh.SamplePosition(wanted, out NavMeshHit hit, 2f, NavMesh.AllAreas)) GoTo(hit.position);
         }
 
-        private void TurnTo(PlayerCharacter target)
+        private void TurnTo(Vector3 place)
         {
-            Vector3 offset = target.transform.position - transform.position;
+            Vector3 offset = place - transform.position;
             offset.y = 0f;
             if (offset == Vector3.zero) return;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset),
@@ -354,6 +477,8 @@ namespace ProjectZ.Gameplay
 
         private void OnDied()
         {
+            // It falls out of the window to the nearer side.
+            if (!isReplica && Brain.State == ZombieState.Climbing) transform.position = climbed < 0.5f ? climbFrom : climbTo;
             Brain.Kill();
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;

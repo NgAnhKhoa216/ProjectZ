@@ -851,7 +851,12 @@ namespace ProjectZ.Gameplay
             if (IsCrouching == isCrouching) return;
             IsCrouching = isCrouching;
             // Lowers the collider and the point zombies look for too, so low cover hides a crouching player.
+            // The controller remembers its middle, not its feet. Without starting over it would stand 28 cm too low
+            // or too high for one frame, which is enough to be below the floor.
+            bool wasEnabled = controller.enabled;
+            controller.enabled = false;
             transform.localScale = new Vector3(1f, isCrouching ? config.CrouchHeight : 1f, 1f);
+            controller.enabled = wasEnabled;
         }
 
         private void Move(in PlayerIntent intent, float deltaTime)
@@ -893,6 +898,7 @@ namespace ProjectZ.Gameplay
             }
 
             IsAirborne = airTime >= MinAirTime;
+            Weapons.HeadChance = Mathf.Lerp(config.HipHeadChance, config.AimHeadChance, steadiness);
             Weapons.SpreadFactor = Mathf.Lerp(1f, config.AimSpreadFactor, steadiness);
             Weapons.ExtraSpread = (IsAirborne ? config.AirSpreadDegrees : 0f) + config.HipSpreadDegrees * (1f - steadiness)
                 + Wounds.SpreadDegrees + Heat.SpreadDegrees;

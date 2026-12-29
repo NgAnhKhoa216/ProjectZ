@@ -187,6 +187,15 @@ namespace ProjectZ.Core
         public MeleeMove Move;
         public bool IsDead;
 
+        /// <summary>Goes down on its knees and then on its face, instead of tipping over.</summary>
+        public bool FallsForward;
+
+        /// <summary>How far it is with falling forward, from 0 to 1.</summary>
+        public float Dying;
+
+        /// <summary>On the belly, because a leg is missing.</summary>
+        public bool IsCrawling;
+
         /// <summary>How much a leg hurts, from 0 to 1.</summary>
         public float LimpLeft, LimpRight;
 
@@ -283,7 +292,9 @@ namespace ProjectZ.Core
             else if (state.IsCrouching) Kneel(pose, state, thigh, shin);
             else if (state.Landing > 0f) Land(pose, state, thigh, shin);
             else if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
-            if (state.IsDead) PoseDead(pose);
+            if (state.IsCrawling) Crawl(pose, state, beat);
+            if (state.IsDead && state.FallsForward) DieForward(pose, state);
+            else if (state.IsDead) PoseDead(pose);
             else if (state.IsSleeping) PoseAsleep(pose, breath);
         }
 
@@ -368,13 +379,14 @@ namespace ProjectZ.Core
         }
 
         /// <summary>
-        /// Standing still it squats with one foot in front, the other on its toes and the knees apart. With
-        /// a gun it goes down on one knee.
+        /// Standing still it goes down on one knee. With a gun that rests it squats, with one foot in front,
+        /// the other on its toes and the knees apart.
         /// </summary>
         private static void Kneel(BodyPose pose, in BodyState state, float thigh, float shin)
         {
             float share = 1f - Math.Min(1f, Math.Abs(state.Speed));
-            bool isOnKnee = HoldsGun(state.Arms) && state.Arms != ArmPose.PistolCrouch && state.Arms != ArmPose.LongCrouch;
+            // Only a gun that rests lies across both knees.
+            bool isOnKnee = state.Arms != ArmPose.PistolCrouch && state.Arms != ArmPose.LongCrouch;
             float left = isOnKnee
                 ? PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -88f, 88f, 0f, -14f, thigh, shin)
                 : PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -84f, 78f, 0f, -26f, thigh, shin);
@@ -973,16 +985,66 @@ namespace ProjectZ.Core
             }
         }
 
+        /// <summary>Pulls itself forward with its arms, and the head looks up at its prey.</summary>
+        private static void Crawl(BodyPose pose, in BodyState state, float beat)
+        {
+            float moving = Math.Min(1f, state.Speed * 4f);
+            bool isRaised = state.Arms == ArmPose.Raise, isStriking = state.Arms == ArmPose.Slam;
+            pose.HipsDrop = 0.76f;
+            pose.Set(Bone.Hips, 80f, beat * 9f * moving, 0f);
+            pose.Set(Bone.Chest, isRaised ? -40f : isStriking ? -8f : -24f, 0f, beat * 12f * moving);
+            pose.Set(Bone.Head, isRaised ? -46f : -38f, beat * -10f, 0f);
+            float left = isRaised ? -172f : isStriking ? -118f : -138f - beat * 30f * moving;
+            float right = isRaised ? -166f : isStriking ? -112f : -138f + beat * 30f * moving;
+            pose.Set(Bone.ArmL, left, 0f, -12f);
+            pose.Set(Bone.ForearmL, isStriking ? -8f : -34f + beat * 22f * moving);
+            pose.Set(Bone.ArmR, right, 0f, 12f);
+            pose.Set(Bone.ForearmR, isStriking ? -8f : -34f - beat * 22f * moving);
+            pose.Set(Bone.LegL, 6f - beat * 5f * moving, 0f, -9f);
+            pose.Set(Bone.ShinL, 9f);
+            pose.Set(Bone.LegR, 6f + beat * 5f * moving, 0f, 9f);
+            pose.Set(Bone.ShinR, 9f);
+        }
+
+        /// <summary>The knees hit the ground first, then the body falls, and the face stops it.</summary>
+        private static void DieForward(BodyPose pose, in BodyState state)
+        {
+            const float kneeling = 0.42f;
+            // A crawling one is down already.
+            float time = state.IsCrawling ? kneeling + (1f - kneeling) * state.Dying : state.Dying;
+            float knees = Smooth(time / (kneeling * 0.8f));
+            float fall = Math.Max(0f, Math.Min(1f, (time - kneeling) / 0.38f));
+            // Like a tree: slowly at first.
+            fall *= fall;
+            // The head bounces once.
+            float bounce = Sin(180f * Math.Max(0f, Math.Min(1f, (time - kneeling - 0.38f) / 0.16f)));
+            float upright = knees * (1f - fall);
+            float side = state.Variant % 2 == 0 ? 1f : -1f;
+            pose.HipsDrop = 0.45f * upright + 0.79f * fall;
+            pose.Set(Bone.Hips, 87f * fall, side * 10f * fall, 0f);
+            pose.Set(Bone.Chest, 20f * upright + 2f * fall, side * 9f * upright, side * 7f * fall);
+            pose.Set(Bone.Head, 32f * upright - 14f * bounce, side * 48f * fall * fall, 0f);
+            // Nothing holds the arms any more.
+            pose.Set(Bone.ArmL, -16f * upright + (side > 0f ? 10f : -128f) * fall, 0f, -10f * upright - 26f * fall);
+            pose.Set(Bone.ForearmL, -10f * upright - (side > 0f ? 14f : 48f) * fall);
+            pose.Set(Bone.ArmR, -10f * upright + (side > 0f ? -136f : 14f) * fall, 0f, 10f * upright + 24f * fall);
+            pose.Set(Bone.ForearmR, -14f * upright - (side > 0f ? 52f : 18f) * fall);
+            pose.Set(Bone.LegL, -4f * upright + 4f * fall, 0f, -6f * knees - 6f * fall);
+            pose.Set(Bone.ShinL, 94f * upright + 4f * fall);
+            pose.Set(Bone.LegR, 6f * upright + 2f * fall, 0f, 6f * knees + 8f * fall);
+            pose.Set(Bone.ShinR, 86f * upright + 16f * fall);
+        }
+
         private static void PoseDead(BodyPose pose)
         {
             pose.HipsDrop = 0f;
             pose.Set(Bone.Hips, 0f);
             pose.Set(Bone.Chest, 0f, 6f, 5f);
             pose.Set(Bone.Head, 0f, 32f, 0f);
-            pose.Set(Bone.ArmL, 0f, 0f, -58f);
-            pose.Set(Bone.ForearmL, 0f, 0f, -38f);
-            pose.Set(Bone.ArmR, 0f, 0f, 34f);
-            pose.Set(Bone.ForearmR, 0f, 0f, 24f);
+            pose.Set(Bone.ArmL, 0f, 0f, -34f);
+            pose.Set(Bone.ForearmL, 0f, 0f, -20f);
+            pose.Set(Bone.ArmR, 0f, 0f, 22f);
+            pose.Set(Bone.ForearmR, 0f, 0f, 30f);
             pose.Set(Bone.LegL, 0f, 0f, -12f);
             pose.Set(Bone.ShinL, 0f);
             pose.Set(Bone.LegR, 0f, 0f, 16f);

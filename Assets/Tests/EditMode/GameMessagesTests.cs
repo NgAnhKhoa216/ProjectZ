@@ -8,7 +8,21 @@ namespace ProjectZ.Tests
 {
     public sealed class GameMessagesTests
     {
-        private static WorldSnapshot CreateWorld(int zombies)
+        private static CrowdSnapshot CreateCrowd(int zombies)
+        {
+            var crowd = new CrowdSnapshot { Tick = 70, Part = 1, Parts = 3 };
+            for (int i = 0; i < zombies; i++)
+            {
+                crowd.Zombies.Add(new ZombieSnapshot
+                {
+                    Id = (ushort)i, Type = 1, X = -49.87f, Y = 3.2f, Z = 12.34f, Yaw = 270f, State = ZombieState.Windup,
+                    Health = 0.001f, Lost = LostParts.LeftLeg | LostParts.Head
+                });
+            }
+            return crowd;
+        }
+
+        private static WorldSnapshot CreateWorld()
         {
             var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, Hordes = 2,
                 HordeDirection = 7, Weather = WeatherKind.Storm, Strikes = 200,
@@ -33,22 +47,13 @@ namespace ProjectZ.Tests
                 });
             }
 
-            for (int i = 0; i < zombies; i++)
-            {
-                world.Zombies.Add(new ZombieSnapshot
-                {
-                    Id = (ushort)i, Type = 1, X = -49.87f, Y = 3.2f, Z = 12.34f, Yaw = 270f, State = ZombieState.Windup,
-                    Health = 0.001f
-                });
-            }
-
             return world;
         }
 
         [Test]
         public void World_RoundTrip_KeepsValuesToTheCentimetre()
         {
-            Assert.That(GameMessages.TryReadWorld(GameMessages.WriteWorld(CreateWorld(2)), out WorldSnapshot read), Is.True);
+            Assert.That(GameMessages.TryReadWorld(GameMessages.WriteWorld(CreateWorld()), out WorldSnapshot read), Is.True);
 
             Assert.That(read.Tick, Is.EqualTo(9));
             Assert.That(read.Day, Is.EqualTo(3));
@@ -76,6 +81,18 @@ namespace ProjectZ.Tests
             Assert.That(read.Players[1].Yaw, Is.EqualTo(90f).Within(1f));
             Assert.That(read.Players[1].Z, Is.EqualTo(-48.25f));
             Assert.That(read.Players[1].IsCrouching, Is.True);
+        }
+
+        [Test]
+        public void World_StaysWithinOnePacket() =>
+            Assert.That(GameMessages.WriteWorld(CreateWorld()).Length, Is.LessThan(1200));
+
+        [Test]
+        public void Crowd_RoundTrip_KeepsValuesToTheCentimetre()
+        {
+            Assert.That(GameMessages.TryReadCrowd(GameMessages.WriteCrowd(CreateCrowd(2)), out CrowdSnapshot read), Is.True);
+            Assert.That((read.Tick, read.Part, read.Parts), Is.EqualTo((70u, (byte)1, (byte)3)));
+            Assert.That(read.Zombies[1].Lost, Is.EqualTo(LostParts.LeftLeg | LostParts.Head));
             Assert.That(read.Zombies[1].X, Is.EqualTo(-49.87f).Within(0.006f));
             Assert.That(read.Zombies[1].Y, Is.EqualTo(3.2f).Within(0.03f));
             Assert.That(read.Zombies[1].State, Is.EqualTo(ZombieState.Windup));
@@ -83,13 +100,12 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void World_TooManyZombies_StaysWithinOnePacket()
+        public void Crowd_FullPart_StaysWithinOnePacket()
         {
-            byte[] bytes = GameMessages.WriteWorld(CreateWorld(GameMessages.MaxZombies + 50));
-
+            byte[] bytes = GameMessages.WriteCrowd(CreateCrowd(GameMessages.ZombiesPerPacket + 50));
             Assert.That(bytes.Length, Is.LessThan(1200));
-            Assert.That(GameMessages.TryReadWorld(bytes, out WorldSnapshot read), Is.True);
-            Assert.That(read.Zombies.Count, Is.EqualTo(GameMessages.MaxZombies));
+            Assert.That(GameMessages.TryReadCrowd(bytes, out CrowdSnapshot read), Is.True);
+            Assert.That(read.Zombies.Count, Is.EqualTo(GameMessages.ZombiesPerPacket));
         }
 
         [Test]
@@ -203,7 +219,7 @@ namespace ProjectZ.Tests
             var random = new Random(2);
             byte[][] samples =
             {
-                GameMessages.WriteWorld(CreateWorld(3)), GameMessages.WriteInput(InputMessage.Idle),
+                GameMessages.WriteWorld(CreateWorld()), GameMessages.WriteInput(InputMessage.Idle),
                 GameMessages.WriteAction(new ActionMessage())
             };
             for (int i = 0; i < 3000; i++)

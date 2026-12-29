@@ -163,6 +163,20 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Panes_OnTheGround_CanMostlyBeClimbedByZombies()
+        {
+            // The same distance as in WindowPane.GetFloor.
+            const float away = 0.95f;
+            Pane[] low = Town.Panes.Where(pane => pane.Y < TownLayout.StoreyHeight).ToArray();
+            int open = low.Count(pane => IsFree(pane, away) && IsFree(pane, -away));
+            TestContext.Out.WriteLine($"{open} of {low.Length} windows");
+            Assert.That(open, Is.GreaterThan(low.Length * 0.7f));
+
+            bool IsFree(Pane pane, float side) =>
+                IsReachable(pane.X + (pane.IsAlongX ? 0f : side), pane.Z + (pane.IsAlongX ? side : 0f), 0f);
+        }
+
+        [Test]
         public void Panes_FitInASnapshotAndHaveDifferentPlaces()
         {
             Assert.That(Town.Panes.Count, Is.InRange(1, GameMessages.MaxWindows));

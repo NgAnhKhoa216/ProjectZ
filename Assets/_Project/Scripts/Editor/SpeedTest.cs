@@ -23,7 +23,7 @@ namespace ProjectZ.Editor
         private const float SettleSeconds = 3f;
         private const float QuietSeconds = 8f;
         private const float CrowdSeconds = 20f;
-        private const int CrowdSize = 60;
+        private const int CrowdSize = 110;
         private const int ShownParts = 40;
 
         /// <summary>Parts of Unity that are worth a look. Those that do not exist are skipped.</summary>

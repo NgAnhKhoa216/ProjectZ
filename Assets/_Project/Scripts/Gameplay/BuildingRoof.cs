@@ -169,7 +169,8 @@ namespace ProjectZ.Gameplay
             return found;
         }
 
-        private bool Covers(Vector3 position) => position.y < bounds.min.y && IsWithin(position);
+        // From the knees, so that a small step or jolt at the edge of a floor does not hide it.
+        private bool Covers(Vector3 position) => position.y + 0.5f < bounds.min.y && IsWithin(position);
 
         /// <summary>Whether a place is within the outline, at any height.</summary>
         private bool IsWithin(Vector3 position) =>

@@ -263,7 +263,15 @@ namespace ProjectZ.Gameplay
             Collider obstacle = null;
             for (int i = 0; i < count; i++)
             {
-                if (Found[i].transform.IsChildOf(transform)) continue;
+                if (Found[i].transform.IsChildOf(transform) || Found[i].gameObject.layer == LooseProp.DebrisLayer) continue;
+                if (Mathf.Abs(motion.Speed) >= minRamSpeed && Found[i].TryGetComponent(out LooseProp prop))
+                {
+                    prop.Knock(transform.forward * motion.Speed);
+                    motion.SlowDown(0.82f);
+                    motion.Hurt(0.012f);
+                    continue;
+                }
+
                 var victim = Found[i].GetComponentInParent<ZombieController>();
                 if (victim == null) obstacle = Found[i];
                 else RunOver(victim);
@@ -280,7 +288,7 @@ namespace ProjectZ.Gameplay
             // Those who are gone would stay in the list forever.
             if (lastHits.Count > 40) lastHits.Clear();
             lastHits[victim] = Time.time;
-            victim.TakeDamage(ramDamage * speed * speed);
+            victim.TakeHit(ramDamage * speed * speed, UnityEngine.Random.value < 0.4f ? HitZone.Leg : HitZone.Body);
             motion.SlowDown(0.9f);
             motion.Hurt(0.004f);
         }

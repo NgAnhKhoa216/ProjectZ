@@ -56,6 +56,7 @@ namespace ProjectZ.Gameplay
             spawner.ZombieCreated += zombie =>
             {
                 Watch(zombie.Health, zombie.transform, FindPlayer);
+                zombie.LostPart += lost => Tear(zombie.transform, lost);
                 if (zombie.BurstRange > 0f) zombie.Health.Died += () => Explode(zombie.transform.position, zombie.BurstRange);
             };
             flash = CreateFlash();
@@ -187,6 +188,32 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        /// <summary>A head bursts, and an arm or leg comes off.</summary>
+        private void Tear(Transform body, LostParts lost)
+        {
+            bool isHead = (lost & LostParts.Head) != 0;
+            Vector3 place = body.position + Vector3.up * (isHead ? 1.65f : (lost & (LostParts.LeftArm | LostParts.RightArm)) != 0 ? 1.35f : 0.8f) * body.localScale.y;
+            if (BuildingRoof.Hides(place)) return;
+            int count = isHead ? 120 : 45;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 way = Random.onUnitSphere;
+                way.y = Mathf.Abs(way.y) + 0.2f;
+                // Pieces of the skull.
+                bool isPiece = isHead && i % 12 == 0;
+                drops.Emit(new ParticleSystem.EmitParams
+                {
+                    position = place + way * 0.08f, velocity = way * Random.Range(1f, isHead ? 5.5f : 3.5f),
+                    startSize = isPiece ? Random.Range(0.1f, 0.18f) : Random.Range(0.04f, 0.12f), startLifetime = Random.Range(0.35f, 0.85f)
+                }, 1);
+            }
+
+            for (int i = 0; i < (isHead ? 12 : 5); i++)
+            {
+                AddStain(place, Random.insideUnitSphere * 1.5f + Vector3.down * 1.4f, Random.Range(0.08f, 0.35f));
+            }
+        }
+
         private Light CreateFlash()
         {
             var light = new GameObject("Burst Light").AddComponent<Light>();
@@ -200,7 +227,7 @@ namespace ProjectZ.Gameplay
 
         private void AddStain(Vector3 from, Vector3 flight, float radius)
         {
-            if (!Physics.Raycast(from, flight, out RaycastHit ground, 4f, Physics.DefaultRaycastLayers,
+            if (!Physics.Raycast(from, flight, out RaycastHit ground, 4f, Physics.DefaultRaycastLayers & ~(1 << LooseProp.DebrisLayer),
                     QueryTriggerInteraction.Ignore)) return;
             // Doors and cabinets move and what players built can go. The stain would stay in the air.
             if (ground.collider.GetComponentInParent<Structure>() != null

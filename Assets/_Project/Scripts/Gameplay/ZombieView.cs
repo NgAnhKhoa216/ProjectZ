@@ -32,10 +32,17 @@ namespace ProjectZ.Gameplay
         private ZombieController zombie;
         private MaterialPropertyBlock block;
         private const float FlinchSeconds = 0.28f;
+        private const int CrowdSize = 30;
+
+        private static int countedFrame;
+        private static int counting;
+        private static int visible;
+        private float unseen;
 
         private float flashLeft;
         private float flinch;
         private float fallen;
+        private bool fallsForward;
 
         private void Start()
         {
@@ -43,8 +50,11 @@ namespace ProjectZ.Gameplay
             block = new MaterialPropertyBlock();
             figure.Skin.sharedMaterial = outfits[zombie.Id % outfits.Length];
             ((SkinnedMeshRenderer)figure.Skin).sharedMesh = bodies[zombie.Id % bodies.Length];
-            // An animal always falls on its side, and a zombie on its back or on its face.
-            if (zombie.Kind == CreatureKind.Zombie && deadAngles.x != 0f && zombie.Id % 3 == 1) deadAngles.x = -deadAngles.x;
+            // An animal falls on its side, and a zombie on its back or first on its knees.
+            fallsForward = zombie.Kind == CreatureKind.Zombie && deadAngles.x != 0f && zombie.Id % 3 != 1;
+            zombie.LostPart += OnLostPart;
+            // A guest can meet it when that has already happened.
+            if (zombie.Limbs.Lost != LostParts.None) OnLostPart(zombie.Limbs.Lost);
             zombie.Brain.StateChanged += OnStateChanged;
             zombie.Health.Damaged += OnDamaged;
         }
@@ -58,19 +68,40 @@ namespace ProjectZ.Gameplay
             if (isDead) Fall();
             // Nobody sees how it walks. The dead still need their last pose.
             else if (!figure.Skin.isVisible) return;
+            unseen += Time.deltaTime;
+            // In a crowd each moves only in every second or third frame, which nobody notices.
+            if (!isDead && flashLeft <= 0f && (Time.frameCount + zombie.Id) % (1 + Mathf.Min(2, CountVisible() / CrowdSize)) != 0) return;
             figure.Show(new BodyState
             {
                 Arms = PickArms(zombie.Brain.State),
                 IsUndead = zombie.Kind == CreatureKind.Zombie,
                 IsDead = isDead,
+                FallsForward = fallsForward || zombie.Limbs.IsCrawling,
+                Dying = fallen,
+                IsCrawling = zombie.Limbs.IsCrawling,
                 Variant = zombie.Id,
                 Flinch = flinch,
                 Time = Time.time + zombie.Id
-            });
+            }, unseen);
+            unseen = 0f;
 
             if (flashLeft <= 0f) return;
             flashLeft -= Time.deltaTime;
             if (flashLeft <= 0f) Paint();
+        }
+
+        /// <summary>How many were on the screen in the last frame. Every one of them calls this once per frame.</summary>
+        private static int CountVisible()
+        {
+            if (countedFrame != Time.frameCount)
+            {
+                countedFrame = Time.frameCount;
+                visible = counting;
+                counting = 0;
+            }
+
+            counting++;
+            return visible;
         }
 
         private static ArmPose PickArms(ZombieState state)
@@ -81,17 +112,40 @@ namespace ProjectZ.Gameplay
                 case ZombieState.Windup: return ArmPose.Raise;
                 case ZombieState.Recover: return ArmPose.Slam;
                 case ZombieState.Staggered: return ArmPose.Stagger;
+                case ZombieState.Climbing: return ArmPose.Vault;
                 default: return ArmPose.Relaxed;
             }
         }
 
         private void Fall()
         {
-            fallen = Mathf.Min(1f, fallen + Time.deltaTime / fallSeconds);
+            const float forwardFactor = 2.4f;
+            bool isForward = fallsForward || zombie.Limbs.IsCrawling;
+            fallen = Mathf.Min(1f, fallen + Time.deltaTime / (fallSeconds * (isForward ? forwardFactor : 1f)));
+            // Its bones do the falling.
+            if (isForward) return;
             // Slowly at first, like something that tips over.
             float share = fallen * fallen;
             body.localRotation = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(deadAngles), share);
             body.localPosition = Vector3.up * (lyingHeight * share);
+        }
+
+        private void OnLostPart(LostParts lost)
+        {
+            var skin = (SkinnedMeshRenderer)figure.Skin;
+            if ((lost & LostParts.Head) != 0) figure.Remove(Bone.Head);
+            Tear(LostParts.LeftArm, Bone.ArmL);
+            Tear(LostParts.RightArm, Bone.ArmR);
+            Tear(LostParts.LeftLeg, Bone.LegL);
+            Tear(LostParts.RightLeg, Bone.LegR);
+
+            void Tear(LostParts part, Bone bone)
+            {
+                if ((lost & part) == 0) return;
+                Transform joint = figure.JointOf(bone);
+                Gib.Throw(skin, joint, bone, (joint.position - transform.position).normalized);
+                figure.Remove(bone);
+            }
         }
 
         private void OnDamaged(float amount)

@@ -25,7 +25,7 @@ namespace ProjectZ.Editor
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         /// <summary>Raise it when Rebalance gets new numbers.</summary>
-        private const int BalanceVersion = 2;
+        private const int BalanceVersion = 3;
 
         private const string CatalogPath = Root + "/Configs/Catalog.asset";
         internal const int CharacterLayer = 2; // Built-in "Ignore Raycast": zombie sight checks skip it.
@@ -172,9 +172,10 @@ namespace ProjectZ.Editor
             if (version >= BalanceVersion) return;
 
             // Version 2: a strike that can be dodged.
-            Zombie("Standard", ("WindupSeconds", 0.75f), ("AttackReach", 1.65f));
-            if (version == 1)
+            if (version < 2) Zombie("Standard", ("WindupSeconds", 0.75f), ("AttackReach", 1.65f));
+            if (version >= 1)
             {
+                Crowd();
                 var done = new SerializedObject(town);
                 Property(done, "balanceVersion").intValue = BalanceVersion;
                 done.ApplyModifiedPropertiesWithoutUndo();
@@ -189,6 +190,20 @@ namespace ProjectZ.Editor
             Zombie("Stalker", ("MoveSpeed", 3.4f), ("AttackDamage", 35f));
             Spawns(town, 8, 9f);
             Spawns(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"), 6, 7f);
+            Crowd();
+
+            // Version 3: more zombies everywhere, and hordes that deserve the name.
+            void Crowd()
+            {
+                Assign(town, ("MaxAlive", 14), ("SecondsBetweenSpawns", 6.5f), ("MinSecondsBetweenHordes", 170f), ("MaxSecondsBetweenHordes", 280f));
+                var more = new SerializedObject(town);
+                Property(more, "nightPressure").floatValue = 1.8f;
+                Property(more, "maxAliveLimit").intValue = 70;
+                Property(more, "hordeSize").intValue = 14;
+                Property(more, "hordeSizePerLevel").intValue = 4;
+                Property(more, "maxHordeSize").intValue = 60;
+                more.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             void Zombie(string name, params (string, object)[] values)
             {

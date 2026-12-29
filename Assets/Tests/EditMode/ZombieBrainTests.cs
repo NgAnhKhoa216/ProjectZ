@@ -57,6 +57,20 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Climb_OnlyWhenAfterSomething_AndEndsInAChase()
+        {
+            ZombieBrain brain = Create();
+            Assert.That(brain.Climb(Windup), Is.False, "idle");
+            brain.Hear();
+            Assert.That(brain.Climb(Windup), Is.True);
+            brain.Stagger(Recover);
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Climbing));
+            brain.Tick(Windup * 2f, AttackRange, true, false, true);
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Chase));
+            Assert.That(CreateInWindup().Climb(Windup), Is.False, "striking");
+        }
+
+        [Test]
         public void Tick_TargetUnseenForLoseTime_Searches()
         {
             ZombieBrain brain = Create();

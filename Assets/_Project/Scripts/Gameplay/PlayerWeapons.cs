@@ -31,6 +31,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Metres that a strong attack reaches further.</summary>
         private const float StrongReach = 0.35f;
+        private const float StrikeHeadChance = 0.1f;
+        private const float StrongHeadChance = 0.4f;
+        private const float ScopeHeadFactor = 1.8f;
 
         private readonly Transform owner;
         private readonly Transform shotOrigin;
@@ -78,6 +81,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Bullets of the last pistol. 0 while standing.</summary>
         public int LastRounds => lastStand?.Gun.Rounds ?? 0;
         public float DamageMultiplier { get; set; } = 1f;
+
+        /// <summary>How often a bullet hits the head right now, from 0 to 1.</summary>
+        public float HeadChance { get; set; }
 
         /// <summary>A part of the spread of every gun, before the extra degrees.</summary>
         public float SpreadFactor { get; set; } = 1f;
@@ -206,6 +212,10 @@ namespace ProjectZ.Gameplay
             return Mathf.Clamp(height / Mathf.Max(1f, offset.magnitude), -MaxSlope, MaxSlope);
         }
 
+        // Many small balls find the head more often than one, but not that much more often.
+        private float HeadChanceOf(WeaponConfig config) =>
+            HeadChance * (config.HasScope ? ScopeHeadFactor : 1f) / Mathf.Sqrt(config.Pellets);
+
         private void ShootPellet(WeaponConfig config, Vector3 aimPoint)
         {
             float spread = Random.Range(-1f, 1f) * (config.SpreadDegrees * SpreadFactor + ExtraSpread);
@@ -228,7 +238,8 @@ namespace ProjectZ.Gameplay
                     continue;
                 }
 
-                target?.TakeDamage(config.Damage * DamageMultiplier);
+                if (target is ZombieController shot) shot.TakeHit(config.Damage * DamageMultiplier, ZombieLimbs.Pick(Random.value, HeadChanceOf(config)));
+                else target?.TakeDamage(config.Damage * DamageMultiplier);
                 // Glass does not stop a bullet.
                 if (target is WindowPane || (target != null && passes-- > 0))
                 {
@@ -294,8 +305,17 @@ namespace ProjectZ.Gameplay
                 bool isUnaware = isSneaking && target.IsUnaware;
                 isStab |= isUnaware;
                 float sneak = isUnaware ? config.SneakMultiplier : 1f;
-                target.TakeDamage(config.Damage * DamageMultiplier * sneak * (isStrong ? config.StrongDamage : 1f));
-                if (isStrong && target is ZombieController zombie) zombie.Stagger(offset.normalized * config.StrongPush, config.StaggerSeconds);
+                float damage = config.Damage * DamageMultiplier * sneak * (isStrong ? config.StrongDamage : 1f);
+                if (target is ZombieController zombie)
+                {
+                    zombie.TakeHit(damage, ZombieLimbs.Pick(Random.value, isStrong ? StrongHeadChance : StrikeHeadChance));
+                    if (isStrong) zombie.Stagger(offset.normalized * config.StrongPush, config.StaggerSeconds);
+                }
+                else
+                {
+                    target.TakeDamage(damage);
+                }
+
                 hitAny = true;
             }
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,6 +15,7 @@ namespace ProjectZ.Gameplay
         private const int MaxDropsPerSecond = 3600;
         private const float RainHeight = 13f;
         private const float FogSize = 90f;
+        private const float FountainSeconds = 45f;
         private const int FogPixels = 128;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
@@ -31,6 +33,9 @@ namespace ProjectZ.Gameplay
         private MaterialPropertyBlock block;
         private ParticleSystem rain;
         private ParticleSystemRenderer rainLook;
+        private ParticleSystem water;
+        private ParticleSystemRenderer waterLook;
+        private readonly List<(Vector3 Place, float Until)> fountains = new List<(Vector3, float)>();
         private Texture2D fogTexture;
         private float dropsDue;
         private float indoors;
@@ -38,12 +43,41 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             block = new MaterialPropertyBlock();
-            rain = CreateRain();
+            rain = CreateDrops("Rain", 0f, out rainLook);
+            water = CreateDrops("Water", 1f, out waterLook);
             fogTexture = PaintFog();
             for (int i = 0; i < layers.Length; i++) layers[i] = CreateLayer();
         }
 
+        private void OnEnable() => LooseProp.Knocked += OnKnocked;
+
+        private void OnDisable() => LooseProp.Knocked -= OnKnocked;
+
         private void OnDestroy() => Destroy(fogTexture);
+
+        private void OnKnocked(LooseProp prop, Vector3 velocity)
+        {
+            if (prop.name == "Hydrant") fountains.Add((prop.transform.position, Time.time + FountainSeconds));
+        }
+
+        /// <summary>Water shoots out of the ground where a hydrant was.</summary>
+        private void Spray()
+        {
+            fountains.RemoveAll(fountain => Time.time > fountain.Until);
+            foreach ((Vector3 place, float until) in fountains)
+            {
+                float power = Mathf.Clamp01((until - Time.time) / 4f);
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector2 aside = Random.insideUnitCircle * 1.6f;
+                    water.Emit(new ParticleSystem.EmitParams
+                    {
+                        position = new Vector3(place.x, 0.1f, place.z), velocity = new Vector3(aside.x, Random.Range(8f, 11f) * power, aside.y),
+                        startSize = Random.Range(0.05f, 0.11f), startLifetime = 2.1f * power
+                    }, 1);
+                }
+            }
+        }
 
         // After the camera and the roofs.
         private void LateUpdate()
@@ -53,6 +87,7 @@ namespace ProjectZ.Gameplay
             bool isInside = BuildingRoof.AreaAround(player) > 0f;
             indoors = Mathf.MoveTowards(indoors, isInside ? 1f : 0f, Time.deltaTime * 1.5f);
             DropRain(player, ambient);
+            Spray();
             ShowFog(player, ambient);
         }
 
@@ -87,6 +122,7 @@ namespace ProjectZ.Gameplay
             block.Clear();
             block.SetColor(BaseColor, color);
             rainLook.SetPropertyBlock(block);
+            waterLook.SetPropertyBlock(block);
         }
 
         private void ShowFog(Vector3 player, Color ambient)
@@ -110,22 +146,23 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private ParticleSystem CreateRain()
+        private ParticleSystem CreateDrops(string title, float gravity, out ParticleSystemRenderer look)
         {
-            var system = new GameObject("Rain").AddComponent<ParticleSystem>();
+            var system = new GameObject(title).AddComponent<ParticleSystem>();
             system.transform.SetParent(transform, false);
             ParticleSystem.MainModule main = system.main;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = gravity;
             main.maxParticles = 5000;
-            // Only what DropRain emits.
+            // Only what the methods above emit.
             ParticleSystem.EmissionModule emission = system.emission;
             emission.enabled = false;
-            rainLook = system.GetComponent<ParticleSystemRenderer>();
-            rainLook.sharedMaterial = rainMaterial;
-            rainLook.shadowCastingMode = ShadowCastingMode.Off;
-            rainLook.renderMode = ParticleSystemRenderMode.Stretch;
-            rainLook.velocityScale = 0.035f;
-            rainLook.lengthScale = 1f;
+            look = system.GetComponent<ParticleSystemRenderer>();
+            look.sharedMaterial = rainMaterial;
+            look.shadowCastingMode = ShadowCastingMode.Off;
+            look.renderMode = ParticleSystemRenderMode.Stretch;
+            look.velocityScale = 0.035f;
+            look.lengthScale = 1f;
             return system;
         }
 

@@ -63,6 +63,7 @@ namespace ProjectZ.Gameplay
             Clock = dayConfig.CreateClock();
             Weather = new Weather(dayConfig.Weather);
             foreach (PlayerCharacter player in players) Join(player);
+            if (ArenaNavMesh.World != null) LooseProp.FindAll(ArenaNavMesh.World);
         }
 
         private void Update()
