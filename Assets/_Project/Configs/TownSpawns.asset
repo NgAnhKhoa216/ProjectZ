@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e2c891dab0d466026b48396de53ec64a, type: 3}
   m_Name: TownSpawns
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.SpawnConfig
-  nightPressure: 1.5
+  nightPressure: 1.8
   pressurePerLevel: 0.15
-  maxAliveLimit: 40
+  maxAliveLimit: 70
   entries:
   - prefab: {fileID: 7628785917555751073, guid: d19d72b3ee7aa70448cc1afc5ddecbc0, type: 3}
     weight: 12
@@ -47,16 +47,16 @@ MonoBehaviour:
   - {fileID: 6604694372158432127, guid: c06772dbbaf9def2ab2d8b8533a594b8, type: 3}
   - {fileID: 6370772440448407487, guid: aeba6beca154cdbadb479a2da74bd21c, type: 3}
   - {fileID: 4989835057768553663, guid: b1f6c0067e78e594182f3f9283391485, type: 3}
-  <SecondsBetweenSpawns>k__BackingField: 9
-  <MaxAlive>k__BackingField: 8
+  <SecondsBetweenSpawns>k__BackingField: 6.5
+  <MaxAlive>k__BackingField: 14
   <MinPlayerDistance>k__BackingField: 22
   <MaxPlayerDistance>k__BackingField: 45
   <DespawnDistance>k__BackingField: 75
   <FirstSpawnDelay>k__BackingField: 45
   <FirstHordeLevel>k__BackingField: 2
-  <MinSecondsBetweenHordes>k__BackingField: 200
-  <MaxSecondsBetweenHordes>k__BackingField: 330
-  hordeSize: 8
-  hordeSizePerLevel: 2
-  maxHordeSize: 28
-  balanceVersion: 2
+  <MinSecondsBetweenHordes>k__BackingField: 170
+  <MaxSecondsBetweenHordes>k__BackingField: 280
+  hordeSize: 14
+  hordeSizePerLevel: 4
+  maxHordeSize: 60
+  balanceVersion: 3
