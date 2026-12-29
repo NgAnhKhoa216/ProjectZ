@@ -18,7 +18,7 @@ MonoBehaviour:
   <MeleeSpeedMultiplier>k__BackingField: 1.12
   <SprintNoiseRange>k__BackingField: 8
   <SecondsBetweenSprintNoises>k__BackingField: 0.5
-  <TurnDegreesPerSecond>k__BackingField: 900
+  <TurnDegreesPerSecond>k__BackingField: 400
   <InteractRange>k__BackingField: 2
   <SlowWalkMultiplier>k__BackingField: 0.45
   <SlowWalkDetectFactor>k__BackingField: 0.75
@@ -73,6 +73,52 @@ MonoBehaviour:
     painReliefFactor: 0.3
   <TreatSeconds>k__BackingField: 2.2
   <BleedingDetectFactor>k__BackingField: 1.25
+  <BodyHeat>k__BackingField:
+    comfortFrom: 11
+    comfortTo: 28
+    bodyPerDegree: 0.25
+    bodySeconds: 45
+    houseTemperature: 18
+    houseShare: 0.65
+    wetChill: 10
+    fireWarmth: 24
+    runningWarmth: 5
+    blanketWarmth: 6
+    secondsToSoak: 45
+    secondsToDry: 130
+    fireDrying: 5
+    cold: 36
+    freezing: 34.8
+    hot: 38
+    heatStroke: 39
+    secondsToFever: 130
+    secondsToRecover: 200
+    freezingDamage: 0.5
+    heatStrokeDamage: 0.6
+    feverDamage: 0.2
+    hotThirst: 1.8
+    feverThirst: 1.4
+    coldHunger: 1.35
+    shiverDegrees: 2
+    minSecondsBetweenCoughs: 9
+    maxSecondsBetweenCoughs: 22
+  <CoughNoise>k__BackingField: 9
+  <DryShare>k__BackingField: 0.25
+  <Knockdown>k__BackingField:
+    health: 80
+    seconds: 60
+    fewerSecondsEachTime: 15
+    minSeconds: 20
+    rounds: 12
+    secondsAfterLastRound: 2
+    crawlSpeed: 0.55
+    helpSeconds: 4
+    aloneFactor: 2.5
+    healthAfterwards: 30
+    safeSeconds: 2
+  <SleepHealing>k__BackingField: 0.35
+  <SleepNeedsFactor>k__BackingField: 0.35
+  <SleepDetectFactor>k__BackingField: 0.4
   <InventorySlots>k__BackingField: 4
   <StartingRounds>k__BackingField: 24
   <StartingMelee>k__BackingField: {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
@@ -92,4 +138,4 @@ MonoBehaviour:
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5
   <DamageBonusPerLevel>k__BackingField: 0.05
-  balanceVersion: 2
+  balanceVersion: 3
