@@ -28,14 +28,17 @@ MonoBehaviour:
   <AimSeconds>k__BackingField: 0.35
   <AimSpreadFactor>k__BackingField: 0.4
   <HipSpreadDegrees>k__BackingField: 4
+  <HipHeadChance>k__BackingField: 0.07
+  <AimHeadChance>k__BackingField: 0.28
   <AimSpeedMultiplier>k__BackingField: 0.5
   <JumpHeight>k__BackingField: 1
   <AirSpreadDegrees>k__BackingField: 16
   <Gravity>k__BackingField: 18
   <MaxClimbHeight>k__BackingField: 2.05
-  <MinClimbSeconds>k__BackingField: 0.3
-  <ClimbSecondsPerMetre>k__BackingField: 0.35
-  <VaultSeconds>k__BackingField: 0.65
+  <MinClimbSeconds>k__BackingField: 0.5
+  <ClimbSecondsPerMetre>k__BackingField: 0.55
+  <VaultSeconds>k__BackingField: 0.9
+  <MaxVaultHeight>k__BackingField: 1.5
   <SafeFall>k__BackingField: 2.5
   <FallDamagePerMetre>k__BackingField: 18
   <MaxStamina>k__BackingField: 100
@@ -72,6 +75,7 @@ MonoBehaviour:
     headSpreadDegrees: 4
     painReliefFactor: 0.3
   <TreatSeconds>k__BackingField: 2.2
+  <TreatSpeedFactor>k__BackingField: 0.45
   <BleedingDetectFactor>k__BackingField: 1.25
   <BodyHeat>k__BackingField:
     comfortFrom: 11
@@ -138,4 +142,4 @@ MonoBehaviour:
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5
   <DamageBonusPerLevel>k__BackingField: 0.05
-  balanceVersion: 3
+  balanceVersion: 4

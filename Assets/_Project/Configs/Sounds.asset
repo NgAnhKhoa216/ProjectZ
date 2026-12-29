@@ -300,6 +300,31 @@ MonoBehaviour:
     volume: 1
     range: 60
     pitchVariation: 0.08
+  crashWood:
+    clips:
+    - {fileID: 8300000, guid: bc9ed6ec3ab4dbce9bece943c1c26677, type: 3}
+    - {fileID: 8300000, guid: a80b4e6d6a91200d99eeb221c862b645, type: 3}
+    volume: 1
+    range: 55
+    pitchVariation: 0.08
+  crashStone:
+    clips:
+    - {fileID: 8300000, guid: 4d6b6583ce92dbbcea31468f96710034, type: 3}
+    volume: 1
+    range: 55
+    pitchVariation: 0.08
+  knockBin:
+    clips:
+    - {fileID: 8300000, guid: b6ca8f7ab1e57f76a9f21ea2c4333b72, type: 3}
+    volume: 0.9
+    range: 45
+    pitchVariation: 0.08
+  knockPole:
+    clips:
+    - {fileID: 8300000, guid: 5285a454111d09896a2ac2bbc5fcbb50, type: 3}
+    volume: 0.95
+    range: 55
+    pitchVariation: 0.08
   rain: {fileID: 8300000, guid: 0021b3b28c6a52deaad04f0c40b497d7, type: 3}
   fire: {fileID: 8300000, guid: 4727ed146c956147c8a2aac7e9e94c99, type: 3}
   engine: {fileID: 8300000, guid: 288269177566fce4181cebef7f88cc18, type: 3}

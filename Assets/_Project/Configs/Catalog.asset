@@ -38,6 +38,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0a6e5d8f517e21d8faa00cc1c3e0bfc7, type: 2}
   - {fileID: 11400000, guid: e7f88141d26e30e45b1d9c43f4b720e4, type: 2}
   - {fileID: 11400000, guid: 4a0fada8e8b07740fb7bb883db2829e2, type: 2}
+  - {fileID: 11400000, guid: 560556c19ba950572b110fd1b3560eac, type: 2}
+  - {fileID: 11400000, guid: af6fd7356999cd920846f6da61191ab3, type: 2}
   weapons:
   - {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
   - {fileID: 11400000, guid: a5adff0a28ff7ddd79841d80284746c1, type: 2}
