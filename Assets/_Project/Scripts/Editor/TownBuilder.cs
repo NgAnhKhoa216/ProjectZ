@@ -41,6 +41,7 @@ namespace ProjectZ.Editor
                 CompleteOpenScene();
                 AnimalBuilder.AddHomesToScene();
                 StoryBuilder.AddToScene();
+                AddStarts();
                 SaveOpenScene(ScenePath);
                 return;
             }
@@ -75,6 +76,7 @@ namespace ProjectZ.Editor
             AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
             StoryBuilder.AddToScene();
+            AddStarts();
             SaveOpenScene(ScenePath);
             // The materials of the town.
             AssetDatabase.SaveAssets();
@@ -125,6 +127,7 @@ namespace ProjectZ.Editor
             Fill(Place.Garage, (fuel, 0.7f, 1, 2), (scrap, 0.9f, 2, 5), (cloth, 0.3f, 1, 2));
             Fill(Place.Motel, (food, 0.35f, 1, 1), (water, 0.45f, 1, 2), (cloth, 0.7f, 1, 3), (ammo, 0.35f, 6, 12), (pills, 0.2f, 1, 1),
                 (shotgun, 0.06f, 1, 1));
+            Fill(Place.MarketShelf, (food, 0.55f, 1, 2), (water, 0.4f, 1, 2), (cloth, 0.12f, 1, 2), (bandage, 0.07f, 1, 1), (pills, 0.05f, 1, 1));
             Fill(Place.Diner, (food, 0.8f, 1, 3), (water, 0.7f, 1, 3), (cloth, 0.2f, 1, 2));
             Fill(Place.Military, (rifleAmmo, 0.9f, 15, 30), (ammo, 0.6f, 15, 30), (assault, 0.35f, 1, 1), (rifle, 0.2f, 1, 1),
                 (smg, 0.2f, 1, 1), (firstAid, 0.5f, 1, 1), (food, 0.3f, 1, 2), (fuel, 0.25f, 1, 1));
@@ -435,6 +438,15 @@ namespace ProjectZ.Editor
             root.transform.SetParent(parent, false);
             Set(root.AddComponent<BuildingRoof>(), "viewer", viewer);
             return root.transform;
+        }
+
+        /// <summary>The places where a new game can begin, once.</summary>
+        private static void AddStarts()
+        {
+            var saver = GameObject.Find("Saves").GetComponent<GameSaver>();
+            if (saver.transform.childCount > 0) return;
+            Set(saver, "starts", ToPositions(new TownLayout().PlayerStarts)
+                .Select(place => (UnityEngine.Object)Child(saver.transform, "Start", place)).ToArray());
         }
 
         /// <summary>Marks where the structure manager puts doors when the game starts.</summary>

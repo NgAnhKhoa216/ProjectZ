@@ -225,6 +225,10 @@ namespace ProjectZ.UI
                 case PlayerNotice.NotTired: return "You can only sleep at night";
                 case PlayerNotice.Danger: return "Not now, something is after you";
                 case PlayerNotice.StillBleeding: return "Stop the bleeding first (H)";
+                case PlayerNotice.TooManyZombies: return "Too many zombies around to sleep";
+                case PlayerNotice.TooHungry: return "You are too hungry to sleep. Eat something first";
+                case PlayerNotice.TooThirsty: return "You are too thirsty to sleep. Drink something first";
+                case PlayerNotice.TooColdToSleep: return "You are freezing. Get warm before you sleep";
                 case PlayerNotice.NoCar: return "That is for a car. Stand next to one";
                 case PlayerNotice.CarIsFine: return "This car does not need that now";
                 case PlayerNotice.NoWood: return "You have no wood";
@@ -243,6 +247,12 @@ namespace ProjectZ.UI
             panel.Add(kills = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
             kills.style.marginTop = 5f;
             column.Add(panel);
+            column.Add(goalPanel = UiStyle.CreatePanel(8f));
+            goalPanel.style.marginTop = 8f;
+            goalPanel.style.borderLeftWidth = 3f;
+            goalPanel.style.borderLeftColor = UiStyle.Warning;
+            goalPanel.Add(goal = UiStyle.CreateText("", 13, TextAnchor.UpperLeft));
+            goal.style.whiteSpace = WhiteSpace.Normal;
             column.Add(team = new VisualElement());
             team.style.marginTop = 8f;
             return column;
@@ -259,10 +269,6 @@ namespace ProjectZ.UI
             panel.Add(weather = UiStyle.CreateText("", 14));
             weather.style.color = UiStyle.Faint;
             row.Add(panel);
-            row.Add(goalPanel = UiStyle.CreatePanel(7f));
-            goalPanel.style.marginTop = 6f;
-            goalPanel.style.paddingLeft = goalPanel.style.paddingRight = 16f;
-            goalPanel.Add(goal = UiStyle.CreateText("", 15));
             return row;
         }
 
@@ -319,7 +325,7 @@ namespace ProjectZ.UI
             mapCover.style.justifyContent = Justify.Center;
             mapCover.Add(map = new MapView(session, player, painter, session.MapMarks, MapSize,
                 MapSize / (painter.Area.size.x * Diagonal), true));
-            mapCover.Add(UiStyle.CreateText("Click to set a mark. Click a mark to remove it.", 15));
+            mapCover.Add(UiStyle.CreateText("Wheel  zoom     Drag  move     Click  set or remove a mark", 15));
             root.Add(mapCover);
         }
 

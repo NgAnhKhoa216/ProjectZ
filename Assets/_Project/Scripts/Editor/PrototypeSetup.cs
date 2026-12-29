@@ -263,14 +263,6 @@ namespace ProjectZ.Editor
             var view = root.AddComponent<ZombieView>();
             Set(view, "body", body);
             var serialized = new SerializedObject(view);
-            if (config.BurstRange > 0f)
-            {
-                GameObject burst = Shape(PrimitiveType.Sphere, root.transform, "Burst", Vector3.up * 0.8f, Vector3.zero,
-                    CreateMaterial("Burst", new Color(0.65f, 0.7f, 0.2f), "Universal Render Pipeline/Unlit"), false);
-                burst.SetActive(false);
-                Property(serialized, "burst").objectReferenceValue = burst.transform;
-            }
-
             serialized.ApplyModifiedPropertiesWithoutUndo();
             root.transform.localScale = Vector3.one * scale;
 

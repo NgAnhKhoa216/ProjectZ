@@ -72,7 +72,11 @@ namespace ProjectZ.Core.Lan
         BedTaken,
         NoWood,
         NoCar,
-        CarIsFine
+        CarIsFine,
+        TooManyZombies,
+        TooHungry,
+        TooThirsty,
+        TooColdToSleep
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -274,7 +278,7 @@ namespace ProjectZ.Core.Lan
         public const int MaxWindows = 128;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
-        public const int MaxLootBoxes = 128;
+        public const int MaxLootBoxes = 192;
 
         public const int MaxCars = 4;
         private const float CarYawSteps = 100f;

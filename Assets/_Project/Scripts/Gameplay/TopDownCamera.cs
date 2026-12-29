@@ -26,7 +26,13 @@ namespace ProjectZ.Gameplay
         [SerializeField, Range(1f, 2f)] private float carView = 1.55f;
         [SerializeField, Min(0f)] private float carAheadSeconds = 0.45f;
 
+        private const float ShakeSeconds = 0.45f;
+        private const float ShakeRange = 26f;
+
+        private static float shake;
+
         private Vector3 velocity;
+        private Vector3 smooth;
         private float zoomVelocity;
         private Camera view;
         private PlayerCharacter player;
@@ -44,12 +50,32 @@ namespace ProjectZ.Gameplay
             RenderSettings.fog = false;
         }
 
-        private void Start() => transform.SetPositionAndRotation(Goal(), Rotation);
+        private void Start()
+        {
+            shake = 0f;
+            smooth = Goal();
+            transform.SetPositionAndRotation(smooth, Rotation);
+        }
+
+        /// <summary>Something heavy happened at a place.</summary>
+        /// <param name="place">Further away it shakes less.</param>
+        /// <param name="strength">1 is an explosion right here.</param>
+        public static void Shake(Vector3 place, float strength)
+        {
+            Vector3 view = Camera.main.transform.position;
+            // On the ground plane of the picture. The camera itself hangs far above.
+            Vector3 aside = Vector3.ProjectOnPlane(place - view, Camera.main.transform.forward);
+            shake = Mathf.Clamp01(Mathf.Max(shake, strength * 1.8f * (1f - aside.magnitude / ShakeRange)));
+        }
 
         private void LateUpdate()
         {
             transform.rotation = Rotation;
-            transform.position = Vector3.SmoothDamp(transform.position, Goal(), ref velocity, smoothSeconds);
+            smooth = Vector3.SmoothDamp(smooth, Goal(), ref velocity, smoothSeconds);
+            shake = Mathf.MoveTowards(shake, 0f, Time.deltaTime / ShakeSeconds);
+            float strength = shake * shake;
+            transform.position = smooth + transform.right * ((Mathf.PerlinNoise(Time.time * 28f, 0f) - 0.5f) * strength)
+                + transform.up * ((Mathf.PerlinNoise(0f, Time.time * 28f) - 0.5f) * strength);
 
             float wanted = halfHeight * GameSettings.View;
             if (player.Car == null && BuildingRoof.AreaAround(target.position) > 0f) wanted *= indoorView;

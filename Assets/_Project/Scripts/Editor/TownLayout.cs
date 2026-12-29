@@ -44,7 +44,8 @@ namespace ProjectZ.Editor
         Garage,
         Motel,
         Diner,
-        Military
+        Military,
+        MarketShelf
     }
 
     public enum Species
@@ -415,6 +416,14 @@ namespace ProjectZ.Editor
             new Spot(77f, 40f), new Spot(-77f, 20f), new Spot(40f, 77f), new Spot(-40f, -77f)
         };
 
+        /// <summary>One of these is where a new game begins, with room for four.</summary>
+        public IReadOnlyList<Spot> PlayerStarts { get; } = new[]
+        {
+            new Spot(0f, 0f), new Spot(0f, 52f), new Spot(0f, -52f), new Spot(-48f, 0f), new Spot(77f, 46f), new Spot(-77f, 34f),
+            new Spot(46f, 77f), new Spot(-52f, -77f), new Spot(0f, 112f), new Spot(106f, 0f), new Spot(0f, -106f), new Spot(-106f, 0f),
+            new Spot(77f, -62f), new Spot(-62f, 77f)
+        };
+
         /// <summary>Where a zombie already waits when the game starts.</summary>
         public IReadOnlyList<Spot> StartingZombies { get; } = new[]
         {
@@ -511,14 +520,14 @@ namespace ProjectZ.Editor
             AddBuilding(26f, 28f, 28f, 20f, Door(Side.South, -6f, 4f), Door(Side.North, 8f, 2f));
             AddStairs(10.95f, 22f, 0f, 1f);
             AddLoot(Place.Market, 36f, 34f, RoofTop);
-            for (int i = 0; i < 4; i++) blocks.Add(new Block(BlockKind.Shelf, 18f + i * 5f, 29f, 1.2f, 9f, 1.7f));
-
             AddLoot(Place.Market, 13.2f, 37f);
             AddLoot(Place.Market, 20.5f, 37f);
             AddLoot(Place.Market, 25.5f, 37f);
             AddLoot(Place.Market, 39f, 37f);
             AddLoot(Place.Market, 39f, 19.2f);
             AddLoot(Place.Market, 13.2f, 26f);
+            // Every shelf is searched in three parts.
+            for (int i = 0; i < 12; i++) AddLoot(Place.MarketShelf, 18f + i / 3 * 5f, 26f + i % 3 * 3f);
         }
 
         private void AddClinic()

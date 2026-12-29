@@ -18,7 +18,23 @@ namespace ProjectZ.Gameplay
         [Tooltip("Metres within which a zombie that has noticed somebody keeps them awake.")]
         [SerializeField, Min(0f)] private float dangerRange = 14f;
 
+        [Tooltip("This many living zombies within so many metres, whether they noticed somebody or not, let nobody fall asleep.")]
+        [SerializeField, Min(1)] private int crowdSize = 4;
+        [SerializeField, Min(0f)] private float crowdRange = 20f;
+
         public bool IsNight => session.Clock.IsNight;
+
+        public bool IsCrowdNear(Vector3 position)
+        {
+            int count = 0;
+            foreach (ZombieController zombie in spawner.Spawned)
+            {
+                bool counts = zombie.Kind == CreatureKind.Zombie && !zombie.Health.IsDead;
+                if (counts && Vector3.Distance(zombie.transform.position, position) <= crowdRange) count++;
+            }
+
+            return count >= crowdSize;
+        }
 
         // Teammates have been added by now.
         private void Start()

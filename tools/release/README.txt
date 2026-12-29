@@ -27,7 +27,7 @@ E                Search, pick up, doors  F             Flashlight
 Q or wheel       Change weapon           1 to 8        Use an item
 T                Craft                   X + number    Drop an item
 B                Build                   I             Bag and stats
-M                Map, click for a mark   Esc           Pause and settings
+M                Map: wheel, drag, click  Esc           Pause and settings
 H                Your body and wounds
 
 In a car:  W S drive, A D steer, Space brake, F light, E get in and out
@@ -48,6 +48,7 @@ GOOD TO KNOW
 - Aim before you shoot. From the hip most shots miss, and a scope shows more.
 - Wounds bleed until you bandage them (H). Bites and deep cuts get infected
   without disinfectant, and a broken leg needs a splint. Stand still for it.
+- Nobody can sleep while starving, freezing, or with many zombies around.
 - Build a bed and a storage box (B), or sleep in the beds of the town. The night
   passes quickly when everybody sleeps, and it heals.
 - Watch the weather. Rain and cold nights make you ill: go inside, or build a

@@ -34,6 +34,9 @@ namespace ProjectZ.Gameplay
         [SerializeField] private StructureManager structures;
         [SerializeField] private DroppedItems drops;
 
+        [Tooltip("A new game begins at one of these.")]
+        [SerializeField] private Transform[] starts = Array.Empty<Transform>();
+
         private readonly List<PlayerSave> absent = new List<PlayerSave>();
         private SaveFile file;
         private LootContainer[] containers;
@@ -117,6 +120,7 @@ namespace ProjectZ.Gameplay
             SaveData data = toLoad;
             toLoad = null;
             Status = "";
+            if (data == null && !session.IsReplica) StartSomewhere();
             // Only the host knows everything.
             if (session.IsReplica || (session.IsSolo && !isFromMenu))
             {
@@ -132,6 +136,17 @@ namespace ProjectZ.Gameplay
             session.PlayerLeft += Remember;
             containers = ArenaNavMesh.World.GetComponentsInChildren<LootContainer>();
             if (data != null) Load(data);
+        }
+
+        /// <summary>Moves everybody to one of the places for a new game, side by side as they are.</summary>
+        private void StartSomewhere()
+        {
+            if (starts.Length == 0) return;
+            Vector3 shift = starts[UnityEngine.Random.Range(0, starts.Length)].position - player.transform.position;
+            // The local player of a room stands a step aside. Nobody notices that.
+            shift.y = 0f;
+            foreach (PlayerCharacter one in session.Players) one.Teleport(one.transform.position + shift);
+            spawner.KeepsAwayAtStart = true;
         }
 
         private void Update()

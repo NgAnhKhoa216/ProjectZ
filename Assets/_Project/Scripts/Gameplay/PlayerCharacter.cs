@@ -425,7 +425,9 @@ namespace ProjectZ.Gameplay
             if (!Rest.IsNight) Notice(PlayerNotice.NotTired);
             else if (isTaken) Notice(PlayerNotice.BedTaken);
             else if (Wounds.IsBleeding) Notice(PlayerNotice.StillBleeding);
+            else if (Suffering.HasValue) Notice(Suffering.Value);
             else if (Rest.IsDangerNear(transform.position)) Notice(PlayerNotice.Danger);
+            else if (Rest.IsCrowdNear(transform.position)) Notice(PlayerNotice.TooManyZombies);
             else
             {
                 SetCrouching(false);
@@ -440,13 +442,20 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        /// <summary>What lets nobody sleep, because it would kill them. Null when all is well.</summary>
+        private PlayerNotice? Suffering => Thirst.IsEmpty ? PlayerNotice.TooThirsty
+            : Hunger.IsEmpty ? PlayerNotice.TooHungry : Heat.IsFreezing ? PlayerNotice.TooColdToSleep : (PlayerNotice?)null;
+
         private void Sleep(in PlayerIntent intent, float deltaTime)
         {
             Health.Heal(config.SleepHealing * deltaTime * (TimeFactor > 1f ? TimeFactor : 0f));
             flashlight.enabled = false;
-            // Nobody starves or freezes in their sleep.
-            bool isSuffering = Hunger.IsEmpty || Thirst.IsEmpty || Heat.IsFreezing;
-            if (isSuffering || intent.Move != Vector3.zero || intent.Jump || intent.Interact || intent.Fire) WakeUp(false);
+            if (Suffering.HasValue)
+            {
+                Notice(Suffering.Value);
+                WakeUp(false);
+            }
+            else if (intent.Move != Vector3.zero || intent.Jump || intent.Interact || intent.Fire) WakeUp(false);
         }
 
         /// <param name="isRested">Whether the night is over, and not just the sleep.</param>

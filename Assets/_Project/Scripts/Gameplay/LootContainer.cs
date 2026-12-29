@@ -12,6 +12,7 @@ namespace ProjectZ.Gameplay
 
         private const float SecondsToOpen = 0.6f;
         private const float SecondsPerCubicMetre = 3f;
+        private const float MaxSeconds = 4f;
 
         [SerializeField] private LootTable table;
 
@@ -37,7 +38,7 @@ namespace ProjectZ.Gameplay
             {
                 if (isSearched) return 0f;
                 Vector3 size = GetComponent<Collider>().bounds.size;
-                return SecondsToOpen + SecondsPerCubicMetre * size.x * size.y * size.z;
+                return Mathf.Min(MaxSeconds, SecondsToOpen + SecondsPerCubicMetre * size.x * size.y * size.z);
             }
         }
 

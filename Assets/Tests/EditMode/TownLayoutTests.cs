@@ -50,10 +50,11 @@ namespace ProjectZ.Tests
         {
             foreach ((Place place, Spot spot) in Town.Loot)
             {
+                (float width, float _, float depth) = FurnitureModel.LootSize(place, spot);
                 Block hit = Town.Blocks.FirstOrDefault(block =>
                     block.Bottom < spot.Y + 0.8f && block.Bottom + block.Height > spot.Y + 0.01f &&
-                    Math.Abs(block.X - spot.X) < (block.Width + TownLayout.LootWidth) / 2f &&
-                    Math.Abs(block.Z - spot.Z) < (block.Depth + TownLayout.LootDepth) / 2f);
+                    Math.Abs(block.X - spot.X) < (block.Width + width) / 2f &&
+                    Math.Abs(block.Z - spot.Z) < (block.Depth + depth) / 2f);
                 Assert.That(hit.Width, Is.Zero, $"{place} ({spot.X}, {spot.Z}) overlaps a {hit.Kind}");
             }
         }
@@ -206,6 +207,23 @@ namespace ProjectZ.Tests
             {
                 Assert.That(Math.Abs(block.X) + block.Width / 2f, Is.LessThan(TownLayout.HalfSize), $"{block.Kind}");
                 Assert.That(Math.Abs(block.Z) + block.Depth / 2f, Is.LessThan(TownLayout.HalfSize), $"{block.Kind}");
+            }
+        }
+
+        [Test]
+        public void PlayerStarts_HaveRoomForFour()
+        {
+            foreach (Spot start in Town.PlayerStarts)
+            {
+                foreach (float x in new[] { -2f, 0f, 2f })
+                {
+                    foreach (float z in new[] { -2f, 0f, 2f })
+                    {
+                        Assert.That(IsReachable(start.X + x, start.Z + z, 0f), Is.True, $"({start.X + x}, {start.Z + z})");
+                        Assert.That(Town.Cars.All(car => Math.Abs(car.X - start.X - x) > 2.8f || Math.Abs(car.Z - start.Z - z) > 2.8f), Is.True,
+                            $"car at ({start.X}, {start.Z})");
+                    }
+                }
             }
         }
 
@@ -380,9 +398,10 @@ namespace ProjectZ.Tests
                 Fill(block.X, block.Z, block.Width, block.Depth);
             }
 
-            foreach ((Place _, Spot spot) in Town.Loot.Where(box => Math.Abs(box.Spot.Y - level) <= 0.01f))
+            foreach ((Place place, Spot spot) in Town.Loot.Where(box => Math.Abs(box.Spot.Y - level) <= 0.01f))
             {
-                Fill(spot.X, spot.Z, TownLayout.LootWidth, TownLayout.LootDepth);
+                (float width, float _, float depth) = FurnitureModel.LootSize(place, spot);
+                Fill(spot.X, spot.Z, width, depth);
             }
 
             return taken;

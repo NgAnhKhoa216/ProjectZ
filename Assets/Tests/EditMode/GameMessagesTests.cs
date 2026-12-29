@@ -54,7 +54,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Day, Is.EqualTo(3));
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
-            Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40 }));
+            Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40, 0UL }));
             Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL }));
             CarSnapshot car = read.Cars[1];
             Assert.That(car.X, Is.EqualTo(-92.4f).Within(0.006f));

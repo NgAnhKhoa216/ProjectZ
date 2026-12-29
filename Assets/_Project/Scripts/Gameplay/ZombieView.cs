@@ -26,14 +26,9 @@ namespace ProjectZ.Gameplay
         [Tooltip("Half the thickness of the body, which would otherwise sink into the ground.")]
         [SerializeField, Min(0f)] private float lyingHeight = 0.13f;
 
-        [Tooltip("Shown for a moment when it bursts. Only for types that do.")]
-        [SerializeField] private Transform burst;
-        [SerializeField, Min(0.05f)] private float burstSeconds = 0.25f;
-
         private ZombieController zombie;
         private MaterialPropertyBlock block;
         private float flashLeft;
-        private float burstLeft;
         private float fallen;
 
         private void Start()
@@ -47,7 +42,6 @@ namespace ProjectZ.Gameplay
 
         private void LateUpdate()
         {
-            ShowBurst();
             bool isDead = zombie.Health.IsDead;
             // It lies still after the fall, so nothing needs to be calculated any more.
             if (isDead && fallen >= 1f && flashLeft <= 0f) return;
@@ -87,16 +81,6 @@ namespace ProjectZ.Gameplay
             body.localPosition = Vector3.up * (lyingHeight * share);
         }
 
-        private void ShowBurst()
-        {
-            if (burstLeft <= 0f) return;
-            burstLeft -= Time.deltaTime;
-            // Its parent is scaled, and a sphere is 1 metre wide.
-            float width = 2f * zombie.BurstRange / transform.localScale.x;
-            burst.localScale = Vector3.one * (width * (1f - Mathf.Clamp01(burstLeft / burstSeconds)));
-            if (burstLeft <= 0f) burst.gameObject.SetActive(false);
-        }
-
         private void OnDamaged(float amount)
         {
             flashLeft = hitFlashSeconds;
@@ -105,12 +89,8 @@ namespace ProjectZ.Gameplay
 
         private void OnStateChanged(ZombieState from, ZombieState to)
         {
-            if (to == ZombieState.Dead && burst != null)
-            {
-                body.gameObject.SetActive(false);
-                burst.gameObject.SetActive(true);
-                burstLeft = burstSeconds;
-            }
+            // Nothing is left of it. The blood does the rest.
+            if (to == ZombieState.Dead && zombie.BurstRange > 0f) body.gameObject.SetActive(false);
 
             Paint();
         }

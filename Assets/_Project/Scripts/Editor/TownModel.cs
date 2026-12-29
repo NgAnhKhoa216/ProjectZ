@@ -395,7 +395,35 @@ namespace ProjectZ.Editor
             leaves.AddBlob(block.X - 0.5f * size, 4.6f, block.Z + 0.4f, 1.1f * size, 1.1f * size, seed + 2);
         }
 
-        private static void AddShelf(Model model, in Block block, int seed)
+        /// <summary>One around its own middle, with or without goods.</summary>
+        public static Model OfShelf(float width, float height, float depth, bool isFull)
+        {
+            var model = new Model();
+            AddShelf(model, new Block(BlockKind.Shelf, 0f, 0f, width, depth, height, -height / 2f), 7, 1f);
+            if (!isFull) return model;
+            // Rows on every board, also on top, which is what the camera sees most of.
+            var goods = new[] { Look.CarRed, Look.Goods, Look.CarBlue, Look.Leaves, Look.Cardboard, Look.CarWhite, Look.Hydrant };
+            const float step = 0.27f;
+            int columns = (int)((depth - 0.2f) / step);
+            for (int i = 0; i < 4 * 2 * columns; i++)
+            {
+                if (MeshShape.Noise(i * 3 + 11) < 0.16f) continue;
+                int board = i / (2 * columns);
+                float z = (i % columns - (columns - 1) / 2f) * step;
+                float x = (i / columns % 2 == 0 ? 1f : -1f) * width * 0.27f;
+                float tall = 0.17f + 0.17f * MeshShape.Noise(i * 7);
+                float bottom = -height / 2f + board * (height - 0.05f) / 3f + 0.05f;
+                // The same thing stands next to itself a few times.
+                MeshShape shape = model.Of(goods[(i / 3 + board * 2) % goods.Length]);
+                if (i / 3 % 2 == 0) shape.AddBox(x, bottom, z, width * 0.36f, tall, step * 0.8f);
+                else shape.AddCylinder(x, bottom + tall / 2f, z, step * 0.4f, tall, 1, 8);
+            }
+
+            return model;
+        }
+
+        /// <param name="gaps">How much of it is sold out, from 0 to 1.</param>
+        private static void AddShelf(Model model, in Block block, int seed, float gaps = 0.45f)
         {
             const int boards = 4;
             bool alongX = block.Width > block.Depth;
@@ -403,17 +431,17 @@ namespace ProjectZ.Editor
             float length = alongX ? block.Width : block.Depth;
             for (int i = 0; i < boards; i++)
             {
-                metal.AddBox(block.X, i * (block.Height - 0.05f) / (boards - 1), block.Z, block.Width, 0.05f, block.Depth);
+                metal.AddBox(block.X, block.Bottom + i * (block.Height - 0.05f) / (boards - 1), block.Z, block.Width, 0.05f, block.Depth);
             }
 
-            metal.AddBox(block.X, 0f, block.Z, alongX ? block.Width : 0.06f, block.Height, alongX ? 0.06f : block.Depth);
+            metal.AddBox(block.X, block.Bottom, block.Z, alongX ? block.Width : 0.06f, block.Height, alongX ? 0.06f : block.Depth);
             // What is left of the goods.
             for (int i = 0; i < length * 5f; i++)
             {
-                if (MeshShape.Noise(seed + i * 3) < 0.45f) continue;
+                if (MeshShape.Noise(seed + i * 3) < gaps) continue;
                 float along = (MeshShape.Noise(seed + i * 7) - 0.5f) * (length - 0.4f);
                 float across = i % 2 == 0 ? 0.32f : -0.32f;
-                float bottom = i % (boards - 1) * (block.Height - 0.05f) / (boards - 1) + 0.05f;
+                float bottom = block.Bottom + i % (boards - 1) * (block.Height - 0.05f) / (boards - 1) + 0.05f;
                 float height = 0.14f + 0.2f * MeshShape.Noise(seed + i * 11);
                 Look look = i % 5 == 0 ? Look.CarBlue : i % 3 == 0 ? Look.CarRed : Look.Goods;
                 model.Of(look).AddBox(block.X + (alongX ? along : across), bottom, block.Z + (alongX ? across : along),

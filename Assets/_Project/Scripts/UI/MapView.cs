@@ -19,13 +19,28 @@ namespace ProjectZ.UI
         private static readonly Color Car = new Color(0.92f, 0.92f, 0.88f);
 
         private const int MaxMarks = 8;
+        private const float ZoomStep = 1.25f;
+        private const float MaxZoom = 7f;
+
+        /// <summary>A press that moves further than this is not a click.</summary>
+        private const float DragDistance = 6f;
         private const float MarkSize = 12f;
+        private const float NameWidth = 120f;
+        private const float NameHeight = 18f;
 
         private readonly GameSession session;
         private readonly PlayerCharacter player;
         private readonly Bounds area;
         private readonly float size;
-        private readonly float scale;
+        private readonly float baseScale;
+        private float scale;
+
+        /// <summary>The middle of the large map, in metres from its upper left corner.</summary>
+        private Vector2 view;
+        private Vector2 pressedAt;
+        private Vector2 lastPointer;
+        private bool isDragging;
+        private readonly List<(Label Label, Vector3 Position)> names = new List<(Label, Vector3)>();
         private readonly bool isWhole;
         private readonly float turn;
         private readonly VisualElement world = new VisualElement();
@@ -54,7 +69,16 @@ namespace ProjectZ.UI
             turn = -Camera.main.transform.eulerAngles.y;
 
             pickingMode = isWhole ? PickingMode.Position : PickingMode.Ignore;
-            if (isWhole) RegisterCallback<PointerDownEvent>(click => ToggleMark(world.WorldToLocal(click.position)));
+            baseScale = scale;
+            view = new Vector2(area.size.x, area.size.z) / 2f;
+            if (isWhole)
+            {
+                RegisterCallback<WheelEvent>(wheel => ZoomAt(wheel.localMousePosition, wheel.delta.y < 0f ? ZoomStep : 1f / ZoomStep));
+                RegisterCallback<PointerDownEvent>(OnPress);
+                RegisterCallback<PointerMoveEvent>(OnDrag);
+                RegisterCallback<PointerUpEvent>(OnRelease);
+            }
+
             style.width = style.height = size;
             style.overflow = Overflow.Hidden;
             style.backgroundColor = UiStyle.Panel;
@@ -62,8 +86,7 @@ namespace ProjectZ.UI
             UiStyle.SetBorder(this, 1f, new Color(1f, 1f, 1f, 0.2f));
 
             world.style.position = Position.Absolute;
-            world.style.width = area.size.x * scale;
-            world.style.height = area.size.z * scale;
+            Resize();
             world.style.backgroundImage = new StyleBackground(map.Texture);
             world.style.rotate = new Rotate(new Angle(turn));
             Add(world);
@@ -92,7 +115,7 @@ namespace ProjectZ.UI
         {
             Vector3 position = player.transform.position;
             for (int i = 0; i < cars.Length; i++) MoveDot(cars[i], Vehicle.All[i].transform.position);
-            Vector2 center = ToMap(isWhole ? area.center : position);
+            Vector2 center = isWhole ? view * scale : ToMap(position);
             world.style.left = size / 2f - center.x;
             world.style.top = size / 2f - center.y;
             world.style.transformOrigin = new TransformOrigin(center.x, center.y, 0f);
@@ -116,6 +139,61 @@ namespace ProjectZ.UI
                 MoveDot(dot, other.transform.position);
                 dot.style.backgroundColor = other.IsDown ? Mark : Teammate;
             }
+        }
+
+        private void Resize()
+        {
+            world.style.width = area.size.x * scale;
+            world.style.height = area.size.z * scale;
+            foreach ((Label label, Vector3 position) in names) PutName(label, position);
+        }
+
+        /// <summary>Makes it larger or smaller, and keeps what is below the pointer there.</summary>
+        private void ZoomAt(Vector2 pointer, float factor)
+        {
+            Vector2 aside = Unturn(pointer - Vector2.one * size / 2f);
+            Vector2 below = view + aside / scale;
+            scale = Mathf.Clamp(scale * factor, baseScale, baseScale * MaxZoom);
+            MoveView(below - aside / scale);
+            Resize();
+        }
+
+        private void MoveView(Vector2 middle)
+        {
+            // As a whole it stays in the middle, and close by it goes up to the edge.
+            float free = 0.5f - 0.5f * baseScale / scale;
+            var whole = new Vector2(area.size.x, area.size.z);
+            view = Vector2.Max(whole * (0.5f - free), Vector2.Min(whole * (0.5f + free), middle));
+        }
+
+        private void OnPress(PointerDownEvent press)
+        {
+            pressedAt = lastPointer = press.localPosition;
+            isDragging = false;
+            this.CapturePointer(press.pointerId);
+        }
+
+        private void OnDrag(PointerMoveEvent move)
+        {
+            if (!this.HasPointerCapture(move.pointerId)) return;
+            Vector2 pointer = move.localPosition;
+            isDragging |= Vector2.Distance(pointer, pressedAt) > DragDistance;
+            if (isDragging) MoveView(view - Unturn(pointer - lastPointer) / scale);
+            lastPointer = pointer;
+        }
+
+        private void OnRelease(PointerUpEvent release)
+        {
+            if (!this.HasPointerCapture(release.pointerId)) return;
+            this.ReleasePointer(release.pointerId);
+            if (!isDragging) ToggleMark(world.WorldToLocal(release.position));
+        }
+
+        /// <summary>From a direction on the screen to one on the map, which is turned.</summary>
+        private Vector2 Unturn(Vector2 way)
+        {
+            float angle = -turn * Mathf.Deg2Rad, sin = Mathf.Sin(angle), cos = Mathf.Cos(angle);
+            return new Vector2(way.x * cos - way.y * sin, way.x * sin + way.y * cos);
         }
 
         private void ToggleMark(Vector2 place)
@@ -198,17 +276,21 @@ namespace ProjectZ.UI
 
         private void AddName(string text, Vector3 position)
         {
-            const float width = 120f;
-            const float height = 18f;
             Label label = UiStyle.CreateText(text, 13);
-            Vector2 place = ToMap(position);
             label.style.position = Position.Absolute;
-            label.style.width = width;
-            label.style.height = height;
-            label.style.left = place.x - width / 2f;
-            label.style.top = place.y - height / 2f;
+            label.style.width = NameWidth;
+            label.style.height = NameHeight;
             label.style.rotate = new Rotate(new Angle(-turn));
             world.Add(label);
+            names.Add((label, position));
+            PutName(label, position);
+        }
+
+        private void PutName(Label label, Vector3 position)
+        {
+            Vector2 place = ToMap(position);
+            label.style.left = place.x - NameWidth / 2f;
+            label.style.top = place.y - NameHeight / 2f;
         }
     }
 }

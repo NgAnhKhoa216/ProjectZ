@@ -160,6 +160,9 @@ namespace ProjectZ.Core
         /// <summary>Sitting on the ground, badly hurt.</summary>
         public bool IsDown;
 
+        /// <summary>From 1 at the moment of the last hit to 0 on the ground.</summary>
+        public float Collapse;
+
         /// <summary>On the back in a bed. Whoever shows the figure lays it down.</summary>
         public bool IsSleeping;
 
@@ -360,9 +363,36 @@ namespace ProjectZ.Core
             if (share > 0f) pose.HipsDrop = thigh + shin - Math.Max(left, right);
         }
 
+        /// <summary>The knees give way, the body tips forward, and then it falls back.</summary>
+        /// <param name="pose">To change.</param>
+        /// <param name="time">From 0 to 1.</param>
+        private static void Collapse(BodyPose pose, float time)
+        {
+            const float kneeling = 0.5f;
+            // To the knees in the first part, and from there back onto the ground.
+            float down = Math.Min(1f, time / kneeling);
+            float back = Math.Max(0f, (time - kneeling) / (1f - kneeling));
+            down *= down;
+            pose.HipsDrop = kneeling * down + (SittingDrop - kneeling) * back;
+            Mix(Bone.LegL, 8f, -86f, -9f);
+            Mix(Bone.ShinL, 92f, 12f, 0f);
+            Mix(Bone.LegR, -4f, -112f, 9f);
+            Mix(Bone.ShinR, 100f, 74f, 0f);
+            pose.Set(Bone.Chest, 34f * down * (1f - back) - 24f * back, 12f * down * (1f - back));
+            pose.Set(Bone.Head, 26f * down * (1f - back));
+
+            void Mix(Bone bone, float knees, float ground, float side) => pose.Set(bone, knees * down * (1f - back) + ground * back, 0f, side * back);
+        }
+
         /// <summary>On the ground with the legs ahead. One foot pushes to crawl backward.</summary>
         private static void Sit(BodyPose pose, in BodyState state)
         {
+            if (state.Collapse > 0f)
+            {
+                Collapse(pose, 1f - state.Collapse);
+                return;
+            }
+
             float push = Wave(state.Phase) * Math.Min(1f, state.Speed * 3f);
             pose.Set(Bone.LegL, -86f, 0f, -9f);
             pose.Set(Bone.ShinL, 12f + push * 10f);

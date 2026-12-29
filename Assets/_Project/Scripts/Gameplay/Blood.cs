@@ -12,12 +12,14 @@ namespace ProjectZ.Gameplay
     /// </summary>
     public sealed class Blood : MonoBehaviour
     {
-        private const int StainCount = 200;
+        private const int StainCount = 360;
         private const int Corners = 11;
         private const float WoundHeight = 1.1f;
         private const int DropsPerHit = 26;
         private const int SpotsPerHit = 4;
         private const float SecondsBetweenDrips = 1.3f;
+        private const float FlashIntensity = 60f;
+        private const float FlashSeconds = 0.22f;
 
         /// <summary>Who stands further away did not bite.</summary>
         private const float BiteRange = 4f;
@@ -43,6 +45,7 @@ namespace ProjectZ.Gameplay
         private readonly Renderer[] surfaces = new Renderer[StainCount];
         private ParticleSystem drops;
         private int nextStain;
+        private Light flash;
         private float untilDrip;
 
         private void Awake()
@@ -50,7 +53,12 @@ namespace ProjectZ.Gameplay
             drops = CreateDrops();
             for (int i = 0; i < stains.Length; i++) stains[i] = CreateStain();
             // Before the spawner's Start, which creates the first zombies.
-            spawner.ZombieCreated += zombie => Watch(zombie.Health, zombie.transform, FindPlayer);
+            spawner.ZombieCreated += zombie =>
+            {
+                Watch(zombie.Health, zombie.transform, FindPlayer);
+                if (zombie.BurstRange > 0f) zombie.Health.Died += () => Explode(zombie.transform.position, zombie.BurstRange);
+            };
+            flash = CreateFlash();
         }
 
         // Teammates have been added by now.
@@ -61,6 +69,8 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
+            flash.intensity = Mathf.MoveTowards(flash.intensity, 0f, FlashIntensity * Time.deltaTime / FlashSeconds);
+            flash.enabled = flash.intensity > 0f;
             untilDrip -= Time.deltaTime;
             if (untilDrip > 0f) return;
             untilDrip = SecondsBetweenDrips;
@@ -144,6 +154,50 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        /// <summary>A swollen zombie bursts: a fountain, pieces of flesh, and everything around it is red.</summary>
+        private void Explode(Vector3 place, float range)
+        {
+            Vector3 middle = place + Vector3.up * WoundHeight;
+            TopDownCamera.Shake(middle, 0.55f);
+            if (BuildingRoof.Hides(middle)) return;
+            flash.transform.position = middle + Vector3.up;
+            flash.intensity = FlashIntensity;
+            for (int i = 0; i < 300; i++)
+            {
+                Vector3 way = Random.onUnitSphere;
+                // Most of it flies up and comes down again.
+                way.y = Mathf.Abs(way.y) * 1.3f;
+                bool isPiece = i % 10 == 0;
+                drops.Emit(new ParticleSystem.EmitParams
+                {
+                    position = middle + way * 0.3f,
+                    velocity = way * (isPiece ? Random.Range(3f, 7f) : Random.Range(1.5f, 9f)),
+                    startSize = isPiece ? Random.Range(0.2f, 0.36f) : Random.Range(0.05f, 0.17f),
+                    startLifetime = isPiece ? Random.Range(0.8f, 1.15f) : Random.Range(0.4f, 0.95f)
+                }, 1);
+            }
+
+            AddStain(middle, Vector3.down, 1.7f);
+            for (int i = 0; i < 46; i++)
+            {
+                Vector3 flight = Quaternion.Euler(0f, i * 137.5f, 0f) * Vector3.forward * Random.Range(0.4f, range + 1f);
+                // Every third one goes flat and finds a wall, if there is one.
+                flight.y = i % 3 == 0 ? Random.Range(-0.3f, 0.2f) : -WoundHeight;
+                AddStain(middle, flight, Random.Range(0.12f, 0.6f));
+            }
+        }
+
+        private Light CreateFlash()
+        {
+            var light = new GameObject("Burst Light").AddComponent<Light>();
+            light.transform.SetParent(transform, false);
+            light.type = LightType.Point;
+            light.color = new Color(1f, 0.55f, 0.3f);
+            light.range = 11f;
+            light.intensity = 0f;
+            return light;
+        }
+
         private void AddStain(Vector3 from, Vector3 flight, float radius)
         {
             if (!Physics.Raycast(from, flight, out RaycastHit ground, 4f, Physics.DefaultRaycastLayers,
@@ -168,7 +222,7 @@ namespace ProjectZ.Gameplay
             ParticleSystem.MainModule main = system.main;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = 1f;
-            main.maxParticles = 800;
+            main.maxParticles = 1600;
             // Only what Spray emits.
             ParticleSystem.EmissionModule emission = system.emission;
             emission.enabled = false;

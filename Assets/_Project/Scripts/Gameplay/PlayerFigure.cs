@@ -11,6 +11,8 @@ namespace ProjectZ.Gameplay
         private const float LensDistance = 0.22f;
         private const float FlashSeconds = 0.05f;
         private const float LandSeconds = 0.22f;
+        private const float CollapseSeconds = 1f;
+        private const float DieSeconds = 0.6f;
 
         // Lying on the back, the body would sink half into the ground.
         private const float BodyThickness = 0.13f;
@@ -45,6 +47,9 @@ namespace ProjectZ.Gameplay
         private float reloadTime;
         private bool wasAirborne;
         private bool wasInCar;
+        private bool wasDown;
+        private float collapse = 1f;
+        private float deadFor;
         private bool isStab;
         private float SwingLength => isStab ? stabSeconds : swingSeconds;
         private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
@@ -108,11 +113,19 @@ namespace ProjectZ.Gameplay
             Transform parent = transform.parent;
             transform.localScale = new Vector3(1f, 1f / Mathf.Max(0.1f, parent.localScale.y), 1f);
             bool isDead = character.Health.IsDead;
+            collapse = character.IsDown && !isDead ? Mathf.Max(0f, collapse - Time.deltaTime / CollapseSeconds) : 1f;
+            deadFor = isDead ? deadFor + Time.deltaTime : 0f;
+            if (character.IsDown && !wasDown) TopDownCamera.Shake(character.transform.position, 0.3f);
+            wasDown = character.IsDown;
             // The character of a sleeper stays upright, because only its direction goes over the network.
             bool isSleeping = character.IsSleeping && !isDead;
-            transform.localPosition = isDead ? Vector3.forward * BodyThickness
+            // The character lies at once. The body takes its time to tip over.
+            float lying = Mathf.Clamp01(deadFor / DieSeconds);
+            lying *= lying;
+            transform.localPosition = isDead ? Vector3.forward * (BodyThickness * lying)
                 : isSleeping ? Vector3.up * BodyThickness : Vector3.zero;
-            transform.localRotation = isSleeping ? Quaternion.Euler(-90f, 0f, 0f) : Quaternion.identity;
+            transform.localRotation = isSleeping ? Quaternion.Euler(-90f, 0f, 0f)
+                : isDead ? Quaternion.Euler(90f * (1f - lying), 0f, 0f) : Quaternion.identity;
 
             figure.Show(new BodyState
             {
@@ -124,6 +137,7 @@ namespace ProjectZ.Gameplay
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching,
                 IsDown = character.IsDown,
+                Collapse = collapse,
                 IsSleeping = isSleeping,
                 LimpLeft = character.LimpLeft,
                 LimpRight = character.LimpRight,
@@ -137,7 +151,7 @@ namespace ProjectZ.Gameplay
 
         private ArmPose PickArms()
         {
-            if (character.IsDown) return character.IsTreating ? ArmPose.Treat : ArmPose.PistolDown;
+            if (character.IsDown) return character.IsTreating ? ArmPose.Treat : collapse > 0.15f ? ArmPose.Relaxed : ArmPose.PistolDown;
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;

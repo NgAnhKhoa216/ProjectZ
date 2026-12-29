@@ -7,6 +7,8 @@ namespace ProjectZ.Editor
     {
         private enum Storage
         {
+            Crate,
+            Cabinet,
             Drawers,
             Fridge,
             Locker,
@@ -17,6 +19,7 @@ namespace ProjectZ.Editor
         /// <summary>Small, normal or large. Larger ones take longer to search. Homes have few large ones.</summary>
         public static (float Width, float Height, float Depth) LootSize(Place place, Spot spot)
         {
+            if (place == Place.MarketShelf) return (1.2f, 1.7f, 3f);
             bool isHome = place == Place.Home || place == Place.Apartment || place == Place.Motel;
             float chance = MeshShape.Noise((int)(spot.X * 53f + spot.Z * 17f + spot.Y)) - (isHome ? 0.25f : 0f);
             if (chance < 0.25f) return (0.7f, 0.6f, 0.6f);
@@ -47,6 +50,7 @@ namespace ProjectZ.Editor
         /// </summary>
         public static TownModel.Model OfLoot(Place place, float width, float height, float depth, bool isOpen)
         {
+            if (place == Place.MarketShelf) return TownModel.OfShelf(width, height, depth, !isOpen);
             (Storage storage, Look look) = Pick(place, height);
             var model = new TownModel.Model();
             float floor = -height / 2f;
@@ -100,6 +104,64 @@ namespace ProjectZ.Editor
 
                     break;
 
+                case Storage.Crate:
+                    // Slats with gaps, and the goods look out of it.
+                    MeshShape slats = model.Of(look);
+                    float rim = height * 0.78f;
+                    model.Of(Look.Bark).AddBox(0f, floor, 0f, width - 0.08f, rim * 0.7f, depth - 0.08f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float y = floor + 0.03f + i * rim / 3f;
+                        foreach (float side in new[] { -1f, 1f })
+                        {
+                            slats.AddBox(0f, y, side * (depth / 2f - 0.02f), width, rim / 3f - 0.05f, 0.04f);
+                            slats.AddBox(side * (width / 2f - 0.02f), y, 0f, 0.04f, rim / 3f - 0.05f, depth - 0.08f);
+                        }
+                    }
+
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        foreach (float end in new[] { -1f, 1f })
+                        {
+                            model.Of(Look.Bark).AddBox(side * (width / 2f - 0.03f), floor, end * (depth / 2f - 0.03f), 0.08f, rim, 0.08f);
+                        }
+                    }
+
+                    if (isOpen) break;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        Look goods = i % 4 == 0 ? Look.CarRed : i % 4 == 1 ? Look.Goods : i % 4 == 2 ? Look.CarBlue : Look.Leaves;
+                        float x = (i % 4 - 1.5f) * width * 0.21f, z = (i / 4 - 0.5f) * depth * 0.42f;
+                        if (i % 3 == 0) model.Of(goods).AddCylinder(x, floor + rim * 0.95f, z, width * 0.085f, height * 0.34f, 1, 8);
+                        else model.Of(goods).AddBox(x, floor + rim * 0.68f, z, width * 0.17f, height * (0.26f + i % 3 * 0.06f), depth * 0.3f);
+                    }
+
+                    break;
+
+                case Storage.Cabinet:
+                    model.Of(look).AddBox(0f, floor, 0.03f, width, height, depth - 0.06f);
+                    model.Of(Look.DarkMetal).AddBox(0f, floor, 0f, width + 0.02f, 0.07f, depth);
+                    model.Of(Look.DarkMetal).AddBox(0f, floor + height, 0.02f, width + 0.02f, 0.025f, depth);
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float x = side * width * 0.24f;
+                        bool isAway = isOpen && side < 0f;
+                        // Behind glass, or an empty dark hole where the door stands open.
+                        model.Of(isAway ? Look.Rubber : Look.Glass).AddBox(x, floor + height * 0.2f, front + 0.028f, width * 0.4f, height * 0.68f, 0.02f);
+                        for (int i = 0; i < 3 && !isOpen; i++)
+                        {
+                            model.Of(i % 2 == 0 ? Look.CarBlue : Look.Goods).AddBox(x + (i - 1) * width * 0.12f, floor + height * 0.27f, front + 0.014f, width * 0.07f, height * 0.2f, 0.012f);
+                            model.Of(i % 2 == 0 ? Look.Goods : Look.Hydrant).AddBox(x + (i - 1) * width * 0.12f, floor + height * 0.6f, front + 0.014f, width * 0.07f, height * 0.16f, 0.012f);
+                        }
+
+                        model.Of(look).AddBox(x, floor + height * 0.52f, front + 0.012f, width * 0.42f, height * 0.04f, 0.02f);
+                        if (isAway) model.Of(look).AddBox(-width / 2f - 0.02f, floor + height * 0.16f, front - width * 0.2f, 0.03f, height * 0.76f, width * 0.42f);
+                        model.Of(Look.DarkMetal).AddBox(side * width * 0.03f, floor + height * 0.45f, front, 0.025f, height * 0.16f, 0.03f);
+                    }
+
+                    AddCross(model, floor + height * 0.94f, front + 0.02f);
+                    break;
+
                 case Storage.Chest:
                     float lid = height * 0.24f;
                     model.Of(look).AddBox(0f, floor, 0f, width, height - lid, depth);
@@ -119,7 +181,6 @@ namespace ProjectZ.Editor
                         model.Of(Look.DarkMetal).AddBox(0f, floor + height - lid - 0.07f, front - 0.02f, 0.1f, 0.12f, 0.04f);
                     }
 
-                    if (place == Place.Clinic || place == Place.Hospital) AddCross(model, floor + (height - lid) * 0.5f, front - 0.012f);
                     break;
 
                 default:
@@ -260,10 +321,10 @@ namespace ProjectZ.Editor
                 case Place.Market:
                 case Place.GasStation:
                 case Place.Diner:
-                    return isLarge ? (Storage.Fridge, Look.Trim) : isSmall ? (Storage.Carton, Look.Cardboard) : (Storage.Chest, Look.Trim);
+                    return isLarge ? (Storage.Fridge, Look.Trim) : isSmall ? (Storage.Carton, Look.Cardboard) : (Storage.Crate, Look.Planks);
                 case Place.Clinic:
                 case Place.Hospital:
-                    return isLarge ? (Storage.Locker, Look.Trim) : (Storage.Chest, Look.Trim);
+                    return isLarge ? (Storage.Locker, Look.CarBlue) : (Storage.Cabinet, Look.Trim);
                 case Place.School:
                     return isLarge ? (Storage.Locker, Look.CarBlue) : isSmall ? (Storage.Carton, Look.Cardboard) : (Storage.Drawers, Look.Planks);
                 case Place.Police:

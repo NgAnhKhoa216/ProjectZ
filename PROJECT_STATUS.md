@@ -87,13 +87,26 @@ The release waits for these. The order is the wish of the project owner.
 | 2. Safe house | Beds of the town and built ones to sleep through the night, which heals, and built storage boxes with 16 slots that are saved | Works, reported by the project owner |
 | 3. Weather | Clear, cloudy, rain, thunderstorm, fog and heat wave with temperatures. Rain and thunder cover noise, fog shortens the sight of zombies. Players get wet, cold or too hot, cough and get a fever. A campfire that burns down | Works, reported by the project owner |
 | 4. Bigger town | 260 x 260 m instead of 140 x 140 m: a ring road, hospital, suburb, church, factory, garage, motel, diner, second gas station, military base, cabin and woods. 4 cars for up to 4 players each, with fuel, damage, headlights and noise | Written, not run in Unity |
-| 5. Modes | Endless Survival as before, and Story mode: find 4 radio parts, repair the radio in the police station, hold out against hordes at the military base, and get everybody to the helicopter. Alone and in co-op, each with its own saved game | Written, not run in Unity |
+| 5. Modes | Endless Survival as before, and Story mode: find 4 radio parts, repair the radio in the police station, hold out against hordes at the military base, and get everybody to the helicopter. Alone and in co-op, each with its own saved game | Works in a first look, reported by the project owner together with the second wish list |
+
+## Second wish list
+
+17 wishes from the project owner after the first look at the big town. One round after the other, each playable.
+
+| Round | Content | State |
+|---|---|---|
+| 1. Bugs and small things | Messages when somebody cannot sleep, no sleep with 4 zombies within 20 m, crates and cabinets instead of white boxes, 12 shelf parts to search in the supermarket, a bloody explosion with camera shake, falling down at 0 health, the goals of the story at the left side, zoom and drag on the map, 14 random starts | Written, not run in Unity |
+| 2. Fighting | A swing of its own for every melee weapon and a strong attack, scarier zombies with more animations, zombies that break windows and climb in, larger hordes | Not started |
+| 3. Vehicles | Trucks, motorbikes and more, with different fuel left, and weather that changes how they drive | Not started |
+| 4. Nature | New trees and grass, an axe to chop trees | Not started |
+| 5. The really big map | Not a square, with full buildings. The scene file has 47 MB already, so the town must no longer be stored as shapes in the scene | Not started |
+| 6. New look of all screens | | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 198 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 199 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -151,5 +164,6 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 25. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
-2. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.
+   version is 26. The shelves of the supermarket need Rebuild Town once more. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
+2. The next round of the second wish list.
+3. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.
