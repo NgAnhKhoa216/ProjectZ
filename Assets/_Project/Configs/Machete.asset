@@ -54,6 +54,9 @@ MonoBehaviour:
   <Pierce>k__BackingField: 0
   <MagazineSize>k__BackingField: 12
   <ReloadSeconds>k__BackingField: 1.4
+  <ReloadStyle>k__BackingField: 0
+  <AimDistance>k__BackingField: 2.5
+  <HasScope>k__BackingField: 0
   <NoiseRange>k__BackingField: 22
   <ReloadSound>k__BackingField:
     clips: []
@@ -62,5 +65,11 @@ MonoBehaviour:
     pitchVariation: 0.08
   <Ammo>k__BackingField: {fileID: 0}
   <ArcDegrees>k__BackingField: 90
+  <MeleeStyle>k__BackingField: 2
+  <StrongDamage>k__BackingField: 2.2
+  <StrongSeconds>k__BackingField: 0.45
+  <StrongStamina>k__BackingField: 28
+  <StrongPush>k__BackingField: 5
+  <StaggerSeconds>k__BackingField: 1.1
   <SneakMultiplier>k__BackingField: 4
   <MaxHits>k__BackingField: 40
