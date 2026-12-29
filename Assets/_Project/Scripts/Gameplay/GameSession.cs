@@ -56,7 +56,27 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
-            if (!IsOver && !IsReplica) Clock.Tick(Time.deltaTime);
+            if (!IsOver && !IsReplica) Clock.Tick(Time.deltaTime * TimeFactor);
+        }
+
+        /// <summary>How much faster the clock goes. 1 unless everybody sleeps.</summary>
+        public float TimeFactor { get; set; } = 1f;
+
+        /// <summary>Whether everybody who is able to sleeps. Not while a friend is on the ground.</summary>
+        public bool IsEverybodyAsleep
+        {
+            get
+            {
+                bool isAnybody = false;
+                foreach (PlayerCharacter player in players)
+                {
+                    if (player.Health.IsDead) continue;
+                    if (!player.IsSleeping) return false;
+                    isAnybody = true;
+                }
+
+                return isAnybody;
+            }
         }
 
         /// <summary>Whether nobody else plays, so that the game can stand still.</summary>

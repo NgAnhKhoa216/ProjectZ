@@ -109,6 +109,9 @@ namespace ProjectZ.Core
 
         /// <summary>From 0 to 1.</summary>
         public float health;
+
+        /// <summary>Of a storage box. Can be null.</summary>
+        public List<StackSave> contents;
     }
 
     /// <summary>A box to search. It is found by its place, so a changed town only loses the changed boxes.</summary>

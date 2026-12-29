@@ -27,6 +27,10 @@ namespace ProjectZ.Core.Lan
         /// <summary>The part of the body that UseSlot is for.</summary>
         public sbyte TreatPart;
 
+        /// <summary>Slots of the bag and of the open storage box to move to the other side.</summary>
+        public sbyte StoreSlot, TakeSlot;
+        public bool CloseBox;
+
         public BuildAction Build;
 
         /// <summary>What to place, where, and turned by how many steps of 45 degrees.</summary>
@@ -37,12 +41,13 @@ namespace ProjectZ.Core.Lan
         /// <summary>Which structure to repair or take down.</summary>
         public ushort BuildTarget;
 
-        public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None, TreatPart = None };
+        public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None, TreatPart = None,
+            StoreSlot = None, TakeSlot = None };
     }
 
     /// <summary>What teammates see of somebody's wounds, and can help with.</summary>
     [Flags]
-    public enum PlayerCondition : byte
+    public enum PlayerCondition : ushort
     {
         None = 0,
         Down = 1,
@@ -52,7 +57,18 @@ namespace ProjectZ.Core.Lan
         Bleeding = 16,
         NeedsBandage = 32,
         NeedsDisinfectant = 64,
-        NeedsSplint = 128
+        NeedsSplint = 128,
+        Sleeping = 256
+    }
+
+    /// <summary>Short messages to one player.</summary>
+    public enum PlayerNotice : byte
+    {
+        BagFull,
+        NotTired,
+        Danger,
+        StillBleeding,
+        BedTaken
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -130,8 +146,9 @@ namespace ProjectZ.Core.Lan
         public ushort Level = 1;
         public int Points;
 
-        /// <summary>Goes up each time something did not fit in the bag.</summary>
-        public byte BagFullCount;
+        /// <summary>Goes up with every notice, so that the same one can come twice.</summary>
+        public byte NoticeCount;
+        public PlayerNotice Notice;
 
         /// <summary>How far the search of a box is, from 0 to 1.</summary>
         public float SearchProgress;
@@ -140,6 +157,10 @@ namespace ProjectZ.Core.Lan
         public bool IsDown;
         public float DownLeft;
         public byte LastRounds;
+        public bool IsSleeping;
+
+        /// <summary>What is in the storage box that this player has open, or null.</summary>
+        public List<SlotState> Box;
 
         /// <summary>One for each part of the body, without the seconds, which only the host needs.</summary>
         public readonly Wound[] Wounds = new Wound[Core.Wounds.PartCount];
@@ -248,6 +269,9 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.Craft);
                 writer.Write(input.SwitchWeapon);
                 writer.Write(input.TreatPart);
+                writer.Write(input.StoreSlot);
+                writer.Write(input.TakeSlot);
+                writer.Write(input.CloseBox);
                 writer.Write((byte)input.Build);
                 writer.Write(input.BuildType);
                 writer.Write(input.BuildX);
@@ -283,6 +307,9 @@ namespace ProjectZ.Core.Lan
                 read.Craft = reader.ReadSByte();
                 read.SwitchWeapon = reader.ReadSByte();
                 read.TreatPart = reader.ReadSByte();
+                read.StoreSlot = reader.ReadSByte();
+                read.TakeSlot = reader.ReadSByte();
+                read.CloseBox = reader.ReadBoolean();
                 if (read.TreatPart < InputMessage.None || read.TreatPart >= Wounds.PartCount) throw new FormatException("No such part");
                 read.Build = (BuildAction)reader.ReadByte();
                 if (read.Build > BuildAction.TakeDown) throw new FormatException("Unknown build action");
@@ -319,7 +346,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
                     | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)
                     | (player.IsAirborne ? 32 : 0) | (player.IsAiming ? 64 : 0) | (player.IsReloading ? 128 : 0)));
-                writer.Write((byte)player.Condition);
+                writer.Write((ushort)player.Condition);
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -376,7 +403,7 @@ namespace ProjectZ.Core.Lan
                     player.IsAirborne = (does & 32) != 0;
                     player.IsAiming = (does & 64) != 0;
                     player.IsReloading = (does & 128) != 0;
-                    player.Condition = (PlayerCondition)reader.ReadByte();
+                    player.Condition = (PlayerCondition)reader.ReadUInt16();
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();
@@ -411,13 +438,17 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.Thirst);
             writer.Write(state.Level);
             writer.Write(state.Points);
-            writer.Write(state.BagFullCount);
+            writer.Write(state.NoticeCount);
+            writer.Write((byte)state.Notice);
             writer.Write(PackShare(state.SearchProgress));
             writer.Write(state.IsTreating);
             writer.Write(state.HasPainRelief);
             writer.Write(state.IsDown);
             writer.Write(state.DownLeft);
             writer.Write(state.LastRounds);
+            writer.Write(state.IsSleeping);
+            writer.Write(state.Box != null);
+            if (state.Box != null) WriteSlots(writer, state.Box);
             foreach (Wound wound in state.Wounds)
             {
                 writer.Write((byte)wound.kind);
@@ -426,12 +457,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(PackShare(wound.infection));
             }
 
-            writer.Write((byte)state.Slots.Count);
-            foreach (SlotState slot in state.Slots)
-            {
-                writer.Write(slot.Item);
-                writer.Write(slot.Count);
-            }
+            WriteSlots(writer, state.Slots);
 
             writer.Write(state.CurrentWeapon);
             writer.Write((byte)state.Weapons.Count);
@@ -442,6 +468,25 @@ namespace ProjectZ.Core.Lan
                 writer.Write(weapon.IsReloading);
             }
         });
+
+        private static void WriteSlots(BinaryWriter writer, List<SlotState> slots)
+        {
+            writer.Write((byte)slots.Count);
+            foreach (SlotState slot in slots)
+            {
+                writer.Write(slot.Item);
+                writer.Write(slot.Count);
+            }
+        }
+
+        private static void ReadSlots(BinaryReader reader, List<SlotState> slots)
+        {
+            int count = reader.ReadByte();
+            for (int i = 0; i < count; i++)
+            {
+                slots.Add(new SlotState { Item = reader.ReadByte(), Count = reader.ReadUInt16() });
+            }
+        }
 
         public static bool TryReadOwner(byte[] bytes, out OwnerState state)
         {
@@ -454,13 +499,16 @@ namespace ProjectZ.Core.Lan
                 read.Thirst = ReadFinite(reader);
                 read.Level = reader.ReadUInt16();
                 read.Points = reader.ReadInt32();
-                read.BagFullCount = reader.ReadByte();
+                read.NoticeCount = reader.ReadByte();
+                read.Notice = (PlayerNotice)reader.ReadByte();
                 read.SearchProgress = reader.ReadByte() / 255f;
                 read.IsTreating = reader.ReadBoolean();
                 read.HasPainRelief = reader.ReadBoolean();
                 read.IsDown = reader.ReadBoolean();
                 read.DownLeft = ReadFinite(reader);
                 read.LastRounds = reader.ReadByte();
+                read.IsSleeping = reader.ReadBoolean();
+                if (reader.ReadBoolean()) ReadSlots(reader, read.Box = new List<SlotState>());
                 for (int i = 0; i < read.Wounds.Length; i++)
                 {
                     var kind = (WoundKind)reader.ReadByte();
@@ -474,11 +522,7 @@ namespace ProjectZ.Core.Lan
                     };
                 }
 
-                int slots = reader.ReadByte();
-                for (int i = 0; i < slots; i++)
-                {
-                    read.Slots.Add(new SlotState { Item = reader.ReadByte(), Count = reader.ReadUInt16() });
-                }
+                ReadSlots(reader, read.Slots);
 
                 read.CurrentWeapon = reader.ReadByte();
                 int weapons = reader.ReadByte();

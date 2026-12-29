@@ -34,7 +34,7 @@ namespace ProjectZ.Gameplay
         private float drop;
         private float weaponPitch;
         private float weaponYaw;
-        private bool isDead;
+        private bool isLying;
 
         public Renderer Skin => skin;
         public Transform RightHand => bones[(int)Bone.ForearmR];
@@ -54,16 +54,16 @@ namespace ProjectZ.Gameplay
             phase = Random.Range(0f, 6f);
         }
 
-        // The dead have no collider, so a hidden floor does not find them.
+        // The dead and sleepers have no collider, so a hidden floor does not find them.
         private void LateUpdate()
         {
-            if (isDead) skin.forceRenderingOff = BuildingRoof.Hides(transform.position);
+            if (isLying) skin.forceRenderingOff = BuildingRoof.Hides(transform.position);
         }
 
         /// <summary>Call once per frame. The speed and the step are filled in here.</summary>
         public void Show(BodyState state)
         {
-            isDead = state.IsDead;
+            isLying = state.IsDead || state.IsSleeping;
             float deltaTime = Time.deltaTime;
             if (deltaTime <= 0f) return;
             Vector3 moved = transform.position - lastPosition;

@@ -79,7 +79,7 @@ namespace ProjectZ.Tests
             {
                 Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Light = true, Fire = true,
                 Jump = true, Walk = true, Aim = true,
-                Interact = true, UseSlot = 7, TreatPart = 5, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
+                Interact = true, UseSlot = 7, TreatPart = 5, StoreSlot = 3, TakeSlot = 15, CloseBox = true, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
                 Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurn = 3,
                 BuildTarget = 700
             };
@@ -102,12 +102,13 @@ namespace ProjectZ.Tests
         public void Owner_RoundTrip_KeepsSlotsAndWeapons()
         {
             var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
-                Points = 33, BagFullCount = 2, CurrentWeapon = 1 };
+                Points = 33, NoticeCount = 2, Notice = PlayerNotice.Danger, IsSleeping = true, CurrentWeapon = 1 };
             state.IsTreating = true;
             state.IsDown = true;
             state.DownLeft = 41.5f;
             state.LastRounds = 9;
             state.Wounds[(int)BodyPart.RightLeg] = new Wound { kind = WoundKind.Bite, isBandaged = true, isDirty = true, infection = 1f };
+            state.Box = new List<SlotState> { new SlotState { Item = 9, Count = 4 }, new SlotState() };
             state.Slots.Add(new SlotState { Item = 3, Count = 48 });
             state.Slots.Add(new SlotState());
             state.Weapons.Add(new WeaponState { Weapon = 1, Left = 12 });
@@ -117,6 +118,8 @@ namespace ProjectZ.Tests
             Assert.That(read.Slots, Is.EqualTo(state.Slots));
             Assert.That(read.Wounds, Is.EqualTo(state.Wounds));
             Assert.That(read.IsTreating, Is.True);
+            Assert.That(read.Box, Is.EqualTo(state.Box));
+            Assert.That(read.IsSleeping && read.Notice == PlayerNotice.Danger, Is.True);
             Assert.That(read.IsDown && read.DownLeft == 41.5f && read.LastRounds == 9, Is.True);
             Assert.That(read.Weapons, Is.EqualTo(state.Weapons));
             Assert.That(read.CurrentWeapon, Is.EqualTo(1));

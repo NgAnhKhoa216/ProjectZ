@@ -71,7 +71,7 @@ namespace ProjectZ.Network
         private float untilOwner;
         private uint sequence;
         private uint tick;
-        private byte bagFullCount;
+        private byte noticeCount;
         private bool hasOwnerState;
 
         /// <summary>One player of this game. The place in the array is the index in messages.</summary>
@@ -82,7 +82,8 @@ namespace ProjectZ.Network
             public PlayerCharacter Character;
             public readonly InputBuffer Input = new InputBuffer();
             public float LastHeard;
-            public byte BagFullCount;
+            public byte NoticeCount;
+            public PlayerNotice Notice;
             public Vector3 Position;
             public Quaternion Rotation;
             public bool IsCrouching;
@@ -208,7 +209,11 @@ namespace ProjectZ.Network
             foreach (Member member in members)
             {
                 member.LastHeard = Time.time;
-                member.Character.BagFull += () => member.BagFullCount++;
+                member.Character.Noticed += notice =>
+                {
+                    member.Notice = notice;
+                    member.NoticeCount++;
+                };
                 member.Character.Weapons.Fired += (from, to) => SendAction(new ActionMessage
                 {
                     Player = member.Index,
@@ -406,14 +411,22 @@ namespace ProjectZ.Network
                 Thirst = character.Thirst.Current,
                 Level = (ushort)character.Experience.Level,
                 Points = character.Experience.Points,
-                BagFullCount = member.BagFullCount,
+                NoticeCount = member.NoticeCount,
+                Notice = member.Notice,
                 SearchProgress = character.SearchProgress,
                 IsTreating = character.IsTreating,
                 HasPainRelief = character.Wounds.PainReliefLeft > 0f,
                 IsDown = character.IsDown,
                 DownLeft = character.DownSecondsLeft,
-                LastRounds = (byte)character.Weapons.LastRounds
+                LastRounds = (byte)character.Weapons.LastRounds,
+                IsSleeping = character.IsSleeping
             };
+            if (character.OpenBox != null)
+            {
+                state.Box = character.OpenBox.Select(slot =>
+                    new SlotState { Item = session.Catalog.IdOf(slot.Item), Count = (ushort)slot.Count }).ToList();
+            }
+
             for (int i = 0; i < state.Wounds.Length; i++) state.Wounds[i] = character.Wounds.Parts[i];
             foreach (ItemStack<ItemConfig> slot in character.Inventory.Slots)
             {
@@ -527,6 +540,8 @@ namespace ProjectZ.Network
                 member.Position = new Vector3(player.X, player.Y, player.Z);
                 if (member == local)
                 {
+                    // Asleep the bed gives the direction, and not the mouse.
+                    if (local.Character.IsSleeping) local.Character.transform.rotation = Quaternion.Euler(0f, player.Yaw, 0f);
                     CorrectPrediction(player);
                     continue;
                 }
@@ -624,6 +639,13 @@ namespace ProjectZ.Network
             for (int i = 0; i < state.Wounds.Length; i++) character.Wounds.Mirror((BodyPart)i, state.Wounds[i]);
             character.Wounds.MirrorPainRelief(state.HasPainRelief);
             character.MirrorKnockdown(state.IsDown, state.DownLeft, state.LastRounds);
+            character.MirrorSleep(state.IsSleeping);
+            if (state.Box == null) character.MirrorBoxClosed();
+            else for (int i = 0; i < state.Box.Count; i++)
+            {
+                character.MirrorBoxSlot(i, session.Catalog.ItemAt(state.Box[i].Item), state.Box[i].Count);
+            }
+
             character.Stamina.Mirror(state.Stamina, state.IsExhausted);
             character.Hunger.Mirror(state.Hunger);
             character.Thirst.Mirror(state.Thirst);
@@ -634,8 +656,8 @@ namespace ProjectZ.Network
                 character.Inventory.MirrorSlot(i, session.Catalog.ItemAt(state.Slots[i].Item), state.Slots[i].Count);
             }
 
-            if (hasOwnerState && state.BagFullCount != bagFullCount) character.MirrorBagFull();
-            bagFullCount = state.BagFullCount;
+            if (hasOwnerState && state.NoticeCount != noticeCount) character.Notice(state.Notice);
+            noticeCount = state.NoticeCount;
             hasOwnerState = true;
         }
 
@@ -700,6 +722,9 @@ namespace ProjectZ.Network
             Reload = intent.Reload,
             Interact = intent.Interact,
             UseSlot = (sbyte)(intent.UseSlot ?? InputMessage.None),
+            StoreSlot = (sbyte)(intent.StoreSlot ?? InputMessage.None),
+            TakeSlot = (sbyte)(intent.TakeSlot ?? InputMessage.None),
+            CloseBox = intent.CloseBox,
             TreatPart = intent.TreatPart.HasValue ? (sbyte)intent.TreatPart.Value : InputMessage.None,
             DiscardSlot = (sbyte)(intent.DiscardSlot ?? InputMessage.None),
             Craft = (sbyte)(intent.Craft ?? InputMessage.None),
@@ -726,6 +751,9 @@ namespace ProjectZ.Network
             Reload = input.Reload,
             Interact = input.Interact,
             UseSlot = ToNullable(input.UseSlot),
+            StoreSlot = ToNullable(input.StoreSlot),
+            TakeSlot = ToNullable(input.TakeSlot),
+            CloseBox = input.CloseBox,
             TreatPart = (BodyPart?)ToNullable(input.TreatPart),
             DiscardSlot = ToNullable(input.DiscardSlot),
             Craft = ToNullable(input.Craft),

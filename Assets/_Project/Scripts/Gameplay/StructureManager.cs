@@ -232,7 +232,8 @@ namespace ProjectZ.Gameplay
                 {
                     type = structure.Type, x = position.x, z = position.z, turn = structure.Turn,
                     isOpen = structure.TryGetComponent(out Door door) && door.IsOpen,
-                    health = structure.Health.Current / structure.Health.Max
+                    health = structure.Health.Current / structure.Health.Max,
+                    contents = structure.TryGetComponent(out Storage box) ? box.Describe(session.Catalog) : null
                 });
             }
 
@@ -249,6 +250,7 @@ namespace ProjectZ.Gameplay
             structure.Health.Mirror(Mathf.Min(1f, save.health) * structure.Health.Max, structure.Health.Max);
             structure.Paint();
             if (save.isOpen && structure.TryGetComponent(out Door door)) door.SetOpen(true, false);
+            if (structure.TryGetComponent(out Storage box)) box.Restore(save.contents, session.Catalog);
         }
 
         public static Quaternion RotationOf(byte turn) => Quaternion.Euler(0f, turn * DegreesPerTurn, 0f);
@@ -289,7 +291,20 @@ namespace ProjectZ.Gameplay
         {
             structures.Remove(structure);
             untilTrapHit.Remove(structure);
+            if (structure.TryGetComponent(out Storage box)) Spill(box);
             Destroy(structure.gameObject);
+        }
+
+        /// <summary>What was in a box lies on the ground afterwards. On a guest's computer it is always empty.</summary>
+        private void Spill(Storage box)
+        {
+            DroppedItems drops = session.Players[0].Drops;
+            foreach (ItemStack<ItemConfig> slot in box.Items.Slots)
+            {
+                if (slot.IsEmpty || drops == null) continue;
+                Vector2 aside = UnityEngine.Random.insideUnitCircle * 0.6f;
+                drops.Restore(slot.Item, slot.Count, box.transform.position + new Vector3(aside.x, 0f, aside.y));
+            }
         }
 
         private void Repair(PlayerCharacter builder, Structure structure)

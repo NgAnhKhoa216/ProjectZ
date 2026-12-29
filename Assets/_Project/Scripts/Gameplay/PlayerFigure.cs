@@ -95,7 +95,11 @@ namespace ProjectZ.Gameplay
             Transform parent = transform.parent;
             transform.localScale = new Vector3(1f, 1f / Mathf.Max(0.1f, parent.localScale.y), 1f);
             bool isDead = character.Health.IsDead;
-            transform.localPosition = isDead ? Vector3.forward * BodyThickness : Vector3.zero;
+            // The character of a sleeper stays upright, because only its direction goes over the network.
+            bool isSleeping = character.IsSleeping && !isDead;
+            transform.localPosition = isDead ? Vector3.forward * BodyThickness
+                : isSleeping ? Vector3.up * BodyThickness : Vector3.zero;
+            transform.localRotation = isSleeping ? Quaternion.Euler(-90f, 0f, 0f) : Quaternion.identity;
 
             figure.Show(new BodyState
             {
@@ -107,6 +111,7 @@ namespace ProjectZ.Gameplay
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching,
                 IsDown = character.IsDown,
+                IsSleeping = isSleeping,
                 LimpLeft = character.LimpLeft,
                 LimpRight = character.LimpRight,
                 IsAirborne = character.IsAirborne && !character.IsClimbing,
@@ -148,7 +153,7 @@ namespace ProjectZ.Gameplay
 
         private void HoldWeapon()
         {
-            bool isBusy = character.IsClimbing || character.IsSearching || character.Health.IsDead;
+            bool isBusy = character.IsClimbing || character.IsSearching || character.IsSleeping || character.Health.IsDead;
             bool isVisible = drawLeft <= 0f && !isBusy;
             weapon.gameObject.SetActive(isVisible);
             // A long gun has its light on the barrel, also while it is off.

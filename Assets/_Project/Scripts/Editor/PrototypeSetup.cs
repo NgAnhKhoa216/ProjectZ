@@ -21,7 +21,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
-        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door" };
+        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door", "Bed", "StorageBox" };
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         /// <summary>Raise it when Rebalance gets new numbers.</summary>
@@ -580,6 +580,7 @@ namespace ProjectZ.Editor
             AddAudioToScene();
             AddBloodToScene();
             AddSaverToScene();
+            AddRestToScene();
         }
 
         /// <summary>
@@ -645,6 +646,24 @@ namespace ProjectZ.Editor
             Set(audio, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
             Set(audio, "structures", FindInScene<StructureManager>("Structures"));
             Set(audio, "viewCamera", camera);
+        }
+
+        /// <summary>Also makes the beds of the town usable.</summary>
+        private static void AddRestToScene()
+        {
+            GameObject town = GameObject.Find("Town");
+            if (town != null)
+            {
+                foreach (Transform part in town.transform)
+                {
+                    if (part.name == "Bed" && part.GetComponent<Bed>() == null) part.gameObject.AddComponent<Bed>();
+                }
+            }
+
+            if (GameObject.Find("Rest") != null) return;
+            var rest = new GameObject("Rest").AddComponent<RestManager>();
+            Set(rest, "session", FindInScene<GameSession>("Game Session"));
+            Set(rest, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
         }
 
         private static void AddSaverToScene()
@@ -734,6 +753,12 @@ namespace ProjectZ.Editor
             Create("Door", new Vector3(TownLayout.DoorWidth, 2.2f, 0.2f), false, new[] { (wood, 3), (scrap, 1) },
                 ("DisplayName", "Door"), ("MaxHealth", 220f), ("RepairShare", 0.34f));
 
+            ItemConfig cloth = Item("Cloth");
+            Create("Bed", new Vector3(1.1f, 0.6f, 2.1f), false, new[] { (wood, 4), (cloth, 4) },
+                ("DisplayName", "Bed"), ("MaxHealth", 150f), ("RepairShare", 0.4f));
+            Create("StorageBox", new Vector3(1.2f, 0.75f, 0.7f), false, new[] { (wood, 4), (scrap, 2) },
+                ("DisplayName", "Storage box"), ("MaxHealth", 300f), ("RepairShare", 0.3f));
+
             void Create(string file, Vector3 size, bool isTrap, (ItemConfig Item, int Count)[] cost,
                 params (string Name, object Value)[] values)
             {
@@ -772,6 +797,10 @@ namespace ProjectZ.Editor
             {
                 AddLeaves(root, size, material);
             }
+            else if (name == "Bed" || name == "StorageBox")
+            {
+                Furnish(root, name == "Bed", size);
+            }
             else if (isTrap)
             {
                 Shape(PrimitiveType.Cube, root.transform, "Base", Vector3.up * 0.04f,
@@ -807,6 +836,43 @@ namespace ProjectZ.Editor
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             return prefab.GetComponent<Structure>();
+        }
+
+        /// <summary>With their own colours, unlike what is made of planks only.</summary>
+        private static void Furnish(GameObject root, bool isBed, Vector3 size)
+        {
+            Material wood = CreateMaterial("BuiltWood", new Color(0.42f, 0.29f, 0.17f));
+            if (isBed)
+            {
+                root.AddComponent<Bed>();
+                Material sheet = CreateMaterial("BuiltSheet", new Color(0.74f, 0.71f, 0.63f));
+                Material blanket = CreateMaterial("BuiltBlanket", new Color(0.27f, 0.34f, 0.3f));
+                Part("Frame", wood, 0f, 0.2f, 0f, size.x, 0.18f, size.z);
+                Part("Mattress", sheet, 0f, 0.38f, 0f, size.x - 0.06f, 0.2f, size.z - 0.1f);
+                Part("Blanket", blanket, 0f, 0.4f, 0.25f, size.x, 0.2f, size.z - 0.62f);
+                Part("Pillow", sheet, 0f, 0.52f, -size.z / 2f + 0.3f, size.x * 0.65f, 0.1f, 0.34f);
+                Part("Head", wood, 0f, 0.42f, -size.z / 2f + 0.03f, size.x, 0.84f, 0.07f);
+            }
+            else
+            {
+                root.AddComponent<Storage>();
+                Material metal = CreateMaterial("BuiltMetal", new Color(0.24f, 0.25f, 0.26f));
+                Part("Box", wood, 0f, 0.29f, 0f, size.x - 0.04f, 0.56f, size.z - 0.04f);
+                Part("Lid", wood, 0f, 0.65f, 0f, size.x, 0.16f, size.z);
+                foreach (float side in new[] { -0.36f, 0.36f })
+                {
+                    Part("Band", metal, side * size.x, 0.37f, 0f, 0.07f, 0.74f, size.z + 0.02f);
+                }
+
+                Part("Lock", metal, 0f, 0.55f, size.z / 2f, 0.13f, 0.16f, 0.05f);
+            }
+
+            var serialized = new SerializedObject(root.GetComponent<Structure>());
+            Property(serialized, "hasOwnColors").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            void Part(string name, Material material, float x, float y, float z, float width, float height, float depth) =>
+                Shape(PrimitiveType.Cube, root.transform, name, new Vector3(x, y, z), new Vector3(width, height, depth), material, false);
         }
 
         /// <summary>Two halves of a door that turn at the outer edges.</summary>

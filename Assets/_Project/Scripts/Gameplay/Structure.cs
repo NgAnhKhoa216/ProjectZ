@@ -15,6 +15,9 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Color healthy = new Color(0.45f, 0.32f, 0.19f);
         [SerializeField] private Color broken = new Color(0.16f, 0.11f, 0.08f);
 
+        [Tooltip("Keeps the colours of its materials, and only gets darker when damaged.")]
+        [SerializeField] private bool hasOwnColors;
+
         public ushort Id { get; private set; }
 
         /// <summary>Its number in the list of what can be built.</summary>
@@ -38,7 +41,22 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Shows the damage. Call after every change of health.</summary>
-        public void Paint() => Tint(Color.Lerp(broken, healthy, Health.Current / Health.Max));
+        public void Paint()
+        {
+            float share = Health.Current / Health.Max;
+            if (!hasOwnColors)
+            {
+                Tint(Color.Lerp(broken, healthy, share));
+                return;
+            }
+
+            var block = new MaterialPropertyBlock();
+            foreach (Renderer part in GetComponentsInChildren<Renderer>())
+            {
+                block.SetColor(BaseColor, part.sharedMaterial.color * Mathf.Lerp(0.35f, 1f, share));
+                part.SetPropertyBlock(block);
+            }
+        }
 
         /// <summary>Colours the whole model.</summary>
         public void Tint(Color color)

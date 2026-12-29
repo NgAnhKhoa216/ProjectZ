@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ProjectZ.Core;
+using ProjectZ.Core.Lan;
 using ProjectZ.Gameplay;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -72,6 +73,9 @@ namespace ProjectZ.UI
         private MapView map;
         private SurvivorScreen survivor;
         private HealthScreen healthScreen;
+        private StorageScreen storageScreen;
+        private VisualElement sleepCover;
+        private Label sleepText;
         private VisualElement bodyPanel;
         private BodyView body;
         private PauseMenu pause;
@@ -81,6 +85,7 @@ namespace ProjectZ.UI
         private int fps;
         private float noticeUntil;
         private float hurtLeft;
+        private float sleepShown;
         private WeaponConfig lastWeapon;
 
         private void Start()
@@ -91,6 +96,7 @@ namespace ProjectZ.UI
             root.pickingMode = PickingMode.Ignore;
 
             root.Add(hurt = CreateHurtFrame());
+            root.Add(sleepCover = CreateSleepCover());
             root.Add(CreateTopLeft());
             root.Add(CreateClock());
             root.Add(CreateVitals());
@@ -103,12 +109,12 @@ namespace ProjectZ.UI
             crafting.style.width = 330f;
             AddMaps(root);
             root.Add(survivor = new SurvivorScreen(session, player, input));
+            root.Add(storageScreen = new StorageScreen(player, input));
             root.Add(healthScreen = new HealthScreen(player, input));
             root.Add(end = CreateEnd());
             root.Add(pause = new PauseMenu(session));
 
-            player.BagFull += () => ShowNotice(
-                player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full", NoticeSeconds);
+            player.Noticed += notice => ShowNotice(TextOf(notice), NoticeSeconds);
             session.HordeComing += direction =>
                 ShowNotice($"A horde is coming from the {DescribeDirection(direction)}", HordeNoticeSeconds);
             player.Health.Damaged += amount =>
@@ -123,6 +129,9 @@ namespace ProjectZ.UI
             float dying = player.IsNearDeath ? 0.25f + 0.2f * Mathf.Sin(Time.time * 7.4f) : 0f;
             hurt.style.opacity = Mathf.Max(dying, hurtLeft / HurtFadeSeconds);
 
+            float dark = player.IsSleeping ? session.IsEverybodyAsleep ? 0.88f : 0.6f : 0f;
+            sleepShown = Mathf.MoveTowards(sleepShown, dark, Time.deltaTime);
+            sleepCover.style.opacity = sleepShown;
             CountFrames();
             RefreshMaps();
             untilRefresh -= Time.unscaledDeltaTime;
@@ -138,6 +147,10 @@ namespace ProjectZ.UI
             bool isBagOpen = input.Panel == GamePanel.Bag && !player.Health.IsDead;
             UiStyle.Show(survivor, isBagOpen);
             if (isBagOpen) survivor.Refresh();
+            bool isBoxOpen = input.Panel == GamePanel.Storage && !player.Health.IsDead;
+            UiStyle.Show(storageScreen, isBoxOpen);
+            if (isBoxOpen) storageScreen.Refresh();
+            sleepText.text = session.IsEverybodyAsleep ? "Sleeping..." : "Waiting for the others to sleep";
             bool isHealthOpen = input.Panel == GamePanel.Health && !player.Health.IsDead;
             UiStyle.Show(healthScreen, isHealthOpen);
             if (isHealthOpen) healthScreen.Refresh();
@@ -177,6 +190,34 @@ namespace ProjectZ.UI
             UiStyle.SetBorder(frame, 26f, new Color(0.6f, 0.05f, 0.03f, 0.55f));
             frame.style.opacity = 0f;
             return frame;
+        }
+
+        /// <summary>Behind the bars and the clock, which stay readable.</summary>
+        private VisualElement CreateSleepCover()
+        {
+            var cover = new VisualElement();
+            Place(cover, 0f, 0f, 0f, 0f);
+            cover.style.alignItems = Align.Center;
+            cover.style.justifyContent = Justify.Center;
+            cover.style.backgroundColor = new Color(0.01f, 0.01f, 0.03f);
+            cover.style.opacity = 0f;
+            cover.Add(sleepText = UiStyle.CreateText("", 26));
+            Label hint = UiStyle.CreateText("Move to get up", 14);
+            hint.style.color = UiStyle.Faint;
+            cover.Add(hint);
+            return cover;
+        }
+
+        private string TextOf(PlayerNotice notice)
+        {
+            switch (notice)
+            {
+                case PlayerNotice.NotTired: return "You can only sleep at night";
+                case PlayerNotice.Danger: return "Not now, something is after you";
+                case PlayerNotice.StillBleeding: return "Stop the bleeding first (H)";
+                case PlayerNotice.BedTaken: return "Somebody sleeps here already";
+                default: return player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full";
+            }
         }
 
         private VisualElement CreateTopLeft()

@@ -13,7 +13,8 @@ namespace ProjectZ.Gameplay
         Crafting,
         Bag,
         Map,
-        Health
+        Health,
+        Storage
     }
 
     /// <summary>Turns keyboard and mouse into a <see cref="PlayerIntent"/> for the local player.</summary>
@@ -49,6 +50,9 @@ namespace ProjectZ.Gameplay
         private int? requestedUse;
         private int? requestedDiscard;
         private BodyPart? requestedPart;
+        private int? requestedStore;
+        private int? requestedTake;
+        private bool wasBoxOpen;
         private InputAction sprint;
         private InputAction interact;
         private InputAction openCrafting;
@@ -218,6 +222,12 @@ namespace ProjectZ.Gameplay
             if (map.WasPressedThisFrame()) Toggle(GamePanel.Map);
             if (health.WasPressedThisFrame()) Toggle(GamePanel.Health);
 
+            // The host opens and closes the box, and this follows.
+            bool isBoxOpen = character.OpenBox != null;
+            if (isBoxOpen && !wasBoxOpen) Panel = GamePanel.Storage;
+            else if (!isBoxOpen && Panel == GamePanel.Storage) Panel = GamePanel.None;
+            wasBoxOpen = isBoxOpen;
+
             // Building shares its place and some keys with the panels.
             if (build.WasPressedThisFrame() && !character.IsDown) BuildMode.Toggle();
             if (build.WasPressedThisFrame() && BuildMode.IsOpen) Panel = GamePanel.None;
@@ -253,10 +263,12 @@ namespace ProjectZ.Gameplay
             BodyPart? treated = requestedPart;
             requestedUse = requestedDiscard = null;
             requestedPart = null;
+            int? stored = requestedStore, taken = requestedTake;
+            requestedStore = requestedTake = null;
 
             // There the mouse is for the panel.
             bool isMouseFree = !BuildMode.IsOpen && Panel != GamePanel.Bag && Panel != GamePanel.Map
-                && Panel != GamePanel.Health;
+                && Panel != GamePanel.Health && Panel != GamePanel.Storage;
             bool isWheelFree = isMouseFree && !IsCraftingOpen;
 
             Vector2 stick = move.ReadValue<Vector2>();
@@ -278,6 +290,9 @@ namespace ProjectZ.Gameplay
                 Interact = interact.WasPressedThisFrame(),
                 UseSlot = used,
                 TreatPart = treated,
+                StoreSlot = stored,
+                TakeSlot = taken,
+                CloseBox = isBoxOpen && Panel != GamePanel.Storage,
                 DiscardSlot = discarded,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 Build = order,
@@ -302,6 +317,12 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Uses a slot in the next frame, as its number key would.</summary>
         public void RequestUse(int slot) => requestedUse = slot;
+
+        /// <summary>Moves a slot of the bag into the open storage box in the next frame.</summary>
+        public void RequestStore(int slot) => requestedStore = slot;
+
+        /// <summary>Moves a slot of the open storage box into the bag in the next frame.</summary>
+        public void RequestTake(int slot) => requestedTake = slot;
 
         /// <summary>Uses a slot on a part of the body in the next frame.</summary>
         public void RequestTreat(int slot, BodyPart part)

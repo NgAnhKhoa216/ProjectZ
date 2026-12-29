@@ -35,6 +35,13 @@ namespace ProjectZ.Gameplay
         /// <summary>What to treat with that slot, or null for the worst wound.</summary>
         public BodyPart? TreatPart { get; set; }
 
+        /// <summary>Inventory slot to put into the open storage box, or null.</summary>
+        public int? StoreSlot { get; set; }
+
+        /// <summary>Slot of the open storage box to take, or null.</summary>
+        public int? TakeSlot { get; set; }
+        public bool CloseBox { get; set; }
+
         /// <summary>Inventory slot to throw away, or null for none.</summary>
         public int? DiscardSlot { get; set; }
 

@@ -83,8 +83,8 @@ The release waits for these. The order is the wish of the project owner.
 
 | Step | Content | State |
 |---|---|---|
-| 1. Knocked down | At 0 health a last stand with 80 health, 60 seconds and 12 bullets, helping friends up, treating friends, getting up alone with a bandage or first aid kit | Written, not run in Unity |
-| 2. Safe house | A bed to sleep through the night, boxes to store things | Not started |
+| 1. Knocked down | At 0 health a last stand with 80 health, 60 seconds and 12 bullets, helping friends up, treating friends, getting up alone with a bandage or first aid kit | Works, reported by the project owner |
+| 2. Safe house | Beds of the town and built ones to sleep through the night, which heals, and built storage boxes with 16 slots that are saved | Written, not run in Unity |
 | 3. Weather | Rain, fog and thunder, which also hide noise | Not started |
 | 4. Bigger town | New districts and buildings, a car to drive | Not started |
 | 5. Modes | Story mode with a goal, and Endless Survival | Not started, last on purpose |
@@ -145,5 +145,6 @@ The release waits for these. The order is the wish of the project owner.
 
 ## Next tasks
 
-1. Playtest being knocked down, alone and with two computers. New builds, because the LAN version is 21.
-2. Step 2 of the bigger plans: the safe house.
+1. Run **Project Z > Set Up Prototype** and playtest beds and storage boxes, alone and with two computers. New builds,
+   because the LAN version is 22.
+2. Step 3 of the bigger plans: weather.

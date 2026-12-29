@@ -47,6 +47,13 @@ namespace ProjectZ.Gameplay
         private float treatTime;
         private Knockdown knockdown;
 
+        private bool isSleeping;
+        private Vector3 besideBed;
+        private Storage storage;
+
+        // The open box as the host reports it, on a guest's computer.
+        private Inventory<ItemConfig> shownBox;
+
         // Of a teammate on a guest's computer, as the host reports it.
         private PlayerCondition? shownCondition;
 
@@ -62,8 +69,8 @@ namespace ProjectZ.Gameplay
 
         public event Action<RecipeConfig> Crafted;
 
-        /// <summary>Raised when loot or a crafted item did not fit.</summary>
-        public event Action BagFull;
+        /// <summary>Raised with a short message for this player.</summary>
+        public event Action<PlayerNotice> Noticed;
 
         public Health Health { get; private set; }
         public Stamina Stamina { get; private set; }
@@ -103,6 +110,17 @@ namespace ProjectZ.Gameplay
         /// <summary>On the ground with a last pistol, and dead unless somebody helps.</summary>
         public bool IsDown => Has(PlayerCondition.Down, knockdown.IsDown);
 
+        public bool IsSleeping => Has(PlayerCondition.Sleeping, isSleeping);
+
+        /// <summary>Who decides about sleep. Set by the manager itself. Null in a scene without one.</summary>
+        public RestManager Rest { get; set; }
+
+        /// <summary>How much faster time goes for the needs and wounds of this player.</summary>
+        public float TimeFactor { get; set; } = 1f;
+
+        /// <summary>The slots of the storage box that this player has open, or null.</summary>
+        public IReadOnlyList<ItemStack<ItemConfig>> OpenBox => shownBox != null ? shownBox.Slots : storage != null ? storage.Items.Slots : null;
+
         /// <summary>Seconds until it is over, while down.</summary>
         public float DownSecondsLeft => knockdown.SecondsLeft;
 
@@ -120,6 +138,7 @@ namespace ProjectZ.Gameplay
                 var condition = PlayerCondition.None;
                 if (knockdown.IsDown) condition |= PlayerCondition.Down;
                 if (IsTreating) condition |= PlayerCondition.Treating;
+                if (isSleeping) condition |= PlayerCondition.Sleeping;
                 if (LimpLeft > visiblePain) condition |= PlayerCondition.LimpsLeft;
                 if (LimpRight > visiblePain) condition |= PlayerCondition.LimpsRight;
                 if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
@@ -150,7 +169,7 @@ namespace ProjectZ.Gameplay
         public string DisplayName { get; set; } = "";
 
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
-        public float DetectFactor => (IsCrouching ? config.CrouchDetectFactor
+        public float DetectFactor => (IsSleeping ? config.SleepDetectFactor : IsCrouching ? config.CrouchDetectFactor
             : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (IsBleeding ? config.BleedingDetectFactor : 1f);
 
         public bool IsUnaware => false;
@@ -228,10 +247,16 @@ namespace ProjectZ.Gameplay
         {
             // The host only has teammates that it knows everything about.
             bool isOver = knockdown.Tick(deltaTime, Weapons.LastRounds > 0);
-            if (!knockdown.IsDown) TickNeeds(deltaTime);
+            if (!knockdown.IsDown) TickNeeds(deltaTime * TimeFactor);
             // More than is left, because on the ground nothing rescues any more.
             else if (isOver) Health.TakeDamage(Health.Current + 1f);
             if (Health.IsDead) return;
+            if (isSleeping)
+            {
+                Sleep(intent, deltaTime);
+                return;
+            }
+
             if (knockdown.IsDown)
             {
                 SimulateDown(intent, deltaTime);
@@ -251,6 +276,7 @@ namespace ProjectZ.Gameplay
             if (treatItem == null) TickSearch(intent, deltaTime);
 
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
+            TickStorage(intent);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
             if (intent.Build.HasValue && Structures != null) Structures.Execute(this, intent.Build.Value);
@@ -267,7 +293,7 @@ namespace ProjectZ.Gameplay
         /// </summary>
         public void PredictMovement(in PlayerIntent intent, float deltaTime)
         {
-            if (Health.IsDead) return;
+            if (Health.IsDead || IsSleeping) return;
             SetCrouching(intent.Crouch || IsDown);
             flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
@@ -296,6 +322,8 @@ namespace ProjectZ.Gameplay
         private float GoDown()
         {
             if (knockdown.IsDown) return 0f;
+            WakeUp(false);
+            storage = null;
             knockdown.Begin();
             Weapons.BeginLastStand(weapon, config.Knockdown.rounds);
             StopSearch();
@@ -365,6 +393,97 @@ namespace ProjectZ.Gameplay
             return null;
         }
 
+        /// <summary>At night, without an open wound, and not while a zombie is after somebody.</summary>
+        public void TryLieDown(Bed bed)
+        {
+            if (Rest == null || isSleeping) return;
+            bed.GetPlace(out Vector3 feet, out Quaternion rotation);
+            bool isTaken = false;
+            foreach (PlayerCharacter other in Team) isTaken |= other.IsSleeping && Vector3.Distance(other.transform.position, feet) < 0.5f;
+            if (!Rest.IsNight) Notice(PlayerNotice.NotTired);
+            else if (isTaken) Notice(PlayerNotice.BedTaken);
+            else if (Wounds.IsBleeding) Notice(PlayerNotice.StillBleeding);
+            else if (Rest.IsDangerNear(transform.position)) Notice(PlayerNotice.Danger);
+            else
+            {
+                SetCrouching(false);
+                IsAiming = false;
+                storage = null;
+                ReachableLoot = null;
+                besideBed = transform.position;
+                isSleeping = true;
+                // It would stand on the bed and fall off.
+                controller.enabled = false;
+                transform.SetPositionAndRotation(feet, rotation);
+            }
+        }
+
+        private void Sleep(in PlayerIntent intent, float deltaTime)
+        {
+            Health.Heal(config.SleepHealing * deltaTime * (TimeFactor > 1f ? TimeFactor : 0f));
+            flashlight.enabled = false;
+            // Nobody starves in their sleep.
+            bool isStarving = Hunger.IsEmpty || Thirst.IsEmpty;
+            if (isStarving || intent.Move != Vector3.zero || intent.Jump || intent.Interact || intent.Fire) WakeUp(false);
+        }
+
+        /// <param name="isRested">Whether the night is over, and not just the sleep.</param>
+        public void WakeUp(bool isRested)
+        {
+            if (!isSleeping) return;
+            isSleeping = false;
+            TimeFactor = 1f;
+            if (isRested) knockdown.Rest();
+            Teleport(besideBed);
+            controller.enabled = true;
+        }
+
+        public void ToggleStorage(Storage box) => storage = storage == box ? null : box;
+
+        private void TickStorage(in PlayerIntent intent)
+        {
+            // It can have been broken in the meantime.
+            if (storage == null) return;
+            const float margin = 0.8f;
+            bool isFar = Vector3.Distance(storage.transform.position, transform.position) > config.InteractRange + margin;
+            if (intent.CloseBox || isFar)
+            {
+                storage = null;
+                return;
+            }
+
+            if (intent.StoreSlot.HasValue) MoveStack(Inventory, storage.Items, intent.StoreSlot.Value);
+            if (intent.TakeSlot.HasValue && !MoveStack(storage.Items, Inventory, intent.TakeSlot.Value)) Notice(PlayerNotice.BagFull);
+        }
+
+        /// <summary>Moves what fits. Returns false when something had to stay.</summary>
+        private static bool MoveStack(Inventory<ItemConfig> from, Inventory<ItemConfig> to, int index)
+        {
+            // From the network it can be any number.
+            if (index < 0 || index >= from.Slots.Count || from.Slots[index].IsEmpty) return true;
+            ItemStack<ItemConfig> stack = from.Slots[index];
+            int left = to.Add(stack.Item, stack.Count);
+            from.RemoveAt(index, stack.Count - left);
+            return left == 0;
+        }
+
+        /// <summary>Copies the sleep of the player at this computer. The host also decides how they lie.</summary>
+        public void MirrorSleep(bool isAsleep)
+        {
+            // A hit wakes up here too, before the host says so.
+            if (isAsleep && !isSleeping) besideBed = transform.position;
+            isSleeping = isAsleep;
+        }
+
+        /// <summary>Copies one slot of the open box. MirrorBoxClosed closes it.</summary>
+        public void MirrorBoxSlot(int index, ItemConfig item, int count)
+        {
+            if (shownBox == null) shownBox = new Inventory<ItemConfig>(Storage.SlotCount, kind => kind.MaxStack);
+            if (index < shownBox.Slots.Count) shownBox.MirrorSlot(index, item, count);
+        }
+
+        public void MirrorBoxClosed() => shownBox = null;
+
         private bool Has(PlayerCondition condition, bool own) =>
             shownCondition.HasValue ? (shownCondition.Value & condition) != 0 : own;
 
@@ -387,7 +506,7 @@ namespace ProjectZ.Gameplay
         public Vector3 Nudge(Vector3 offset)
         {
             Vector3 before = transform.position;
-            if (!Health.IsDead && !IsClimbing) controller.Move(offset);
+            if (!Health.IsDead && !IsClimbing && !IsSleeping) controller.Move(offset);
             return transform.position - before;
         }
 
@@ -431,7 +550,7 @@ namespace ProjectZ.Gameplay
             var save = new PlayerSave
             {
                 name = DisplayName,
-                place = GameSaver.ToSave(transform.position),
+                place = GameSaver.ToSave(isSleeping ? besideBed : transform.position),
                 health = Health.Current, maxHealth = Health.Max,
                 hunger = Hunger.Current, thirst = Thirst.Current,
                 level = Experience.Level, points = Experience.Points
@@ -495,8 +614,8 @@ namespace ProjectZ.Gameplay
             IsTreating = isTreating;
         }
 
-        /// <summary>Repeats the host's notice that something did not fit.</summary>
-        public void MirrorBagFull() => BagFull?.Invoke();
+        /// <summary>Tells this player something. On a guest's computer it repeats the host.</summary>
+        public void Notice(PlayerNotice notice) => Noticed?.Invoke(notice);
 
         /// <summary>Shows that the host's copy of this player used an item.</summary>
         public void ShowItemUsed(ItemConfig item) => ItemUsed?.Invoke(item);
@@ -537,7 +656,7 @@ namespace ProjectZ.Gameplay
 
         private void Take(IInteractable from)
         {
-            if (!from.Interact(this)) BagFull?.Invoke();
+            if (!from.Interact(this)) Notice(PlayerNotice.BagFull);
         }
 
         private void StopSearch()
@@ -550,6 +669,7 @@ namespace ProjectZ.Gameplay
         {
             // Hunger hurts a little all the time.
             if (amount < 1f) return;
+            WakeUp(false);
             if (searched != null) StopSearch();
             StopTreatment();
         }
@@ -596,8 +716,9 @@ namespace ProjectZ.Gameplay
 
         private void TickNeeds(float deltaTime)
         {
-            Hunger.Tick(deltaTime);
-            Thirst.Tick(deltaTime);
+            float needs = deltaTime * (isSleeping ? config.SleepNeedsFactor : 1f);
+            Hunger.Tick(needs);
+            Thirst.Tick(needs);
             Stamina.RegenFactor = Wounds.StaminaFactor;
             Health.TakeDamage(Wounds.Tick(deltaTime));
             if (Hunger.IsEmpty) Health.TakeDamage(config.StarvingDamagePerSecond * deltaTime);
@@ -843,7 +964,7 @@ namespace ProjectZ.Gameplay
 
             RecipeConfig recipe = Recipes[index];
             if (recipe.TryCraft(Inventory)) Crafted?.Invoke(recipe);
-            else if (recipe.HasIngredients(Inventory)) BagFull?.Invoke();
+            else if (recipe.HasIngredients(Inventory)) Notice(PlayerNotice.BagFull);
         }
 
         private void OnLeveledUp()

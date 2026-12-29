@@ -72,6 +72,9 @@ namespace ProjectZ.Core
             return SecondsLeft <= 0f || emptyLeft <= 0f;
         }
 
+        /// <summary>After a night in a bed the next knockdown lasts as long as the first one.</summary>
+        public void Rest() => Count = 0;
+
         public void StandUp()
         {
             IsDown = false;

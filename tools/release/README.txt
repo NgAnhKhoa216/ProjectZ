@@ -38,6 +38,8 @@ GOOD TO KNOW
 - Aim before you shoot. From the hip most shots miss, and a scope shows more.
 - Wounds bleed until you bandage them (H). Bites and deep cuts get infected
   without disinfectant, and a broken leg needs a splint. Stand still for it.
+- Build a bed and a storage box (B), or sleep in the beds of the town. The night
+  passes quickly when everybody sleeps, and it heals.
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
 - At 0 health you go down but are not dead yet. You have about a minute and 12

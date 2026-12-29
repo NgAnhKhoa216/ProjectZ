@@ -160,6 +160,9 @@ namespace ProjectZ.Core
         /// <summary>Sitting on the ground, badly hurt.</summary>
         public bool IsDown;
 
+        /// <summary>On the back in a bed. Whoever shows the figure lays it down.</summary>
+        public bool IsSleeping;
+
         /// <summary>From 1 right after touching the ground again down to 0.</summary>
         public float Landing;
         public bool IsUndead;
@@ -257,6 +260,7 @@ namespace ProjectZ.Core
             else if (state.Landing > 0f) Land(pose, state, thigh, shin);
             else if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
             if (state.IsDead) PoseDead(pose);
+            else if (state.IsSleeping) PoseAsleep(pose, breath);
         }
 
         public static void PoseAnimal(BodyPose pose, in BodyState state, float thigh, float shin)
@@ -754,6 +758,21 @@ namespace ProjectZ.Core
             pose.Set(Bone.ShinL, 0f);
             pose.Set(Bone.LegR, 0f, 0f, 16f);
             pose.Set(Bone.ShinR, 0f, 0f, -26f);
+        }
+
+        /// <summary>Straight, with the hands on the belly, which goes up and down.</summary>
+        private static void PoseAsleep(BodyPose pose, float breath)
+        {
+            pose.HipsDrop = 0f;
+            pose.Set(Bone.Hips, 0f);
+            pose.Set(Bone.Chest, breath * 1.5f);
+            pose.Set(Bone.Head, 8f, 14f, 0f);
+            PutHand(pose, true, 0.04f, 1.1f, 0.19f + breath * 0.008f, 50f);
+            PutHand(pose, false, -0.05f, 1.16f, 0.19f + breath * 0.008f, 50f);
+            pose.Set(Bone.LegL, 0f, 0f, -3f);
+            pose.Set(Bone.ShinL, 0f);
+            pose.Set(Bone.LegR, -4f, 0f, 4f);
+            pose.Set(Bone.ShinR, 8f);
         }
 
         private static float Degrees(double radians) => (float)(radians * 180.0 / Math.PI);

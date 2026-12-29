@@ -100,6 +100,14 @@ namespace ProjectZ.Gameplay
         [field: Header("Knocked down")]
         [field: SerializeField] public KnockdownTuning Knockdown { get; private set; } = new KnockdownTuning();
 
+        [field: Header("Sleeping")]
+        /// <summary>Health per second of the night, which passes faster.</summary>
+        [field: SerializeField, Min(0f)] public float SleepHealing { get; private set; } = 0.35f;
+
+        /// <summary>How hungry and thirsty somebody gets asleep, compared with awake.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float SleepNeedsFactor { get; private set; } = 0.35f;
+        [field: SerializeField, Range(0f, 1f)] public float SleepDetectFactor { get; private set; } = 0.4f;
+
         [field: Header("Inventory")]
         /// <summary>Pockets only. Bags are crafted.</summary>
         [field: SerializeField, Range(1, 8)] public int InventorySlots { get; private set; } = 4;

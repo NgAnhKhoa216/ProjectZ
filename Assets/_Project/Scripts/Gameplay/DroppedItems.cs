@@ -38,9 +38,10 @@ namespace ProjectZ.Gameplay
             Version++;
         }
 
-        /// <summary>Lays a saved stack where it was.</summary>
+        /// <summary>Lays a stack at a place, such as a saved one.</summary>
         public void Restore(ItemConfig item, int count, Vector3 place)
         {
+            if (items.Count >= GameMessages.MaxDrops) Remove(items[0]);
             Create(++lastId, item, count, place);
             Version++;
         }

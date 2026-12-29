@@ -54,6 +54,10 @@ Knocked down: `Health.Rescue` is asked before anybody dies, and `Knockdown` in C
 is alive for everything else, with a last gun in front of the owned weapons. A `PlayerCharacter` is also an
 `IInteractable`, which is how a friend helps. `PlayerCondition` is all that teammates know about each other's wounds.
 
+Safe house: `RestManager` lets the clock, needs and wounds run faster while everybody sleeps, but not zombies. A sleeper's
+character stays upright, and only the figure lies down. `Storage` keeps its items on the host, and `OwnerState.Box` shows
+them to the player who has it open.
+
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
 files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the
