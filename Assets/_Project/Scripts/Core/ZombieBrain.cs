@@ -9,7 +9,10 @@ namespace ProjectZ.Core
         Chase,
         Windup,
         Recover,
-        Dead
+        Dead,
+
+        /// <summary>Thrown back by a hard strike. It cannot do anything for a moment.</summary>
+        Staggered
     }
 
     /// <summary>What a finished swing connected with.</summary>
@@ -57,6 +60,7 @@ namespace ProjectZ.Core
     /// Search to Idle: looked around long enough after getting there.
     /// Chase to Windup: target visible in attack range. Chase to Search: target unseen for too long.
     /// Chase or Search to Windup as well: something built by players is in the way.
+    /// Any living state to Staggered: Stagger, and from there to Chase.
     /// Windup to Recover: swing finished, hit or miss. Recover to Chase: pause over.
     /// Any state to Dead: Kill.
     /// </summary>
@@ -122,6 +126,7 @@ namespace ProjectZ.Core
                     return targetVisible && targetDistance <= tuning.AttackReach ? ZombieHit.Target : ZombieHit.None;
 
                 case ZombieState.Recover:
+                case ZombieState.Staggered:
                     timer -= deltaTime;
                     if (timer <= 0f) Enter(ZombieState.Chase);
                     return ZombieHit.None;
@@ -135,6 +140,14 @@ namespace ProjectZ.Core
         public void Alert()
         {
             if (State == ZombieState.Idle || State == ZombieState.Search) Enter(ZombieState.Chase);
+        }
+
+        /// <summary>A hard strike. It also stops an attack that has begun.</summary>
+        public void Stagger(float seconds)
+        {
+            if (State == ZombieState.Dead) return;
+            Enter(ZombieState.Staggered);
+            timer = seconds;
         }
 
         /// <summary>Reports a noise. Returns true when the zombie will go and look.</summary>

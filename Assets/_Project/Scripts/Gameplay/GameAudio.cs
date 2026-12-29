@@ -171,7 +171,11 @@ namespace ProjectZ.Gameplay
                 PlayAttack(player);
                 PlayTail(walker);
             };
-            player.Weapons.Swung += _ => PlayAttack(player);
+            player.Weapons.Swung += move =>
+            {
+                if (move == MeleeMove.Strong) StartCoroutine(PlayStrong(player));
+                else PlayAttack(player);
+            };
             player.Health.Damaged += amount =>
             {
                 if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
@@ -180,6 +184,13 @@ namespace ProjectZ.Gameplay
             player.Coughed += () => Play(bank.cough, player.transform.position);
             player.Crafted += recipe => Play(recipe.CraftSound, player.transform.position);
             player.Health.Died += () => Play(bank.playerDeath, player.transform.position);
+        }
+
+        private IEnumerator PlayStrong(PlayerCharacter player)
+        {
+            yield return new WaitForSeconds(player.Weapons.Current.Config.StrongSeconds * 0.85f);
+            // The player can have left in the meantime.
+            if (player != null) PlayAttack(player);
         }
 
         private void PlayAttack(PlayerCharacter player)

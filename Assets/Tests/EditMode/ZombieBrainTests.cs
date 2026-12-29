@@ -41,6 +41,22 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Stagger_DuringAnAttack_StopsItAndEndsInAChase()
+        {
+            ZombieBrain brain = CreateInWindup();
+            brain.Stagger(Windup * 3f);
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Staggered));
+            Assert.That(brain.Tick(Windup * 2f, AttackRange, true, false, false), Is.EqualTo(ZombieHit.None));
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Staggered));
+            brain.Tick(Windup * 2f, AttackRange, true, false, false);
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Chase));
+
+            brain.Kill();
+            brain.Stagger(1f);
+            Assert.That(brain.State, Is.EqualTo(ZombieState.Dead));
+        }
+
+        [Test]
         public void Tick_TargetUnseenForLoseTime_Searches()
         {
             ZombieBrain brain = Create();

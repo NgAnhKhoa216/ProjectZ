@@ -50,8 +50,13 @@ namespace ProjectZ.Gameplay
         private bool wasDown;
         private float collapse = 1f;
         private float deadFor;
-        private bool isStab;
-        private float SwingLength => isStab ? stabSeconds : swingSeconds;
+        private MeleeMove move;
+
+        /// <summary>A bat is slower than a knife, and a strong attack is as long as its wind-up needs.</summary>
+        private float SwingLength => move == MeleeMove.Strong ? shownWeapon.StrongSeconds / BodyMotion.StrongWindup
+            : move == MeleeMove.Stab ? stabSeconds
+            : shownWeapon.MeleeStyle == MeleeStyle.Bat ? swingSeconds * 1.6f
+            : shownWeapon.MeleeStyle == MeleeStyle.Blade ? swingSeconds * 1.25f : swingSeconds;
         private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
             && shownWeapon.Model.bounds.size.z > LongGun;
 
@@ -64,9 +69,9 @@ namespace ProjectZ.Gameplay
         {
             shownWeapon = character.Weapons.Current.Config;
             weapon.sharedMesh = shownWeapon.Model;
-            character.Weapons.Swung += stab =>
+            character.Weapons.Swung += started =>
             {
-                isStab = stab;
+                move = started;
                 swingLeft = SwingLength;
                 aimLeft = aimSeconds;
             };
@@ -131,6 +136,8 @@ namespace ProjectZ.Gameplay
             {
                 Arms = PickArms(),
                 Swing = swingLeft > 0f ? 1f - swingLeft / SwingLength : 0f,
+                Style = shownWeapon.MeleeStyle,
+                Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
                 Reload = Mathf.Clamp01(reloadTime / shownWeapon.ReloadSeconds),
@@ -163,7 +170,7 @@ namespace ProjectZ.Gameplay
             bool isMoving = speed > 0.4f;
             if (shownWeapon.Kind == WeaponKind.Melee)
             {
-                if (swingLeft > 0f) return isStab ? ArmPose.Stab : ArmPose.Swing;
+                if (swingLeft > 0f) return move == MeleeMove.Stab ? ArmPose.Stab : ArmPose.Swing;
                 return character.IsCrouching ? ArmPose.BladeSneak
                     : isSprinting ? ArmPose.BladeRun
                     : aimLeft > 0f ? ArmPose.BladeGuard

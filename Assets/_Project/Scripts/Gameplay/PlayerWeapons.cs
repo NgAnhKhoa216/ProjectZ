@@ -29,19 +29,27 @@ namespace ProjectZ.Gameplay
         private const float MinAimHeight = 0.5f;
         private const float MaxSlope = 1.5f;
 
+        /// <summary>Metres that a strong attack reaches further.</summary>
+        private const float StrongReach = 0.35f;
+
         private readonly Transform owner;
         private readonly Transform shotOrigin;
         private readonly Inventory<ItemConfig> inventory;
         private readonly List<OwnedWeapon> owned = new List<OwnedWeapon>();
         private readonly Collider[] inReach = new Collider[32];
         private int currentIndex;
+        private readonly Func<float, bool> canSpend;
         private OwnedWeapon lastStand;
+        private bool wasStrongHeld;
+        private bool isSecondSwing;
 
         /// <param name="owner">Root of the player. It is never hit by its own weapons.</param>
         /// <param name="shotOrigin">Point on the body axis where shots and swings start.</param>
         /// <param name="inventory">Where spare rounds come from.</param>
         /// <param name="first">Always owned, so there is always a current weapon. Use one that never breaks.</param>
-        public PlayerWeapons(Transform owner, Transform shotOrigin, Inventory<ItemConfig> inventory, WeaponConfig first)
+        /// <param name="trySpend">Takes stamina for a strong attack. Returns false when there is not enough.</param>
+        public PlayerWeapons(Transform owner, Transform shotOrigin, Inventory<ItemConfig> inventory, WeaponConfig first,
+            Func<float, bool> trySpend)
         {
             if (first.Kind == WeaponKind.Melee && first.MaxHits > 0)
             {
@@ -51,14 +59,15 @@ namespace ProjectZ.Gameplay
             this.owner = owner;
             this.shotOrigin = shotOrigin;
             this.inventory = inventory;
+            canSpend = trySpend;
             owned.Add(new OwnedWeapon(first));
         }
 
         /// <summary>Raised per pellet with its start and end point.</summary>
         public event Action<Vector3, Vector3> Fired;
 
-        /// <summary>Raised per swing. True when it was a stab into somebody who had not noticed.</summary>
-        public event Action<bool> Swung;
+        /// <summary>Raised at the start of every strike.</summary>
+        public event Action<MeleeMove> Swung;
 
         /// <summary>Raised once per shot with how far it is heard.</summary>
         public event Action<float> ShotHeard;
@@ -131,7 +140,7 @@ namespace ProjectZ.Gameplay
         public void ShowShot(Vector3 from, Vector3 to) => Fired?.Invoke(from, to);
 
         /// <summary>Shows a swing that the host decided.</summary>
-        public void ShowSwing(bool isStab) => Swung?.Invoke(isStab);
+        public void ShowSwing(MeleeMove move) => Swung?.Invoke(move);
 
         private static bool Contains(IReadOnlyList<(WeaponConfig Config, int Left, bool IsReloading)> weapons,
             WeaponConfig config)
@@ -160,6 +169,7 @@ namespace ProjectZ.Gameplay
         private void Select(int index)
         {
             Current.Gun?.CancelReload();
+            Current.Melee?.Cancel();
             currentIndex = index;
         }
 
@@ -236,22 +246,35 @@ namespace ProjectZ.Gameplay
         private void TickMelee(in PlayerIntent intent, float deltaTime)
         {
             MeleeWeapon melee = Current.Melee;
-            melee.Tick(deltaTime);
-            if (!intent.Fire || !melee.TrySwing()) return;
+            WeaponConfig config = Current.Config;
+            bool startsStrong = intent.Aim && !wasStrongHeld;
+            wasStrongHeld = intent.Aim;
+            if (melee.Tick(deltaTime))
+            {
+                if (HitEverythingInArc(config, false, true, out _)) melee.RegisterHit();
+            }
+            else if (startsStrong && melee.IsReady && canSpend(config.StrongStamina) && melee.TryStrong(config.StrongSeconds))
+            {
+                Swung?.Invoke(MeleeMove.Strong);
+            }
+            else if (intent.Fire && melee.TrySwing())
+            {
+                if (HitEverythingInArc(config, intent.Crouch, false, out bool isStab)) melee.RegisterHit();
+                isSecondSwing = !isSecondSwing;
+                Swung?.Invoke(isStab ? MeleeMove.Stab : isSecondSwing ? MeleeMove.First : MeleeMove.Second);
+            }
 
-            if (HitEverythingInArc(Current.Config, intent.Crouch, out bool isStab)) melee.RegisterHit();
-            Swung?.Invoke(isStab);
             if (!melee.IsBroken) return;
 
             owned.RemoveAt(currentIndex);
             currentIndex = 0;
         }
 
-        private bool HitEverythingInArc(WeaponConfig config, bool isSneaking, out bool isStab)
+        private bool HitEverythingInArc(WeaponConfig config, bool isSneaking, bool isStrong, out bool isStab)
         {
             isStab = false;
             bool hitAny = false;
-            int count = Physics.OverlapSphereNonAlloc(shotOrigin.position, config.Range, inReach,
+            int count = Physics.OverlapSphereNonAlloc(shotOrigin.position, config.Range + (isStrong ? StrongReach : 0f), inReach,
                 Physics.AllLayers, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
@@ -271,7 +294,8 @@ namespace ProjectZ.Gameplay
                 bool isUnaware = isSneaking && target.IsUnaware;
                 isStab |= isUnaware;
                 float sneak = isUnaware ? config.SneakMultiplier : 1f;
-                target.TakeDamage(config.Damage * DamageMultiplier * sneak);
+                target.TakeDamage(config.Damage * DamageMultiplier * sneak * (isStrong ? config.StrongDamage : 1f));
+                if (isStrong && target is ZombieController zombie) zombie.Stagger(offset.normalized * config.StrongPush, config.StaggerSeconds);
                 hitAny = true;
             }
 

@@ -2,11 +2,38 @@ using System;
 
 namespace ProjectZ.Core
 {
+    /// <summary>How a melee weapon is used. Only add at the end, because it is stored in the weapon.</summary>
+    public enum MeleeStyle : byte
+    {
+        Knife,
+
+        /// <summary>With both hands.</summary>
+        Bat,
+        Blade
+    }
+
+    /// <summary>One strike. Only add at the end: the number is used in messages.</summary>
+    public enum MeleeMove : byte
+    {
+        First,
+        Second,
+
+        /// <summary>From behind into somebody who has not noticed anyone.</summary>
+        Stab,
+
+        /// <summary>Takes a moment, costs stamina, and throws back whoever it hits.</summary>
+        Strong
+    }
+
     /// <summary>Swing timing and wear of one melee weapon.</summary>
     public sealed class MeleeWeapon
     {
         private readonly float secondsBetweenSwings;
         private float cooldown;
+        private float untilStrongHit;
+
+        /// <summary>Whether a strong attack was started that has not landed yet.</summary>
+        public bool IsWindingUp { get; private set; }
 
         /// <param name="secondsBetweenSwings">Pause between swings.</param>
         /// <param name="maxHits">Hits until it breaks. 0 means it never breaks.</param>
@@ -22,14 +49,39 @@ namespace ProjectZ.Core
         public int MaxHits { get; }
         public int HitsLeft { get; private set; }
         public bool CanBreak => MaxHits > 0;
+        /// <summary>Whether a strike can start now.</summary>
+        public bool IsReady => cooldown <= 0f && !IsBroken;
         public bool IsBroken => CanBreak && HitsLeft == 0;
 
-        public void Tick(float deltaTime) => cooldown = Math.Max(0f, cooldown - deltaTime);
+        /// <summary>Lets time pass. Returns true at the moment when a strong attack lands.</summary>
+        public bool Tick(float deltaTime)
+        {
+            cooldown = Math.Max(0f, cooldown - deltaTime);
+            if (!IsWindingUp) return false;
+            untilStrongHit -= deltaTime;
+            if (untilStrongHit > 0f) return false;
+            IsWindingUp = false;
+            return true;
+        }
+
+        /// <summary>Starts a strong attack. Returns false while cooling down or broken.</summary>
+        /// <param name="windup">Seconds until it lands.</param>
+        public bool TryStrong(float windup)
+        {
+            if (!TrySwing()) return false;
+            IsWindingUp = true;
+            untilStrongHit = windup;
+            cooldown += windup;
+            return true;
+        }
+
+        /// <summary>Puts it away before it landed.</summary>
+        public void Cancel() => IsWindingUp = false;
 
         /// <summary>Returns false while cooling down or broken.</summary>
         public bool TrySwing()
         {
-            if (cooldown > 0f || IsBroken) return false;
+            if (!IsReady) return false;
             cooldown = secondsBetweenSwings;
             return true;
         }

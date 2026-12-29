@@ -40,6 +40,7 @@ namespace ProjectZ.Gameplay
         private Structure blocker;
         private StructureManager structures;
         private Carcass carcass;
+        private Vector3 push;
 
         [Tooltip("What a dead one carries. One for each outfit, in the same order.")]
         [SerializeField] private LootTable[] pockets = new LootTable[0];
@@ -148,6 +149,19 @@ namespace ProjectZ.Gameplay
             if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage);
             else if (hit == ZombieHit.Obstacle) structures.Damage(blocker, config.AttackDamage);
             Move();
+            if (Brain.State != ZombieState.Staggered) return;
+            agent.Move(push * Time.deltaTime);
+            push = Vector3.MoveTowards(push, Vector3.zero, push.magnitude * 6f * Time.deltaTime);
+        }
+
+        /// <summary>A strong attack throws it back.</summary>
+        /// <param name="away">Direction and speed at the start, in metres per second.</param>
+        /// <param name="seconds">Until it can do something again.</param>
+        public void Stagger(Vector3 away, float seconds)
+        {
+            if (Health.IsDead || config.IsUnstoppable) return;
+            push = away;
+            Brain.Stagger(seconds);
         }
 
         public void TakeDamage(float amount)
@@ -208,7 +222,8 @@ namespace ProjectZ.Gameplay
 
         private void Move()
         {
-            bool isSwinging = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover;
+            bool isSwinging = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover
+                || Brain.State == ZombieState.Staggered;
             agent.isStopped = isSwinging || blocker != null;
             agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f);
 

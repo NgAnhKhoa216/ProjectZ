@@ -155,6 +155,9 @@ namespace ProjectZ.Editor
                 spawns.ApplyModifiedPropertiesWithoutUndo();
             }
 
+            var heavy = new SerializedObject(LoadOrCreate<ZombieConfig>($"{Root}/Configs/TankZombie.asset"));
+            Property(heavy, "<IsUnstoppable>k__BackingField").boolValue = true;
+            heavy.ApplyModifiedPropertiesWithoutUndo();
             Rebalance();
         }
 
@@ -408,6 +411,8 @@ namespace ProjectZ.Editor
             TurnSlower(player);
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
+            FightProperly(bat, Core.MeleeStyle.Bat, 7.5f, 1.5f);
+            FightProperly(machete, Core.MeleeStyle.Blade, 5f, 1.1f);
             TownBuilder.CreatePockets(ammo, shells, bandage, firstAid, food, water, cloth, scrap, shotgunItem, smgItem, disinfectant, pills);
             FigureBuilder.DressZombies();
         }
@@ -442,6 +447,17 @@ namespace ProjectZ.Editor
             if (version.intValue >= 3) return;
             version.intValue = 3;
             Property(serialized, "<TurnDegreesPerSecond>k__BackingField").floatValue = 400f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>For melee weapons that are not a knife. Does nothing the second time.</summary>
+        private static void FightProperly(WeaponConfig weapon, Core.MeleeStyle style, float push, float stagger)
+        {
+            if (weapon.MeleeStyle == style) return;
+            var serialized = new SerializedObject(weapon);
+            Property(serialized, "<MeleeStyle>k__BackingField").intValue = (int)style;
+            Property(serialized, "<StrongPush>k__BackingField").floatValue = push;
+            Property(serialized, "<StaggerSeconds>k__BackingField").floatValue = stagger;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

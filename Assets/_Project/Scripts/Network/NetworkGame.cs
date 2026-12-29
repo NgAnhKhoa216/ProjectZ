@@ -222,9 +222,9 @@ namespace ProjectZ.Network
                     FromX = from.x, FromY = from.y, FromZ = from.z,
                     ToX = to.x, ToY = to.y, ToZ = to.z
                 });
-                member.Character.Weapons.Swung += isStab => SendAction(new ActionMessage
+                member.Character.Weapons.Swung += move => SendAction(new ActionMessage
                 {
-                    Player = member.Index, Kind = ActionKind.Swing, Subject = (byte)(isStab ? 1 : 0)
+                    Player = member.Index, Kind = ActionKind.Swing, Subject = (byte)move
                 });
                 member.Character.ItemUsed += item => SendAction(new ActionMessage
                 {
@@ -756,7 +756,7 @@ namespace ProjectZ.Network
                     break;
 
                 case ActionKind.Swing:
-                    character.Weapons.ShowSwing(action.Subject == 1);
+                    if (action.Subject <= (byte)MeleeMove.Strong) character.Weapons.ShowSwing((MeleeMove)action.Subject);
                     break;
 
                 case ActionKind.UseItem:

@@ -86,6 +86,24 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void PoseHuman_EveryStrike_KeepsTheArmsWhole()
+        {
+            var pose = new BodyPose();
+            foreach (MeleeStyle style in new[] { MeleeStyle.Knife, MeleeStyle.Bat, MeleeStyle.Blade })
+            {
+                foreach (MeleeMove move in new[] { MeleeMove.First, MeleeMove.Second, MeleeMove.Strong })
+                {
+                    for (float t = 0f; t <= 1f; t += 0.05f)
+                    {
+                        BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.Swing, Style = style, Move = move, Swing = t }, Thigh, Shin);
+                        Assert.That(pose.Angles.All(angle => !float.IsNaN(angle)), Is.True, $"{style} {move} {t}");
+                        Assert.That(pose.Angles[(int)Bone.ForearmR * 3], Is.InRange(-165f, 0f), $"{style} {move} {t}");
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void PoseHuman_WholeReload_MovesTheLeftHandWithoutAJump()
         {
             foreach (ReloadStyle style in Enum.GetValues(typeof(ReloadStyle)))
@@ -123,7 +141,7 @@ namespace ProjectZ.Tests
         {
             foreach (BodyModel model in new[]
             {
-                BodyModel.Human(1f, 0f, true, false), BodyModel.Human(1.25f, 0.3f, false, true),
+                BodyModel.Human(), BodyModel.Zombie(ZombieLook.Brute), BodyModel.Zombie(ZombieLook.Bloated), BodyModel.Zombie(ZombieLook.Woman),
                 BodyModel.Animal(Species.Deer, false), BodyModel.Animal(Species.Bear, true)
             })
             {

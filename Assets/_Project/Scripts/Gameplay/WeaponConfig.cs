@@ -65,6 +65,17 @@ namespace ProjectZ.Gameplay
         [field: Header("Melee")]
         [field: SerializeField, Range(0f, 360f)] public float ArcDegrees { get; private set; } = 90f;
 
+        [field: SerializeField] public MeleeStyle MeleeStyle { get; private set; }
+
+        /// <summary>The strong attack, compared with a normal one, and what it costs.</summary>
+        [field: SerializeField, Min(1f)] public float StrongDamage { get; private set; } = 2.2f;
+        [field: SerializeField, Min(0f)] public float StrongSeconds { get; private set; } = 0.45f;
+        [field: SerializeField, Min(0f)] public float StrongStamina { get; private set; } = 28f;
+
+        /// <summary>Speed and time with which it throws zombies back.</summary>
+        [field: SerializeField, Min(0f)] public float StrongPush { get; private set; } = 5f;
+        [field: SerializeField, Min(0f)] public float StaggerSeconds { get; private set; } = 1f;
+
         /// <summary>Damage factor for a crouching attacker against a target that has not noticed anyone.</summary>
         [field: SerializeField, Min(1f)] public float SneakMultiplier { get; private set; } = 4f;
 

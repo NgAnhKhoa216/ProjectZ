@@ -22,7 +22,7 @@ After pulling an update, run **Project Z > Set Up Prototype** again. It adds new
 yours. When the town itself changed, run **Project Z > Rebuild Town** instead: it does the same and makes the Town
 scene again.
 
-Controls: WASD to move, Shift to sprint, C to crouch, Ctrl to switch slow walking on and off, Space to climb onto what is ahead or through a window, or else to jump, mouse to aim, left button to attack, right button to aim a gun, - and = to zoom, R to reload, E to search a
+Controls: WASD to move, Shift to sprint, C to crouch, Ctrl to switch slow walking on and off, Space to climb onto what is ahead or through a window, or else to jump, mouse to aim, left button to attack, right button to aim a gun or for a strong attack with a melee weapon, - and = to zoom, R to reload, E to search a
 loot box, pick something up or use a door, T for crafting (the mouse wheel or Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to drop a
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 I opens the bag and your stats, H your body with its wounds, M the map, where a click sets or removes a mark, and Esc the pause menu with the settings.

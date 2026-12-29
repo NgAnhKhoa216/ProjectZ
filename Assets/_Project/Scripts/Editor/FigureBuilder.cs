@@ -17,24 +17,30 @@ namespace ProjectZ.Editor
 
         internal static void DressZombies()
         {
-            Mesh person = SaveMesh("Zombie", BodyModel.Human(1f, 0f, true, true), out BodyModel zombie);
-            // Twice the usual ones, so that a uniform is something special.
-            string[] usual = Enumerable.Range(1, 6).Select(number => $"Zombie{number}").ToArray();
-            string[] clothes = usual.Append("ZombieCop").Concat(usual).Append("ZombieMedic").ToArray();
-            DressPrefab("Zombie", zombie, person, clothes);
-            FillPockets("Zombie", clothes.Select(outfit => outfit == "ZombieCop" ? "Cop" : outfit == "ZombieMedic" ? "Medic" : "Zombie").ToArray());
-            foreach (string name in new[] { "Runner", "Screamer", "Stalker" })
+            // Every shape and its clothes. Those in uniform are rare.
+            (ZombieLook Look, string Outfit, string Pockets)[] people =
             {
-                DressPrefab(name, zombie, person, name);
-                FillPockets(name, "Zombie");
-            }
+                (ZombieLook.Man, "Zombie1", "Zombie"), (ZombieLook.Woman, "Zombie6", "Zombie"), (ZombieLook.Hoodie, "Zombie3", "Zombie"),
+                (ZombieLook.Suit, "ZombieSuit", "Zombie"), (ZombieLook.Woman, "Zombie2", "Zombie"), (ZombieLook.Man, "Zombie5", "Zombie"),
+                (ZombieLook.Cop, "ZombieCop", "Cop"), (ZombieLook.Man, "Zombie4", "Zombie"), (ZombieLook.Worker, "ZombieWorker", "Zombie"),
+                (ZombieLook.Hoodie, "Zombie5", "Zombie"), (ZombieLook.Man, "Zombie2", "Zombie"), (ZombieLook.Woman, "Zombie4", "Zombie"),
+                (ZombieLook.Medic, "ZombieMedic", "Medic"), (ZombieLook.Man, "Zombie3", "Zombie")
+            };
+            DressZombie("Zombie", people);
+            DressZombie("Runner", (ZombieLook.Hoodie, "Runner", "Zombie"));
+            DressZombie("Screamer", (ZombieLook.Screamer, "Screamer", "Zombie"));
+            DressZombie("Stalker", (ZombieLook.Stalker, "Stalker", "Zombie"));
+            DressZombie("Tank", (ZombieLook.Brute, "Tank", "Cop"));
+            DressZombie("Bloater", (ZombieLook.Bloated, "Bloater", null));
+        }
 
-
-            Mesh broad = SaveMesh("Tank", BodyModel.Human(1.4f, 0f, false, true), out BodyModel tank);
-            DressPrefab("Tank", tank, broad, "Tank");
-            FillPockets("Tank", "Cop");
-            Mesh swollen = SaveMesh("Bloater", BodyModel.Human(1.25f, 0.3f, false, true), out BodyModel bloater);
-            DressPrefab("Bloater", bloater, swollen, "Bloater");
+        private static void DressZombie(string prefab, params (ZombieLook Look, string Outfit, string Pockets)[] people)
+        {
+            BodyModel model = null;
+            Mesh[] bodies = people.Select(one => SaveMesh($"Zombie{one.Look}", BodyModel.Zombie(one.Look), out model)).ToArray();
+            DressPrefab(prefab, model, bodies, people.Select(one => one.Outfit).ToArray());
+            // Nothing is left of one that bursts.
+            if (people[0].Pockets != null) FillPockets(prefab, people.Select(one => one.Pockets).ToArray());
         }
 
         internal static void DressAnimals()
@@ -45,7 +51,7 @@ namespace ProjectZ.Editor
                 {
                     string name = kind + species;
                     Mesh mesh = SaveMesh(name, BodyModel.Animal(species, kind.Length > 0), out BodyModel model);
-                    DressPrefab(name, model, mesh, name);
+                    DressPrefab(name, model, new[] { mesh }, name);
                 }
             }
         }
@@ -81,7 +87,7 @@ namespace ProjectZ.Editor
                 if (part != null) Object.DestroyImmediate(part.gameObject);
             }
 
-            Mesh mesh = SaveMesh("Player", BodyModel.Human(1f, 0f, true, false), out BodyModel model);
+            Mesh mesh = SaveMesh("Player", BodyModel.Human(), out BodyModel model);
             Transform body = Child(player.transform, "Body", Vector3.zero);
             Build(body, model, mesh, Outfit("Player1"));
 
@@ -127,7 +133,7 @@ namespace ProjectZ.Editor
             return held.gameObject.AddComponent<MeshFilter>();
         }
 
-        private static void DressPrefab(string name, BodyModel model, Mesh mesh, params string[] outfits)
+        private static void DressPrefab(string name, BodyModel model, Mesh[] bodies, params string[] outfits)
         {
             string path = $"{Root}/Prefabs/{name}.prefab";
             GameObject root = PrefabUtility.LoadPrefabContents(path);
@@ -137,11 +143,12 @@ namespace ProjectZ.Editor
                 if (old != null) Object.DestroyImmediate(old.gameObject);
                 Transform body = Child(root.transform, "Body", Vector3.zero);
                 Material[] clothes = outfits.Select(Outfit).ToArray();
-                Figure figure = Build(body, model, mesh, clothes[0]);
+                Figure figure = Build(body, model, bodies[0], clothes[0]);
 
                 var view = root.GetComponent<ZombieView>();
                 Set(view, "body", body);
                 Set(view, "figure", figure);
+                Set(view, "bodies", bodies.Select(shape => (Object)shape).ToArray());
                 Set(view, "outfits", clothes.Select(material => (Object)material).ToArray());
                 var serialized = new SerializedObject(view);
                 Property(serialized, "deadAngles").vector3Value =
@@ -164,16 +171,17 @@ namespace ProjectZ.Editor
             {
                 if (root.transform.Find("Pockets") == null)
                 {
-                    Transform place = Child(root.transform, "Pockets", new Vector3(0f, 0.5f, -0.8f));
-                    var reach = place.gameObject.AddComponent<BoxCollider>();
-                    reach.isTrigger = true;
-                    // It falls on its back.
-                    reach.size = new Vector3(1.2f, 1f, 2f);
+                    Transform place = Child(root.transform, "Pockets", Vector3.zero);
+                    place.gameObject.AddComponent<BoxCollider>().isTrigger = true;
                     var serialized = new SerializedObject(place.gameObject.AddComponent<Carcass>());
                     Property(serialized, "verb").stringValue = "Search the body";
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
 
+                // Some fall on their back and some on their face.
+                Transform body = root.transform.Find("Pockets");
+                body.localPosition = Vector3.up * 0.5f;
+                body.GetComponent<BoxCollider>().size = new Vector3(1.2f, 1f, 3.4f);
                 Set(root.GetComponent<ZombieController>(), "pockets", tables
                     .Select(table => (Object)AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{table}Pockets.asset")).ToArray());
                 PrefabUtility.SaveAsPrefabAsset(root, path);

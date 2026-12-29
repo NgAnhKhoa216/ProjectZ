@@ -21,7 +21,7 @@ namespace ProjectZ.Editor
     /// A figure in its rest pose, as plain data: the place of every joint, and a shape in which each part
     /// belongs to one joint. Outfits share the shape and differ only in their colours.
     /// </summary>
-    public sealed class BodyModel
+    public sealed partial class BodyModel
     {
         public const int Dyes = 8;
 
@@ -61,11 +61,9 @@ namespace ProjectZ.Editor
         /// <summary>The hips are their own parent.</summary>
         public Bone ParentOf(Bone bone) => (IsAnimal ? AnimalParents : HumanParents)[(int)bone];
 
+        /// <summary>The joints of a person without any shape yet.</summary>
         /// <param name="width">1 is slim, 1.4 very broad.</param>
-        /// <param name="belly">Radius of a swollen belly in metres, or 0.</param>
-        /// <param name="hair">Whether it has hair.</param>
-        /// <param name="isTorn">Whether the clothes are torn and bloody.</param>
-        public static BodyModel Human(float width, float belly, bool hair, bool isTorn)
+        private static BodyModel Skeleton(float width)
         {
             const float hip = 0.9f, thigh = 0.43f, shin = 0.47f, shoulder = 1.41f, elbow = 1.13f;
             var model = new BodyModel(false, thigh, shin);
@@ -81,22 +79,22 @@ namespace ProjectZ.Editor
             model.Joint(Bone.ShinL, -legSide, hip - thigh, 0f);
             model.Joint(Bone.LegR, legSide, hip, 0f);
             model.Joint(Bone.ShinR, legSide, hip - thigh, 0f);
+            return model;
+        }
+
+        /// <summary>A living person. Outfits only change the colours.</summary>
+        public static BodyModel Human()
+        {
+            const float hip = 0.9f, thigh = 0.43f, shin = 0.47f, elbow = 1.13f, width = 1f;
+            BodyModel model = Skeleton(width);
+            float side = 0.215f * width, legSide = 0.095f * width;
 
             model.Box(Bone.Hips, Dye.Trousers, 0f, 0.84f, 0f, 0.33f * width, 0.17f, 0.21f, (0.01f, 0.01f));
             model.Box(Bone.Hips, Dye.Dark, 0f, 0.98f, 0f, 0.335f * width, 0.045f, 0.215f);
             model.Box(Bone.Chest, Dye.Shirt, 0f, 1f, 0f, 0.31f * width, 0.3f, 0.2f, (-0.045f * width, -0.02f));
             model.Box(Bone.Chest, Dye.Shirt, 0f, 1.3f, 0f, 0.4f * width, 0.17f, 0.24f, (0.09f, 0.05f));
             model.Box(Bone.Chest, Dye.Skin, 0f, 1.45f, 0.005f, 0.1f, 0.08f, 0.1f);
-            if (belly > 0f) model.Blob(Bone.Chest, Dye.Shirt, 0f, 1.12f, 0.1f, belly, belly * 0.95f, 3);
-            if (isTorn)
-            {
-                model.Box(Bone.Chest, Dye.Blood, -0.05f, 1.13f, 0.02f, 0.15f, 0.15f, 0.235f + belly * 1.4f, (0.03f, 0f));
-                model.Box(Bone.Chest, Dye.Skin, 0.1f * width, 1.05f, -0.01f, 0.09f, 0.09f, 0.24f, (0.02f, 0f));
-            }
-            else
-            {
-                model.Box(Bone.Chest, Dye.Detail, 0f, 1.08f, 0.02f, 0.13f, 0.34f, 0.235f, (0.02f, 0f));
-            }
+            model.Box(Bone.Chest, Dye.Detail, 0f, 1.08f, 0.02f, 0.13f, 0.34f, 0.235f, (0.02f, 0f));
 
             // The head: jaw, skull, nose, eyes and hair.
             model.Box(Bone.Head, Dye.Skin, 0f, 1.52f, 0.015f, 0.14f, 0.09f, 0.16f, (-0.02f, -0.015f));
@@ -104,14 +102,11 @@ namespace ProjectZ.Editor
             model.Box(Bone.Head, Dye.Skin, 0f, 1.6f, 0.115f, 0.035f, 0.05f, 0.04f, (0.01f, 0.012f));
             foreach (float eye in new[] { -0.045f, 0.045f })
             {
-                model.Box(Bone.Head, isTorn ? Dye.Blood : Dye.Dark, eye, 1.645f, 0.098f, 0.03f, 0.02f, 0.02f);
+                model.Box(Bone.Head, Dye.Dark, eye, 1.645f, 0.098f, 0.03f, 0.02f, 0.02f);
             }
 
-            if (hair)
-            {
-                model.Box(Bone.Head, Dye.Hair, 0f, 1.7f, 0f, 0.2f, 0.09f, 0.22f, (0.035f, 0.035f));
-                model.Box(Bone.Head, Dye.Hair, 0f, 1.58f, -0.075f, 0.19f, 0.15f, 0.06f);
-            }
+            model.Box(Bone.Head, Dye.Hair, 0f, 1.7f, 0f, 0.2f, 0.09f, 0.22f, (0.035f, 0.035f));
+            model.Box(Bone.Head, Dye.Hair, 0f, 1.58f, -0.075f, 0.19f, 0.15f, 0.06f);
 
             foreach (float left in new[] { -1f, 1f })
             {
@@ -122,8 +117,7 @@ namespace ProjectZ.Editor
                 float thick = 0.1f * (0.6f + 0.4f * width);
                 // Slightly over the joint, so that no gap opens when it bends.
                 model.Box(arm, Dye.Shirt, x, elbow - 0.01f, 0f, thick, 0.32f, thick + 0.01f, (-0.012f, -0.012f));
-                // One sleeve of the dead is gone.
-                model.Box(forearm, isTorn && isLeft ? Dye.Skin : Dye.Shirt, x, 0.93f, 0f, thick * 0.8f, 0.22f, thick * 0.85f,
+                model.Box(forearm, Dye.Shirt, x, 0.93f, 0f, thick * 0.8f, 0.22f, thick * 0.85f,
                     (-0.008f, -0.008f));
                 model.Box(forearm, Dye.Skin, x, 0.83f, 0.005f, thick * 0.65f, 0.11f, thick * 0.95f);
                 model.Box(leg, Dye.Trousers, legX, hip - thigh - 0.02f, 0f, 0.125f * width, thigh + 0.05f, 0.15f,
@@ -364,19 +358,21 @@ namespace ProjectZ.Editor
             ("Player2", "8d6148 1f1a18 96603c 4a4236 2a2522 b78557 1f1f22 6a1f1a"),
             ("Player3", "d8b08e 7a5530 55734c 3b3f4a 33291f 7d9a70 1f1f22 6a1f1a"),
             ("Player4", "b98564 2a2320 6d4a70 3f3a35 2a2522 93709a 1f1f22 6a1f1a"),
-            ("Zombie1", "8a9478 3a3428 7b4038 3f434d 26221f 5a3028 1c1c1c 58140f"),
-            ("Zombie2", "97987f 5a4a30 4d6172 4b4436 26221f 5a3028 1c1c1c 58140f"),
-            ("Zombie3", "7f8b72 24211d a09a86 34373d 2b241d 5a3028 1c1c1c 58140f"),
-            ("Zombie4", "929a80 6a6458 596b45 5a5348 26221f 5a3028 1c1c1c 58140f"),
-            ("Zombie5", "868f7c 2c2622 a07a3c 3a3a44 2b241d 5a3028 1c1c1c 58140f"),
-            ("Zombie6", "8c8f78 47382a 6a5470 484c50 26221f 5a3028 1c1c1c 58140f"),
-            ("ZombieCop", "8a9478 24211d 2c3a55 1f2530 151515 c9a94a 1c1c1c 58140f"),
-            ("ZombieMedic", "97987f 5a4a30 b9cfcb 6fa09c c9c6bc a83228 1c1c1c 6a140f"),
-            ("Runner", "a3a582 2a2622 b59b46 2e333c b8b4a8 5a3028 1c1c1c 6a140f"),
-            ("Screamer", "c2c6ba dcd8cc c9c6bc 8f8d86 8a7f72 5a3028 1c1c1c 8a1a12"),
-            ("Tank", "6f7a68 201d1a 3a3d42 2c2e33 1c1a18 5a3028 1c1c1c 58140f"),
-            ("Bloater", "a0a368 3c3624 8d8a58 4d4a3a 26221f 5a3028 1c1c1c 6c5a18"),
-            ("Stalker", "5e645c 141414 1f2124 191a1d 111111 5a3028 0f0f10 a01810"),
+            ("Zombie1", "8f9582 2c2620 7b4038 3f434d 26221f e6dfa6 141414 7a120d"),
+            ("Zombie2", "9a9c8a 5a4a30 4d6172 4b4436 26221f e6dfa6 141414 7a120d"),
+            ("Zombie3", "868d7e 24211d 6e6a5c 34373d 2b241d e6dfa6 141414 7a120d"),
+            ("Zombie4", "989e8a 6a6458 596b45 5a5348 26221f e6dfa6 141414 7a120d"),
+            ("Zombie5", "8b9284 2c2622 a0702c 3a3a44 2b241d e6dfa6 141414 7a120d"),
+            ("Zombie6", "92957f 47382a 6a4468 484c50 26221f e6dfa6 141414 7a120d"),
+            ("ZombieCop", "8f9582 24211d 2c3a5c 1d2330 131313 e2c25a 0f0f10 7a120d"),
+            ("ZombieMedic", "9a9c8a 5a4a30 b9cfcb 6fa09c c9c6bc e6dfa6 141414 8f140e"),
+            ("ZombieWorker", "8b9284 2c2622 c06a22 3a4050 3a2c1c e8c62c 141414 7a120d"),
+            ("ZombieSuit", "9a9c8a 2c2622 2d2f36 26282e 141210 e6dfa6 101010 8f140e"),
+            ("Runner", "a3a58c 2a2622 8a2f2a 2e333c b8b4a8 f0d060 141414 86140f"),
+            ("Screamer", "c2c6ba dcd8cc b9b6ac 8f8d86 8a7f72 f2f0e0 100c0c 9a1610"),
+            ("Tank", "7d8574 201d1a 3a3d42 2c2e33 1c1a18 ead9a0 111111 80120d"),
+            ("Bloater", "a7a878 3c3624 8d8a58 4d4a3a 26221f d9d27a 141414 8a2412"),
+            ("Stalker", "5e645c 141414 1f2124 191a1d 111111 ff5a2a 08080a a01810"),
             ("Deer", "c9b48e 5f4330 8a6040 6b4a32 2a2018 b49a78 1c1512 6a1f1a"),
             ("InfectedDeer", "b8ab8c 3f3a2c 5d5a44 6b4a32 2a2018 6f6a54 1c1512 7a1a12"),
             ("Wolf", "c9c2b2 3f4044 6c6c6e 6b4a32 2a2018 98958c 16161a 6a1f1a"),

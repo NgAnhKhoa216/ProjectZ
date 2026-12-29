@@ -21,6 +21,23 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void TryStrong_LandsOnceAfterTheWindup()
+        {
+            const float windup = 0.4f;
+            var bat = new MeleeWeapon(SwingTime, MaxHits);
+            Assert.That(bat.TryStrong(windup), Is.True);
+            Assert.That(bat.TrySwing(), Is.False);
+            Assert.That(bat.Tick(windup / 2f), Is.False);
+            Assert.That(bat.Tick(windup / 2f + 0.01f), Is.True);
+            Assert.That(bat.Tick(windup), Is.False);
+
+            bat.Tick(SwingTime);
+            Assert.That(bat.TryStrong(windup), Is.True);
+            bat.Cancel();
+            Assert.That(bat.Tick(windup * 2f), Is.False);
+        }
+
+        [Test]
         public void RegisterHit_LastHit_BreaksUntilRepaired()
         {
             var bat = new MeleeWeapon(SwingTime, MaxHits);

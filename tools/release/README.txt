@@ -21,7 +21,7 @@ CONTROLS
 W A S D          Walk                    Left Shift    Sprint
 Mouse            Aim                     Left Ctrl     Walk slowly (tap or hold)
 Left button      Shoot or hit            C             Crouch
-Right button     Aim, hold it            - and =       See more or less
+Right button     Aim, or strong attack   - and =       See more or less
 R                Reload                  Space         Jump, climb, through windows
 E                Search, pick up, doors  F             Flashlight
 Q or wheel       Change weapon           1 to 8        Use an item
@@ -45,6 +45,8 @@ GOOD TO KNOW
 
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
 - A crouching hit on a zombie that has not noticed you does 4 times the damage.
+- With a knife, bat or machete the right button is a strong attack. It costs
+  stamina, hits twice as hard and throws zombies back.
 - Aim before you shoot. From the hip most shots miss, and a scope shows more.
 - Wounds bleed until you bandage them (H). Bites and deep cuts get infected
   without disinfectant, and a broken leg needs a splint. Stand still for it.

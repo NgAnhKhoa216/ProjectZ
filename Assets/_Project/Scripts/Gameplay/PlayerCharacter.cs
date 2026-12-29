@@ -261,7 +261,7 @@ namespace ProjectZ.Gameplay
             Inventory = new Inventory<ItemConfig>(config.InventorySlots, item => item.MaxStack);
             if (weapon.Ammo != null) Inventory.Add(weapon.Ammo, config.StartingRounds);
 
-            Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, weapon);
+            Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, weapon, Stamina.TrySpend);
             if (config.StartingMelee != null) Weapons.Acquire(config.StartingMelee, equip: false);
             Weapons.ShotHeard += range => NoiseMade?.Invoke(transform.position, range);
             Experience = new Experience(config.FirstLevelCost, config.LevelCostGrowth);
@@ -328,7 +328,7 @@ namespace ProjectZ.Gameplay
             if (Car != null) ReachableLoot = null;
             if (Health.IsDead || IsSleeping || Car != null) return;
             SetCrouching(intent.Crouch || IsDown);
-            flashlight.enabled = intent.Light;
+            flashlight.enabled = intent.Light && !IsDown;
             Move(intent, deltaTime);
             ReachableLoot = IsDown ? null : FindReachable();
         }
@@ -338,7 +338,8 @@ namespace ProjectZ.Gameplay
         {
             // Lowers the collider as well.
             SetCrouching(true);
-            flashlight.enabled = intent.Light;
+            // One hand holds the gun, and the other one the body.
+            flashlight.enabled = false;
             ReachableLoot = null;
             Move(intent, deltaTime);
             TickTreatment(intent, deltaTime);

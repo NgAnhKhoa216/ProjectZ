@@ -784,7 +784,7 @@ namespace ProjectZ.Core.Lan
         private static ZombieState ReadState(BinaryReader reader)
         {
             var state = (ZombieState)reader.ReadByte();
-            if (state > ZombieState.Dead) throw new FormatException("Unknown zombie state");
+            if (state > ZombieState.Staggered) throw new FormatException("Unknown zombie state");
             return state;
         }
     }

@@ -99,6 +99,9 @@ namespace ProjectZ.Core
         Reach,
         Raise,
         Slam,
+
+        /// <summary>Thrown back by a hard strike.</summary>
+        Stagger,
         Climb,
 
         /// <summary>Over a window sill, with the hands on it.</summary>
@@ -172,6 +175,16 @@ namespace ProjectZ.Core
         /// <summary>From 1 right after touching the ground again down to 0.</summary>
         public float Landing;
         public bool IsUndead;
+
+        /// <summary>Any number. The dead differ in how they walk, strike and hold themselves.</summary>
+        public int Variant;
+
+        /// <summary>From 1 right after a hit to 0.</summary>
+        public float Flinch;
+
+        /// <summary>How the weapon in hand is used, and what is done with it now.</summary>
+        public MeleeStyle Style;
+        public MeleeMove Move;
         public bool IsDead;
 
         /// <summary>How much a leg hurts, from 0 to 1.</summary>
@@ -189,6 +202,9 @@ namespace ProjectZ.Core
     {
         private const float MaxStride = 44f;
         private const float SittingDrop = 0.77f;
+
+        /// <summary>Part of a strong attack until it lands.</summary>
+        public const float StrongWindup = 0.6f;
         private const float RunFloat = 0.45f;
         private const float LimpShare = 0.6f;
         private const float CrouchLean = 28f;
@@ -245,7 +261,8 @@ namespace ProjectZ.Core
 
             float beat = Wave(state.Phase);
             float breath = Wave(state.Time * 1.6f);
-            float lean = state.IsUndead ? 13f : 2f + run * 9f;
+            int kind = state.IsUndead ? state.Variant % 4 : 0;
+            float lean = state.IsUndead ? kind == 1 ? 27f : kind == 2 ? 5f : 13f : 2f + run * 9f;
             if (state.IsDown) lean = -24f;
             else if (state.IsCrouching) lean += HoldsGun(state.Arms) ? GunCrouchLean : CrouchLean;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
@@ -258,6 +275,7 @@ namespace ProjectZ.Core
             pose.Set(Bone.Chest, lean + breath, turn, sway);
             pose.Set(Bone.Head, state.IsUndead ? -4f + breath * 3f : -lean * 0.8f, -turn, state.IsUndead ? 14f : 0f);
             PoseArms(pose, state, beat, breath, stride, lean);
+            if (state.IsUndead) Deform(pose, state, kind);
             // The arms were posed for a chest that looks ahead, so it undoes the turn of the hips.
             pose.Angles[(int)Bone.Chest * 3 + 1] -= hips;
             if (state.IsDown) Sit(pose, state);
@@ -364,6 +382,127 @@ namespace ProjectZ.Core
                 ? PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, -4f, 100f, 4f, 10f, thigh, shin)
                 : PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, -72f, 112f, 0f, 46f, thigh, shin);
             if (share > 0f) pose.HipsDrop = thigh + shin - Math.Max(left, right);
+        }
+
+        /// <summary>What is wrong with this one, and how it takes a hit.</summary>
+        private static void Deform(BodyPose pose, in BodyState state, int kind)
+        {
+            // Every few seconds the head jerks aside.
+            float moment = state.Time * 0.45f + state.Variant * 0.37f;
+            float jerk = Math.Max(0f, 1f - Math.Abs(moment - (float)Math.Floor(moment) - 0.1f) * 14f) * (state.Variant % 2 == 0 ? 1f : -1f);
+            switch (kind)
+            {
+                case 1:
+                    // Hunched, and the head looks up from below.
+                    Add(Bone.Head, -24f, 0f, -6f);
+                    break;
+                case 2:
+                    // Stiff, with a broken neck.
+                    Add(Bone.Head, 6f, 0f, 24f);
+                    break;
+                case 3:
+                    // One shoulder hangs, and the arm on that side does nothing any more.
+                    Add(Bone.Chest, 0f, 8f, 13f);
+                    Add(Bone.Head, 0f, -6f, -26f);
+                    if (state.Arms != ArmPose.Raise && state.Arms != ArmPose.Slam)
+                    {
+                        pose.Set(Bone.ArmL, 12f, 0f, -13f);
+                        pose.Set(Bone.ForearmL, -8f);
+                    }
+
+                    break;
+            }
+
+            Add(Bone.Head, jerk * 9f, jerk * 38f, jerk * 14f);
+            Add(Bone.Chest, state.Flinch * -24f, state.Flinch * (state.Variant % 2 == 0 ? 20f : -20f), 0f);
+            Add(Bone.Head, state.Flinch * -30f, 0f, 0f);
+
+            void Add(Bone bone, float x, float y, float z)
+            {
+                int at = (int)bone * 3;
+                pose.Angles[at] += x;
+                pose.Angles[at + 1] += y;
+                pose.Angles[at + 2] += z;
+            }
+        }
+
+        /// <summary>A strike with a melee weapon. The time goes from 0 to 1.</summary>
+        private static void Strike(BodyPose pose, in BodyState state, float beat, float stride, float lean)
+        {
+            float t = Math.Max(0f, Math.Min(1f, state.Swing));
+            bool isTwoHanded = state.Style == MeleeStyle.Bat;
+            if (state.Move == MeleeMove.Strong)
+            {
+                // Far back for as long as the wind-up lasts, then all at once.
+                float back = Smooth(t / (StrongWindup * 0.8f)), hit = Smooth((t - StrongWindup) / 0.13f);
+                if (state.Style == MeleeStyle.Knife)
+                {
+                    pose.Set(Bone.Chest, lean - 6f * back + 38f * hit, 38f * back - 74f * hit);
+                    Hold(0.2f + 0.16f * back - 0.34f * hit, 1.18f + 0.04f * hit, 0.2f - 0.3f * back + 0.84f * hit, 0f, -6f * hit);
+                    return;
+                }
+
+                pose.Set(Bone.Chest, lean - 18f * back + 60f * hit, 10f * back - 14f * hit);
+                pose.Set(Bone.Head, -lean + 10f * back - 26f * hit);
+                Hold(0.12f - 0.08f * hit, 1.2f + 0.66f * back - 0.92f * hit, 0.3f - 0.28f * back + 0.56f * hit, -30f - 88f * back + 160f * hit, 0f);
+                return;
+            }
+
+            float s = Smooth(t * 1.15f);
+            bool isSecond = state.Move == MeleeMove.Second;
+            switch (state.Style)
+            {
+                case MeleeStyle.Knife when !isSecond:
+                    // A quick thrust and back.
+                    float reach = Sin(180f * Math.Min(1f, t * 1.2f));
+                    pose.Set(Bone.Chest, lean + 12f * reach, 16f - 44f * reach);
+                    Hold(0.2f - 0.15f * reach, 1.17f + 0.12f * reach, 0.18f + 0.5f * reach, 0f, -6f * reach);
+                    return;
+                case MeleeStyle.Knife:
+                    Sweep(56f, -48f, 1.5f, 1.08f, 0.46f, -24f, 34f, 30f);
+                    return;
+                case MeleeStyle.Blade when !isSecond:
+                    // From above the right shoulder down to the left hip.
+                    Sweep(58f, -52f, 1.74f, 0.96f, 0.5f, -62f, 48f, 34f);
+                    return;
+                case MeleeStyle.Blade:
+                    // Back again with the other side of the blade.
+                    Sweep(-64f, 62f, 1.12f, 1.42f, 0.48f, 14f, -12f, -36f);
+                    return;
+                default:
+                    // The whole body turns with a bat.
+                    if (isSecond) Sweep(-82f, 84f, 1.3f, 1.36f, 0.4f, -6f, -6f, -48f);
+                    else Sweep(96f, -80f, 1.46f, 1.2f, 0.4f, -10f, 2f, 52f);
+                    return;
+            }
+
+            void Sweep(float from, float to, float high, float low, float radius, float pitchFrom, float pitchTo, float twist)
+            {
+                float angle = from + (to - from) * s;
+                pose.Set(Bone.Chest, lean + 10f * s, twist * (1f - 2f * s));
+                Hold(Sin(angle) * radius, high + (low - high) * s, Cos(angle) * radius, pitchFrom + (pitchTo - pitchFrom) * s, angle);
+            }
+
+            void Hold(float x, float y, float z, float pitch, float yaw)
+            {
+                HoldInRight(pose, x, y, z, pitch, yaw);
+                // The second hand sits below the first one on the handle.
+                if (isTwoHanded) PutHand(pose, false, x - Sin(yaw) * 0.1f - 0.03f, y - 0.02f, z - Cos(yaw) * 0.1f, 20f);
+                else FreeHand(pose, beat, stride, lean);
+            }
+        }
+
+        /// <summary>Balances. The torch would light everything but the enemy now.</summary>
+        private static void FreeHand(BodyPose pose, float beat, float stride, float lean)
+        {
+            pose.Set(Bone.ArmL, beat * stride * 0.9f - lean * 0.5f - 14f, 0f, -30f);
+            pose.Set(Bone.ForearmL, -52f - stride * 0.4f);
+        }
+
+        private static float Smooth(float share)
+        {
+            share = Math.Max(0f, Math.Min(1f, share));
+            return share * share * (3f - 2f * share);
         }
 
         /// <summary>The knees give way, the body tips forward, and then it falls back.</summary>
@@ -697,12 +836,7 @@ namespace ProjectZ.Core
                     break;
 
                 case ArmPose.Swing:
-                    // Out to the right, then across to the left.
-                    float across = 1f - 2f * Math.Min(1f, state.Swing);
-                    float angle = across * 68f - 4f;
-                    pose.Set(Bone.Chest, lean + 6f, across * 34f);
-                    HoldInRight(pose, Sin(angle) * 0.5f, 1.24f + across * 0.08f, Cos(angle) * 0.5f, 4f, angle);
-                    FreeLeft(pose, state, beat, stride, lean);
+                    Strike(pose, state, beat, stride, lean);
                     break;
 
                 case ArmPose.Stab:
@@ -746,13 +880,66 @@ namespace ProjectZ.Core
                     break;
 
                 case ArmPose.Raise:
+                    if (state.Variant % 3 == 1)
+                    {
+                        // About to bite: it already holds on with both hands.
+                        pose.Set(Bone.Chest, lean - 12f);
+                        pose.Set(Bone.Head, -34f);
+                        pose.Set(Bone.ArmL, -84f - lean, 14f);
+                        pose.Set(Bone.ForearmL, -34f);
+                        pose.Set(Bone.ArmR, -84f - lean, -14f);
+                        pose.Set(Bone.ForearmR, -34f);
+                        break;
+                    }
+
+                    if (state.Variant % 3 == 2)
+                    {
+                        // One claw far out.
+                        pose.Set(Bone.Chest, lean, 34f);
+                        pose.Set(Bone.ArmR, -72f - lean, 62f, 24f);
+                        pose.Set(Bone.ForearmR, -44f);
+                        pose.Set(Bone.ArmL, -58f - lean, 8f);
+                        pose.Set(Bone.ForearmL, -30f);
+                        break;
+                    }
+
                     pose.Set(Bone.ArmL, -148f - lean, 10f);
                     pose.Set(Bone.ForearmL, -30f);
                     pose.Set(Bone.ArmR, -140f - lean, -10f);
                     pose.Set(Bone.ForearmR, -36f);
                     break;
 
+                case ArmPose.Stagger:
+                    pose.Set(Bone.Chest, -26f, breath * 6f, beat * 5f);
+                    pose.Set(Bone.Head, -20f, 0f, 10f);
+                    pose.Set(Bone.ArmL, -34f, 0f, -64f);
+                    pose.Set(Bone.ForearmL, -36f);
+                    pose.Set(Bone.ArmR, -20f, 0f, 58f);
+                    pose.Set(Bone.ForearmR, -42f);
+                    break;
+
                 case ArmPose.Slam:
+                    if (state.Variant % 3 == 1)
+                    {
+                        pose.Set(Bone.Chest, lean + 32f);
+                        pose.Set(Bone.Head, 14f);
+                        pose.Set(Bone.ArmL, -78f - lean, 18f);
+                        pose.Set(Bone.ForearmL, -84f);
+                        pose.Set(Bone.ArmR, -78f - lean, -18f);
+                        pose.Set(Bone.ForearmR, -84f);
+                        break;
+                    }
+
+                    if (state.Variant % 3 == 2)
+                    {
+                        pose.Set(Bone.Chest, lean + 12f, -40f);
+                        pose.Set(Bone.ArmR, -80f - lean, -46f);
+                        pose.Set(Bone.ForearmR, -8f);
+                        pose.Set(Bone.ArmL, -20f, 0f, -26f);
+                        pose.Set(Bone.ForearmL, -30f);
+                        break;
+                    }
+
                     pose.Set(Bone.Chest, lean + 22f);
                     pose.Set(Bone.ArmL, -72f - lean, 14f);
                     pose.Set(Bone.ForearmL, -4f);

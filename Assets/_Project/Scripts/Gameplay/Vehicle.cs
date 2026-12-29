@@ -57,6 +57,7 @@ namespace ProjectZ.Gameplay
         private float untilNoise;
         private bool isReplica;
         private bool wasGlassBroken;
+        private Light[] headlights;
         private Vector3 shownPosition;
         private Quaternion shownRotation;
 
@@ -96,7 +97,29 @@ namespace ProjectZ.Gameplay
             motion = new CarMotion(tuning, startFuel, startHealth);
             shownPosition = transform.position;
             shownRotation = transform.rotation;
+            headlights = CreateHeadlights();
+        }
+
+        /// <summary>The one light of the scene becomes a pair, each at its own lamp and turned a little outward.</summary>
+        private Light[] CreateHeadlights()
+        {
+            const float aside = 0.7f, outward = 4f;
             headlight.enabled = false;
+            headlight.spotAngle = 52f;
+            headlight.innerSpotAngle = 24f;
+            headlight.intensity *= 0.75f;
+            Vector3 place = headlight.transform.localPosition;
+            float pitch = headlight.transform.localEulerAngles.x;
+            Light right = Instantiate(headlight, transform);
+            Put(headlight, -1f);
+            Put(right, 1f);
+            return new[] { headlight, right };
+
+            void Put(Light lamp, float side)
+            {
+                lamp.transform.localPosition = new Vector3(side * aside, place.y, place.z);
+                lamp.transform.localRotation = Quaternion.Euler(pitch, side * outward, 0f);
+            }
         }
 
         private void OnEnable()
@@ -183,7 +206,7 @@ namespace ProjectZ.Gameplay
         {
             if (isReplica) Follow();
             else Simulate(Time.deltaTime);
-            headlight.enabled = IsLightOn && IsRunning;
+            foreach (Light lamp in headlights) lamp.enabled = IsLightOn && IsRunning;
             foreach (PlayerCharacter player in seats)
             {
                 if (player != null) player.transform.SetPositionAndRotation(transform.position, transform.rotation);

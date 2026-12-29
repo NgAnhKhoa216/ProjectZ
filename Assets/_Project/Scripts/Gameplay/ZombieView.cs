@@ -14,6 +14,9 @@ namespace ProjectZ.Gameplay
 
         [Tooltip("One is chosen by the number of the zombie, so that everybody in co-op sees the same.")]
         [SerializeField] private Material[] outfits;
+
+        [Tooltip("One for each outfit.")]
+        [SerializeField] private Mesh[] bodies;
         [SerializeField] private Color windup = new Color(1f, 0.62f, 0.42f);
         [SerializeField] private Color hit = new Color(2.2f, 2f, 1.8f);
         [SerializeField] private float hitFlashSeconds = 0.08f;
@@ -28,7 +31,10 @@ namespace ProjectZ.Gameplay
 
         private ZombieController zombie;
         private MaterialPropertyBlock block;
+        private const float FlinchSeconds = 0.28f;
+
         private float flashLeft;
+        private float flinch;
         private float fallen;
 
         private void Start()
@@ -36,6 +42,9 @@ namespace ProjectZ.Gameplay
             zombie = GetComponent<ZombieController>();
             block = new MaterialPropertyBlock();
             figure.Skin.sharedMaterial = outfits[zombie.Id % outfits.Length];
+            ((SkinnedMeshRenderer)figure.Skin).sharedMesh = bodies[zombie.Id % bodies.Length];
+            // An animal always falls on its side, and a zombie on its back or on its face.
+            if (zombie.Kind == CreatureKind.Zombie && deadAngles.x != 0f && zombie.Id % 3 == 1) deadAngles.x = -deadAngles.x;
             zombie.Brain.StateChanged += OnStateChanged;
             zombie.Health.Damaged += OnDamaged;
         }
@@ -43,6 +52,7 @@ namespace ProjectZ.Gameplay
         private void LateUpdate()
         {
             bool isDead = zombie.Health.IsDead;
+            flinch = Mathf.Max(0f, flinch - Time.deltaTime / FlinchSeconds);
             // It lies still after the fall, so nothing needs to be calculated any more.
             if (isDead && fallen >= 1f && flashLeft <= 0f) return;
             if (isDead) Fall();
@@ -53,6 +63,8 @@ namespace ProjectZ.Gameplay
                 Arms = PickArms(zombie.Brain.State),
                 IsUndead = zombie.Kind == CreatureKind.Zombie,
                 IsDead = isDead,
+                Variant = zombie.Id,
+                Flinch = flinch,
                 Time = Time.time + zombie.Id
             });
 
@@ -68,6 +80,7 @@ namespace ProjectZ.Gameplay
                 case ZombieState.Chase: return ArmPose.Reach;
                 case ZombieState.Windup: return ArmPose.Raise;
                 case ZombieState.Recover: return ArmPose.Slam;
+                case ZombieState.Staggered: return ArmPose.Stagger;
                 default: return ArmPose.Relaxed;
             }
         }
@@ -84,6 +97,7 @@ namespace ProjectZ.Gameplay
         private void OnDamaged(float amount)
         {
             flashLeft = hitFlashSeconds;
+            flinch = 1f;
             Paint();
         }
 

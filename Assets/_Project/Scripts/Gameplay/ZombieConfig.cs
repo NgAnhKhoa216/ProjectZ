@@ -56,6 +56,9 @@ namespace ProjectZ.Gameplay
 
         [field: SerializeField, Min(0f)] public float BurstDamage { get; private set; }
 
+        /// <summary>Too heavy to be thrown back by a strong attack.</summary>
+        [field: SerializeField] public bool IsUnstoppable { get; private set; }
+
         /// <summary>It never groans, so only its attack gives it away.</summary>
         [field: SerializeField] public bool IsSilent { get; private set; }
 
