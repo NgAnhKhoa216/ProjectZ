@@ -86,6 +86,7 @@ Save compatibility comes with saves in Phase 7.
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
+| Codex review of `b158c00..db359b6` | 1 finding confirmed and fixed: Build Both from a shell stopped after the Windows build |
 | Codex review of `2e31baf..b158c00` | The same finding about comparing enum values as before, rejected for the same reason |
 | Antigravity review of `2e31baf..b158c00` | 1 finding confirmed and fixed: a crash right after changing settings lost them. Rejected: a save path without a folder and a missing door type, which cannot happen here |
 | Codex review of `25202bd..c0167d5` | 1 finding rejected: C# does compare enum values with `<`, and the code compiles and runs |
@@ -126,5 +127,5 @@ Save compatibility comes with saves in Phase 7.
 
 1. Run **Project Z > Set Up Prototype**, **Build Both** and `python3 tools/release/package.py`, and test both files on
    the two computers, best on one that never had the game.
-2. Have Antigravity and Codex review `b158c00..HEAD`.
+2. Antigravity has not reviewed `b158c00..HEAD` yet.
 3. When nothing serious is left, set the version to 1.0.0 in the Player settings and pack the release.
