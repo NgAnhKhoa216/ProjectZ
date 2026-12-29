@@ -273,12 +273,48 @@ MonoBehaviour:
     volume: 0.7
     range: 14
     pitchVariation: 0.08
+  thunder:
+    clips:
+    - {fileID: 8300000, guid: 9bdf12e835912fe4ab6d90e24999f999, type: 3}
+    - {fileID: 8300000, guid: b2372d813e9c436c99f6ce6a9611ad3c, type: 3}
+    volume: 1
+    range: 200
+    pitchVariation: 0.08
+  cough:
+    clips:
+    - {fileID: 8300000, guid: a011b80b75b9a006f9157008391924fc, type: 3}
+    - {fileID: 8300000, guid: 03ac9a721bd3d431ea91879abdbcd627, type: 3}
+    volume: 0.75
+    range: 22
+    pitchVariation: 0.08
+  radio:
+    clips:
+    - {fileID: 8300000, guid: 6166fe4ad8a46d585b5e2879b6e5d583, type: 3}
+    volume: 0.8
+    range: 60
+    pitchVariation: 0
+  crash:
+    clips:
+    - {fileID: 8300000, guid: ce77cfb1791662164b7bcf8036693d41, type: 3}
+    - {fileID: 8300000, guid: 200c86ce1ce201eb0af6cb35a3b845bd, type: 3}
+    volume: 1
+    range: 60
+    pitchVariation: 0.08
+  rain: {fileID: 8300000, guid: 0021b3b28c6a52deaad04f0c40b497d7, type: 3}
+  fire: {fileID: 8300000, guid: 4727ed146c956147c8a2aac7e9e94c99, type: 3}
+  engine: {fileID: 8300000, guid: 288269177566fce4181cebef7f88cc18, type: 3}
+  helicopter: {fileID: 8300000, guid: 355e85726201999ebb12f4b67b16d744, type: 3}
   musicCalm: {fileID: 8300000, guid: 43a4b9d2ecbbdb18f9798f6bee44ef79, type: 3}
   musicDanger: {fileID: 8300000, guid: fc673c062d2dccc0bbefcfe7e7c104b1, type: 3}
   ambienceDay: {fileID: 8300000, guid: e0adf94aa6f8c01aca23fe94d5de2d8d, type: 3}
   ambienceNight: {fileID: 8300000, guid: 3e317c28e0ba5774e9f8b37712c3cc83, type: 3}
   musicVolume: 0.35
   ambienceVolume: 0.45
+  rainVolume: 0.6
+  fireVolume: 0.5
+  engineVolume: 0.55
+  helicopterVolume: 0.9
+  indoorRain: 0.4
   zombiesForFullDanger: 4
   dangerRange: 22
   musicFadeSeconds: 2.5

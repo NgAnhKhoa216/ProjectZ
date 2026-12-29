@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6831c3e2793e1f62dac5cb3e5d0e399b, type: 3}
+  m_Name: Campfire
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.StructureConfig
+  cost:
+  - item: {fileID: 11400000, guid: 65f53fc527ddbd0cb9775c03e8a942e1, type: 2}
+    count: 3
+  <DisplayName>k__BackingField: Campfire
+  <Prefab>k__BackingField: {fileID: 1897554249321946508, guid: 85596a6070a69ac29bf1a41453aed283, type: 3}
+  <Size>k__BackingField: {x: 1, y: 0.6, z: 1}
+  <MaxHealth>k__BackingField: 240
+  <RepairItem>k__BackingField: {fileID: 11400000, guid: 65f53fc527ddbd0cb9775c03e8a942e1, type: 2}
+  <RepairShare>k__BackingField: 0.35
+  <IsTrap>k__BackingField: 0
+  <TrapDamage>k__BackingField: 0
+  <SecondsBetweenTrapHits>k__BackingField: 0.6
+  <TrapWear>k__BackingField: 5

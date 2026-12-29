@@ -21,6 +21,8 @@ MonoBehaviour:
   <Treats>k__BackingField: 0
   <TreatsWholeBody>k__BackingField: 0
   <PainReliefSeconds>k__BackingField: 0
+  <FuelRestored>k__BackingField: 0
+  <CarRepair>k__BackingField: 0.15
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: d3273e3d156e11dc7ac45c2ad51f9216, type: 3}
