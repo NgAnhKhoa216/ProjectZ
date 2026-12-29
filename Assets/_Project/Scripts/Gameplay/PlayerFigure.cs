@@ -137,7 +137,8 @@ namespace ProjectZ.Gameplay
             }
 
             if (character.IsReloading) return IsLongGun ? ArmPose.LongReload : ArmPose.PistolReload;
-            bool isAiming = character.IsAiming || aimLeft > 0f || character.IsCrouching;
+            bool isAiming = character.IsAiming || aimLeft > 0f;
+            if (character.IsCrouching && !isAiming) return IsLongGun ? ArmPose.LongCrouch : ArmPose.PistolCrouch;
             if (IsLongGun) return isAiming ? ArmPose.LongAim : isMoving ? ArmPose.LongLow : ArmPose.LongRest;
             return isAiming ? ArmPose.PistolAim : isSprinting ? ArmPose.PistolRun
                 : isMoving ? ArmPose.PistolLow : ArmPose.PistolRest;

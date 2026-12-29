@@ -74,6 +74,20 @@ namespace ProjectZ.UI
             element.style.borderLeftColor = element.style.borderRightColor = color;
         }
 
+        /// <summary>A square that shows the picture of an item.</summary>
+        public static VisualElement CreatePicture(float size)
+        {
+            var picture = new VisualElement { pickingMode = PickingMode.Ignore };
+            picture.style.width = picture.style.height = size;
+            picture.style.flexShrink = 0f;
+            return picture;
+        }
+
+        /// <param name="picture">Made by CreatePicture.</param>
+        /// <param name="image">Null shows nothing.</param>
+        public static void SetPicture(VisualElement picture, Texture2D image) =>
+            picture.style.backgroundImage = new StyleBackground(image);
+
         /// <summary>Ends the program, or play mode in the editor, where Unity ignores a normal exit.</summary>
         public static void ExitGame()
         {
