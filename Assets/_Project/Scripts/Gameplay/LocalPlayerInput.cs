@@ -22,6 +22,7 @@ namespace ProjectZ.Gameplay
         public const int NumberKeys = 8;
 
         private const float TapSeconds = 0.35f;
+        private const float ZoomPerSecond = 0.6f;
         private const float SecondsBetweenGuards = 2f;
 
         [SerializeField] private Camera viewCamera;
@@ -34,6 +35,9 @@ namespace ProjectZ.Gameplay
         private InputAction point;
         private InputAction fire;
         private InputAction reload;
+        private InputAction aim;
+        private InputAction zoomIn;
+        private InputAction zoomOut;
         private InputAction restart;
         private InputAction menu;
         private InputAction bag;
@@ -69,6 +73,10 @@ namespace ProjectZ.Gameplay
 
         public BuildMode BuildMode { get; private set; }
 
+        /// <summary>From the middle of the screen, with 1 at the upper edge.</summary>
+        public Vector2 PointerFromMiddle =>
+            (point.ReadValue<Vector2>() - new Vector2(Screen.width, Screen.height) / 2f) / (Screen.height / 2f);
+
         /// <summary>Set on a guest's computer, where the host simulates the character. Null does it here.</summary>
         public Action<PlayerIntent, float> IntentHandler { get; set; }
 
@@ -87,6 +95,9 @@ namespace ProjectZ.Gameplay
             point = Add("Point", InputActionType.Value, "<Mouse>/position");
             fire = Add("Fire", InputActionType.Button, "<Mouse>/leftButton");
             reload = Add("Reload", InputActionType.Button, "<Keyboard>/r");
+            aim = Add("Aim", InputActionType.Button, "<Mouse>/rightButton");
+            zoomIn = Add("Zoom In", InputActionType.Button, "<Keyboard>/equals");
+            zoomOut = Add("Zoom Out", InputActionType.Button, "<Keyboard>/minus");
 
             // Not R: a reload tapped at the moment of death would skip the death screen.
             restart = Add("Restart", InputActionType.Button, "<Keyboard>/enter");
@@ -195,6 +206,8 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            float zoom = (zoomOut.IsPressed() ? 1f : 0f) - (zoomIn.IsPressed() ? 1f : 0f);
+            if (zoom != 0f) GameSettings.SetView(GameSettings.View + zoom * ZoomPerSecond * Time.unscaledDeltaTime);
             if (openCrafting.WasPressedThisFrame()) Toggle(GamePanel.Crafting);
             if (bag.WasPressedThisFrame()) Toggle(GamePanel.Bag);
             if (map.WasPressedThisFrame()) Toggle(GamePanel.Map);
@@ -249,6 +262,7 @@ namespace ProjectZ.Gameplay
                 Crouch = isCrouching,
                 Walk = isWalking,
                 Light = isLightOn,
+                Aim = aim.IsPressed() && isMouseFree,
                 Jump = jump.WasPressedThisFrame(),
                 Fire = fire.IsPressed() && isMouseFree,
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,

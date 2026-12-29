@@ -20,6 +20,19 @@ namespace ProjectZ.Core
         ShinR
     }
 
+    /// <summary>What the left hand does while a gun is reloaded.</summary>
+    public enum ReloadStyle
+    {
+        /// <summary>The old magazine out, a new one in, and the slide back.</summary>
+        Magazine,
+
+        /// <summary>One shell after the other, and a pump at the end.</summary>
+        Shells,
+
+        /// <summary>Bolt open, cartridges in from above, bolt closed.</summary>
+        Bolt
+    }
+
     /// <summary>What the arms do. An animal bites instead.</summary>
     public enum ArmPose
     {
@@ -34,6 +47,12 @@ namespace ProjectZ.Core
         /// <summary>One hand, muzzle up, for a sprint.</summary>
         PistolRun,
 
+        /// <summary>In one hand next to the leg, when nobody has to be shot.</summary>
+        PistolRest,
+
+        PistolReload,
+        LongReload,
+
         /// <summary>A long gun at the shoulder.</summary>
         LongAim,
 
@@ -42,6 +61,9 @@ namespace ProjectZ.Core
 
         /// <summary>A long gun resting at the hip.</summary>
         LongRest,
+
+        /// <summary>A blade hanging next to the leg.</summary>
+        BladeRest,
 
         /// <summary>A blade in front, with the free hand as a guard.</summary>
         BladeGuard,
@@ -109,6 +131,10 @@ namespace ProjectZ.Core
 
         /// <summary>Progress of a swing or a stab from 0 to 1.</summary>
         public float Swing;
+
+        /// <summary>Progress of a reload from 0 to 1.</summary>
+        public float Reload;
+        public ReloadStyle ReloadStyle;
 
         /// <summary>Whether the left hand holds a flashlight. A long gun has its own.</summary>
         public bool HasTorch;
@@ -190,7 +216,7 @@ namespace ProjectZ.Core
             float beat = Wave(state.Phase);
             float breath = Wave(state.Time * 1.6f);
             float lean = state.IsUndead ? 13f : 2f + run * 9f;
-            if (state.IsCrouching) lean += state.Arms <= ArmPose.LongRest && state.Arms != ArmPose.Relaxed ? GunCrouchLean : CrouchLean;
+            if (state.IsCrouching) lean += HoldsGun(state.Arms) ? GunCrouchLean : CrouchLean;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
             float turn = beat * stride * 0.16f;
             // The hips turn a little to the side it walks to. The knees must not, or it looks like a dance.
@@ -274,6 +300,8 @@ namespace ProjectZ.Core
             return (thigh * Cos(swing) + shin * Cos(swing + knee)) * Cos(aside);
         }
 
+        private static bool HoldsGun(ArmPose arms) => arms > ArmPose.Relaxed && arms <= ArmPose.LongRest;
+
         private static bool IsReady(ArmPose arms) =>
             arms == ArmPose.PistolAim || arms == ArmPose.LongAim || (arms >= ArmPose.BladeGuard && arms <= ArmPose.Stab);
 
@@ -293,7 +321,7 @@ namespace ProjectZ.Core
         private static void Kneel(BodyPose pose, in BodyState state, float thigh, float shin)
         {
             float share = 1f - Math.Min(1f, Math.Abs(state.Speed));
-            bool isOnKnee = state.Arms == ArmPose.PistolAim || state.Arms == ArmPose.LongAim;
+            bool isOnKnee = HoldsGun(state.Arms);
             float left = isOnKnee
                 ? PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -88f, 88f, 0f, -14f, thigh, shin)
                 : PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -84f, 78f, 0f, -26f, thigh, shin);
@@ -413,6 +441,75 @@ namespace ProjectZ.Core
             PutHand(pose, true, x, y, z, elbow);
         }
 
+        /// <summary>The left hand between the belt and the gun, whose grip is at x, y and z.</summary>
+        /// <param name="feed">From the grip forward to where ammunition goes in.</param>
+        /// <param name="front">From the grip forward to where the hand pumps or pulls.</param>
+        private static void MoveReloadHand(BodyPose pose, in BodyState state, float x, float y, float z, float feed, float front)
+        {
+            float t = state.Reload;
+            (float, float, float) belt = (-0.36f, 0.92f, 0.02f);
+            (float, float, float) Below(float ahead) => OnGun(ahead, -0.09f);
+            (float, float, float) Above(float ahead) => OnGun(ahead, 0.09f);
+            (float, float, float) hand = Below(feed);
+            switch (state.ReloadStyle)
+            {
+                case ReloadStyle.Shells:
+                    // Four times from the belt to the gun, in the first part.
+                    const float loading = 0.8f;
+                    float cycle = Math.Min(1f, t / loading) * 4f;
+                    cycle -= (float)Math.Floor(Math.Min(3.999f, cycle));
+                    hand = Go(hand, cycle, 0f, 0.4f, belt);
+                    hand = Go(hand, cycle, 0.45f, 0.9f, Below(feed));
+                    hand = Go(hand, t, loading, 0.86f, Below(front));
+                    hand = Go(hand, t, 0.86f, 0.92f, Below(front - 0.14f));
+                    hand = Go(hand, t, 0.92f, 0.98f, Below(front));
+                    break;
+
+                case ReloadStyle.Bolt:
+                    hand = Go(Above(feed), t, 0f, 0.14f, Above(feed - 0.14f));
+                    hand = Go(hand, t, 0.16f, 0.32f, belt);
+                    hand = Go(hand, t, 0.36f, 0.5f, Above(feed));
+                    hand = Go(hand, t, 0.52f, 0.62f, belt);
+                    hand = Go(hand, t, 0.66f, 0.78f, Above(feed));
+                    hand = Go(hand, t, 0.8f, 0.86f, Above(feed - 0.14f));
+                    hand = Go(hand, t, 0.88f, 0.96f, Above(feed));
+                    break;
+
+                default:
+                    hand = Go(hand, t, 0.1f, 0.35f, belt);
+                    hand = Go(hand, t, 0.42f, 0.64f, Below(feed));
+                    hand = Go(hand, t, 0.7f, 0.8f, Above(front));
+                    hand = Go(hand, t, 0.82f, 0.9f, Above(front - 0.1f));
+                    hand = Go(hand, t, 0.92f, 0.98f, Above(front));
+                    break;
+            }
+
+            PutHand(pose, false, hand.Item1, hand.Item2, hand.Item3, 25f);
+
+            (float, float, float) OnGun(float ahead, float up)
+            {
+                float pitch = pose.WeaponPitch, yaw = pose.WeaponYaw;
+                float flat = Cos(pitch) * ahead + Sin(pitch) * up;
+                return (x + Sin(yaw) * flat, y - Sin(pitch) * ahead + Cos(pitch) * up, z + Cos(yaw) * flat);
+            }
+        }
+
+        /// <summary>The gun comes up a little with every step of a reload, from 0 to 1 and back.</summary>
+        private static float Jolt(in BodyState state)
+        {
+            int steps = state.ReloadStyle == ReloadStyle.Shells ? 5 : state.ReloadStyle == ReloadStyle.Bolt ? 4 : 3;
+            return Math.Abs(Wave(state.Reload * (float)Math.PI * steps));
+        }
+
+        /// <summary>From a place to the next one while the time goes from start to end, slow at both ends.</summary>
+        private static (float, float, float) Go((float X, float Y, float Z) from, float time, float start, float end,
+            (float X, float Y, float Z) to)
+        {
+            float share = Math.Max(0f, Math.Min(1f, (time - start) / (end - start)));
+            share = share * share * (3f - 2f * share);
+            return (from.X + (to.X - from.X) * share, from.Y + (to.Y - from.Y) * share, from.Z + (to.Z - from.Z) * share);
+        }
+
         /// <summary>The left hand swings along, or holds up a flashlight.</summary>
         private static void FreeLeft(BodyPose pose, in BodyState state, float beat, float stride, float lean)
         {
@@ -451,6 +548,26 @@ namespace ProjectZ.Core
                     FreeLeft(pose, state, beat, stride, lean);
                     break;
 
+                case ArmPose.PistolRest:
+                    HoldInRight(pose, 0.29f, 0.88f + bob, 0.1f + beat * stride * 0.004f, 72f, 0f, 20f);
+                    FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
+                case ArmPose.PistolReload:
+                    pose.Set(Bone.Head, 16f, 0f, 0f);
+                    float tilt = Jolt(state);
+                    HoldInRight(pose, 0.11f, 1.27f + bob + tilt * 0.05f, 0.35f, -22f - tilt * 34f, -20f, 40f);
+                    MoveReloadHand(pose, state, 0.11f, 1.27f + bob + tilt * 0.05f, 0.35f, 0.02f, 0.03f);
+                    break;
+
+                case ArmPose.LongReload:
+                    pose.Set(Bone.Chest, lean + breath, 14f);
+                    pose.Set(Bone.Head, 16f, -14f, 0f);
+                    float heave = Jolt(state);
+                    HoldInRight(pose, 0.17f, 1.13f + bob + heave * 0.05f, 0.1f, -8f - heave * 22f, -24f, 42f);
+                    MoveReloadHand(pose, state, 0.17f, 1.13f + bob + heave * 0.05f, 0.1f, 0.12f, ForeGrip);
+                    break;
+
                 case ArmPose.LongAim:
                     // The left shoulder goes forward, and the head stays on the target.
                     pose.Set(Bone.Chest, lean + breath * 0.5f, 28f);
@@ -466,6 +583,11 @@ namespace ProjectZ.Core
                 case ArmPose.LongRest:
                     pose.Set(Bone.Chest, lean + breath, 14f);
                     HoldLongGun(pose, 0.2f, 1.05f + bob, 0.04f, 12f, -40f);
+                    break;
+
+                case ArmPose.BladeRest:
+                    HoldInRight(pose, 0.31f, 0.9f + bob, 0.12f + beat * stride * 0.004f, 58f, 0f, 20f);
+                    FreeLeft(pose, state, beat, stride, lean);
                     break;
 
                 case ArmPose.BladeGuard:

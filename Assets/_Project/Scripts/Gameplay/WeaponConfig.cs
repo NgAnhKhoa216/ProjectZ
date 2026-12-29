@@ -1,3 +1,4 @@
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -43,6 +44,14 @@ namespace ProjectZ.Gameplay
 
         [field: SerializeField, Min(1)] public int MagazineSize { get; private set; } = 12;
         [field: SerializeField, Min(0.01f)] public float ReloadSeconds { get; private set; } = 1.4f;
+
+        [field: SerializeField] public ReloadStyle ReloadStyle { get; private set; }
+
+        /// <summary>Metres that the view moves towards the cursor while aiming.</summary>
+        [field: SerializeField, Min(0f)] public float AimDistance { get; private set; } = 2.5f;
+
+        /// <summary>Also makes everything larger while aiming.</summary>
+        [field: SerializeField] public bool HasScope { get; private set; }
 
         /// <summary>How far zombies hear a shot. Melee weapons are silent.</summary>
         [field: SerializeField, Min(0f)] public float NoiseRange { get; private set; } = 22f;

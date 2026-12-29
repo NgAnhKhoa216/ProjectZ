@@ -21,7 +21,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
         public float MoveX, MoveZ;
         public float AimX, AimY, AimZ;
-        public bool Sprint, Crouch, Light, Jump, Walk, Fire, Reload, Interact;
+        public bool Sprint, Crouch, Light, Jump, Walk, Fire, Reload, Interact, Aim;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
 
         public BuildAction Build;
@@ -47,7 +47,7 @@ namespace ProjectZ.Core.Lan
         public uint Sequence;
 
         public float X, Y, Z, Yaw;
-        public bool IsCrouching, IsLightOn, IsClimbing, IsVaulting, IsSearching, IsAirborne;
+        public bool IsCrouching, IsLightOn, IsClimbing, IsVaulting, IsSearching, IsAirborne, IsAiming, IsReloading;
         public float Health, MaxHealth;
 
         /// <summary>Catalog id of the weapon in hand.</summary>
@@ -215,6 +215,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((byte)((input.Sprint ? 1 : 0) | (input.Crouch ? 2 : 0) | (input.Fire ? 4 : 0)
                     | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)
                     | (input.Light ? 32 : 0) | (input.Jump ? 64 : 0) | (input.Walk ? 128 : 0)));
+                writer.Write(input.Aim);
                 writer.Write(input.UseSlot);
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
@@ -248,6 +249,7 @@ namespace ProjectZ.Core.Lan
                 read.Light = (flags & 32) != 0;
                 read.Jump = (flags & 64) != 0;
                 read.Walk = (flags & 128) != 0;
+                read.Aim = reader.ReadBoolean();
                 read.UseSlot = reader.ReadSByte();
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
@@ -286,7 +288,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(PackYaw(player.Yaw));
                 writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
                     | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)
-                    | (player.IsAirborne ? 32 : 0)));
+                    | (player.IsAirborne ? 32 : 0) | (player.IsAiming ? 64 : 0) | (player.IsReloading ? 128 : 0)));
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -341,6 +343,8 @@ namespace ProjectZ.Core.Lan
                     player.IsSearching = (does & 8) != 0;
                     player.IsVaulting = (does & 16) != 0;
                     player.IsAirborne = (does & 32) != 0;
+                    player.IsAiming = (does & 64) != 0;
+                    player.IsReloading = (does & 128) != 0;
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();

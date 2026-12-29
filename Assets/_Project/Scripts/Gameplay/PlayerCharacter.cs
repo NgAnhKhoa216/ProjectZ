@@ -32,6 +32,8 @@ namespace ProjectZ.Gameplay
         private float airTime;
         private bool hasJumped;
         private float jumpRestLeft;
+        private float steadiness;
+        private bool isShownReloading;
 
         // The box that is being searched, or null.
         private IInteractable searched;
@@ -67,6 +69,11 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Jumping or falling. A small step down does not count.</summary>
         public bool IsAirborne { get; private set; }
+
+        /// <summary>Holding up a gun for a more exact shot.</summary>
+        public bool IsAiming { get; private set; }
+
+        public bool IsReloading => isShownReloading || (Weapons.Current.Gun?.IsReloading ?? false);
 
         /// <summary>Climbing through a window.</summary>
         public bool IsVaulting { get; private set; }
@@ -227,12 +234,14 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Copies the host's pose of a teammate.</summary>
         public void MirrorPose(Vector3 position, Quaternion rotation, bool isCrouching, bool isLightOn,
-            bool isClimbing, bool isVaulting, bool isSearching, bool isAirborne)
+            bool isClimbing, bool isVaulting, bool isSearching, bool isAirborne, bool isAiming, bool isReloading)
         {
             if (Health.IsDead) return;
             isShownClimbing = isClimbing;
             IsVaulting = isVaulting;
             IsAirborne = isAirborne;
+            IsAiming = isAiming;
+            isShownReloading = isReloading;
             isShownSearching = isSearching;
             SetCrouching(isCrouching);
             flashlight.enabled = isLightOn;
@@ -355,6 +364,7 @@ namespace ProjectZ.Gameplay
         private void OnDied()
         {
             StopSearch();
+            IsAiming = false;
             controller.enabled = false;
             transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
         }
@@ -403,10 +413,12 @@ namespace ProjectZ.Gameplay
             // Clamped here, not in the input code: an intent from the network is not trusted.
             Vector3 move = Vector3.ClampMagnitude(new Vector3(intent.Move.x, 0f, intent.Move.z), 1f);
             IsWalkingSlowly = intent.Walk && !intent.Sprint && !IsCrouching;
-            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && move != Vector3.zero);
+            IsAiming = intent.Aim && Weapons.Current.Gun != null && !IsClimbing && !IsSearching;
+            steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
+            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && !IsAiming && move != Vector3.zero);
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
-            float speed = WalkSpeed * factor;
+            float speed = WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
             fallen = 0f;
             if (vertical.IsGrounded && !IsClimbing && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)
@@ -434,7 +446,8 @@ namespace ProjectZ.Gameplay
             }
 
             IsAirborne = airTime >= MinAirTime;
-            Weapons.ExtraSpread = IsAirborne ? config.AirSpreadDegrees : 0f;
+            Weapons.SpreadFactor = Mathf.Lerp(1f, config.AimSpreadFactor, steadiness);
+            Weapons.ExtraSpread = (IsAirborne ? config.AirSpreadDegrees : 0f) + config.HipSpreadDegrees * (1f - steadiness);
 
             sprintNoiseLeft -= deltaTime;
             if (sprinting && sprintNoiseLeft <= 0f)

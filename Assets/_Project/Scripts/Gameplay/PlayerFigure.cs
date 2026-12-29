@@ -42,6 +42,7 @@ namespace ProjectZ.Gameplay
         private float aimLeft;
         private float flashLeft;
         private float landLeft;
+        private float reloadTime;
         private bool wasAirborne;
         private bool isStab;
         private float SwingLength => isStab ? stabSeconds : swingSeconds;
@@ -61,6 +62,7 @@ namespace ProjectZ.Gameplay
             {
                 isStab = stab;
                 swingLeft = SwingLength;
+                aimLeft = aimSeconds;
             };
             character.Weapons.Fired += (from, to) =>
             {
@@ -81,6 +83,7 @@ namespace ProjectZ.Gameplay
             wasAirborne = character.IsAirborne;
             drawLeft -= Time.deltaTime;
             aimLeft -= Time.deltaTime;
+            reloadTime = character.IsReloading ? reloadTime + Time.deltaTime : 0f;
             if (shownWeapon != character.Weapons.Current.Config)
             {
                 shownWeapon = character.Weapons.Current.Config;
@@ -100,6 +103,8 @@ namespace ProjectZ.Gameplay
                 Swing = swingLeft > 0f ? 1f - swingLeft / SwingLength : 0f,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
+                Reload = Mathf.Clamp01(reloadTime / shownWeapon.ReloadSeconds),
+                ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching,
                 IsAirborne = character.IsAirborne && !character.IsClimbing,
                 Landing = landLeft / LandSeconds,
@@ -124,12 +129,15 @@ namespace ProjectZ.Gameplay
                 if (swingLeft > 0f) return isStab ? ArmPose.Stab : ArmPose.Swing;
                 return character.IsCrouching ? ArmPose.BladeSneak
                     : isSprinting ? ArmPose.BladeRun
-                    : ArmPose.BladeGuard;
+                    : aimLeft > 0f ? ArmPose.BladeGuard
+                    : ArmPose.BladeRest;
             }
 
-            bool isAiming = aimLeft > 0f || character.IsCrouching;
+            if (character.IsReloading) return IsLongGun ? ArmPose.LongReload : ArmPose.PistolReload;
+            bool isAiming = character.IsAiming || aimLeft > 0f || character.IsCrouching;
             if (IsLongGun) return isAiming ? ArmPose.LongAim : isMoving ? ArmPose.LongLow : ArmPose.LongRest;
-            return isAiming || !isMoving ? ArmPose.PistolAim : isSprinting ? ArmPose.PistolRun : ArmPose.PistolLow;
+            return isAiming ? ArmPose.PistolAim : isSprinting ? ArmPose.PistolRun
+                : isMoving ? ArmPose.PistolLow : ArmPose.PistolRest;
         }
 
         private void HoldWeapon()

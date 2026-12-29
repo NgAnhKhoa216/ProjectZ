@@ -388,6 +388,36 @@ namespace ProjectZ.Editor
             AddLoot(table, shotgunItem, 0.08f, 1, 1);
             AddLoot(table, smgItem, 0.05f, 1, 1);
             StartWithPockets(player, cloth);
+            WalkSlower(player);
+            HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
+            HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
+        }
+
+        /// <summary>Once, for a player from before version 2. Later changes made by hand stay.</summary>
+        private static void WalkSlower(PlayerConfig player)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty version = Property(serialized, "balanceVersion");
+            if (version.intValue >= 2) return;
+            version.intValue = 2;
+            Property(serialized, "<MoveSpeed>k__BackingField").floatValue = 3.2f;
+            Property(serialized, "<SprintMultiplier>k__BackingField").floatValue = 1.7f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>For guns that differ from the others. Does nothing the second time.</summary>
+        private static void HoldProperly(WeaponConfig gun, Core.ReloadStyle style, bool hasScope)
+        {
+            if (gun.ReloadStyle == style) return;
+            var serialized = new SerializedObject(gun);
+            Property(serialized, "<ReloadStyle>k__BackingField").intValue = (int)style;
+            if (hasScope)
+            {
+                Property(serialized, "<HasScope>k__BackingField").boolValue = true;
+                Property(serialized, "<AimDistance>k__BackingField").floatValue = 10f;
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>

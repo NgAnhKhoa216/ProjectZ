@@ -21,6 +21,7 @@ CONTROLS
 W A S D          Walk                    Left Shift    Sprint
 Mouse            Aim                     Left Ctrl     Walk slowly (tap or hold)
 Left button      Shoot or hit            C             Crouch
+Right button     Aim, hold it            - and =       See more or less
 R                Reload                  Space         Jump, climb, through windows
 E                Search, pick up, doors  F             Flashlight
 Q or wheel       Change weapon           1 to 8        Use an item
@@ -33,6 +34,7 @@ GOOD TO KNOW
 
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
 - A crouching hit on a zombie that has not noticed you does 4 times the damage.
+- Aim before you shoot. From the hip most shots miss, and a scope shows more.
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
 - Death is final. When everybody is dead, the saved game is gone.
