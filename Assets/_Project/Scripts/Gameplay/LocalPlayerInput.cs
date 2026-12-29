@@ -179,7 +179,7 @@ namespace ProjectZ.Gameplay
                 TypingToolGuard.Enable();
             }
 
-            if (character.Health.IsDead && BuildMode.IsOpen) BuildMode.Close();
+            if ((character.Health.IsDead || character.IsDown) && BuildMode.IsOpen) BuildMode.Close();
             if (session.IsOver)
             {
                 if (session.IsPaused) session.SetPaused(false);
@@ -219,7 +219,7 @@ namespace ProjectZ.Gameplay
             if (health.WasPressedThisFrame()) Toggle(GamePanel.Health);
 
             // Building shares its place and some keys with the panels.
-            if (build.WasPressedThisFrame()) BuildMode.Toggle();
+            if (build.WasPressedThisFrame() && !character.IsDown) BuildMode.Toggle();
             if (build.WasPressedThisFrame() && BuildMode.IsOpen) Panel = GamePanel.None;
             else if (Panel != GamePanel.None && BuildMode.IsOpen) BuildMode.Close();
             BuildOrder? order = BuildMode.IsOpen ? ReadBuildOrder() : null;

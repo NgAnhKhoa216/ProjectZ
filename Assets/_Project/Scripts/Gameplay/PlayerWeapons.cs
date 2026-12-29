@@ -9,11 +9,13 @@ namespace ProjectZ.Gameplay
     /// <summary>One weapon a player owns. Exactly one of Gun and Melee is set.</summary>
     public sealed class OwnedWeapon
     {
-        public OwnedWeapon(WeaponConfig config)
+        /// <param name="config">What it is.</param>
+        /// <param name="rounds">For a gun with another number of rounds than usual, or 0.</param>
+        public OwnedWeapon(WeaponConfig config, int rounds = 0)
         {
             Config = config;
             if (config.Kind == WeaponKind.Melee) Melee = new MeleeWeapon(config.SecondsBetweenShots, config.MaxHits);
-            else Gun = new Firearm(config.MagazineSize, config.SecondsBetweenShots, config.ReloadSeconds);
+            else Gun = new Firearm(rounds > 0 ? rounds : config.MagazineSize, config.SecondsBetweenShots, config.ReloadSeconds);
         }
 
         public WeaponConfig Config { get; }
@@ -33,6 +35,7 @@ namespace ProjectZ.Gameplay
         private readonly List<OwnedWeapon> owned = new List<OwnedWeapon>();
         private readonly Collider[] inReach = new Collider[32];
         private int currentIndex;
+        private OwnedWeapon lastStand;
 
         /// <param name="owner">Root of the player. It is never hit by its own weapons.</param>
         /// <param name="shotOrigin">Point on the body axis where shots and swings start.</param>
@@ -61,7 +64,10 @@ namespace ProjectZ.Gameplay
         public event Action<float> ShotHeard;
 
         public IReadOnlyList<OwnedWeapon> Owned => owned;
-        public OwnedWeapon Current => owned[currentIndex];
+        public OwnedWeapon Current => lastStand ?? owned[currentIndex];
+
+        /// <summary>Bullets of the last pistol. 0 while standing.</summary>
+        public int LastRounds => lastStand?.Gun.Rounds ?? 0;
         public float DamageMultiplier { get; set; } = 1f;
 
         /// <summary>A part of the spread of every gun, before the extra degrees.</summary>
@@ -72,7 +78,7 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Rounds left in the inventory, or null when the current weapon needs none.</summary>
         public int? SpareRounds =>
-            Current.Config.Ammo == null ? (int?)null : inventory.Count(Current.Config.Ammo);
+            lastStand != null ? 0 : Current.Config.Ammo == null ? (int?)null : inventory.Count(Current.Config.Ammo);
 
         /// <summary>
         /// Adds a weapon, or repairs the one already owned, and by default takes it in hand.
@@ -109,6 +115,17 @@ namespace ProjectZ.Gameplay
 
             currentIndex = current;
         }
+
+        /// <summary>From now on there is only this gun, and nothing to reload it with.</summary>
+        public void BeginLastStand(WeaponConfig gun, int rounds)
+        {
+            if (lastStand == null) Current.Gun?.CancelReload();
+            // A magazine cannot be made for no rounds, for example in a saved game.
+            if (lastStand == null || lastStand.Config != gun) lastStand = new OwnedWeapon(gun, Math.Max(1, rounds));
+            lastStand.Gun.Mirror(rounds, false);
+        }
+
+        public void EndLastStand() => lastStand = null;
 
         /// <summary>Shows a shot that the host decided.</summary>
         public void ShowShot(Vector3 from, Vector3 to) => Fired?.Invoke(from, to);

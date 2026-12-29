@@ -66,7 +66,7 @@ namespace ProjectZ.Gameplay
             untilDrip = SecondsBetweenDrips;
             foreach (PlayerCharacter player in session.Players)
             {
-                if (player.Health.IsDead || !player.Wounds.IsBleeding) continue;
+                if (player.Health.IsDead || !player.IsBleeding) continue;
                 Vector3 aside = Random.insideUnitSphere * 0.25f;
                 AddStain(player.transform.position + Vector3.up * WoundHeight + aside, Vector3.down, Random.Range(0.05f, 0.12f));
             }

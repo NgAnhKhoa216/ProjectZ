@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
+using ProjectZ.Core.Lan;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
 {
     /// <summary>One survivor: applies a <see cref="PlayerIntent"/> to movement, weapons, needs and inventory.</summary>
     [RequireComponent(typeof(CharacterController))]
-    public sealed class PlayerCharacter : MonoBehaviour, IDamageable
+    public sealed class PlayerCharacter : MonoBehaviour, IDamageable, IInteractable
     {
         [SerializeField] private PlayerConfig config;
         [SerializeField] private WeaponConfig weapon;
@@ -44,6 +45,10 @@ namespace ProjectZ.Gameplay
         private ItemConfig treatItem;
         private BodyPart? treatPart;
         private float treatTime;
+        private Knockdown knockdown;
+
+        // Of a teammate on a guest's computer, as the host reports it.
+        private PlayerCondition? shownCondition;
 
         // Of a teammate, as the host reports it.
         private bool isShownClimbing;
@@ -92,6 +97,44 @@ namespace ProjectZ.Gameplay
         /// <summary>How far the search of a box is, from 0 to 1.</summary>
         public float SearchProgress { get; private set; }
 
+        /// <summary>Everybody in this game. Set by the session.</summary>
+        public IReadOnlyList<PlayerCharacter> Team { get; set; }
+
+        /// <summary>On the ground with a last pistol, and dead unless somebody helps.</summary>
+        public bool IsDown => Has(PlayerCondition.Down, knockdown.IsDown);
+
+        /// <summary>Seconds until it is over, while down.</summary>
+        public float DownSecondsLeft => knockdown.SecondsLeft;
+
+        public bool IsBleeding => Has(PlayerCondition.Bleeding, Wounds.IsBleeding);
+        public float LimpLeft => shownCondition.HasValue ? Has(PlayerCondition.LimpsLeft, false) ? 0.7f : 0f : Wounds.Pain(BodyPart.LeftLeg);
+        public float LimpRight => shownCondition.HasValue ? Has(PlayerCondition.LimpsRight, false) ? 0.7f : 0f : Wounds.Pain(BodyPart.RightLeg);
+
+        /// <summary>Everything about the wounds that teammates can see.</summary>
+        public PlayerCondition Condition
+        {
+            get
+            {
+                if (shownCondition.HasValue) return shownCondition.Value;
+                const float visiblePain = 0.2f;
+                var condition = PlayerCondition.None;
+                if (knockdown.IsDown) condition |= PlayerCondition.Down;
+                if (IsTreating) condition |= PlayerCondition.Treating;
+                if (LimpLeft > visiblePain) condition |= PlayerCondition.LimpsLeft;
+                if (LimpRight > visiblePain) condition |= PlayerCondition.LimpsRight;
+                if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
+                if (Wounds.FindWorst(Treatment.Bandage).HasValue) condition |= PlayerCondition.NeedsBandage;
+                if (Wounds.FindWorst(Treatment.Disinfect).HasValue) condition |= PlayerCondition.NeedsDisinfectant;
+                if (Wounds.FindWorst(Treatment.Splint).HasValue) condition |= PlayerCondition.NeedsSplint;
+                return condition;
+            }
+        }
+
+        // What a teammate can do for this player.
+        public string Verb => IsDown ? $"Help {DisplayName} up" : $"Treat {DisplayName}";
+        public bool IsEmpty => false;
+        public float Seconds => IsDown ? config.Knockdown.helpSeconds : config.TreatSeconds;
+
         /// <summary>Using something on a wound. The progress is the one of a search.</summary>
         public bool IsTreating { get; private set; }
 
@@ -108,10 +151,10 @@ namespace ProjectZ.Gameplay
 
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
         public float DetectFactor => (IsCrouching ? config.CrouchDetectFactor
-            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (Wounds.IsBleeding ? config.BleedingDetectFactor : 1f);
+            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (IsBleeding ? config.BleedingDetectFactor : 1f);
 
         public bool IsUnaware => false;
-        public bool IsNearDeath => !Health.IsDead && Health.Current < Health.Max * NearDeathShare;
+        public bool IsNearDeath => !Health.IsDead && (IsDown || Health.Current < Health.Max * NearDeathShare);
 
         /// <summary>With the weapon in hand.</summary>
         public float WalkSpeed =>
@@ -163,6 +206,8 @@ namespace ProjectZ.Gameplay
             Health = new Health(config.MaxHealth);
             Health.Died += OnDied;
             Health.Damaged += OnDamaged;
+            Health.Rescue = GoDown;
+            knockdown = new Knockdown(config.Knockdown);
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
                 config.StaminaRecoverThreshold);
             Wounds = new Wounds(config.Wounds);
@@ -181,8 +226,17 @@ namespace ProjectZ.Gameplay
         /// <summary>Advances this character by one tick.</summary>
         public void Simulate(in PlayerIntent intent, float deltaTime)
         {
-            TickNeeds(deltaTime);
+            // The host only has teammates that it knows everything about.
+            bool isOver = knockdown.Tick(deltaTime, Weapons.LastRounds > 0);
+            if (!knockdown.IsDown) TickNeeds(deltaTime);
+            // More than is left, because on the ground nothing rescues any more.
+            else if (isOver) Health.TakeDamage(Health.Current + 1f);
             if (Health.IsDead) return;
+            if (knockdown.IsDown)
+            {
+                SimulateDown(intent, deltaTime);
+                return;
+            }
 
             SetCrouching(intent.Crouch);
             flashlight.enabled = intent.Light;
@@ -190,9 +244,9 @@ namespace ProjectZ.Gameplay
             // A guest only predicts the movement. The host decides that it hurt.
             float fallDamage = (fallen - config.SafeFall) * config.FallDamagePerMetre;
             if (fallDamage > 0f && Health.TakeDamage(fallDamage)) Wounds.Fall(fallDamage, Roll);
-            if (Health.IsDead) return;
+            if (Health.IsDead || knockdown.IsDown) return;
 
-            ReachableLoot = FindReachableLoot();
+            ReachableLoot = FindReachable();
             TickTreatment(intent, deltaTime);
             if (treatItem == null) TickSearch(intent, deltaTime);
 
@@ -214,10 +268,119 @@ namespace ProjectZ.Gameplay
         public void PredictMovement(in PlayerIntent intent, float deltaTime)
         {
             if (Health.IsDead) return;
-            SetCrouching(intent.Crouch);
+            SetCrouching(intent.Crouch || IsDown);
             flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
-            ReachableLoot = FindReachableLoot();
+            ReachableLoot = IsDown ? null : FindReachable();
+        }
+
+        /// <summary>On the ground there is only crawling, the last pistol, and medicine.</summary>
+        private void SimulateDown(in PlayerIntent intent, float deltaTime)
+        {
+            // Lowers the collider as well.
+            SetCrouching(true);
+            flashlight.enabled = intent.Light;
+            ReachableLoot = null;
+            Move(intent, deltaTime);
+            TickTreatment(intent, deltaTime);
+            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
+
+            PlayerIntent armed = intent;
+            armed.Fire &= !IsTreating;
+            armed.Reload = false;
+            armed.SwitchWeapon = 0;
+            Weapons.Tick(armed, deltaTime);
+        }
+
+        /// <summary>Called when a hit would kill. Returns the health for the last stand, or 0 to die.</summary>
+        private float GoDown()
+        {
+            if (knockdown.IsDown) return 0f;
+            knockdown.Begin();
+            Weapons.BeginLastStand(weapon, config.Knockdown.rounds);
+            StopSearch();
+            StopTreatment();
+            return config.Knockdown.health;
+        }
+
+        private void StandUp()
+        {
+            if (!knockdown.IsDown) return;
+            knockdown.StandUp();
+            Weapons.EndLastStand();
+            Wounds.StopBleeding();
+            Health.Heal(config.Knockdown.healthAfterwards - Health.Current);
+        }
+
+        /// <summary>A teammate helps this player up, or uses medicine of their own.</summary>
+        public bool Interact(PlayerCharacter helper)
+        {
+            if (IsDown)
+            {
+                StandUp();
+                return true;
+            }
+
+            ItemConfig item = helper.FindMedicineFor(this);
+            if (item == null || helper.Inventory.Take(item, 1) == 0) return true;
+            Apply(item, Wounds.FindWorst(item.Treats));
+            helper.ItemUsed?.Invoke(item);
+            return true;
+        }
+
+        /// <summary>Something carried that helps a teammate, and a whole kit only when nothing else does.</summary>
+        private ItemConfig FindMedicineFor(PlayerCharacter friend)
+        {
+            PlayerCondition condition = friend.Condition;
+            var needs = Treatment.None;
+            if ((condition & PlayerCondition.NeedsBandage) != 0) needs |= Treatment.Bandage;
+            if ((condition & PlayerCondition.NeedsDisinfectant) != 0) needs |= Treatment.Disinfect;
+            if ((condition & PlayerCondition.NeedsSplint) != 0) needs |= Treatment.Splint;
+            if (needs == Treatment.None) return null;
+            ItemConfig kit = null;
+            foreach (ItemStack<ItemConfig> slot in Inventory.Slots)
+            {
+                if (slot.IsEmpty || (slot.Item.Treats & needs) == 0) continue;
+                if (!slot.Item.TreatsWholeBody) return slot.Item;
+                kit = slot.Item;
+            }
+
+            return kit;
+        }
+
+        /// <summary>Somebody on the ground first, then things, then a friend with a wound.</summary>
+        private IInteractable FindReachable() =>
+            FindFriend(friend => friend.IsDown) ?? FindReachableLoot() ?? FindFriend(friend => FindMedicineFor(friend) != null);
+
+        private IInteractable FindFriend(Predicate<PlayerCharacter> needsHelp)
+        {
+            if (Team == null || Team.Count < 2) return null;
+            foreach (PlayerCharacter friend in Team)
+            {
+                if (friend == this || friend.Health.IsDead || !needsHelp(friend)) continue;
+                if (Vector3.Distance(friend.transform.position, transform.position) > config.InteractRange) continue;
+                if (!Physics.Linecast(ShotOrigin, friend.ShotOrigin, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return friend;
+            }
+
+            return null;
+        }
+
+        private bool Has(PlayerCondition condition, bool own) =>
+            shownCondition.HasValue ? (shownCondition.Value & condition) != 0 : own;
+
+        /// <summary>Copies what the host says about a teammate.</summary>
+        public void MirrorCondition(PlayerCondition condition)
+        {
+            shownCondition = condition;
+            IsTreating = (condition & PlayerCondition.Treating) != 0;
+        }
+
+        /// <summary>Copies the last stand of the player at this computer.</summary>
+        public void MirrorKnockdown(bool isDown, float secondsLeft, int rounds)
+        {
+            knockdown.Mirror(isDown, secondsLeft, knockdown.Count);
+            if (isDown) Weapons.BeginLastStand(weapon, rounds);
+            else Weapons.EndLastStand();
         }
 
         /// <summary>Shifts the character a little, but not through walls. Returns how far it really went.</summary>
@@ -280,6 +443,10 @@ namespace ProjectZ.Gameplay
 
             save.wounds.AddRange(Wounds.Parts);
             save.painRelief = Wounds.PainReliefLeft;
+            save.isDown = knockdown.IsDown;
+            save.downLeft = knockdown.SecondsLeft;
+            save.downCount = knockdown.Count;
+            save.lastRounds = Weapons.LastRounds;
             foreach (OwnedWeapon owned in Weapons.Owned)
             {
                 if (owned == Weapons.Current) save.currentWeapon = save.weapons.Count;
@@ -303,6 +470,8 @@ namespace ProjectZ.Gameplay
             Weapons.DamageMultiplier = 1f + DamageBonus;
             for (int i = 0; i < Mathf.Min(save.wounds.Count, Core.Wounds.PartCount); i++) Wounds.Mirror((BodyPart)i, save.wounds[i]);
             Wounds.RelievePain(save.painRelief);
+            knockdown.Mirror(save.isDown, save.downLeft, save.downCount);
+            if (save.isDown) Weapons.BeginLastStand(weapon, save.lastRounds);
             Inventory.Grow(save.slots.Count);
             for (int i = 0; i < save.slots.Count; i++)
             {
@@ -418,7 +587,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Somebody or something hit this player, which leaves a wound.</summary>
         public void TakeDamage(float amount)
         {
-            if (Health.TakeDamage(amount)) Wounds.Attack(amount, Roll);
+            if (knockdown.SafeLeft > 0f) return;
+            bool wasDown = knockdown.IsDown;
+            if (Health.TakeDamage(amount) && !wasDown) Wounds.Attack(amount, Roll);
         }
 
         private static float Roll() => UnityEngine.Random.value;
@@ -448,12 +619,12 @@ namespace ProjectZ.Gameplay
             IsWalkingSlowly = intent.Walk && !intent.Sprint && !IsCrouching;
             IsAiming = intent.Aim && Weapons.Current.Gun != null && !IsClimbing && !IsSearching;
             steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
-            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
+            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsDown && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
-            float speed = WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
+            float speed = IsDown ? config.Knockdown.crawlSpeed : WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
             fallen = 0f;
-            if (vertical.IsGrounded && !IsClimbing && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
+            if (vertical.IsGrounded && !IsClimbing && !IsDown && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)
             {
                 airTime = 0f;
@@ -462,7 +633,7 @@ namespace ProjectZ.Gameplay
             else
             {
                 Vector3 step = move * (speed * deltaTime);
-                bool isJumping = intent.Jump && vertical.IsGrounded && jumpRestLeft <= 0f
+                bool isJumping = intent.Jump && !IsDown && vertical.IsGrounded && jumpRestLeft <= 0f
                     && Stamina.TrySpend(config.JumpStamina);
                 step.y = vertical.Tick(deltaTime, isJumping);
                 CollisionFlags touched = controller.Move(step);
@@ -578,6 +749,8 @@ namespace ProjectZ.Gameplay
             if (!IsFilledSlot(index) || treatItem != null) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
+            // On the ground only what stops the bleeding.
+            if (knockdown.IsDown && (item.Treats & Treatment.Bandage) == 0) return;
             if (item.Treats != Treatment.None)
             {
                 StartTreatment(item, part);
@@ -599,10 +772,10 @@ namespace ProjectZ.Gameplay
         private void StartTreatment(ItemConfig item, BodyPart? part)
         {
             // The part can come from the network, or have healed since the click.
-            if (part.HasValue && ((int)part.Value >= Core.Wounds.PartCount || !Wounds.CanTreat(part.Value, item.Treats))) return;
+            if (!knockdown.IsDown && part.HasValue && ((int)part.Value >= Core.Wounds.PartCount || !Wounds.CanTreat(part.Value, item.Treats))) return;
             part = part ?? Wounds.FindWorst(item.Treats);
             bool givesHealth = item.HealthRestored > 0f && Health.Current < Health.Max;
-            if (!part.HasValue && !givesHealth) return;
+            if (!part.HasValue && !givesHealth && !knockdown.IsDown) return;
 
             StopSearch();
             treatItem = item;
@@ -622,7 +795,8 @@ namespace ProjectZ.Gameplay
 
             treatTime += deltaTime;
             IsTreating = true;
-            SearchProgress = Mathf.Clamp01(treatTime / Mathf.Max(0.01f, config.TreatSeconds));
+            SearchProgress = Mathf.Clamp01(treatTime / Mathf.Max(0.01f,
+                config.TreatSeconds * (knockdown.IsDown ? config.Knockdown.aloneFactor : 1f)));
             if (SearchProgress < 1f) return;
 
             ItemConfig item = treatItem;
@@ -630,13 +804,18 @@ namespace ProjectZ.Gameplay
             StopTreatment();
             // It can have been dropped in the meantime.
             if (Inventory.Take(item, 1) == 0) return;
+            Apply(item, part);
+            ItemUsed?.Invoke(item);
+        }
+
+        private void Apply(ItemConfig item, BodyPart? part)
+        {
+            StandUp();
             Health.Heal(item.HealthRestored);
             for (int i = 0; i < Core.Wounds.PartCount; i++)
             {
                 if (item.TreatsWholeBody || (part.HasValue && i == (int)part.Value)) Wounds.Treat((BodyPart)i, item.Treats);
             }
-
-            ItemUsed?.Invoke(item);
         }
 
         private void StopTreatment()

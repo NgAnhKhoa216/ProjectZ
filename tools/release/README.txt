@@ -40,6 +40,8 @@ GOOD TO KNOW
   without disinfectant, and a broken leg needs a splint. Stand still for it.
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
+- At 0 health you go down but are not dead yet. You have about a minute and 12
+  bullets. A friend can help you up (E), or use a bandage or a first aid kit.
 - Death is final. When everybody is dead, the saved game is gone.
 
 

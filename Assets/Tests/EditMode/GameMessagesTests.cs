@@ -104,6 +104,9 @@ namespace ProjectZ.Tests
             var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
                 Points = 33, BagFullCount = 2, CurrentWeapon = 1 };
             state.IsTreating = true;
+            state.IsDown = true;
+            state.DownLeft = 41.5f;
+            state.LastRounds = 9;
             state.Wounds[(int)BodyPart.RightLeg] = new Wound { kind = WoundKind.Bite, isBandaged = true, isDirty = true, infection = 1f };
             state.Slots.Add(new SlotState { Item = 3, Count = 48 });
             state.Slots.Add(new SlotState());
@@ -114,6 +117,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Slots, Is.EqualTo(state.Slots));
             Assert.That(read.Wounds, Is.EqualTo(state.Wounds));
             Assert.That(read.IsTreating, Is.True);
+            Assert.That(read.IsDown && read.DownLeft == 41.5f && read.LastRounds == 9, Is.True);
             Assert.That(read.Weapons, Is.EqualTo(state.Weapons));
             Assert.That(read.CurrentWeapon, Is.EqualTo(1));
             Assert.That(read.Level, Is.EqualTo(4));

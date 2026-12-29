@@ -73,6 +73,10 @@ namespace ProjectZ.Core
         /// <summary>One for every part of the body, or none in an older file.</summary>
         public List<Wound> wounds = new List<Wound>();
         public float painRelief;
+        public bool isDown;
+        public float downLeft;
+        public int downCount;
+        public int lastRounds;
     }
 
     [Serializable]

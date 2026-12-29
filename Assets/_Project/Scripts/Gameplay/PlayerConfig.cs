@@ -97,6 +97,9 @@ namespace ProjectZ.Gameplay
         /// <summary>How much further zombies notice somebody who bleeds.</summary>
         [field: SerializeField, Min(1f)] public float BleedingDetectFactor { get; private set; } = 1.25f;
 
+        [field: Header("Knocked down")]
+        [field: SerializeField] public KnockdownTuning Knockdown { get; private set; } = new KnockdownTuning();
+
         [field: Header("Inventory")]
         /// <summary>Pockets only. Bags are crafted.</summary>
         [field: SerializeField, Range(1, 8)] public int InventorySlots { get; private set; } = 4;

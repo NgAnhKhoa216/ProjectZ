@@ -40,6 +40,21 @@ namespace ProjectZ.Core.Lan
         public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None, TreatPart = None };
     }
 
+    /// <summary>What teammates see of somebody's wounds, and can help with.</summary>
+    [Flags]
+    public enum PlayerCondition : byte
+    {
+        None = 0,
+        Down = 1,
+        Treating = 2,
+        LimpsLeft = 4,
+        LimpsRight = 8,
+        Bleeding = 16,
+        NeedsBandage = 32,
+        NeedsDisinfectant = 64,
+        NeedsSplint = 128
+    }
+
     /// <summary>One player as everyone sees them.</summary>
     public struct PlayerSnapshot
     {
@@ -51,6 +66,7 @@ namespace ProjectZ.Core.Lan
 
         public float X, Y, Z, Yaw;
         public bool IsCrouching, IsLightOn, IsClimbing, IsVaulting, IsSearching, IsAirborne, IsAiming, IsReloading;
+        public PlayerCondition Condition;
         public float Health, MaxHealth;
 
         /// <summary>Catalog id of the weapon in hand.</summary>
@@ -121,6 +137,9 @@ namespace ProjectZ.Core.Lan
         public float SearchProgress;
         public bool IsTreating;
         public bool HasPainRelief;
+        public bool IsDown;
+        public float DownLeft;
+        public byte LastRounds;
 
         /// <summary>One for each part of the body, without the seconds, which only the host needs.</summary>
         public readonly Wound[] Wounds = new Wound[Core.Wounds.PartCount];
@@ -300,6 +319,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
                     | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)
                     | (player.IsAirborne ? 32 : 0) | (player.IsAiming ? 64 : 0) | (player.IsReloading ? 128 : 0)));
+                writer.Write((byte)player.Condition);
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -356,6 +376,7 @@ namespace ProjectZ.Core.Lan
                     player.IsAirborne = (does & 32) != 0;
                     player.IsAiming = (does & 64) != 0;
                     player.IsReloading = (does & 128) != 0;
+                    player.Condition = (PlayerCondition)reader.ReadByte();
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();
@@ -394,6 +415,9 @@ namespace ProjectZ.Core.Lan
             writer.Write(PackShare(state.SearchProgress));
             writer.Write(state.IsTreating);
             writer.Write(state.HasPainRelief);
+            writer.Write(state.IsDown);
+            writer.Write(state.DownLeft);
+            writer.Write(state.LastRounds);
             foreach (Wound wound in state.Wounds)
             {
                 writer.Write((byte)wound.kind);
@@ -434,6 +458,9 @@ namespace ProjectZ.Core.Lan
                 read.SearchProgress = reader.ReadByte() / 255f;
                 read.IsTreating = reader.ReadBoolean();
                 read.HasPainRelief = reader.ReadBoolean();
+                read.IsDown = reader.ReadBoolean();
+                read.DownLeft = ReadFinite(reader);
+                read.LastRounds = reader.ReadByte();
                 for (int i = 0; i < read.Wounds.Length; i++)
                 {
                     var kind = (WoundKind)reader.ReadByte();

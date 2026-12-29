@@ -58,6 +58,8 @@ namespace ProjectZ.UI
         private VisualElement searchBar;
         private VisualElement searchFill;
         private Label notice;
+        private Label downTitle;
+        private Label downHint;
         private Label endTitle;
         private Label endHint;
         private VisualElement end;
@@ -281,6 +283,10 @@ namespace ProjectZ.UI
             var column = new VisualElement();
             Place(column, left: 0f, right: 0f, bottom: 170f);
             column.style.alignItems = Align.Center;
+            column.Add(downTitle = UiStyle.CreateText("", 34));
+            downTitle.style.color = new Color(0.95f, 0.3f, 0.22f);
+            column.Add(downHint = UiStyle.CreateText("", 16));
+            downHint.style.marginBottom = 10f;
             column.Add(prompt = UiStyle.CreateText("", 20));
             column.Add(searchBar = new VisualElement());
             searchBar.style.width = 220f;
@@ -381,7 +387,7 @@ namespace ProjectZ.UI
                     team.Add(bar);
                 }
 
-                bar.Set(other.Health.Current, other.Health.Max, other.Health.IsDead ? "dead" : null);
+                bar.Set(other.Health.Current, other.Health.Max, other.Health.IsDead ? "dead" : other.IsDown ? "DOWN, help!" : null);
             }
         }
 
@@ -490,7 +496,19 @@ namespace ProjectZ.UI
             bool isDead = player.Health.IsDead;
             bool isSearching = player.SearchProgress > 0f;
             string verb = player.ReachableLoot?.Verb;
-            if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
+            bool isDown = player.IsDown && !isDead;
+            UiStyle.Show(downTitle, isDown);
+            UiStyle.Show(downHint, isDown);
+            if (isDown)
+            {
+                downTitle.text = $"YOU ARE DOWN    {Mathf.CeilToInt(player.DownSecondsLeft)}";
+                downHint.text = $"{player.Weapons.LastRounds} bullets left, and the last one is the end.\n"
+                    + (session.IsSolo ? "Use a bandage or a first aid kit to get up."
+                        : "A friend can help you up, or use a bandage or a first aid kit.");
+            }
+
+            if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
+            else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
             else if (verb != null) prompt.text = $"E   {verb}";
             UiStyle.Show(prompt, !isDead && (isSearching || verb != null));
             UiStyle.Show(searchBar, !isDead && isSearching);

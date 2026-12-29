@@ -50,6 +50,10 @@ Wounds: `Wounds` in Core holds one `Wound` for each part of the body, with all r
 `PlayerConfig`. Only the host lets time pass in it, and a guest gets the result with the owner state. `BodyShape` is the
 body of the health screen, for drawing and for clicks.
 
+Knocked down: `Health.Rescue` is asked before anybody dies, and `Knockdown` in Core counts the time. A player on the ground
+is alive for everything else, with a last gun in front of the owned weapons. A `PlayerCharacter` is also an
+`IInteractable`, which is how a friend helps. `PlayerCondition` is all that teammates know about each other's wounds.
+
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
 files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the

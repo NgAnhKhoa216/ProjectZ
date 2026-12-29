@@ -9,6 +9,8 @@ namespace ProjectZ.Gameplay
     /// <summary>State of one run: who is playing, the time, the kill count, and whether everyone is dead.</summary>
     public sealed class GameSession : MonoBehaviour
     {
+        private const float DownWeight = 2.5f;
+
         [SerializeField] private List<PlayerCharacter> players = new List<PlayerCharacter>();
         [SerializeField] private DayConfig dayConfig;
         [SerializeField] private ContentCatalog catalog;
@@ -49,6 +51,7 @@ namespace ProjectZ.Gameplay
         {
             if (dayConfig == null) dayConfig = ScriptableObject.CreateInstance<DayConfig>();
             Clock = dayConfig.CreateClock();
+            foreach (PlayerCharacter player in players) player.Team = players;
         }
 
         private void Update()
@@ -112,7 +115,11 @@ namespace ProjectZ.Gameplay
             HordeComing?.Invoke(direction);
         }
 
-        public void AddPlayer(PlayerCharacter player) => players.Add(player);
+        public void AddPlayer(PlayerCharacter player)
+        {
+            players.Add(player);
+            player.Team = players;
+        }
 
         /// <summary>Raised while the character still exists.</summary>
         public event Action<PlayerCharacter> PlayerLeft;
@@ -167,6 +174,7 @@ namespace ProjectZ.Gameplay
         {
             PlayerCharacter nearest = null;
             distance = float.PositiveInfinity;
+            float best = float.PositiveInfinity;
             foreach (PlayerCharacter player in players)
             {
                 if (player.Health.IsDead) continue;
@@ -175,8 +183,11 @@ namespace ProjectZ.Gameplay
                 float height = offset.y;
                 offset.y = 0f;
                 float reach = Reach.Distance(offset.magnitude, height);
-                if (reach >= distance) continue;
+                // Whoever stands draws zombies away from a friend on the ground.
+                float weight = player.IsDown ? reach * DownWeight : reach;
+                if (weight >= best) continue;
 
+                best = weight;
                 distance = reach;
                 nearest = player;
             }

@@ -100,6 +100,7 @@ namespace ProjectZ.UI
                 if (other == player) continue;
                 if (!team.TryGetValue(other, out VisualElement dot)) team.Add(other, dot = CreateDot(Teammate, 10f));
                 MoveDot(dot, other.transform.position);
+                dot.style.backgroundColor = other.IsDown ? Mark : Teammate;
             }
         }
 

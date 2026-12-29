@@ -15,6 +15,9 @@ namespace ProjectZ.Core
         public event Action<float> Damaged;
         public event Action Died;
 
+        /// <summary>Asked when a hit would kill. Returns the health to go on with, or 0 to die. Null always dies.</summary>
+        public Func<float> Rescue { get; set; }
+
         public float Max { get; private set; }
         public float Current { get; private set; }
         public bool IsDead => Current <= 0f;
@@ -25,6 +28,7 @@ namespace ProjectZ.Core
             if (IsDead || !(amount > 0f)) return false;
 
             Current = Math.Max(0f, Current - amount);
+            if (IsDead && Rescue != null) Current = Rescue();
             Damaged?.Invoke(amount);
             if (IsDead) Died?.Invoke();
             return true;

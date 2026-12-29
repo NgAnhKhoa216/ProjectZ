@@ -261,6 +261,12 @@ namespace ProjectZ.Core
             return worst;
         }
 
+        /// <summary>For somebody who was helped up.</summary>
+        public void StopBleeding()
+        {
+            for (int i = 0; i < PartCount; i++) parts[i].isBleeding = false;
+        }
+
         public void RelievePain(float seconds) => PainReliefLeft = Math.Max(PainReliefLeft, seconds);
 
         /// <summary>Copies a part from the host or from a saved game.</summary>

@@ -366,6 +366,7 @@ namespace ProjectZ.Network
                     IsAirborne = character.IsAirborne,
                     IsAiming = character.IsAiming,
                     IsReloading = character.IsReloading,
+                    Condition = character.Condition,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
                     Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
@@ -408,7 +409,10 @@ namespace ProjectZ.Network
                 BagFullCount = member.BagFullCount,
                 SearchProgress = character.SearchProgress,
                 IsTreating = character.IsTreating,
-                HasPainRelief = character.Wounds.PainReliefLeft > 0f
+                HasPainRelief = character.Wounds.PainReliefLeft > 0f,
+                IsDown = character.IsDown,
+                DownLeft = character.DownSecondsLeft,
+                LastRounds = (byte)character.Weapons.LastRounds
             };
             for (int i = 0; i < state.Wounds.Length; i++) state.Wounds[i] = character.Wounds.Parts[i];
             foreach (ItemStack<ItemConfig> slot in character.Inventory.Slots)
@@ -536,6 +540,7 @@ namespace ProjectZ.Network
                 member.IsAirborne = player.IsAirborne;
                 member.IsAiming = player.IsAiming;
                 member.IsReloading = player.IsReloading;
+                member.Character.MirrorCondition(player.Condition);
                 WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
                 if (weapon != null && weapon != member.Character.Weapons.Current.Config)
                 {
@@ -618,6 +623,7 @@ namespace ProjectZ.Network
             character.MirrorSearch(state.SearchProgress, state.IsTreating);
             for (int i = 0; i < state.Wounds.Length; i++) character.Wounds.Mirror((BodyPart)i, state.Wounds[i]);
             character.Wounds.MirrorPainRelief(state.HasPainRelief);
+            character.MirrorKnockdown(state.IsDown, state.DownLeft, state.LastRounds);
             character.Stamina.Mirror(state.Stamina, state.IsExhausted);
             character.Hunger.Mirror(state.Hunger);
             character.Thirst.Mirror(state.Thirst);

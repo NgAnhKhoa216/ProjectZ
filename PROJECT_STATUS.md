@@ -75,13 +75,25 @@ Save compatibility comes with saves in Phase 7.
 |---|---|---|
 | 1. Feel | Gun down until it is needed, aiming with the right button, a scope for the hunting rifle, reload animations, zoom with - and =, nearer view in buildings, slower walk, more light in buildings | Works, reported by the project owner |
 | 2. Wounds | Scratches, cuts, bites and fractures on 7 parts of the body, bleeding, infection, bandages that get dirty, disinfectant, splints, painkillers, a health screen (H), limping, a trail of blood, heartbeat near death | Works, reported by the project owner |
-| 3. Pictures | A picture for all 24 items in the bar, the bag and the crafting list. With it: a gun rests across the knee while crouching and only comes up to aim or shoot | Written, not run in Unity |
+| 3. Pictures | A picture for all 24 items in the bar, the bag and the crafting list. With it: a gun rests across the knee while crouching and only comes up to aim or shoot | Written, files made in Unity by the project owner |
+
+## Bigger plans
+
+The release waits for these. The order is the wish of the project owner.
+
+| Step | Content | State |
+|---|---|---|
+| 1. Knocked down | At 0 health a last stand with 80 health, 60 seconds and 12 bullets, helping friends up, treating friends, getting up alone with a bandage or first aid kit | Written, not run in Unity |
+| 2. Safe house | A bed to sleep through the night, boxes to store things | Not started |
+| 3. Weather | Rain, fog and thunder, which also hide noise | Not started |
+| 4. Bigger town | New districts and buildings, a car to drive | Not started |
+| 5. Modes | Story mode with a goal, and Endless Survival | Not started, last on purpose |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 172 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 176 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -125,7 +137,6 @@ Save compatibility comes with saves in Phase 7.
   a plain letter or digit may not notice it during play. Works, reported by the project owner.
 - KDE's Shake Cursor draws a huge arrow over the game when the mouse moves fast. Turning it off in System Settings works.
   Whether keeping the mouse inside the window also stops it is not known yet.
-- Teammates in co-op do not see each other's limp or trail of blood, only the host does. Nobody can treat a teammate.
 - In a saved game zombies, animals, corpses and blood are not kept, and new ones come.
 - Only the host has the file of a co-op game. Friends are found by name, so two with the same name can get each
   other's things. Who was dead when it was saved starts over.
@@ -134,6 +145,5 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype** and playtest round 3.
-2. Make version 0.9.1 or later with **Build Both**, because the LAN version is 20.
-3. Test a packed release on two computers. Antigravity has not reviewed `b158c00..HEAD` yet.
+1. Playtest being knocked down, alone and with two computers. New builds, because the LAN version is 21.
+2. Step 2 of the bigger plans: the safe house.

@@ -106,8 +106,9 @@ namespace ProjectZ.Gameplay
                 Reload = Mathf.Clamp01(reloadTime / shownWeapon.ReloadSeconds),
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching,
-                LimpLeft = character.Wounds.Pain(BodyPart.LeftLeg),
-                LimpRight = character.Wounds.Pain(BodyPart.RightLeg),
+                IsDown = character.IsDown,
+                LimpLeft = character.LimpLeft,
+                LimpRight = character.LimpRight,
                 IsAirborne = character.IsAirborne && !character.IsClimbing,
                 Landing = landLeft / LandSeconds,
                 IsDead = isDead,
@@ -118,6 +119,7 @@ namespace ProjectZ.Gameplay
 
         private ArmPose PickArms()
         {
+            if (character.IsDown) return character.IsTreating ? ArmPose.Treat : ArmPose.PistolDown;
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;

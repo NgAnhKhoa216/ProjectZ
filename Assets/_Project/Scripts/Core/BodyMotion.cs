@@ -44,6 +44,9 @@ namespace ProjectZ.Core
         /// <summary>Both hands, pointing at the ground ahead.</summary>
         PistolLow,
 
+        /// <summary>In one hand, while the other holds the body up from the ground.</summary>
+        PistolDown,
+
         /// <summary>One hand, muzzle up, for a sprint.</summary>
         PistolRun,
 
@@ -154,6 +157,9 @@ namespace ProjectZ.Core
         public bool IsCrouching;
         public bool IsAirborne;
 
+        /// <summary>Sitting on the ground, badly hurt.</summary>
+        public bool IsDown;
+
         /// <summary>From 1 right after touching the ground again down to 0.</summary>
         public float Landing;
         public bool IsUndead;
@@ -173,6 +179,7 @@ namespace ProjectZ.Core
     public static class BodyMotion
     {
         private const float MaxStride = 44f;
+        private const float SittingDrop = 0.77f;
         private const float RunFloat = 0.45f;
         private const float LimpShare = 0.6f;
         private const float CrouchLean = 28f;
@@ -230,7 +237,8 @@ namespace ProjectZ.Core
             float beat = Wave(state.Phase);
             float breath = Wave(state.Time * 1.6f);
             float lean = state.IsUndead ? 13f : 2f + run * 9f;
-            if (state.IsCrouching) lean += HoldsGun(state.Arms) ? GunCrouchLean : CrouchLean;
+            if (state.IsDown) lean = -24f;
+            else if (state.IsCrouching) lean += HoldsGun(state.Arms) ? GunCrouchLean : CrouchLean;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
             // Away from the leg that hurts, whenever it carries the body.
             sway += (state.LimpRight - state.LimpLeft) * Math.Max(0f, beat * (state.LimpRight > state.LimpLeft ? 1f : -1f)) * 9f;
@@ -243,7 +251,8 @@ namespace ProjectZ.Core
             PoseArms(pose, state, beat, breath, stride, lean);
             // The arms were posed for a chest that looks ahead, so it undoes the turn of the hips.
             pose.Angles[(int)Bone.Chest * 3 + 1] -= hips;
-            if (state.IsAirborne) Jump(pose);
+            if (state.IsDown) Sit(pose, state);
+            else if (state.IsAirborne) Jump(pose);
             else if (state.IsCrouching) Kneel(pose, state, thigh, shin);
             else if (state.Landing > 0f) Land(pose, state, thigh, shin);
             else if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
@@ -345,6 +354,17 @@ namespace ProjectZ.Core
                 ? PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, -4f, 100f, 4f, 10f, thigh, shin)
                 : PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, -72f, 112f, 0f, 46f, thigh, shin);
             if (share > 0f) pose.HipsDrop = thigh + shin - Math.Max(left, right);
+        }
+
+        /// <summary>On the ground with the legs ahead. One foot pushes to crawl backward.</summary>
+        private static void Sit(BodyPose pose, in BodyState state)
+        {
+            float push = Wave(state.Phase) * Math.Min(1f, state.Speed * 3f);
+            pose.Set(Bone.LegL, -86f, 0f, -9f);
+            pose.Set(Bone.ShinL, 12f + push * 10f);
+            pose.Set(Bone.LegR, -112f - push * 9f, 0f, 9f);
+            pose.Set(Bone.ShinR, 74f + push * 26f);
+            pose.HipsDrop = SittingDrop;
         }
 
         /// <summary>One knee up and the other leg behind, not walking in the air.</summary>
@@ -557,6 +577,11 @@ namespace ProjectZ.Core
                     HoldInRight(pose, 0.06f, 1.08f + bob, 0.36f, 34f, 0f);
                     if (state.HasTorch) PutHand(pose, false, -0.13f, 1.2f + bob, 0.36f);
                     else PutHand(pose, false, 0f, 1.05f + bob, 0.34f);
+                    break;
+
+                case ArmPose.PistolDown:
+                    HoldInRight(pose, 0.1f, 1.38f + breath * 0.02f, 0.46f - back, up, 0f, 25f);
+                    PutHand(pose, false, -0.36f, SittingDrop + 0.05f, -0.32f, 20f);
                     break;
 
                 case ArmPose.PistolRun:
