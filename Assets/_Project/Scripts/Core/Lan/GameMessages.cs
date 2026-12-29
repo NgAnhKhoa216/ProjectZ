@@ -317,7 +317,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
         public const int MaxLootBoxes = 192;
 
-        public const int MaxCars = 4;
+        public const int MaxCars = 16;
         private const float CarYawSteps = 100f;
         private const float CarSpeedSteps = 8f;
 

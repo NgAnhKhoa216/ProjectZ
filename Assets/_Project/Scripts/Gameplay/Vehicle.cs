@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
 using UnityEngine;
@@ -16,7 +17,7 @@ namespace ProjectZ.Gameplay
     }
 
     /// <summary>
-    /// A car for the driver and three others. In co-op only the host drives it, with the keys of whoever
+    /// A car, truck or motorbike for the driver and others. In co-op only the host drives it, with the keys of whoever
     /// sits in front. Its solid body is on the layer of the characters, so that zombies look over it.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
@@ -24,8 +25,6 @@ namespace ProjectZ.Gameplay
     {
         public const int SeatCount = 4;
 
-        private const float HalfWidth = 0.95f;
-        private const float HalfLength = 2.2f;
         private const float FollowRate = 15f;
         private const float SecondsBetweenNoises = 0.6f;
         private const float SecondsBetweenHits = 0.4f;
@@ -37,7 +36,7 @@ namespace ProjectZ.Gameplay
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly Collider[] Found = new Collider[48];
 
-        [SerializeField] private CarTuning tuning = new CarTuning();
+        [SerializeField] private VehicleKind kind;
         [SerializeField] private Light headlight;
 
         [Tooltip("Its place in saved games and network messages.")]
@@ -58,7 +57,13 @@ namespace ProjectZ.Gameplay
 
         private readonly PlayerCharacter[] seats = new PlayerCharacter[SeatCount];
         private readonly Dictionary<ZombieController, float> lastHits = new Dictionary<ZombieController, float>();
+        private VehicleSpec spec;
         private CarMotion motion;
+        private Transform body;
+        private float untilStarted;
+        private float leaning;
+        private float lastYaw;
+        private RoadState road;
         private float throttle;
         private float steer;
         private bool isBraking;
@@ -88,21 +93,37 @@ namespace ProjectZ.Gameplay
         public PlayerCharacter RiderIn(int seat) => seats[seat];
 
         public float Speed => motion.Speed;
-        public float SpeedShare => Mathf.Abs(motion.Speed) / tuning.maxSpeed;
+        public float SpeedShare => Mathf.Abs(motion.Speed) / spec.Tuning.maxSpeed;
         public float Fuel => motion.Fuel;
         public float Health => motion.Health;
         public bool IsLightOn { get; private set; }
         public bool IsGlassBroken => motion.IsGlassBroken;
-        public bool IsRunning => Driver != null && motion.CanRun;
+        public bool IsRunning => Driver != null && motion.CanRun && untilStarted <= 0f;
+
+        /// <summary>The key is turned, but the engine does not run yet. In the cold that takes longer.</summary>
+        public bool IsStarting => Driver != null && motion.CanRun && untilStarted > 0f;
+        public bool IsOpen => spec.IsOpen;
+        public float EnginePitch => spec.EnginePitch;
+
+        /// <summary>The weather around the driver, or a mild day without one.</summary>
+        public RoadState Road => road;
         public bool CanGetOut => Mathf.Abs(motion.Speed) < ExitSpeed;
 
-        public string Verb => Driver == null ? "Drive" : "Get in";
-        public bool IsEmpty => Array.TrueForAll(seats, player => player != null);
+        public string Verb => Driver == null ? $"Drive the {spec.Name}" : $"Get {(IsOpen ? "on" : "in")} the {spec.Name}";
+        public bool IsEmpty => FreeSeat < 0;
+
+        // A destroyed player has left the game and counts as null.
+        private int FreeSeat => Array.FindIndex(seats, 0, spec.Seats, one => one == null);
         public float Seconds => 0f;
 
         private void Awake()
         {
-            motion = new CarMotion(tuning, startFuel, startHealth);
+            spec = VehicleSpec.Of(kind);
+            // Every game leaves something else in the tanks. A saved game or the host says it again. The first one always starts.
+            const float emptyShare = 0.3f, firstFuel = 0.15f;
+            float fuel = UnityEngine.Random.value < emptyShare ? 0f : startFuel * UnityEngine.Random.Range(0.4f, 1.4f);
+            motion = new CarMotion(spec.Tuning, number == 0 ? Mathf.Max(firstFuel, fuel) : fuel, startHealth);
+            body = transform.Find("Body");
             shownPosition = transform.position;
             shownRotation = transform.rotation;
             headlights = CreateHeadlights();
@@ -111,7 +132,9 @@ namespace ProjectZ.Gameplay
         /// <summary>The one light of the scene becomes a pair, each at its own lamp and turned a little outward.</summary>
         private Light[] CreateHeadlights()
         {
-            const float aside = 0.7f, outward = 4f;
+            if (spec.IsOpen) return new[] { headlight };
+            const float outward = 4f;
+            float aside = spec.Width * 0.37f;
             headlight.enabled = false;
             headlight.spotAngle = 52f;
             headlight.innerSpotAngle = 24f;
@@ -140,8 +163,7 @@ namespace ProjectZ.Gameplay
 
         public bool Interact(PlayerCharacter player)
         {
-            // A destroyed player has left the game and counts as null.
-            int seat = Array.FindIndex(seats, one => one == null);
+            int seat = FreeSeat;
             if (seat < 0) return true;
             Sit(player, seat);
             player.EnterCar(this);
@@ -151,8 +173,12 @@ namespace ProjectZ.Gameplay
         private void Sit(PlayerCharacter player, int seat)
         {
             seats[seat] = player;
+            if (seat == 0 && player != null) untilStarted = WeatherAt(player).IsCold ? spec.Tuning.coldStart : spec.Tuning.normalStart;
             DoorUsed?.Invoke();
         }
+
+        private static RoadState WeatherAt(PlayerCharacter driver) =>
+            new RoadState(driver.Session.Weather.Rain, driver.Session.Weather.Temperature(driver.Session.Clock.Hour));
 
         /// <summary>Frees the seat of a player. Only the player calls it.</summary>
         public void Leave(PlayerCharacter player)
@@ -212,13 +238,35 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
+            road = Driver != null ? WeatherAt(Driver) : default;
+            untilStarted -= Time.deltaTime;
             if (isReplica) Follow();
             else Simulate(Time.deltaTime);
+            Lean();
             foreach (Light lamp in headlights) lamp.enabled = IsLightOn && IsRunning;
-            foreach (PlayerCharacter player in seats)
+            for (int i = 0; i < seats.Length; i++)
             {
-                if (player != null) player.transform.SetPositionAndRotation(transform.position, transform.rotation);
+                if (seats[i] == null) continue;
+                // On a motorbike they are seen, one behind the other, and lean with it.
+                const float seatBack = 0.16f, seatDistance = 0.42f;
+                Quaternion rotation = IsOpen ? transform.rotation * Quaternion.Euler(0f, 0f, leaning) : transform.rotation;
+                Vector3 offset = IsOpen ? rotation * Vector3.back * (seatBack + i * seatDistance) : Vector3.zero;
+                seats[i].transform.SetPositionAndRotation(transform.position + offset, rotation);
             }
+        }
+
+        /// <summary>A motorbike leans into every bend, and on its stand when nobody rides it.</summary>
+        private void Lean()
+        {
+            float yaw = transform.eulerAngles.y;
+            float turned = Mathf.DeltaAngle(lastYaw, yaw);
+            lastYaw = yaw;
+            if (!IsOpen || Time.deltaTime <= 0f) return;
+            const float maxLean = 38f, onStand = 9f, leanRate = 7f, gravity = 9.8f;
+            float sideways = motion.Speed * turned / Time.deltaTime * Mathf.Deg2Rad;
+            float wanted = Driver == null ? onStand : -Mathf.Clamp(Mathf.Atan(sideways / gravity) * Mathf.Rad2Deg, -maxLean, maxLean);
+            leaning = Mathf.Lerp(leaning, wanted, 1f - Mathf.Exp(-leanRate * Time.deltaTime));
+            body.localRotation = Quaternion.Euler(0f, 0f, leaning);
         }
 
         private void Follow()
@@ -233,12 +281,12 @@ namespace ProjectZ.Gameplay
         private void Simulate(float deltaTime)
         {
             if (Driver == null) Drive(0f, 0f, true, false);
-            float turn = motion.Tick(deltaTime, Driver != null, throttle, steer, isBraking);
+            float turn = motion.Tick(deltaTime, Driver != null && untilStarted <= 0f, throttle, steer, isBraking, road);
             MakeNoise(deltaTime);
             if (motion.Speed == 0f) return;
 
             Quaternion rotation = transform.rotation * Quaternion.Euler(0f, turn, 0f);
-            Vector3 position = transform.position + rotation * Vector3.forward * (motion.Speed * deltaTime);
+            Vector3 position = transform.position + rotation * Quaternion.Euler(0f, motion.Slide, 0f) * Vector3.forward * (motion.Speed * deltaTime);
             Collider obstacle = FindObstacle(position, rotation);
             if (obstacle == null)
             {
@@ -257,7 +305,19 @@ namespace ProjectZ.Gameplay
             if (impact <= 0f) return;
             Crashed?.Invoke(position, KindOf(obstacle));
             Structure structure = obstacle.GetComponentInParent<Structure>();
-            if (structure != null) structure.GetComponentInParent<StructureManager>().Damage(structure, impact * smashDamage);
+            if (structure != null) structure.GetComponentInParent<StructureManager>().Damage(structure, impact * smashDamage * spec.Ram);
+            if (IsOpen) ThrowRiders(impact);
+        }
+
+        /// <summary>Nothing holds anybody on a motorbike.</summary>
+        private void ThrowRiders(float impact)
+        {
+            const float holdSpeed = 6f, damagePerSpeed = 4.5f;
+            if (impact < holdSpeed) return;
+            foreach (PlayerCharacter rider in seats.ToArray())
+            {
+                if (rider != null) rider.ThrowOff((impact - holdSpeed) * damagePerSpeed + 5f);
+            }
         }
 
         /// <summary>By the name that the town builder gave it.</summary>
@@ -290,7 +350,7 @@ namespace ProjectZ.Gameplay
             const float lift = 0.35f;
             const float halfHeight = 0.55f;
             int count = Physics.OverlapBoxNonAlloc(position + Vector3.up * (lift + halfHeight),
-                new Vector3(HalfWidth, halfHeight, HalfLength), Found, rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+                new Vector3(spec.Width / 2f, halfHeight, spec.Length / 2f), Found, rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
             Collider obstacle = null;
             for (int i = 0; i < count; i++)
             {
@@ -319,9 +379,9 @@ namespace ProjectZ.Gameplay
             // Those who are gone would stay in the list forever.
             if (lastHits.Count > 40) lastHits.Clear();
             lastHits[victim] = Time.time;
-            victim.TakeHit(ramDamage * speed * speed, UnityEngine.Random.value < 0.4f ? HitZone.Leg : HitZone.Body);
-            motion.SlowDown(0.9f);
-            motion.Hurt(0.004f);
+            victim.TakeHit(ramDamage * spec.Ram * speed * speed, UnityEngine.Random.value < 0.4f ? HitZone.Leg : HitZone.Body);
+            motion.SlowDown(1f - 0.1f / spec.Ram);
+            motion.Hurt(spec.Tuning.victimDamage);
         }
 
         private void MakeNoise(float deltaTime)
@@ -329,12 +389,13 @@ namespace ProjectZ.Gameplay
             untilNoise -= deltaTime;
             if (untilNoise > 0f || !IsRunning) return;
             untilNoise = SecondsBetweenNoises;
-            Driver.MakeNoise(Mathf.Lerp(idleNoise, fullNoise, SpeedShare));
+            Driver.MakeNoise(Mathf.Lerp(idleNoise, fullNoise, SpeedShare) * spec.Noise);
         }
 
         /// <summary>Zombies beat on it. Returns false once the windows are broken, when it protects nobody any more.</summary>
         public bool TryAbsorb(float damage)
         {
+            if (IsOpen) return false;
             bool isSafe = motion.Beat(damage);
             if (isSafe) Beaten?.Invoke(transform.position);
             if (isSafe && motion.IsGlassBroken) ShowGlass(true);
@@ -385,20 +446,20 @@ namespace ProjectZ.Gameplay
         public float DistanceTo(Vector3 position)
         {
             Vector3 local = transform.InverseTransformPoint(position);
-            float x = Mathf.Max(0f, Mathf.Abs(local.x) - HalfWidth);
-            float z = Mathf.Max(0f, Mathf.Abs(local.z) - HalfLength);
+            float x = Mathf.Max(0f, Mathf.Abs(local.x) - spec.Width / 2f);
+            float z = Mathf.Max(0f, Mathf.Abs(local.z) - spec.Length / 2f);
             return Mathf.Sqrt(x * x + z * z);
         }
 
         /// <summary>A free place next to it, on the side of the seat if possible.</summary>
         public Vector3 FindExit(PlayerCharacter player)
         {
-            const float aside = HalfWidth + 0.75f;
+            float aside = spec.Width / 2f + 0.75f;
             float side = Array.IndexOf(seats, player) % 2 == 0 ? -1f : 1f;
             foreach (Vector3 offset in new[]
             {
                 new Vector3(side * aside, 0f, 0.3f), new Vector3(side * aside, 0f, -1.4f), new Vector3(-side * aside, 0f, 0.3f),
-                new Vector3(-side * aside, 0f, -1.4f), new Vector3(0f, 0f, -HalfLength - 0.8f), new Vector3(0f, 0f, HalfLength + 0.8f)
+                new Vector3(-side * aside, 0f, -1.4f), new Vector3(0f, 0f, -spec.Length / 2f - 0.8f), new Vector3(0f, 0f, spec.Length / 2f + 0.8f)
             })
             {
                 const float radius = 0.4f;

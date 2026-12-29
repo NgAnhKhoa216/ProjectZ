@@ -453,7 +453,7 @@ namespace ProjectZ.Gameplay
                 engine.transform.position = car.transform.position;
                 float wantedVolume = car.IsRunning ? bank.engineVolume * GameSettings.Effects * Mathf.Lerp(0.55f, 1f, car.SpeedShare) : 0f;
                 engine.volume = Mathf.MoveTowards(engine.volume, wantedVolume, Time.deltaTime * 2f);
-                engine.pitch = Mathf.Lerp(engine.pitch, 0.75f + car.SpeedShare * 1.1f, Time.deltaTime * 5f);
+                engine.pitch = Mathf.Lerp(engine.pitch, (0.75f + car.SpeedShare * 1.1f) * car.EnginePitch, Time.deltaTime * 5f);
             }
 
             int chasing = 0;

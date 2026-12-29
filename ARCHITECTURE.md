@@ -159,7 +159,8 @@ Unity, at the cost of writing the smoothing ourselves. Zombies and animals trave
 `GameMessages.ZombiesPerPacket` each, so a large horde takes several packets.
 
 `ArenaNavMesh` adds a link through every window with a floor on both sides, in an area of its own. `ZombieController`
-allows itself that area only while it is after something. `ZombieLimbs` decides on the host what a zombie loses, and
+allows itself that area only while it is after something. `VehicleSpec` holds what each kind of vehicle is like, and
+`RoadState` what the weather does to it, so `CarMotion` stays free of Unity. `ZombieLimbs` decides on the host what a zombie loses, and
 `Gib` and `LooseProp` are loose pieces that every computer lets fly by itself.
 
 ## Save data (planned, Phase 7)

@@ -1,3 +1,4 @@
+using ProjectZ.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -249,12 +250,15 @@ namespace ProjectZ.Tests
                 bool isAlongX = Math.Abs(Math.Sin(car.Yaw * Math.PI / 180.0)) > 0.5;
                 foreach (Block block in Town.Blocks.Where(block => block.Bottom < 1f))
                 {
-                    Assert.That(Inside(block.X - car.X, block.Z - car.Z, block.Width + (isAlongX ? 4.4f : 1.9f),
-                        block.Depth + (isAlongX ? 1.9f : 4.4f), 0.3f), Is.False, $"{block.Kind} at ({block.X}, {block.Z})");
+                    Assert.That(Inside(block.X - car.X, block.Z - car.Z, block.Width + (isAlongX ? VehicleSpec.Of(car.Kind).Length : VehicleSpec.Of(car.Kind).Width),
+                        block.Depth + (isAlongX ? VehicleSpec.Of(car.Kind).Width : VehicleSpec.Of(car.Kind).Length), 0.3f), Is.False, $"{block.Kind} at ({block.X}, {block.Z})");
                 }
 
                 Assert.That(IsReachable(car.X, car.Z, 0f), Is.True, $"({car.X}, {car.Z})");
             }
+
+            Assert.That(Town.Cars.Count, Is.LessThanOrEqualTo(GameMessages.MaxCars));
+            Assert.That(Town.Cars.Select(car => car.Kind).Distinct().Count(), Is.EqualTo(5));
         }
 
         [Test]

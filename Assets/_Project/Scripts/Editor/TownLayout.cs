@@ -1,3 +1,4 @@
+using ProjectZ.Core;
 using System.Collections.Generic;
 
 namespace ProjectZ.Editor
@@ -202,8 +203,10 @@ namespace ProjectZ.Editor
     /// <summary>A car that can be driven: where it stands, and what is left in its tank and of its engine.</summary>
     public readonly struct ParkedCar
     {
-        public ParkedCar(float x, float z, float yaw, float fuel, float health)
+        public ParkedCar(VehicleKind kind, Look paint, float x, float z, float yaw, float fuel, float health)
         {
+            Kind = kind;
+            Paint = paint;
             X = x;
             Z = z;
             Yaw = yaw;
@@ -211,13 +214,15 @@ namespace ProjectZ.Editor
             Health = health;
         }
 
+        public VehicleKind Kind { get; }
+        public Look Paint { get; }
         public float X { get; }
         public float Z { get; }
 
         /// <summary>In degrees. 0 looks north.</summary>
         public float Yaw { get; }
 
-        /// <summary>From 0 to 1.</summary>
+        /// <summary>From 0 to 1. The game changes the fuel a little, and some tanks are empty.</summary>
         public float Fuel { get; }
         public float Health { get; }
     }
@@ -385,11 +390,21 @@ namespace ProjectZ.Editor
         /// <summary>Where the helicopter lands. Nothing stands within the reach of its rotor.</summary>
         public Spot Landing { get; } = new Spot(-113.5f, -42.5f);
 
-        /// <summary>The nearest one to the start has only a little fuel.</summary>
+        /// <summary>The nearest one to the start has only a little fuel. Only add at the end, because saved games count them.</summary>
         public IReadOnlyList<ParkedCar> Cars { get; } = new[]
         {
-            new ParkedCar(2.3f, -9f, 0f, 0.3f, 0.7f), new ParkedCar(30f, 88f, 90f, 0.5f, 0.5f),
-            new ParkedCar(86f, -34f, 180f, 0.15f, 1f), new ParkedCar(-92f, -40f, 90f, 0.8f, 0.8f)
+            new ParkedCar(VehicleKind.Sedan, Look.CarBlue, 2.3f, -9f, 0f, 0.3f, 0.7f),
+            new ParkedCar(VehicleKind.Van, Look.CarWhite, 30f, 88f, 90f, 0.5f, 0.5f),
+            new ParkedCar(VehicleKind.Pickup, Look.CarRed, 86f, -34f, 180f, 0.15f, 1f),
+            new ParkedCar(VehicleKind.Truck, Look.ArmyGreen, -92f, -40f, 90f, 0.7f, 0.8f),
+            new ParkedCar(VehicleKind.Motorbike, Look.CarRed, -2.4f, 46f, 180f, 0.6f, 0.9f),
+            new ParkedCar(VehicleKind.Pickup, Look.SidingBlue, 60f, -2.3f, 90f, 0.4f, 0.6f),
+            new ParkedCar(VehicleKind.Motorbike, Look.DarkMetal, -60f, -2.4f, 90f, 0.5f, 0.8f),
+            new ParkedCar(VehicleKind.Van, Look.CarBlue, -2.3f, -64f, 180f, 0.35f, 0.7f),
+            new ParkedCar(VehicleKind.Sedan, Look.CarRust, Ring - 2.3f, -20f, 0f, 0.5f, 0.45f),
+            new ParkedCar(VehicleKind.Truck, Look.CarWhite, -Ring + 2.3f, 12f, 180f, 0.4f, 0.7f),
+            new ParkedCar(VehicleKind.Motorbike, Look.CarBlue, 20f, Ring - 2.3f, 270f, 0.7f, 1f),
+            new ParkedCar(VehicleKind.Sedan, Look.SidingGreen, -28f, -Ring + 2.3f, 90f, 0.6f, 0.8f)
         };
 
         /// <summary>Where zombies appear during play.</summary>

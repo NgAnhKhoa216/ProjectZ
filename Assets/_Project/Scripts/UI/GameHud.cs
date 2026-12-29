@@ -645,9 +645,12 @@ namespace ProjectZ.UI
             if (car != null && !isSearching)
             {
                 string problem = car.Health <= 0f ? "The engine is broken. Use scrap to repair it.\n"
-                    : car.Fuel <= 0f ? "The tank is empty. Use a fuel can.\n" : "";
+                    : car.Fuel <= 0f ? "The tank is empty. Use a fuel can.\n"
+                    : car.IsStarting ? (car.Road.IsCold ? "The engine is cold and does not start yet...\n" : "Starting...\n")
+                    : car.Road.IsHot ? "It is hot. Full power wears the engine down.\n"
+                    : car.Road.IsWet ? "The road is wet and slippery.\n" : "";
                 string keys = car.Driver == player ? "W S  drive     A D  steer     Space  brake     F  light     E  get out" : "E  get out";
-                prompt.text = $"{problem}{Mathf.Abs(car.Speed) * 3.6f:0} km/h     Fuel {car.Fuel * 100f:0}%     Engine {car.Health * 100f:0}%{(car.IsGlassBroken ? "     WINDOWS BROKEN" : "")}\n{keys}";
+                prompt.text = $"{problem}{Mathf.Abs(car.Speed) * 3.6f:0} km/h     Fuel {car.Fuel * 100f:0}%     Engine {car.Health * 100f:0}%{(car.IsGlassBroken && !car.IsOpen ? "     WINDOWS BROKEN" : "")}\n{keys}";
             }
 
             UiStyle.Show(prompt, !isDead && (isSearching || verb != null || car != null));

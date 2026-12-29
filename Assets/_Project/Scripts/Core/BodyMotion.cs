@@ -105,7 +105,11 @@ namespace ProjectZ.Core
         Climb,
 
         /// <summary>Over a window sill, with the hands on it.</summary>
-        Vault
+        Vault,
+
+        /// <summary>On a motorbike with the hands on the bars, and behind whoever drives.</summary>
+        Ride,
+        RideBehind
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -301,6 +305,7 @@ namespace ProjectZ.Core
             else if (state.IsCrouching) Kneel(pose, state, thigh, shin);
             else if (state.Landing > 0f) Land(pose, state, thigh, shin);
             else if (IsReady(state.Arms)) TakeStance(pose, state, thigh, shin);
+            if (state.Arms == ArmPose.Ride || state.Arms == ArmPose.RideBehind) Ride(pose, state, breath);
             if (state.IsCrawling) Crawl(pose, state, beat);
             if (state.IsDead && state.FallsForward) DieForward(pose, state);
             else if (state.IsDead) PoseDead(pose);
@@ -1026,6 +1031,25 @@ namespace ProjectZ.Core
                     pose.Set(Bone.ArmR, hang - beat * stride * 0.8f - lean * 0.5f, 0f, 7f);
                     pose.Set(Bone.ForearmR, -10f - stride * 0.5f);
                     break;
+            }
+        }
+
+        /// <summary>Knees at the tank and feet on the pegs.</summary>
+        private static void Ride(BodyPose pose, in BodyState state, float breath)
+        {
+            bool isDriver = state.Arms == ArmPose.Ride;
+            // From the hips of somebody standing down to the seat.
+            pose.HipsDrop = isDriver ? 0.11f : 0.07f;
+            pose.Set(Bone.Hips, 0f);
+            pose.Set(Bone.Chest, isDriver ? 24f + breath : 10f + breath);
+            pose.Set(Bone.Head, isDriver ? -18f : -4f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                bool isLeft = side < 0f;
+                pose.Set(isLeft ? Bone.LegL : Bone.LegR, -58f, side * 9f, side * 13f);
+                pose.Set(isLeft ? Bone.ShinL : Bone.ShinR, 82f);
+                if (isDriver) PutHand(pose, !isLeft, side * 0.31f, 1.13f, 0.56f, 28f);
+                else PutHand(pose, !isLeft, side * 0.17f, 1.12f, 0.36f, 24f);
             }
         }
 

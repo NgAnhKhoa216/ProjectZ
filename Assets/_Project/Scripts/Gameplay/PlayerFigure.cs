@@ -93,7 +93,8 @@ namespace ProjectZ.Gameplay
         private void LateUpdate()
         {
             // The windows of a car are dark, and those of the helicopter as well.
-            bool isInCar = character.Car != null || character.Session.IsRescued;
+            bool isRiding = character.Car != null && character.Car.IsOpen;
+            bool isInCar = character.Car != null && !isRiding || character.Session.IsRescued;
             if (isInCar || wasInCar) figure.Skin.forceRenderingOff = isInCar;
             wasInCar = isInCar;
             ShowGear();
@@ -102,6 +103,18 @@ namespace ProjectZ.Gameplay
                 weapon.gameObject.SetActive(false);
                 torch.gameObject.SetActive(false);
                 flash.SetActive(false);
+                return;
+            }
+
+            if (isRiding)
+            {
+                weapon.gameObject.SetActive(false);
+                torch.gameObject.SetActive(false);
+                flash.SetActive(false);
+                transform.localScale = Vector3.one;
+                transform.localPosition = Vector3.zero;
+                transform.localRotation = Quaternion.identity;
+                figure.Show(new BodyState { Arms = character.Car.Driver == character ? ArmPose.Ride : ArmPose.RideBehind, Time = Time.time }, Time.deltaTime);
                 return;
             }
 

@@ -562,6 +562,13 @@ namespace ProjectZ.Gameplay
             controller.enabled = true;
         }
 
+        /// <summary>Off a motorbike that hit something.</summary>
+        public void ThrowOff(float damage)
+        {
+            LeaveCar();
+            if (Health.TakeDamage(damage * Armor.DamageFactor(worn))) Wounds.Fall(damage, Roll);
+        }
+
         /// <summary>Copies from the host in which car this player sits, or null.</summary>
         public void MirrorCar(Vehicle car)
         {
@@ -899,7 +906,7 @@ namespace ProjectZ.Gameplay
             Temperature = Session.Weather.Temperature(Session.Clock.Hour),
             Rain = Session.Weather.Rain,
             Fire = Campfire.WarmthAt(transform.position),
-            IsIndoors = Car != null || BuildingRoof.AreaAround(transform.position) > 0f,
+            IsIndoors = Car != null && !Car.IsOpen || BuildingRoof.AreaAround(transform.position) > 0f,
             IsRunning = isSprinting,
             IsAsleep = isSleeping
         };

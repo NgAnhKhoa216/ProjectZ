@@ -31,6 +31,65 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Tick_InTheRain_NeedsLongerToStopAndSlides()
+        {
+            var wet = new RoadState(1f, 10f);
+            foreach (VehicleKind kind in new[] { VehicleKind.Sedan, VehicleKind.Truck, VehicleKind.Motorbike })
+            {
+                CarTuning own = VehicleSpec.Of(kind).Tuning;
+                (float dryStop, float drySlide) = Measure(own, default);
+                (float wetStop, float wetSlide) = Measure(own, wet);
+                Assert.That(wetStop, Is.GreaterThan(dryStop * 1.3f), $"{kind}");
+                Assert.That(wetSlide, Is.GreaterThan(drySlide + 1f), $"{kind}");
+            }
+
+            (float Stop, float Slide) Measure(CarTuning own, RoadState road)
+            {
+                var car = new CarMotion(own, 1f, 1f);
+                car.Mirror(own.maxSpeed, 1f, 1f);
+                float slide = 0f, way = 0f;
+                for (float t = 0f; t < 0.6f; t += Step)
+                {
+                    car.Tick(Step, true, 1f, 1f, false, road);
+                    slide = Math.Max(slide, Math.Abs(car.Slide));
+                }
+
+                car.Mirror(own.maxSpeed, 1f, 1f);
+                while (car.Speed > 0f)
+                {
+                    car.Tick(Step, true, 0f, 0f, true, road);
+                    way += car.Speed * Step;
+                }
+
+                return (way, slide);
+            }
+        }
+
+        [Test]
+        public void Tick_InTheHeat_WearsTheEngineOnlyAtHighPower()
+        {
+            var hot = new RoadState(0f, RoadState.HotDegrees);
+            var resting = new CarMotion(tuning, 1f, 1f);
+            var racing = new CarMotion(tuning, 1f, 1f);
+            for (float t = 0f; t < 30f; t += Step)
+            {
+                resting.Tick(Step, true, 0f, 0f, false, hot);
+                racing.Tick(Step, true, 1f, 0f, false, hot);
+            }
+
+            Assert.That(resting.Health, Is.EqualTo(1f));
+            Assert.That(racing.Health, Is.InRange(0.85f, 0.97f));
+        }
+
+        [Test]
+        public void Tick_BadlyDamaged_IsSlower()
+        {
+            var car = new CarMotion(tuning, 1f, 0.1f);
+            Drive(car, 10f, 1f);
+            Assert.That(car.Speed, Is.InRange(tuning.maxSpeed * 0.4f, tuning.maxSpeed * 0.8f));
+        }
+
+        [Test]
         public void Tick_Steering_TurnsOnlyWhileMovingAndTheOtherWayBackward()
         {
             var car = new CarMotion(tuning, 1f, 1f);

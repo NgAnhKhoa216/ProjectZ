@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using ProjectZ.Core;
 using ProjectZ.Gameplay;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -245,7 +246,8 @@ namespace ProjectZ.Editor
         /// <summary>One that can be driven. It is not a part of the town, because it does not stay where it is.</summary>
         private static void CreateCar(ParkedCar car, int number)
         {
-            const float width = 1.9f, height = 1.5f, length = 4.4f;
+            VehicleSpec spec = VehicleSpec.Of(car.Kind);
+            float width = spec.Width, height = spec.Height, length = spec.Length;
             var root = new GameObject("Car");
             root.transform.SetPositionAndRotation(new Vector3(car.X, 0f, car.Z), Quaternion.Euler(0f, car.Yaw, 0f));
             var reach = root.AddComponent<BoxCollider>();
@@ -259,8 +261,7 @@ namespace ProjectZ.Editor
             var solid = body.gameObject.AddComponent<BoxCollider>();
             solid.center = Vector3.up * (height / 2f + 0.05f);
             solid.size = new Vector3(width, height - 0.1f, length);
-            Look paint = new[] { Look.CarBlue, Look.CarWhite, Look.CarRed, Look.SidingGreen }[number % 4];
-            Show(body, "Car", TownModel.OfBlock(new Block(BlockKind.Car, 0f, 0f, width, length, height, 0f, paint)), false);
+            Show(body, "Car", VehicleModel.Of(car.Kind, car.Paint), false);
 
             // Zombies walk around it while it stands.
             var hole = root.AddComponent<UnityEngine.AI.NavMeshObstacle>();
@@ -270,7 +271,7 @@ namespace ProjectZ.Editor
             hole.carving = true;
             hole.carveOnlyStationary = true;
 
-            var light = Child(root.transform, "Headlight", new Vector3(0f, 0.75f, length / 2f + 0.15f)).gameObject.AddComponent<Light>();
+            var light = Child(root.transform, "Headlight", new Vector3(0f, spec.IsOpen ? 0.9f : height * 0.42f, length / 2f + 0.15f)).gameObject.AddComponent<Light>();
             light.type = LightType.Spot;
             light.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
             light.spotAngle = 78f;
@@ -283,6 +284,7 @@ namespace ProjectZ.Editor
             Set(vehicle, "headlight", light);
             var serialized = new SerializedObject(vehicle);
             Property(serialized, "number").intValue = number;
+            Property(serialized, "kind").intValue = (int)car.Kind;
             Property(serialized, "startFuel").floatValue = car.Fuel;
             Property(serialized, "startHealth").floatValue = car.Health;
             serialized.ApplyModifiedPropertiesWithoutUndo();

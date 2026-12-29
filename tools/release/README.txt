@@ -61,6 +61,12 @@ GOOD TO KNOW
   for a while.
 - Aim for a better chance to hit the head. A zombie without a leg still crawls.
 - Dead zombies can be searched (E). Police zombies often have ammo.
+- Space climbs over fences and through windows. Bandages also work while walking,
+  a first aid kit does not.
+- Body armour and helmets are worn as soon as you use them.
+- Rain makes roads slippery, heat wears the engine, and in the cold it starts
+  late. Some tanks are empty.
+- On a motorbike nothing protects you.
 - In a car you are safe until zombies have broken the windows. Scrap closes them.
 - Cars need fuel. Use a fuel can next to one or in it, and scrap repairs the
   engine. Zombies hear the engine from far away. All cars are on the map (M).
