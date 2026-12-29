@@ -13,30 +13,66 @@ MonoBehaviour:
   m_Name: Player
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.PlayerConfig
   <MaxHealth>k__BackingField: 100
-  <MoveSpeed>k__BackingField: 4.5
-  <SprintMultiplier>k__BackingField: 1.5
+  <MoveSpeed>k__BackingField: 3.2
+  <SprintMultiplier>k__BackingField: 1.7
+  <MeleeSpeedMultiplier>k__BackingField: 1.12
   <SprintNoiseRange>k__BackingField: 8
   <SecondsBetweenSprintNoises>k__BackingField: 0.5
   <TurnDegreesPerSecond>k__BackingField: 900
   <InteractRange>k__BackingField: 2
+  <SlowWalkMultiplier>k__BackingField: 0.45
+  <SlowWalkDetectFactor>k__BackingField: 0.75
   <CrouchSpeedMultiplier>k__BackingField: 0.5
   <CrouchHeight>k__BackingField: 0.7
   <CrouchDetectFactor>k__BackingField: 0.5
+  <AimSeconds>k__BackingField: 0.35
+  <AimSpreadFactor>k__BackingField: 0.4
+  <HipSpreadDegrees>k__BackingField: 4
+  <AimSpeedMultiplier>k__BackingField: 0.5
   <JumpHeight>k__BackingField: 1
+  <AirSpreadDegrees>k__BackingField: 16
   <Gravity>k__BackingField: 18
   <MaxClimbHeight>k__BackingField: 2.05
   <MinClimbSeconds>k__BackingField: 0.3
   <ClimbSecondsPerMetre>k__BackingField: 0.35
+  <VaultSeconds>k__BackingField: 0.65
+  <SafeFall>k__BackingField: 2.5
+  <FallDamagePerMetre>k__BackingField: 18
   <MaxStamina>k__BackingField: 100
   <StaminaDrainPerSecond>k__BackingField: 25
   <StaminaRegenPerSecond>k__BackingField: 18
   <StaminaRecoverThreshold>k__BackingField: 25
+  <JumpStamina>k__BackingField: 25
+  <JumpRestSeconds>k__BackingField: 0.8
   <MaxHunger>k__BackingField: 100
   <SecondsToStarve>k__BackingField: 360
   <StarvingDamagePerSecond>k__BackingField: 1
   <MaxThirst>k__BackingField: 100
   <SecondsToDehydrate>k__BackingField: 240
   <DehydratedDamagePerSecond>k__BackingField: 2
+  <Wounds>k__BackingField:
+    scratchHealSeconds: 70
+    cutHealSeconds: 160
+    biteHealSeconds: 220
+    fractureHealSeconds: 280
+    noSplintFactor: 0.35
+    scratchBleeding: 0.12
+    cutBleeding: 0.45
+    biteBleeding: 0.6
+    cutInfectionSeconds: 420
+    biteInfectionSeconds: 220
+    visibleInfection: 0.3
+    feverDamage: 0.35
+    bandageLastsSeconds: 150
+    strongStrike: 20
+    fractureFallDamage: 20
+    bothLegsFallDamage: 45
+    maxSlowing: 0.5
+    armSpreadDegrees: 6
+    headSpreadDegrees: 4
+    painReliefFactor: 0.3
+  <TreatSeconds>k__BackingField: 2.2
+  <BleedingDetectFactor>k__BackingField: 1.25
   <InventorySlots>k__BackingField: 4
   <StartingRounds>k__BackingField: 24
   <StartingMelee>k__BackingField: {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
@@ -51,8 +87,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: ff78f4e30387f86e8912248d7a1282a2, type: 2}
   - {fileID: 11400000, guid: 9efffc3c57c68390cb73e5da38888e17, type: 2}
   - {fileID: 11400000, guid: 5b52edf7afb408f0f84fdd5a4e3af798, type: 2}
+  - {fileID: 11400000, guid: 6ef1347013067fcd6867fcee81c1b702, type: 2}
   <FirstLevelCost>k__BackingField: 50
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5
   <DamageBonusPerLevel>k__BackingField: 0.05
-  balanceVersion: 1
+  balanceVersion: 2

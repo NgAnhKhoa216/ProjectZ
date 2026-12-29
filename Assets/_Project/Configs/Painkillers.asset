@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0db1f9b14b7d2a22c886bcf8cb72a3da, type: 3}
+  m_Name: Painkillers
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
+  <DisplayName>k__BackingField: Painkillers
+  <MaxStack>k__BackingField: 4
+  <HealthRestored>k__BackingField: 0
+  <HungerRestored>k__BackingField: 0
+  <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 90
+  <PickupSound>k__BackingField:
+    clips: []
+    volume: 0.7
+    range: 10
+    pitchVariation: 0.08
+  <UseSound>k__BackingField:
+    clips: []
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.08
+  <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

@@ -39,6 +39,9 @@ MonoBehaviour:
   <Pierce>k__BackingField: 0
   <MagazineSize>k__BackingField: 5
   <ReloadSeconds>k__BackingField: 2.2
+  <ReloadStyle>k__BackingField: 1
+  <AimDistance>k__BackingField: 2.5
+  <HasScope>k__BackingField: 0
   <NoiseRange>k__BackingField: 22
   <ReloadSound>k__BackingField:
     clips:

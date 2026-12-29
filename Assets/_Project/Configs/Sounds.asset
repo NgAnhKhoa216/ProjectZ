@@ -119,6 +119,12 @@ MonoBehaviour:
     volume: 0.6
     range: 10
     pitchVariation: 0.08
+  heartbeat:
+    clips:
+    - {fileID: 8300000, guid: 4d1bb4e9f1067c5e2be84a3f1107314d, type: 3}
+    volume: 0.8
+    range: 10
+    pitchVariation: 0
   zombieGroan:
     clips:
     - {fileID: 8300000, guid: 2aedcccace4d8a9b586cd329bd7d26da, type: 3}
