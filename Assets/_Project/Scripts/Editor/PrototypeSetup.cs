@@ -347,6 +347,9 @@ namespace ProjectZ.Editor
             WeaponConfig machete = Weapon("Machete", ("DisplayName", "Machete"), ("Kind", (int)WeaponKind.Melee),
                 ("Damage", 45f), ("Range", 1.7f), ("SecondsBetweenShots", 0.5f), ("ArcDegrees", 90f),
                 ("MaxHits", 40));
+            WeaponConfig axe = Weapon("Axe", ("DisplayName", "Axe"), ("Kind", (int)WeaponKind.Melee), ("Damage", 60f), ("Range", 1.8f),
+                ("SecondsBetweenShots", 0.85f), ("ArcDegrees", 90f), ("MaxHits", 150), ("ChopPower", 1), ("ChopItem", wood));
+            ItemConfig axeItem = Item("AxeItem", ("DisplayName", "Axe"), ("MaxStack", 1), ("Weapon", axe));
             ItemConfig rifleItem = Item("HuntingRifleItem",
                 ("DisplayName", "Hunting rifle"), ("MaxStack", 1), ("Weapon", rifle));
             ItemConfig assaultItem = Item("AssaultRifleItem",
@@ -403,6 +406,7 @@ namespace ProjectZ.Editor
                 ("DisplayName", "Splint"), ("MaxStack", 3), ("Treats", (int)Core.Treatment.Splint));
             ItemConfig pills = Item("Painkillers",
                 ("DisplayName", "Painkillers"), ("MaxStack", 4), ("PainReliefSeconds", 90f));
+            AddRecipe(player, Recipe("AxeRecipe", axeItem, 1, (wood, 2), (scrap, 3)));
             AddRecipe(player, Recipe("SplintRecipe", splint, 1, (wood, 2), (cloth, 1)));
             TownBuilder.CreateFarLootTables(ammo, shells, rifleAmmo, bandage, firstAid, food, water, cloth, wood, scrap, shotgunItem,
                 smgItem, rifleItem, assaultItem, macheteItem, disinfectant, pills, splint, fuel);
@@ -429,7 +433,13 @@ namespace ProjectZ.Editor
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
             FightProperly(bat, Core.MeleeStyle.Bat, 7.5f, 1.5f);
             FightProperly(machete, Core.MeleeStyle.Blade, 5f, 1.1f);
+            FightProperly(axe, Core.MeleeStyle.Bat, 6.5f, 1.3f);
             TownBuilder.CreatePockets(ammo, shells, bandage, firstAid, food, water, cloth, scrap, shotgunItem, smgItem, disinfectant, pills);
+            foreach ((string name, float chance) in new[] { ("FarmLoot", 0.35f), ("CampLoot", 0.3f), ("GarageLoot", 0.15f), ("WarehouseLoot", 0.15f) })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), axeItem, chance, 1, 1);
+            }
+
             ItemConfig vest = Item("ArmorVest", ("DisplayName", "Body armor"), ("MaxStack", 1), ("Wears", (int)Core.Gear.Vest));
             ItemConfig helmet = Item("ArmorHelmet", ("DisplayName", "Helmet"), ("MaxStack", 1), ("Wears", (int)Core.Gear.Helmet));
             foreach ((string name, float vests, float helmets) in new[]
@@ -1097,6 +1107,8 @@ namespace ProjectZ.Editor
             FillSet("knockBin", "KnockBin");
             FillSet("knockPole", "KnockPole");
             FillSet("vault", "Pickup");
+            FillSet("chop", "Chop1", "Chop2", "Chop3");
+            FillSet("treeFall", "TreeFall");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");
             FillLoop("ambienceDay", "AmbienceDay");
@@ -1109,6 +1121,7 @@ namespace ProjectZ.Editor
             FillWeapon("Knife", "Swing");
             FillWeapon("SpikedBat", "Swing");
             FillWeapon("Machete", "Swing");
+            FillWeapon("Axe", "Swing");
             FillWeapon("HuntingRifle", "Rifle");
             FillWeapon("AssaultRifle", "AssaultRifle");
 

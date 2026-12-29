@@ -79,6 +79,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Damage factor for a crouching attacker against a target that has not noticed anyone.</summary>
         [field: SerializeField, Min(1f)] public float SneakMultiplier { get; private set; } = 4f;
 
+        /// <summary>Strikes that one hit on a tree counts for. 0 cannot fell trees.</summary>
+        [field: SerializeField, Min(0)] public int ChopPower { get; private set; }
+
+        /// <summary>What a felled tree leaves.</summary>
+        [field: SerializeField] public ItemConfig ChopItem { get; private set; }
+
         /// <summary>Hits until it breaks. 0 means it never breaks.</summary>
         [field: SerializeField, Min(0)] public int MaxHits { get; private set; }
     }

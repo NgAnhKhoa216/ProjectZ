@@ -78,6 +78,8 @@ namespace ProjectZ.Gameplay
 
         public SoundSet glass = new SoundSet(0.95f, 38f);
         public SoundSet vault = new SoundSet(0.7f, 14f);
+        public SoundSet chop = new SoundSet(0.95f, 34f);
+        public SoundSet treeFall = new SoundSet(1f, 60f);
 
         [Header("Weather and illness")]
         public SoundSet thunder = new SoundSet(1f, 200f);

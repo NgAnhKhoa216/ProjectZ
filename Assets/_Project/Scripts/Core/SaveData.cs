@@ -38,6 +38,7 @@ namespace ProjectZ.Core
         public List<LootSave> loot = new List<LootSave>();
         public List<StackSave> drops = new List<StackSave>();
         public List<PlaceSave> brokenWindows = new List<PlaceSave>();
+        public List<PlaceSave> felledTrees = new List<PlaceSave>();
         public List<PlaceSave> marks = new List<PlaceSave>();
 
         /// <summary>In the order of their numbers. Empty in a file from before the town had cars.</summary>

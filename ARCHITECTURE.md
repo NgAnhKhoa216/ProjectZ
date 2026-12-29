@@ -161,7 +161,11 @@ Unity, at the cost of writing the smoothing ourselves. Zombies and animals trave
 `ArenaNavMesh` adds a link through every window with a floor on both sides, in an area of its own. `ZombieController`
 allows itself that area only while it is after something. `VehicleSpec` holds what each kind of vehicle is like, and
 `RoadState` what the weather does to it, so `CarMotion` stays free of Unity. `ZombieLimbs` decides on the host what a zombie loses, and
-`Gib` and `LooseProp` are loose pieces that every computer lets fly by itself.
+`Gib` and `LooseProp` are loose pieces that every computer lets fly by itself. `ChopTree` works the same way, but which
+trees are down is also a part of `WorldSnapshot` and of saved games.
+
+The scene stores only one bit for each square metre where something may grow. `GrassField` works out the plants from
+that and draws those near the camera with instancing, so grass costs no space in the scene file.
 
 ## Save data (planned, Phase 7)
 

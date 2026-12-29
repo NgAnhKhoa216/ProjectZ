@@ -154,6 +154,7 @@ namespace ProjectZ.Network
             if (room == null) return;
             room.PlayerLeft -= OnPlayerLeft;
             LooseProp.Knocked -= SendKnock;
+            ChopTree.Chopped -= SendChop;
             foreach (string message in new[] { InputName, WorldName, CrowdName, OwnerName, ActionName, StructuresName, DropsName })
             {
                 room.StopListening(message);
@@ -213,6 +214,7 @@ namespace ProjectZ.Network
             room.PlayerLeft += OnPlayerLeft;
             room.Listen(InputName, OnInput);
             LooseProp.Knocked += SendKnock;
+            ChopTree.Chopped += SendChop;
             for (int i = 0; i < Vehicle.All.Count; i++)
             {
                 byte number = (byte)i;
@@ -354,6 +356,11 @@ namespace ProjectZ.Network
             room.SendToGuests(DropsName, GameMessages.WriteDrops(states), NetworkDelivery.ReliableSequenced);
         }
 
+        private void SendChop(ChopTree tree, Vector3 way, bool falls) => SendAction(new ActionMessage
+        {
+            Player = (byte)(tree.Number >> 8), Kind = ActionKind.Chop, Subject = (byte)tree.Number, FromX = falls ? 1f : 0f, ToX = way.x, ToZ = way.z
+        });
+
         private void SendKnock(LooseProp prop, Vector3 velocity) => SendAction(new ActionMessage
         {
             Player = (byte)(prop.Number >> 8), Kind = ActionKind.Knock, Subject = (byte)prop.Number,
@@ -387,6 +394,11 @@ namespace ProjectZ.Network
             for (int i = 0; i < windows.Length; i++)
             {
                 if (windows[i].IsBroken) world.BrokenWindows[i / 64] |= 1UL << (i % 64);
+            }
+
+            for (int i = 0; i < Mathf.Min(ChopTree.All.Count, GameMessages.MaxTrees); i++)
+            {
+                if (ChopTree.All[i].IsDown) world.FelledTrees[i / 64] |= 1UL << (i % 64);
             }
 
             foreach (Member member in members)
@@ -600,6 +612,11 @@ namespace ProjectZ.Network
             if (isFirst) session.Weather.Restore(world.Weather, 0f);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot[i / 64] & (1UL << (i % 64))) != 0);
             for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows[i / 64] & (1UL << (i % 64))) != 0, isFirst);
+            for (int i = 0; i < Mathf.Min(ChopTree.All.Count, GameMessages.MaxTrees); i++)
+            {
+                if ((world.FelledTrees[i / 64] & (1UL << (i % 64))) != 0) ChopTree.All[i].MirrorDown(isFirst);
+            }
+
             ApplyCars(world.Cars);
             ApplyPlayers(world.Players);
         }
@@ -801,6 +818,13 @@ namespace ProjectZ.Network
         private void OnAction(ulong sender, byte[] bytes)
         {
             if (!GameMessages.TryReadAction(bytes, out ActionMessage action)) return;
+            if (action.Kind == ActionKind.Chop)
+            {
+                int tree = action.Player << 8 | action.Subject;
+                if (tree < ChopTree.All.Count) ChopTree.All[tree].ShowStrike(new Vector3(action.ToX, 0f, action.ToZ), action.FromX > 0.5f);
+                return;
+            }
+
             if (action.Kind == ActionKind.Crash)
             {
                 if (action.Player < Vehicle.All.Count) Vehicle.All[action.Player].ShowCrash(new Vector3(action.FromX, action.FromY, action.FromZ), (CrashKind)action.Subject);

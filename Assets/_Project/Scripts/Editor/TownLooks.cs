@@ -47,6 +47,15 @@ namespace ProjectZ.Editor
                 case Look.WindowGlass: return (null, "#9fc0c8", 1f);
                 case Look.Cardboard: return (null, "#8f6f48", 1f);
                 case Look.ArmyGreen: return ("Plaster", "#56623f", 4f);
+                case Look.BirchBark: return (null, "#c4c0b2", 1f);
+                case Look.DeadWood: return ("Planks", "#7a6f60", 1f);
+                case Look.LeavesLight: return (null, "#667a3c", 1f);
+                case Look.LeavesGold: return (null, "#a08a3a", 1f);
+                case Look.Needles: return (null, "#33482f", 1f);
+                case Look.Stone: return ("Concrete", "#7f7d76", 2f);
+                case Look.GrassBlade: return (null, "#5f7038", 1f);
+                case Look.GrassDry: return (null, "#87864c", 1f);
+                case Look.Flower: return (null, "#d9cf9c", 1f);
                 case Look.Signs: return ("Signs", "#ffffff", 1f);
                 default: throw new ArgumentOutOfRangeException(nameof(look), look, null);
             }

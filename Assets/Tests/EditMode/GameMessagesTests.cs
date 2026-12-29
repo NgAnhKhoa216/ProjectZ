@@ -29,6 +29,7 @@ namespace ProjectZ.Tests
                 Story = StoryStage.HoldOut, StoryParts = 15, StoryLeft = 121.5f };
             world.EmptyLoot[1] = 1UL << 40;
             world.BrokenWindows[0] = 1UL << 33;
+            world.FelledTrees[15] = 1UL << 63;
             for (int i = 0; i < GameMessages.MaxCars; i++)
             {
                 var car = new CarSnapshot { X = -92.4f, Z = 88.08f, Yaw = 271.5f, Speed = -4.5f, Fuel = 0.5f, Health = 1f, IsLightOn = true, IsGlassBroken = true };
@@ -61,6 +62,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Kills, Is.EqualTo(12));
             Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40, 0UL }));
             Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL }));
+            Assert.That(read.FelledTrees[15], Is.EqualTo(1UL << 63));
             CarSnapshot car = read.Cars[1];
             Assert.That(car.X, Is.EqualTo(-92.4f).Within(0.006f));
             Assert.That(car.Yaw, Is.EqualTo(271.5f).Within(0.01f));

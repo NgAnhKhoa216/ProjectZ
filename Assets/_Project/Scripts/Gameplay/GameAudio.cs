@@ -105,6 +105,7 @@ namespace ProjectZ.Gameplay
 
             structures.Broke += position => Play(bank.structureBreak, position);
             LooseProp.Knocked += OnKnocked;
+            ChopTree.Chopped += OnChopped;
             lastLevel = localPlayer.Experience.Level;
             lastWeapon = localPlayer.Weapons.Current.Config;
             CountItems(lastItems);
@@ -128,7 +129,18 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private void OnDestroy() => LooseProp.Knocked -= OnKnocked;
+        private void OnDestroy()
+        {
+            LooseProp.Knocked -= OnKnocked;
+            ChopTree.Chopped -= OnChopped;
+        }
+
+        private void OnChopped(ChopTree tree, Vector3 way, bool falls)
+        {
+            Play(bank.chop, tree.Foot + Vector3.up);
+            // It cracks, comes down and lands, all in one sound.
+            if (falls) Play(bank.treeFall, tree.Foot + way * 2f);
+        }
 
         private void OnKnocked(LooseProp prop, Vector3 velocity) => 
             Play((prop.name == "Bin" ? bank.knockBin : prop.name == "Grave" ? bank.crashStone : bank.knockPole).Or(bank.crash), prop.transform.position);

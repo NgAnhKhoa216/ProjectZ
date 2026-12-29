@@ -122,6 +122,41 @@ namespace ProjectZ.Editor
                 axis == 0 ? (along, across, side) : axis == 1 ? (across, along, side) : (across, side, along);
         }
 
+        /// <summary>A trunk, a branch or a layer of a pine: a cone that can lean, with or without a point.</summary>
+        /// <param name="x">Middle of the lower end.</param>
+        /// <param name="bottom">Height of the lower end.</param>
+        /// <param name="z">Middle of the lower end.</param>
+        /// <param name="low">Radius of the lower end.</param>
+        /// <param name="high">Radius of the upper end.</param>
+        /// <param name="height">From end to end.</param>
+        /// <param name="sides">How round it is.</param>
+        /// <param name="leanX">How far the upper end is moved aside.</param>
+        /// <param name="leanZ">The same along z.</param>
+        /// <param name="turn">In radians.</param>
+        /// <param name="droop">How much lower every second corner hangs.</param>
+        public void AddCone(float x, float bottom, float z, float low, float high, float height, int sides,
+            float leanX = 0f, float leanZ = 0f, float turn = 0f, float droop = 0f)
+        {
+            var foot = new (float X, float Y, float Z)[sides];
+            var top = new (float X, float Y, float Z)[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float angle = turn + i * 2f * (float)Math.PI / sides;
+                foot[i] = (x + Cos(angle) * low, bottom - (i % 2 == 0 ? droop : 0f), z + Sin(angle) * low);
+                top[i] = (x + leanX + Cos(angle) * high, bottom + height, z + leanZ + Sin(angle) * high);
+            }
+
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                float middle = turn + (i + 0.5f) * 2f * (float)Math.PI / sides;
+                AddFace((Cos(middle), (low - high) / height, Sin(middle)), foot[i], foot[next], top[next], top[i]);
+            }
+
+            AddFace((0f, -1f, 0f), foot);
+            AddFace((0f, 1f, 0f), top);
+        }
+
         /// <summary>An uneven ball with 20 faces, for leaves.</summary>
         public void AddBlob(float x, float y, float z, float radius, float height, int seed)
         {

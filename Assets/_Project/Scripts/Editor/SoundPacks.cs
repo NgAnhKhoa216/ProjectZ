@@ -33,6 +33,7 @@ namespace ProjectZ.Editor
             ("HuntingRifleItem", "Gun", "Magazine"),
             ("AssaultRifleItem", "Gun", "Magazine"),
             ("MacheteItem", "Metal", "Metal"),
+            ("AxeItem", "Wood", "Wood"),
             ("RawMeat", "Punch", "Eat"),
             ("CookedMeat", "Cloth", "Eat")
         };
@@ -41,6 +42,7 @@ namespace ProjectZ.Editor
         {
             ("BandageRecipe", "Cloth"),
             ("SpikedBatRecipe", "Craft"),
+            ("AxeRecipe", "Craft"),
             ("PistolAmmoRecipe", "Craft"),
             ("ShellsRecipe", "Craft"),
             ("RifleAmmoRecipe", "Craft"),
@@ -69,7 +71,8 @@ namespace ProjectZ.Editor
             ("AssaultRifle", "Magazine"),
             ("Knife", "Gun"),
             ("Machete", "Blade"),
-            ("SpikedBat", "Wood")
+            ("SpikedBat", "Wood"),
+            ("Axe", "Wood")
         };
 
         private static readonly (string Weapon, string Shot)[] Shots =

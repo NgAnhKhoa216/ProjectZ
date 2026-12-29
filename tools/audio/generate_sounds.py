@@ -341,6 +341,33 @@ def knock_pole():
     return s + (band(noise(2.0), 120, 1800) * decay(late, 0.06, 0.001) + np.sin(2 * np.pi * 240 * late) * decay(late, 0.2, 0.001)) * (t >= 0.95) * 0.9
 
 
+def chop():
+    t = times(0.45)
+    s = band(noise(0.45), 700, 5000) * decay(t, 0.018, 0.001) * 1.6 + band(noise(0.45), 120, 700) * decay(t, 0.05) * 1.8
+    for f in rng.uniform(190, 520, 4):
+        s += np.sin(2 * np.pi * f * t) * decay(t, 0.06) * 0.5
+    return s
+
+
+def tree_fall():
+    seconds = 3.4
+    t = times(seconds)
+    s = np.zeros_like(t)
+    # The trunk creaks faster and faster, then the crown rushes down and hits the ground.
+    start = 0.0
+    step = 0.16
+    while start < 1.25:
+        late = np.maximum(t - start, 0)
+        s += band(noise(seconds), 300, 2600) * decay(late, 0.03, 0.001) * (t >= start) * rng.uniform(0.6, 1.3)
+        start += step
+        step = max(0.035, step * 0.87)
+    rush = np.clip((t - 0.7) / 0.85, 0, 1) ** 2 * (t < 1.55)
+    s += band(noise(seconds), 900, 6000) * rush * 0.7
+    late = np.maximum(t - 1.5, 0)
+    s += (band(noise(seconds), 30, 200) * decay(late, 0.22, 0.002) * 4 + band(noise(seconds), 400, 4500) * decay(late, 0.3, 0.004) * 1.1) * (t >= 1.5)
+    return s
+
+
 def helicopter():
     t = loop_times()
     # Exactly 11 blades per second, so that the loop fits.
@@ -444,6 +471,9 @@ def main():
     save(folder, "CrashStone", crash_stone(), 0.95)
     save(folder, "KnockBin", knock_bin(), 0.9)
     save(folder, "KnockPole", knock_pole(), 0.9)
+    for i in range(1, 4):
+        save(folder, f"Chop{i}", chop(), 0.9)
+    save(folder, "TreeFall", tree_fall(), 0.95)
 
 
 if __name__ == "__main__":

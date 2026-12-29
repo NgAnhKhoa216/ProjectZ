@@ -162,6 +162,7 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>One bit per window, set when its glass is broken.</summary>
         public readonly ulong[] BrokenWindows = new ulong[GameMessages.MaxWindows / 64];
+        public readonly ulong[] FelledTrees = new ulong[GameMessages.MaxTrees / 64];
 
         public readonly List<PlayerSnapshot> Players = new List<PlayerSnapshot>();
         public readonly List<CarSnapshot> Cars = new List<CarSnapshot>();
@@ -283,7 +284,10 @@ namespace ProjectZ.Core.Lan
         Beat,
 
         /// <summary>A car hit something hard. Player is its number, Subject the kind, and the line starts there.</summary>
-        Crash
+        Crash,
+
+        /// <summary>An axe hits a tree. Player and Subject are its number, FromX is 1 when it falls, and the line is the direction.</summary>
+        Chop
     }
 
     /// <summary>Something a player did that others can see or hear.</summary>
@@ -313,6 +317,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>One bit each in WorldSnapshot.BrokenWindows.</summary>
         public const int MaxWindows = 128;
+
+        /// <summary>One bit each in WorldSnapshot.FelledTrees.</summary>
+        public const int MaxTrees = 1024;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
         public const int MaxLootBoxes = 192;
@@ -418,6 +425,7 @@ namespace ProjectZ.Core.Lan
             writer.Write(world.Kills);
             foreach (ulong bits in world.EmptyLoot) writer.Write(bits);
             foreach (ulong bits in world.BrokenWindows) writer.Write(bits);
+            foreach (ulong bits in world.FelledTrees) writer.Write(bits);
             writer.Write(world.Hordes);
             writer.Write(world.HordeDirection);
             writer.Write((byte)world.Weather);
@@ -520,6 +528,7 @@ namespace ProjectZ.Core.Lan
                 read.Kills = reader.ReadInt32();
                 for (int i = 0; i < read.EmptyLoot.Length; i++) read.EmptyLoot[i] = reader.ReadUInt64();
                 for (int i = 0; i < read.BrokenWindows.Length; i++) read.BrokenWindows[i] = reader.ReadUInt64();
+                for (int i = 0; i < read.FelledTrees.Length; i++) read.FelledTrees[i] = reader.ReadUInt64();
                 read.Hordes = reader.ReadByte();
                 read.HordeDirection = reader.ReadByte();
                 read.Weather = (WeatherKind)reader.ReadByte();
@@ -805,7 +814,7 @@ namespace ProjectZ.Core.Lan
             {
                 read.Player = reader.ReadByte();
                 read.Kind = (ActionKind)reader.ReadByte();
-                if (read.Kind > ActionKind.Crash) throw new FormatException("Unknown action");
+                if (read.Kind > ActionKind.Chop) throw new FormatException("Unknown action");
                 read.Subject = reader.ReadByte();
                 read.FromX = ReadFinite(reader);
                 read.FromY = ReadFinite(reader);

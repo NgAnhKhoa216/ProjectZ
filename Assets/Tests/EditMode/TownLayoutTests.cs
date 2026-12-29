@@ -178,6 +178,31 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Trees_AreManyAndFitInASnapshot()
+        {
+            Block[] trees = Town.Blocks.Where(block => block.Kind == BlockKind.Tree).ToArray();
+            TestContext.Out.WriteLine($"{trees.Length} trees");
+            Assert.That(trees.Length, Is.InRange(500, GameMessages.MaxTrees));
+            Assert.That(trees.Select(tree => TreeModel.SpeciesAt(tree.X, tree.Z)).Distinct().Count(), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void Grass_GrowsInMeadowsAndNeitherOnRoadsNorInHouses()
+        {
+            byte[] free = Town.FindGrass();
+            int size = (int)(TownLayout.HalfSize * 2f);
+            Assert.That(Grows(0f, 20f), Is.False, "road");
+            foreach (Block roof in Town.Roofs) Assert.That(Grows(roof.X, roof.Z), Is.False, $"({roof.X}, {roof.Z})");
+            Assert.That(free.Sum(bits => Enumerable.Range(0, 8).Count(bit => (bits & (1 << bit)) != 0)), Is.GreaterThan(size * size / 3));
+
+            bool Grows(float x, float z)
+            {
+                int bit = (int)(z + TownLayout.HalfSize) * size + (int)(x + TownLayout.HalfSize);
+                return (free[bit / 8] & (1 << (bit % 8))) != 0;
+            }
+        }
+
+        [Test]
         public void Panes_FitInASnapshotAndHaveDifferentPlaces()
         {
             Assert.That(Town.Panes.Count, Is.InRange(1, GameMessages.MaxWindows));

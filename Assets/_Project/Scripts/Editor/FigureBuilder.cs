@@ -60,7 +60,7 @@ namespace ProjectZ.Editor
         {
             foreach (string name in new[]
             {
-                "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat"
+                "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat", "Axe"
             })
             {
                 Mesh mesh = SaveWeapon(name);
@@ -259,7 +259,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>The same file each time, so that everything that uses it keeps its link.</summary>
-        private static Mesh LoadOrCreateMesh(string name)
+        internal static Mesh LoadOrCreateMesh(string name)
         {
             if (!AssetDatabase.IsValidFolder(Models)) AssetDatabase.CreateFolder(Root, "Models");
             string path = $"{Models}/{name}.asset";

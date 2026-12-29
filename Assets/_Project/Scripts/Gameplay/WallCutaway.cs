@@ -18,6 +18,9 @@ namespace ProjectZ.Gameplay
         private const float MinHeight = 1.4f;
         private const float MinWidth = 1f;
 
+        // Above the chest.
+        private static readonly float[] CrownHeights = { 1f, 2.4f, 3.8f };
+
         [SerializeField] private Transform target;
 
         private readonly RaycastHit[] hits = new RaycastHit[32];
@@ -35,6 +38,7 @@ namespace ProjectZ.Gameplay
             hidden.Clear();
             Vector3 chest = target.position + Vector3.up * ChestHeight;
             Vector3 toCamera = -transform.forward;
+            HideCrowns(chest, toCamera);
             // The default mask skips characters.
             int count = Physics.SphereCastNonAlloc(chest, Radius, toCamera, hits, Reach, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore);
@@ -46,6 +50,28 @@ namespace ProjectZ.Gameplay
                 {
                     part.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
                     hidden.Add(part);
+                }
+            }
+        }
+
+        /// <summary>A crown is much wider than the trunk, which is all that a ray would find.</summary>
+        private void HideCrowns(Vector3 chest, Vector3 toCamera)
+        {
+            const float radius = 1.9f;
+            foreach (ChopTree tree in ChopTree.All)
+            {
+                if (tree.IsDown) continue;
+                Vector3 offset = tree.transform.position - chest;
+                // Most are far away.
+                if (Mathf.Abs(offset.x) > Reach || Mathf.Abs(offset.z) > Reach) continue;
+                foreach (float height in CrownHeights)
+                {
+                    Vector3 onTheWay = toCamera * (height / Mathf.Max(0.1f, toCamera.y));
+                    float x = onTheWay.x - offset.x, z = onTheWay.z - offset.z;
+                    if (x * x + z * z > radius * radius) continue;
+                    tree.Look.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                    hidden.Add(tree.Look);
+                    break;
                 }
             }
         }

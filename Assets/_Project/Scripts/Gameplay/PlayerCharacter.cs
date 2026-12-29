@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
@@ -319,6 +320,7 @@ namespace ProjectZ.Gameplay
             Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, weapon, Stamina.TrySpend);
             if (config.StartingMelee != null) Weapons.Acquire(config.StartingMelee, equip: false);
             Weapons.ShotHeard += range => NoiseMade?.Invoke(transform.position, range);
+            Weapons.TreeHit += Chop;
             Experience = new Experience(config.FirstLevelCost, config.LevelCostGrowth);
             Experience.LeveledUp += OnLeveledUp;
         }
@@ -665,6 +667,24 @@ namespace ProjectZ.Gameplay
             Vector3 before = transform.position;
             if (!Health.IsDead && !IsClimbing && !IsSleeping && Car == null) controller.Move(offset);
             return transform.position - before;
+        }
+
+        private void Chop(ChopTree tree, WeaponConfig axe, bool isStrong)
+        {
+            const int strongFactor = 2;
+            const float noise = 15f;
+            MakeNoise(noise);
+            Vector3 way = tree.transform.position - transform.position;
+            way.y = 0f;
+            if (tree.Strike(axe.ChopPower * (isStrong ? strongFactor : 1), way) && Drops != null) StartCoroutine(DropWood(tree.Foot, way.normalized, axe.ChopItem));
+        }
+
+        /// <summary>Along the trunk, once it lies there.</summary>
+        private IEnumerator DropWood(Vector3 foot, Vector3 way, ItemConfig wood)
+        {
+            const float untilItLies = 1.5f;
+            yield return new WaitForSeconds(untilItLies);
+            foreach (float along in new[] { 1.2f, 2.5f, 3.8f }) Drops.Restore(wood, UnityEngine.Random.Range(1, 4), foot + way * along);
         }
 
         /// <summary>Puts the character somewhere else.</summary>

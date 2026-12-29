@@ -61,6 +61,8 @@ GOOD TO KNOW
   for a while.
 - Aim for a better chance to hit the head. A zombie without a leg still crawls.
 - Dead zombies can be searched (E). Police zombies often have ammo.
+- An axe fells trees for wood. Strong attacks need fewer strikes, and a falling
+  tree crushes zombies.
 - Space climbs over fences and through windows. Bandages also work while walking,
   a first aid kit does not.
 - Body armour and helmets are worn as soon as you use them.

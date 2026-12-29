@@ -235,6 +235,11 @@ namespace ProjectZ.Gameplay
                 if (window.IsBroken) data.brokenWindows.Add(ToSave(window.transform.position));
             }
 
+            foreach (ChopTree tree in ChopTree.All)
+            {
+                if (tree.IsDown) data.felledTrees.Add(ToSave(tree.Foot));
+            }
+
             foreach (DroppedItem drop in drops.Items)
             {
                 data.drops.Add(new StackSave
@@ -278,6 +283,11 @@ namespace ProjectZ.Gameplay
             {
                 WindowPane window = FindAt(WindowPane.All, place);
                 if (window != null) window.Mirror(true, true);
+            }
+
+            foreach (ChopTree tree in ChopTree.All)
+            {
+                if (data.felledTrees.Exists(place => Vector3.Distance(ToVector(place), tree.Foot) < SamePlace)) tree.MirrorDown(true);
             }
         }
 

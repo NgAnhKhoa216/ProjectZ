@@ -1075,22 +1075,23 @@ namespace ProjectZ.Editor
         private void Put(BlockKind kind, float x, float z, float width, float depth, int floor = 0, bool isTurned = false) =>
             blocks.Add(new Block(kind, x, z, width, depth, FurnitureHeight, floor * StoreyHeight, isGable: isTurned));
 
-        /// <summary>Trees in the new part wherever nothing else is. The corners are real woods.</summary>
+        /// <summary>
+        /// Trees wherever nothing else is. The corners are real woods, and between the houses there are only a few.
+        /// </summary>
         private void AddWoods()
         {
             const float edge = HalfSize - 3f;
             const float inner = Ring + Road.Half + Road.SidewalkWidth + 1.5f;
             var trees = new List<(float X, float Z)>();
-            for (int i = 0; i < 900; i++)
+            for (int i = 0; i < 2600; i++)
             {
                 float x = (MeshShape.Noise(i * 2 + 40000) * 2f - 1f) * edge;
                 float z = (MeshShape.Noise(i * 2 + 40001) * 2f - 1f) * edge;
                 float far = System.Math.Max(System.Math.Abs(x), System.Math.Abs(z));
                 float near = System.Math.Min(System.Math.Abs(x), System.Math.Abs(z));
-                if (far < inner) continue;
-                bool isWood = near > 66f;
+                bool isWood = near > 66f, isTown = far < inner;
                 if (!isWood && i % 4 != 0) continue;
-                if (IsFree(x, z, isWood ? 3f : 5f)) trees.Add((x, z));
+                if (IsFree(x, z, isWood ? 2.9f : isTown ? 6.5f : 4.6f)) trees.Add((x, z));
             }
 
             foreach ((float x, float z) in trees) AddTree(x, z);
@@ -1099,12 +1100,20 @@ namespace ProjectZ.Editor
             {
                 const float room = 1.6f;
                 foreach (Road road in Roads) if (road.Covers(x, z, 1f)) return false;
+                foreach (Spot start in PlayerStarts) if (IsNear(start.X, start.Z, 5f)) return false;
+                foreach (Spot box in StartingZombies) if (IsNear(box.X, box.Z, 2f)) return false;
+                if (IsNear(Landing.X, Landing.Z, 9f)) return false;
                 foreach ((float otherX, float otherZ) in trees) if (IsNear(otherX, otherZ, spacing)) return false;
                 foreach (Doorway door in doors) if (IsNear(door.X, door.Z, 5f)) return false;
                 foreach (ParkedCar car in Cars) if (IsNear(car.X, car.Z, 7f)) return false;
                 foreach (Spot spot in SpawnPoints) if (IsNear(spot.X, spot.Z, 2f)) return false;
                 foreach ((Species _, Spot home, int _) in AnimalHomes) if (IsNear(home.X, home.Z, 4f)) return false;
                 foreach (Block roof in roofs) if (IsInside(roof, 2f)) return false;
+                foreach (Block roof in walkableRoofs) if (IsInside(roof, 2f)) return false;
+                foreach ((Place _, Spot box) in loot) if (IsNear(box.X, box.Z, 2.5f)) return false;
+                // Zombies climb through them.
+                foreach (Pane pane in panes) if (IsNear(pane.X, pane.Z, 3f)) return false;
+                foreach (Flight flight in flights) if (IsNear(flight.X, flight.Z, Flight.Length + 1f)) return false;
                 foreach (Block block in blocks) if (IsInside(block, room)) return false;
                 return true;
 
@@ -1114,6 +1123,38 @@ namespace ProjectZ.Editor
                 bool IsInside(in Block block, float margin) =>
                     System.Math.Abs(x - block.X) < block.Width / 2f + margin && System.Math.Abs(z - block.Z) < block.Depth / 2f + margin;
             }
+        }
+
+        /// <summary>One bit for each square metre on which grass can grow, from the south west, row by row.</summary>
+        public byte[] FindGrass()
+        {
+            const int size = (int)(HalfSize * 2f);
+            var isTaken = new bool[size * size];
+            foreach (Block block in blocks) if (block.Bottom < 1f && block.Kind != BlockKind.Tree) Take(block.X, block.Z, block.Width, block.Depth);
+            foreach (Block roof in roofs) Take(roof.X, roof.Z, roof.Width, roof.Depth);
+            foreach (Block roof in WalkableRoofs) Take(roof.X, roof.Z, roof.Width, roof.Depth);
+            Take(Landing.X, Landing.Z, 11f, 11f);
+            var free = new byte[(size * size + 7) / 8];
+            for (int i = 0; i < isTaken.Length; i++)
+            {
+                float x = i % size + 0.5f - HalfSize, z = i / size + 0.5f - HalfSize;
+                bool isRoad = false;
+                foreach (Road road in Roads) isRoad |= road.Covers(x, z, 0.6f);
+                if (!isRoad && !isTaken[i]) free[i / 8] |= (byte)(1 << (i % 8));
+            }
+
+            return free;
+
+            void Take(float x, float z, float width, float depth)
+            {
+                // Half a cell further, so that nothing grows through a wall.
+                const float margin = 0.55f;
+                int west = Cell(x - width / 2f - margin), east = Cell(x + width / 2f + margin);
+                int south = Cell(z - depth / 2f - margin), north = Cell(z + depth / 2f + margin);
+                for (int row = south; row <= north; row++) for (int column = west; column <= east; column++) isTaken[row * size + column] = true;
+            }
+
+            int Cell(float place) => System.Math.Max(0, System.Math.Min(size - 1, (int)System.Math.Floor(place + HalfSize)));
         }
 
         private void AddStreets()

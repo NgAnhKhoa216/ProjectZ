@@ -49,6 +49,22 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Trees_StandOnTheGroundAndAreNotTooDetailed()
+        {
+            foreach (TreeSpecies species in Enum.GetValues(typeof(TreeSpecies)))
+            {
+                for (int variant = 0; variant < TreeModel.Variants; variant++)
+                {
+                    TownModel.Model model = TreeModel.Of(species, variant);
+                    float[] heights = model.SelectMany(part => part.Value.Positions.Where((_, i) => i % 3 == 1)).ToArray();
+                    Assert.That(heights.Min(), Is.EqualTo(0f).Within(0.05f), $"{species} {variant}");
+                    Assert.That(heights.Max(), Is.InRange(4f, 9.5f), $"{species} {variant}");
+                    Assert.That(model.Sum(part => part.Value.Triangles.Count / 3), Is.LessThan(420), $"{species} {variant}");
+                }
+            }
+        }
+
+        [Test]
         public void SignBoards_HaveATextInTheTexture()
         {
             Assert.That(new TownLayout().SignBoards.All(sign => sign.Name < TownModel.SignNames.Length), Is.True);

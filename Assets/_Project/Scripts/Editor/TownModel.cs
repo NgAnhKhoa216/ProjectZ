@@ -45,7 +45,16 @@ namespace ProjectZ.Editor
         Signs,
         WindowGlass,
         Cardboard,
-        ArmyGreen
+        ArmyGreen,
+        BirchBark,
+        DeadWood,
+        LeavesLight,
+        LeavesGold,
+        Needles,
+        Stone,
+        GrassBlade,
+        GrassDry,
+        Flower
     }
 
     /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>
@@ -56,7 +65,7 @@ namespace ProjectZ.Editor
         private const float RoadHalf = Road.Half;
         private const float SidewalkWidth = Road.SidewalkWidth;
 
-        /// <summary>Grass and bushes are cut into this many parts each way, so that only the near ones are drawn.</summary>
+        /// <summary>Bushes and stones are cut into this many parts each way, so that only the near ones are drawn.</summary>
         public const int NatureParts = 4;
 
         /// <summary>Rows of the texture with shop signs, from the top.</summary>
@@ -92,7 +101,8 @@ namespace ProjectZ.Editor
             {
                 case BlockKind.Wall: AddWall(model, block); break;
                 case BlockKind.Car: AddCar(model, block, seed); break;
-                case BlockKind.Tree: AddTree(model, block, seed); break;
+                case BlockKind.Tree:
+                    return TreeModel.Of(TreeModel.SpeciesAt(block.X, block.Z), TreeModel.VariantAt(block.X, block.Z), block.X, block.Z);
                 case BlockKind.Shelf: AddShelf(model, block, seed); break;
                 case BlockKind.Crate: AddCrate(model, block); break;
                 case BlockKind.Barrier: AddBarrier(model, block); break;
@@ -216,7 +226,7 @@ namespace ProjectZ.Editor
             return model;
         }
 
-        /// <summary>Grass, dirt and bushes of one part of the town.</summary>
+        /// <summary>Dirt, bushes, stones and fallen trunks of one part of the town. Grass is drawn by GrassField.</summary>
         /// <param name="layout">The town.</param>
         /// <param name="part">From 0 to NatureParts * NatureParts - 1.</param>
         public static Model OfNature(TownLayout layout, int part)
@@ -383,16 +393,6 @@ namespace ProjectZ.Editor
                 if (alongX) shape.AddBox(x + along, bottom, z, partLength, height, partWidth, (taperLong, taperWide));
                 else shape.AddBox(x, bottom, z + along, partWidth, height, partLength, (taperWide, taperLong));
             }
-        }
-
-        private static void AddTree(Model model, in Block block, int seed)
-        {
-            model.Of(Look.Bark).AddBox(block.X, 0f, block.Z, 0.42f, block.Height, 0.42f, (0.1f, 0.1f));
-            MeshShape leaves = model.Of(MeshShape.Noise(seed + 5) < 0.25f ? Look.LeavesDry : Look.Leaves);
-            float size = 0.85f + 0.4f * MeshShape.Noise(seed + 9);
-            leaves.AddBlob(block.X, 3.3f, block.Z, 1.7f * size, 1.3f * size, seed);
-            leaves.AddBlob(block.X + 0.6f * size, 4.2f, block.Z - 0.4f, 1.25f * size, 1.1f * size, seed + 1);
-            leaves.AddBlob(block.X - 0.5f * size, 4.6f, block.Z + 0.4f, 1.1f * size, 1.1f * size, seed + 2);
         }
 
         /// <summary>One around its own middle, with or without goods.</summary>
@@ -676,20 +676,30 @@ namespace ProjectZ.Editor
                 if (IsFree(x, z, 0.5f)) model.Of(Look.Dirt).AddPatch(x, PatchY, z, 1f + 2.4f * MeshShape.Noise(i + 77), i);
             }
 
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 26; i++)
             {
                 (float x, float z) = Place(i * 3 + 5000);
-                if (!IsFree(x, z, 0.2f)) continue;
-                AddTuft(model.Of(i % 4 == 0 ? Look.LeavesDry : Look.Leaves), x, z, i);
+                if (!IsFree(x, z, 0.7f)) continue;
+                float stone = 0.16f + 0.3f * MeshShape.Noise(i + 600);
+                model.Of(Look.Stone).AddBlob(x, stone * 0.25f, z, stone, stone * 0.7f, i);
+                if (i % 3 == 0) model.Of(Look.Stone).AddBlob(x + stone * 1.2f, stone * 0.1f, z + 0.1f, stone * 0.5f, stone * 0.4f, i + 1);
             }
 
-            // Bushes along the walls and anywhere else.
-            for (int i = 0; i < 44; i++)
+            // Fallen trunks, thin enough to step over.
+            for (int i = 0; i < 7; i++)
+            {
+                (float x, float z) = Place(i * 3 + 7000);
+                if (!IsFree(x, z, 1.8f)) continue;
+                model.Of(i % 2 == 0 ? Look.DeadWood : Look.Bark).AddCylinder(x, 0.1f, z, 0.13f, 2.2f + MeshShape.Noise(i + 700), i % 2 * 2, 7);
+            }
+
+            // Bushes along the walls. GrassField has those in the open.
+            for (int i = 0; i < 36; i++)
             {
                 (float x, float z) = Place(i * 3 + 20000);
-                if (i % 2 == 0 && walls.Length > 0)
+                if (walls.Length > 0)
                 {
-                    Block wall = walls[i / 2 % walls.Length];
+                    Block wall = walls[i % walls.Length];
                     float along = (MeshShape.Noise(i + 300) - 0.5f) * 0.9f;
                     bool onLongSide = i % 4 == 0;
                     float side = MeshShape.Noise(i + 400) < 0.5f ? -1f : 1f;
@@ -699,7 +709,8 @@ namespace ProjectZ.Editor
 
                 if (!IsFree(x, z, 0.35f) || layout.Doors.Any(door => Near(door.X, door.Z, x, z, 2.2f))) continue;
                 float bush = 0.35f + 0.4f * MeshShape.Noise(i + 500);
-                model.Of(i % 5 == 0 ? Look.LeavesDry : Look.Leaves).AddBlob(x, bush * 0.5f, z, bush, bush * 0.8f, i);
+                MeshShape leaves = model.Of(i % 5 == 0 ? Look.LeavesDry : i % 5 == 1 ? Look.LeavesLight : Look.Leaves);
+                leaves.AddBlob(x, bush * 0.5f, z, bush, bush * 0.85f, i);
             }
 
             bool IsFree(float x, float z, float margin)
@@ -716,20 +727,6 @@ namespace ProjectZ.Editor
 
         private static bool Near(float x, float z, float otherX, float otherZ, float distance) =>
             (x - otherX) * (x - otherX) + (z - otherZ) * (z - otherZ) < distance * distance;
-
-        /// <summary>Three blades of grass.</summary>
-        private static void AddTuft(MeshShape shape, float x, float z, int seed)
-        {
-            for (int blade = 0; blade < 3; blade++)
-            {
-                float angle = (blade / 3f + MeshShape.Noise(seed)) * 2f * (float)Math.PI;
-                float dx = (float)Math.Sin(angle) * 0.07f, dz = (float)Math.Cos(angle) * 0.07f;
-                float height = 0.18f + 0.22f * MeshShape.Noise(seed * 3 + blade);
-                var corners = new[] { (x - dx, 0f, z - dz), (x + dz * 2f, height, z - dx * 2f), (x + dx, 0f, z + dz) };
-                shape.AddFace((dz, 0.02f, -dx), corners);
-                shape.AddFace((-dz, 0.02f, dx), corners);
-            }
-        }
 
         private static void AddLamp(Model model, in Block block)
         {

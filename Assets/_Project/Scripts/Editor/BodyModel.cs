@@ -307,6 +307,13 @@ namespace ProjectZ.Editor
                     }
 
                     break;
+                case "Axe":
+                    Part(Dye.Trousers, -0.02f, 0.2f, 0.036f, 0.045f, 0.72f);
+                    Part(Dye.Trousers, -0.03f, -0.14f, 0.045f, 0.06f, 0.07f);
+                    Part(Dye.Hair, -0.05f, 0.5f, 0.045f, 0.1f, 0.1f);
+                    Part(Dye.Hair, -0.12f, 0.5f, 0.032f, 0.08f, 0.13f);
+                    Part(Dye.Skin, -0.19f, 0.5f, 0.016f, 0.08f, 0.19f);
+                    break;
                 case "Torch":
                     Part(Dye.Dark, -0.02f, 0.02f, 0.04f, 0.04f, 0.17f);
                     Part(Dye.Hair, -0.032f, 0.13f, 0.064f, 0.064f, 0.06f);

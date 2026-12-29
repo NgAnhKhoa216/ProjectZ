@@ -19,6 +19,8 @@ namespace ProjectZ.Editor
         // Of the scene that is being built.
         private static readonly System.Collections.Generic.Dictionary<string, Transform> Shared =
             new System.Collections.Generic.Dictionary<string, Transform>();
+        private static readonly System.Collections.Generic.Dictionary<(TreeSpecies, int), (Mesh, Material[])> Trees =
+            new System.Collections.Generic.Dictionary<(TreeSpecies, int), (Mesh, Material[])>();
 
         /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
         [MenuItem("Project Z/Rebuild Town")]
@@ -51,6 +53,8 @@ namespace ProjectZ.Editor
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var layout = new TownLayout();
             Shared.Clear();
+            Trees.Clear();
+            CreateGrass(layout);
             CreateLighting();
             Transform town = CreateGround(layout);
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
@@ -217,17 +221,76 @@ namespace ProjectZ.Editor
             Show(solid, "Look", TownModel.OfBlock(block));
         }
 
-        /// <summary>There are hundreds, so they share a few shapes. Each one is turned another way.</summary>
+        /// <summary>There are hundreds, so they share a few shapes with one renderer each. Each one is turned another way.</summary>
         private static void PlantTree(Transform solid, Block block)
         {
-            const int kinds = 8;
             int number = Mathf.Abs((int)(block.X * 37f + block.Z * 91f));
-            int kind = number % kinds;
             Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
             look.localRotation = Quaternion.Euler(0f, number * 47 % 360, 0f);
-            // A little off the middle, because the place decides the shape.
-            ShowShared($"Tree {kind}", look, () => TownModel.OfBlock(
-                new Block(BlockKind.Tree, kind * 0.04f, 0f, block.Width, block.Depth, block.Height)));
+            TreeSpecies species = TreeModel.SpeciesAt(block.X, block.Z);
+            int variant = TreeModel.VariantAt(block.X, block.Z);
+            if (!Trees.TryGetValue((species, variant), out (Mesh Mesh, Material[] Materials) shape))
+            {
+                shape = Join($"Tree {species} {variant}", TreeModel.Of(species, variant));
+                Trees.Add((species, variant), shape);
+            }
+
+            look.gameObject.AddComponent<MeshFilter>().sharedMesh = shape.Mesh;
+            look.gameObject.AddComponent<MeshRenderer>().sharedMaterials = shape.Materials;
+        }
+
+        /// <summary>All looks in one mesh. The first one is the first material.</summary>
+        private static (Mesh, Material[]) Join(string name, TownModel.Model model)
+        {
+            var parts = new CombineInstance[model.Count()];
+            int index = 0;
+            foreach (MeshShape shape in model.Select(part => part.Value))
+            {
+                var mesh = new Mesh();
+                Fill(mesh, shape);
+                parts[index++].mesh = mesh;
+            }
+
+            var whole = new Mesh { name = name };
+            whole.CombineMeshes(parts, false, false);
+            foreach (CombineInstance part in parts) UnityEngine.Object.DestroyImmediate(part.mesh);
+            return (whole, model.Select(part => MaterialOf(part.Key)).ToArray());
+        }
+
+        /// <summary>Only where it may grow is stored. GrassField does the rest while the game runs.</summary>
+        private static void CreateGrass(TownLayout layout)
+        {
+            var field = new GameObject("Grass").AddComponent<GrassField>();
+            var shapes = new UnityEngine.Object[GrassModel.Names.Length];
+            var materials = new UnityEngine.Object[shapes.Length];
+            for (int i = 0; i < shapes.Length; i++)
+            {
+                Mesh mesh = FigureBuilder.LoadOrCreateMesh(GrassModel.Names[i]);
+                Fill(mesh, GrassModel.Of(i));
+                // Lit like the ground below it, or every blade would have another colour.
+                if (GrassModel.Names[i] != "Bush") mesh.normals = Enumerable.Repeat(Vector3.up, mesh.vertexCount).ToArray();
+                EditorUtility.SetDirty(mesh);
+                shapes[i] = mesh;
+                (string _, string hex, float _) = TownLooks.Of(GrassModel.Looks[i]);
+                ColorUtility.TryParseHtmlString(hex, out Color color);
+                Material material = CreateMaterial($"Plant{GrassModel.Names[i]}", color);
+                material.SetFloat("_Smoothness", 0.05f);
+                // Seen from both sides, and many at once.
+                material.SetFloat("_Cull", 0f);
+                material.enableInstancing = true;
+                EditorUtility.SetDirty(material);
+                materials[i] = material;
+            }
+
+            Set(field, "shapes", shapes);
+            Set(field, "materials", materials);
+            var serialized = new SerializedObject(field);
+            byte[] free = layout.FindGrass();
+            Property(serialized, "size").intValue = (int)(TownLayout.HalfSize * 2f);
+            SerializedProperty list = Property(serialized, "free");
+            list.arraySize = free.Length;
+            for (int i = 0; i < free.Length; i++) list.GetArrayElementAtIndex(i).intValue = free[i];
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Shows a shape that is used many times, but only stores it once.</summary>

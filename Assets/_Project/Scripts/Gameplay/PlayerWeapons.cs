@@ -31,6 +31,7 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Metres that a strong attack reaches further.</summary>
         private const float StrongReach = 0.35f;
+        private const float TreeRadius = 0.3f;
         private const float StrikeHeadChance = 0.1f;
         private const float StrongHeadChance = 0.4f;
         private const float ScopeHeadFactor = 1.8f;
@@ -68,6 +69,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Raised per pellet with its start and end point.</summary>
         public event Action<Vector3, Vector3> Fired;
+
+        /// <summary>Raised when an axe hits a tree, and whether that was a strong attack.</summary>
+        public event Action<ChopTree, WeaponConfig, bool> TreeHit;
 
         /// <summary>Raised at the start of every strike.</summary>
         public event Action<MeleeMove> Swung;
@@ -319,7 +323,11 @@ namespace ProjectZ.Gameplay
                 hitAny = true;
             }
 
-            return hitAny;
+            // A zombie comes first.
+            ChopTree tree = config.ChopPower > 0 && !hitAny ? ChopTree.InFront(owner.position, owner.forward, config.Range + TreeRadius) : null;
+            if (tree == null) return hitAny;
+            TreeHit?.Invoke(tree, config, isStrong);
+            return true;
         }
     }
 }
