@@ -1,3 +1,5 @@
+using ProjectZ.TownPlan;
+
 namespace ProjectZ.Editor
 {
     /// <summary>The things of Story mode as shapes around their own middle on the ground.</summary>

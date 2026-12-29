@@ -23,7 +23,7 @@ namespace ProjectZ.Gameplay
 
         [SerializeField] private Transform target;
 
-        private readonly RaycastHit[] hits = new RaycastHit[32];
+        private readonly RaycastHit[] hits = new RaycastHit[64];
         private readonly List<Renderer> parts = new List<Renderer>();
         private readonly List<Renderer> hidden = new List<Renderer>();
 

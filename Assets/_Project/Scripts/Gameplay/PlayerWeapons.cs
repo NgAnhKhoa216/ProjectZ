@@ -40,7 +40,7 @@ namespace ProjectZ.Gameplay
         private readonly Transform shotOrigin;
         private readonly Inventory<ItemConfig> inventory;
         private readonly List<OwnedWeapon> owned = new List<OwnedWeapon>();
-        private readonly Collider[] inReach = new Collider[32];
+        private readonly Collider[] inReach = new Collider[64];
         private int currentIndex;
         private readonly Func<float, bool> canSpend;
         private OwnedWeapon lastStand;

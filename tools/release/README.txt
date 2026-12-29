@@ -43,6 +43,8 @@ Endless Survival   There is no rescue. How many days can you survive?
 
 GOOD TO KNOW
 
+- The map is large. Take a car, and look at it with M: a lake in the west, a harbour in
+  the east, forest in the north and farms in the south.
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
 - A crouching hit on a zombie that has not noticed you does 4 times the damage.
 - With a knife, bat or machete the right button is a strong attack. It costs

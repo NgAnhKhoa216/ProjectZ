@@ -36,10 +36,10 @@ namespace ProjectZ.Gameplay
         [Tooltip("In the order of their numbers.")]
         [SerializeField] private Part[] parts =
         {
-            new Part { name = "Car battery", hint = "garage or warehouse", places = new[] { "Garage", "Warehouse" } },
-            new Part { name = "Antenna", hint = "factory or school", places = new[] { "Factory", "School" } },
-            new Part { name = "Circuit board", hint = "hospital or clinic", places = new[] { "Hospital", "Clinic" } },
-            new Part { name = "Radio tubes", hint = "church or motel", places = new[] { "Church", "Motel" } }
+            new Part { name = "Car battery", hint = "where engines are repaired or stored", places = new[] { "Garage", "Warehouse", "Farm", "GasStation" } },
+            new Part { name = "Antenna", hint = "with people who used radios at work", places = new[] { "Factory", "School", "Police", "Camp" } },
+            new Part { name = "Circuit board", hint = "inside of a modern machine", places = new[] { "Hospital", "Clinic", "Factory", "Diner" } },
+            new Part { name = "Radio tubes", hint = "in an old set that somebody kept", places = new[] { "Church", "Motel", "Home", "Apartment" } }
         };
 
         [SerializeField] private StoryItem radio;

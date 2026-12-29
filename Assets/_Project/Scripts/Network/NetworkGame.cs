@@ -333,7 +333,7 @@ namespace ProjectZ.Network
                 IsQuiet = door != null && door.IsQuiet,
                 Health = structure.Health.Current / structure.Health.Max
             }).ToArray();
-            room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableSequenced);
+            room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableFragmentedSequenced);
         }
 
         private void SendDrops()

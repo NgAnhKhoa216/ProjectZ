@@ -1,7 +1,8 @@
 using ProjectZ.Core;
 using System.Collections.Generic;
+using System.Linq;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     public enum BlockKind
     {
@@ -23,7 +24,70 @@ namespace ProjectZ.Editor
         Table,
         Desk,
         Counter,
-        Hay
+        Hay,
+
+        /// <summary>Flat on the floor. Nobody bumps into these three.</summary>
+        Rug,
+        Papers,
+        Stain,
+
+        // From here on they are drawn by ThingModel, and can be turned.
+        Couch,
+        Armchair,
+        Television,
+        Bookshelf,
+        Plant,
+        Piano,
+        Dresser,
+        Nightstand,
+        Refrigerator,
+        Stove,
+        KitchenSink,
+        Cupboard,
+        Wardrobe,
+        Washer,
+        DoubleBed,
+        SingleBed,
+        HospitalBed,
+        Bathtub,
+        Toilet,
+        Basin,
+        OfficeDesk,
+        FileCabinet,
+        Copier,
+        WaterCooler,
+        ShopRack,
+        Freezer,
+        Vending,
+        Register,
+        Boxes,
+        Barrels,
+        Pallet,
+        MetalRack,
+        ToolChest,
+        Workbench,
+        Tires,
+        Machine,
+        Monitor,
+        Blackboard,
+        SchoolDesk,
+        Jukebox,
+        LockerRow,
+        GunRack,
+        Bench,
+        Pew,
+        Altar,
+        HayStack,
+        Tractor,
+        DinnerTable,
+        LowTable,
+        Chair,
+        Container,
+        Boat,
+        Tent,
+        PicnicTable,
+        HayRoll,
+        Rock
     }
 
     public enum Place
@@ -60,8 +124,9 @@ namespace ProjectZ.Editor
     public readonly struct Block
     {
         public Block(BlockKind kind, float x, float z, float width, float depth, float height,
-            float bottom = 0f, Look look = Look.None, Look wallLook = Look.None, bool isGable = false)
+            float bottom = 0f, Look look = Look.None, Look wallLook = Look.None, bool isGable = false, byte turn = 0)
         {
+            Turn = turn;
             Look = look;
             WallLook = wallLook;
             IsGable = isGable;
@@ -75,6 +140,9 @@ namespace ProjectZ.Editor
         }
 
         public BlockKind Kind { get; }
+
+        /// <summary>Of furniture: 0 looks south, then west, north and east. Width and depth are those after the turn.</summary>
+        public byte Turn { get; }
         public float X { get; }
         public float Z { get; }
         public float Width { get; }
@@ -177,8 +245,9 @@ namespace ProjectZ.Editor
         public const float Half = 4f;
         public const float SidewalkWidth = 1.8f;
 
-        public Road(float x, float z, float length, bool isAlongX)
+        public Road(float x, float z, float length, bool isAlongX, bool isCountry = false)
         {
+            IsCountry = isCountry;
             X = x;
             Z = z;
             Length = length;
@@ -189,6 +258,9 @@ namespace ProjectZ.Editor
         public float Z { get; }
         public float Length { get; }
         public bool IsAlongX { get; }
+
+        /// <summary>Old asphalt without sidewalks and lamps.</summary>
+        public bool IsCountry { get; }
 
         /// <summary>Its place on the axis that it does not follow.</summary>
         public float Across => IsAlongX ? Z : X;
@@ -231,10 +303,8 @@ namespace ProjectZ.Editor
     /// The town as plain data, in metres, with the player starting at 0, 0. It has no Unity types,
     /// so a test can check that every place can be reached.
     /// </summary>
-    public sealed class TownLayout
+    public sealed partial class TownLayout
     {
-        /// <summary>Distance from the centre to each edge.</summary>
-        public const float HalfSize = 130f;
 
         /// <summary>The middle of the road around the old town. The new districts are outside of it.</summary>
         private const float Ring = 77f;
@@ -286,7 +356,7 @@ namespace ProjectZ.Editor
 
         public TownLayout()
         {
-            AddEdges();
+            startingZombies.AddRange(OldZombies);
             AddHomes();
             AddMarket();
             AddClinic();
@@ -311,6 +381,9 @@ namespace ProjectZ.Editor
             AddCabin();
             AddForest();
             AddFurniture();
+            firstNewRoof = roofs.Count;
+            AddOutskirts();
+            FurnishEverything();
             // Last, because they keep away from everything else.
             AddStreetThings();
             AddWoods();
@@ -366,7 +439,9 @@ namespace ProjectZ.Editor
         public IReadOnlyList<Pane> Panes => panes;
 
         /// <summary>Row in the texture, middle of the board, and whether it faces south. Otherwise west.</summary>
-        public IReadOnlyList<(int Name, float X, float Z, bool FacesSouth)> SignBoards { get; } = new[]
+        public IReadOnlyList<(int Name, float X, float Z, bool FacesSouth)> SignBoards => signBoards;
+
+        private readonly List<(int Name, float X, float Z, bool FacesSouth)> signBoards = new List<(int, float, float, bool)>
         {
             (0, 20f, 17.75f, true), (1, 12.75f, -29f, false), (2, -55f, 6.75f, true), (3, 44f, 52.75f, true),
             (4, 11.75f, 60f, false), (5, -28f, -37.25f, true), (6, 46.75f, -33f, false),
@@ -376,12 +451,16 @@ namespace ProjectZ.Editor
 
         public IReadOnlyList<(Place Place, Spot Spot)> Loot => loot;
 
-        /// <summary>The two main roads, and the ring around the old town.</summary>
+        /// <summary>The two main roads, the ring around the old town, and those of the outskirts.</summary>
         public static IReadOnlyList<Road> Roads { get; } = new[]
         {
-            new Road(0f, 0f, HalfSize * 2f, false), new Road(0f, 0f, HalfSize * 2f, true),
+            new Road(0f, 0f, 430f, false), new Road(17f, 0f, 498f, true),
             new Road(0f, Ring, (Ring + Road.Half) * 2f, true), new Road(0f, -Ring, (Ring + Road.Half) * 2f, true),
-            new Road(Ring, 0f, (Ring + Road.Half) * 2f, false), new Road(-Ring, 0f, (Ring + Road.Half) * 2f, false)
+            new Road(Ring, 0f, (Ring + Road.Half) * 2f, false), new Road(-Ring, 0f, (Ring + Road.Half) * 2f, false),
+            new Road(West, -10f, 240f, false), new Road(East, 0f, 250f, false),
+            new Road(169f, 70f, 186f, true), new Road(169f, -64f, 186f, true),
+            new Road(0f, North, 246f, true, true), new Road(0f, South, 306f, true, true),
+            new Road(-200f, 95f, 100f, true, true), new Road(-203f, -95f, 106f, true, true)
         };
 
         /// <summary>At the back wall of the police station, where it is seen from the south.</summary>
@@ -391,7 +470,9 @@ namespace ProjectZ.Editor
         public Spot Landing { get; } = new Spot(-113.5f, -42.5f);
 
         /// <summary>The nearest one to the start has only a little fuel. Only add at the end, because saved games count them.</summary>
-        public IReadOnlyList<ParkedCar> Cars { get; } = new[]
+        public IReadOnlyList<ParkedCar> Cars { get; } = OldCars.Concat(FarCars).ToArray();
+
+        private static ParkedCar[] OldCars => new[]
         {
             new ParkedCar(VehicleKind.Sedan, Look.CarBlue, 2.3f, -9f, 0f, 0.3f, 0.7f),
             new ParkedCar(VehicleKind.Van, Look.CarWhite, 30f, 88f, 90f, 0.5f, 0.5f),
@@ -408,7 +489,9 @@ namespace ProjectZ.Editor
         };
 
         /// <summary>Where zombies appear during play.</summary>
-        public IReadOnlyList<Spot> SpawnPoints { get; } = new[]
+        public IReadOnlyList<Spot> SpawnPoints { get; } = OldSpawnPoints.Concat(FarSpawnPoints).ToArray();
+
+        private static Spot[] OldSpawnPoints => new[]
         {
             new Spot(0f, 46f), new Spot(0f, -46f), new Spot(-46f, 0f), new Spot(35f, 0f),
             new Spot(44f, 43f), new Spot(-47f, -42f), new Spot(44f, -42f), new Spot(-46f, 26f),
@@ -425,7 +508,9 @@ namespace ProjectZ.Editor
         };
 
         /// <summary>One of these is where a new game begins, with room for four.</summary>
-        public IReadOnlyList<Spot> PlayerStarts { get; } = new[]
+        public IReadOnlyList<Spot> PlayerStarts { get; } = OldStarts.Concat(FarStarts).ToArray();
+
+        private static Spot[] OldStarts => new[]
         {
             new Spot(0f, 0f), new Spot(0f, 52f), new Spot(0f, -52f), new Spot(-48f, 0f), new Spot(77f, 46f), new Spot(-77f, 34f),
             new Spot(46f, 77f), new Spot(-52f, -77f), new Spot(0f, 112f), new Spot(106f, 0f), new Spot(0f, -106f), new Spot(-106f, 0f),
@@ -433,7 +518,9 @@ namespace ProjectZ.Editor
         };
 
         /// <summary>Where a zombie already waits when the game starts.</summary>
-        public IReadOnlyList<Spot> StartingZombies { get; } = new[]
+        public IReadOnlyList<Spot> StartingZombies => startingZombies;
+
+        private static Spot[] OldZombies => new[]
         {
             new Spot(25.5f, 21f), new Spot(20.5f, 30f), new Spot(35.5f, 26f),
             new Spot(20f, -30f), new Spot(32f, -30f), new Spot(20f, -21f),
@@ -455,7 +542,9 @@ namespace ProjectZ.Editor
         };
 
         /// <summary>Where animals live. Deer keep to the fields, and wolves and bears to the woods.</summary>
-        public IReadOnlyList<(Species Species, Spot Spot, int Count)> AnimalHomes { get; } = new[]
+        public IReadOnlyList<(Species Species, Spot Spot, int Count)> AnimalHomes { get; } = OldAnimals.Concat(FarAnimals).ToArray();
+
+        private static (Species, Spot, int)[] OldAnimals => new[]
         {
             (Species.Deer, new Spot(40f, -60f), 3),
             (Species.Deer, new Spot(-30f, 56f), 3),
@@ -468,27 +557,6 @@ namespace ProjectZ.Editor
             (Species.Bear, new Spot(-106f, 100f), 1),
             (Species.Deer, new Spot(110f, 74f), 2)
         };
-
-        private void AddEdges()
-        {
-            const float length = HalfSize * 2f + 2f;
-            blocks.Add(new Block(BlockKind.Fence, 0f, HalfSize + 0.5f, length, 1f, 3f));
-            blocks.Add(new Block(BlockKind.Fence, 0f, -HalfSize - 0.5f, length, 1f, 3f));
-            blocks.Add(new Block(BlockKind.Fence, HalfSize + 0.5f, 0f, 1f, length, 3f));
-            blocks.Add(new Block(BlockKind.Fence, -HalfSize - 0.5f, 0f, 1f, length, 3f));
-
-            // Trees along the fence, uneven but the same every time. The road ends stay open.
-            for (int i = -19; i <= 19; i++)
-            {
-                if (i == 0) continue;
-                float along = i * 6.4f + (i % 3) * 0.7f;
-                float inset = HalfSize - 1.5f - (i * i % 4) * 0.5f;
-                AddTree(along, inset);
-                AddTree(along + 1.5f, -inset);
-                AddTree(-inset, along + 0.8f);
-                AddTree(inset, along - 1f);
-            }
-        }
 
         private void AddHomes()
         {
@@ -809,6 +877,28 @@ namespace ProjectZ.Editor
                 }
             }
 
+            // The roads of the outskirts, where there is less of everything.
+            foreach (Road road in Roads.Skip(6).Where(road => !road.IsCountry).Concat(new[] { Roads[0], Roads[1] }))
+            {
+                bool isOld = road.Length > 400f;
+                for (float along = -road.Length / 2f + 8f; along < road.Length / 2f - 4f; along += 19f)
+                {
+                    // The old town has its own.
+                    if (isOld && System.Math.Abs(road.Along + along) < 134f) continue;
+                    int number = (int)System.Math.Abs(along / 19f);
+                    float sign = number % 2 == 0 ? 1f : -1f;
+                    Along(BlockKind.Lamp, along, sign * curb, 0.2f, 4.6f);
+                    if (number % 3 == 0) Along(BlockKind.Hydrant, along + 3f, sign * side, 0.3f, 0.7f);
+                    else Along(BlockKind.Bin, along + 3f, sign * side, 0.55f, 0.92f);
+                }
+
+                void Along(BlockKind kind, float along, float aside, float size, float height)
+                {
+                    if (road.IsAlongX) TryAdd(kind, road.Along + along, road.Across + aside, size, height);
+                    else TryAdd(kind, road.Across + aside, road.Along + along, size, height);
+                }
+            }
+
             void TryAdd(BlockKind kind, float x, float z, float size, float height)
             {
                 const float room = 1.1f;
@@ -1080,21 +1170,49 @@ namespace ProjectZ.Editor
         /// </summary>
         private void AddWoods()
         {
-            const float edge = HalfSize - 3f;
             const float inner = Ring + Road.Half + Road.SidewalkWidth + 1.5f;
             var trees = new List<(float X, float Z)>();
-            for (int i = 0; i < 2600; i++)
+            // By squares, because asking every block about every place takes seconds.
+            const float square = 20f, reach = 9f;
+            var blocksAt = new Dictionary<(int, int), List<Block>>();
+            var treesAt = new Dictionary<(int, int), List<(float X, float Z)>>();
+            foreach (Block block in blocks)
             {
-                float x = (MeshShape.Noise(i * 2 + 40000) * 2f - 1f) * edge;
-                float z = (MeshShape.Noise(i * 2 + 40001) * 2f - 1f) * edge;
-                float far = System.Math.Max(System.Math.Abs(x), System.Math.Abs(z));
-                float near = System.Math.Min(System.Math.Abs(x), System.Math.Abs(z));
-                bool isWood = near > 66f, isTown = far < inner;
-                if (!isWood && i % 4 != 0) continue;
-                if (IsFree(x, z, isWood ? 2.9f : isTown ? 6.5f : 4.6f)) trees.Add((x, z));
+                // Furniture stands below a roof, where nothing grows anyway.
+                if (block.Bottom > 1f || block.Kind >= BlockKind.Bed && block.Kind < BlockKind.Container) continue;
+                for (int column = SquareOf(block.X - block.Width / 2f - reach); column <= SquareOf(block.X + block.Width / 2f + reach); column++)
+                {
+                    for (int row = SquareOf(block.Z - block.Depth / 2f - reach); row <= SquareOf(block.Z + block.Depth / 2f + reach); row++) ListAt(blocksAt, column, row).Add(block);
+                }
+            }
+
+            for (int i = 0; i < 11000; i++)
+            {
+                float x = (MeshShape.Noise(i * 2 + 40000) * 2f - 1f) * TownLand.HalfWidth;
+                float z = (MeshShape.Noise(i * 2 + 40001) * 2f - 1f) * TownLand.HalfDepth;
+                if (!TownLand.IsLand(x, z, 1.5f)) continue;
+                char land = TownLand.At(x, z);
+                float far = System.Math.Max(System.Math.Abs(x), System.Math.Abs(z)), near = System.Math.Min(System.Math.Abs(x), System.Math.Abs(z));
+                // The corners of the old town are woods as well.
+                bool isWood = land == 'f' || near > 66f && far < 131f, isTown = far < inner;
+                if (land == 'w' || land == 's' || !isWood && i % 4 != 0) continue;
+                if (!IsFree(x, z, isWood ? 3f : isTown ? 6.5f : land == 'm' ? 7.5f : 6f)) continue;
+                trees.Add((x, z));
+                for (int column = SquareOf(x - reach); column <= SquareOf(x + reach); column++)
+                {
+                    for (int row = SquareOf(z - reach); row <= SquareOf(z + reach); row++) ListAt(treesAt, column, row).Add((x, z));
+                }
             }
 
             foreach ((float x, float z) in trees) AddTree(x, z);
+
+            int SquareOf(float place) => (int)System.Math.Floor(place / square);
+
+            List<T> ListAt<T>(Dictionary<(int, int), List<T>> all, int column, int row)
+            {
+                if (!all.TryGetValue((column, row), out List<T> list)) all.Add((column, row), list = new List<T>());
+                return list;
+            }
 
             bool IsFree(float x, float z, float spacing)
             {
@@ -1103,7 +1221,7 @@ namespace ProjectZ.Editor
                 foreach (Spot start in PlayerStarts) if (IsNear(start.X, start.Z, 5f)) return false;
                 foreach (Spot box in StartingZombies) if (IsNear(box.X, box.Z, 2f)) return false;
                 if (IsNear(Landing.X, Landing.Z, 9f)) return false;
-                foreach ((float otherX, float otherZ) in trees) if (IsNear(otherX, otherZ, spacing)) return false;
+                foreach ((float otherX, float otherZ) in ListAt(treesAt, SquareOf(x), SquareOf(z))) if (IsNear(otherX, otherZ, spacing)) return false;
                 foreach (Doorway door in doors) if (IsNear(door.X, door.Z, 5f)) return false;
                 foreach (ParkedCar car in Cars) if (IsNear(car.X, car.Z, 7f)) return false;
                 foreach (Spot spot in SpawnPoints) if (IsNear(spot.X, spot.Z, 2f)) return false;
@@ -1114,7 +1232,7 @@ namespace ProjectZ.Editor
                 // Zombies climb through them.
                 foreach (Pane pane in panes) if (IsNear(pane.X, pane.Z, 3f)) return false;
                 foreach (Flight flight in flights) if (IsNear(flight.X, flight.Z, Flight.Length + 1f)) return false;
-                foreach (Block block in blocks) if (IsInside(block, room)) return false;
+                foreach (Block block in ListAt(blocksAt, SquareOf(x), SquareOf(z))) if (IsInside(block, room)) return false;
                 return true;
 
                 bool IsNear(float otherX, float otherZ, float distance) =>
@@ -1128,16 +1246,19 @@ namespace ProjectZ.Editor
         /// <summary>One bit for each square metre on which grass can grow, from the south west, row by row.</summary>
         public byte[] FindGrass()
         {
-            const int size = (int)(HalfSize * 2f);
-            var isTaken = new bool[size * size];
+            const int size = (int)(TownLand.HalfWidth * 2f), rows = (int)(TownLand.HalfDepth * 2f);
+            var isTaken = new bool[size * rows];
             foreach (Block block in blocks) if (block.Bottom < 1f && block.Kind != BlockKind.Tree) Take(block.X, block.Z, block.Width, block.Depth);
             foreach (Block roof in roofs) Take(roof.X, roof.Z, roof.Width, roof.Depth);
             foreach (Block roof in WalkableRoofs) Take(roof.X, roof.Z, roof.Width, roof.Depth);
             Take(Landing.X, Landing.Z, 11f, 11f);
-            var free = new byte[(size * size + 7) / 8];
+            var free = new byte[(size * rows + 7) / 8];
             for (int i = 0; i < isTaken.Length; i++)
             {
-                float x = i % size + 0.5f - HalfSize, z = i / size + 0.5f - HalfSize;
+                float x = i % size + 0.5f - TownLand.HalfWidth, z = i / size + 0.5f - TownLand.HalfDepth;
+                char land = TownLand.At(x, z);
+                // Beyond the edge grass goes on, because it is seen from here.
+                if (land == 's' || land == '~' || land == 'w') continue;
                 bool isRoad = false;
                 foreach (Road road in Roads) isRoad |= road.Covers(x, z, 0.6f);
                 if (!isRoad && !isTaken[i]) free[i / 8] |= (byte)(1 << (i % 8));
@@ -1149,12 +1270,12 @@ namespace ProjectZ.Editor
             {
                 // Half a cell further, so that nothing grows through a wall.
                 const float margin = 0.55f;
-                int west = Cell(x - width / 2f - margin), east = Cell(x + width / 2f + margin);
-                int south = Cell(z - depth / 2f - margin), north = Cell(z + depth / 2f + margin);
+                int west = Cell(x - width / 2f - margin, TownLand.HalfWidth, size), east = Cell(x + width / 2f + margin, TownLand.HalfWidth, size);
+                int south = Cell(z - depth / 2f - margin, TownLand.HalfDepth, rows), north = Cell(z + depth / 2f + margin, TownLand.HalfDepth, rows);
                 for (int row = south; row <= north; row++) for (int column = west; column <= east; column++) isTaken[row * size + column] = true;
             }
 
-            int Cell(float place) => System.Math.Max(0, System.Math.Min(size - 1, (int)System.Math.Floor(place + HalfSize)));
+            int Cell(float place, float half, int count) => System.Math.Max(0, System.Math.Min(count - 1, (int)System.Math.Floor(place + half)));
         }
 
         private void AddStreets()

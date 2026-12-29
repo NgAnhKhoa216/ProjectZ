@@ -22,7 +22,7 @@ namespace ProjectZ.Gameplay
 
         private const float VisiblePain = 0.2f;
 
-        private readonly Collider[] nearby = new Collider[16];
+        private readonly Collider[] nearby = new Collider[48];
         private CharacterController controller;
         private Light flashlight;
         private float sprintNoiseLeft;

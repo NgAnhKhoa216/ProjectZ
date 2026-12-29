@@ -18,6 +18,7 @@ namespace ProjectZ.Gameplay
 
         /// <summary>For a crowd that keeps looking for new ways. The default of 100 lets it stand around.</summary>
         private const int PathStepsPerFrame = 500;
+        private const float VoxelSize = 0.2f;
 
         private readonly List<NavMeshLinkInstance> links = new List<NavMeshLinkInstance>();
         private NavMeshDataInstance instance;
@@ -31,8 +32,13 @@ namespace ProjectZ.Gameplay
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(transform, Physics.AllLayers, NavMeshCollectGeometry.PhysicsColliders,
                 0, new List<NavMeshBuildMarkup>(), sources);
-            NavMeshData data = NavMeshBuilder.BuildNavMeshData(
-                NavMesh.GetSettingsByIndex(0), sources, bounds, Vector3.zero, Quaternion.identity);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            NavMeshBuildSettings settings = NavMesh.GetSettingsByIndex(0);
+            // A little coarser than the default, which takes much longer on a large map.
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = VoxelSize;
+            NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            Debug.Log($"The ways of the zombies were found in {watch.ElapsedMilliseconds} ms.");
             instance = NavMesh.AddNavMeshData(data);
             NavMesh.pathfindingIterationsPerFrame = PathStepsPerFrame;
             foreach (WindowPane window in GetComponentsInChildren<WindowPane>()) Link(window);

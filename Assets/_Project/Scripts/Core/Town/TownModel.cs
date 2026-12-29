@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     /// <summary>What a surface looks like. Each one is a material.</summary>
     public enum Look
@@ -54,7 +54,10 @@ namespace ProjectZ.Editor
         Stone,
         GrassBlade,
         GrassDry,
-        Flower
+        Flower,
+        Water,
+        Sand,
+        Blood
     }
 
     /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>
@@ -65,8 +68,8 @@ namespace ProjectZ.Editor
         private const float RoadHalf = Road.Half;
         private const float SidewalkWidth = Road.SidewalkWidth;
 
-        /// <summary>Bushes and stones are cut into this many parts each way, so that only the near ones are drawn.</summary>
-        public const int NatureParts = 4;
+        /// <summary>Bushes and stones are cut into this many parts, so that only the near ones are drawn.</summary>
+        public const int NatureColumns = 10, NatureRows = 8;
 
         /// <summary>Rows of the texture with shop signs, from the top.</summary>
         public static readonly string[] SignNames =
@@ -95,6 +98,7 @@ namespace ProjectZ.Editor
 
         public static Model OfBlock(in Block block)
         {
+            if (ThingModel.Knows(block.Kind)) return Placed(block);
             var model = new Model();
             int seed = (int)(block.X * 37f + block.Z * 91f);
             switch (block.Kind)
@@ -115,6 +119,9 @@ namespace ProjectZ.Editor
                 case BlockKind.Desk:
                 case BlockKind.Counter:
                 case BlockKind.Hay: return FurnitureModel.OfFurniture(block);
+                case BlockKind.Rug:
+                case BlockKind.Papers:
+                case BlockKind.Stain: return ThingModel.OfDetail(block, Math.Abs(seed));
                 case BlockKind.Vent: Box(model.Of(Look.DarkMetal), block); break;
                 case BlockKind.Grave:
                     Box(model.Of(Look.Concrete), block);
@@ -142,10 +149,52 @@ namespace ProjectZ.Editor
             return model;
         }
 
-        public static Model OfFloor(IEnumerable<Block> pieces)
+        /// <param name="pieces">Of the floor.</param>
+        /// <param name="details">Everything flat in the town, of which it takes what lies on this floor.</param>
+        public static Model OfFloor(IEnumerable<Block> pieces, IEnumerable<Block> details)
         {
             var model = new Model();
             foreach (Block piece in pieces) Box(model.Of(Look.FloorWood), piece);
+            Block[] floor = pieces.ToArray();
+            foreach (Block detail in details)
+            {
+                if (floor.Any(piece => Math.Abs(piece.Bottom + piece.Height - detail.Bottom) < 0.05f && Math.Abs(piece.X - detail.X) < piece.Width / 2f
+                    && Math.Abs(piece.Z - detail.Z) < piece.Depth / 2f)) AddTo(model, OfBlock(detail));
+            }
+
+            return model;
+        }
+
+        private static void AddTo(Model model, Model other)
+        {
+            foreach (KeyValuePair<Look, MeshShape> part in other)
+            {
+                MeshShape shape = model.Of(part.Key);
+                int first = shape.Positions.Count / 3;
+                shape.Positions.AddRange(part.Value.Positions);
+                shape.Uvs.AddRange(part.Value.Uvs);
+                foreach (int corner in part.Value.Triangles) shape.Triangles.Add(corner + first);
+            }
+        }
+
+        /// <summary>A piece of furniture where it stands, turned. The game shares one shape and turns that instead.</summary>
+        private static Model Placed(in Block block)
+        {
+            bool isTurned = block.Turn % 2 == 1;
+            Model model = ThingModel.Of(block.Kind, isTurned ? block.Depth : block.Width, isTurned ? block.Width : block.Depth, block.Height,
+                ThingModel.VariantAt(block.X, block.Z));
+            (int cos, int sin) = block.Turn == 0 ? (1, 0) : block.Turn == 1 ? (0, 1) : block.Turn == 2 ? (-1, 0) : (0, -1);
+            foreach (MeshShape shape in model.Values)
+            {
+                for (int i = 0; i < shape.Positions.Count; i += 3)
+                {
+                    float x = shape.Positions[i], z = shape.Positions[i + 2];
+                    shape.Positions[i] = block.X + x * cos + z * sin;
+                    shape.Positions[i + 1] += block.Bottom;
+                    shape.Positions[i + 2] = block.Z - x * sin + z * cos;
+                }
+            }
+
             return model;
         }
 
@@ -205,9 +254,9 @@ namespace ProjectZ.Editor
         public static Model OfStreets(TownLayout layout)
         {
             var model = new Model();
-            const float half = TownLayout.HalfSize;
-            model.Of(Look.Grass).AddFlat(0f, 0f, 0f, half * 2f + 2f, half * 2f + 2f);
-            AddRoads(model, half);
+            AddLand(model, layout);
+            AddRoads(model);
+            foreach (Block detail in layout.Details) if (detail.Bottom < 0.1f) AddTo(model, OfBlock(detail));
 
             foreach (Block building in layout.Roofs.Concat(layout.WalkableRoofs))
             {
@@ -228,13 +277,13 @@ namespace ProjectZ.Editor
 
         /// <summary>Dirt, bushes, stones and fallen trunks of one part of the town. Grass is drawn by GrassField.</summary>
         /// <param name="layout">The town.</param>
-        /// <param name="part">From 0 to NatureParts * NatureParts - 1.</param>
+        /// <param name="part">From 0 to NatureColumns * NatureRows - 1.</param>
         public static Model OfNature(TownLayout layout, int part)
         {
-            const float size = TownLayout.HalfSize * 2f / NatureParts;
+            const float size = TownLand.HalfWidth * 2f / NatureColumns;
             var model = new Model();
-            float west = part % NatureParts * size - TownLayout.HalfSize;
-            float south = part / NatureParts * size - TownLayout.HalfSize;
+            float west = part % NatureColumns * size - TownLand.HalfWidth;
+            float south = part / NatureColumns * size - TownLand.HalfDepth;
             AddNature(model, layout, layout.Roofs.Concat(layout.WalkableRoofs).ToArray(), west, south, size, part * 100000);
             return model;
         }
@@ -563,13 +612,57 @@ namespace ProjectZ.Editor
             }
         }
 
-        private static void AddRoads(Model model, float half)
+        /// <summary>Grass, sand, fields and water. The land is a plan of squares, so its edges are made uneven here.</summary>
+        private static void AddLand(Model model, TownLayout layout)
+        {
+            Block[] roofs = layout.Roofs.Concat(layout.WalkableRoofs).ToArray();
+            const float margin = 60f;
+            model.Of(Look.Grass).AddFlat(0f, 0f, 0f, (TownLand.HalfWidth + margin) * 2f, (TownLand.HalfDepth + margin) * 2f);
+            for (int row = -3; row < TownLand.RowCount + 3; row++)
+            {
+                for (int column = -3; column < TownLand.Columns + 3; column++)
+                {
+                    (float x, float z) = TownLand.Middle(column, row);
+                    char land = TownLand.Letter(column, row);
+                    int seed = column * 97 + row * 31 + 5000;
+                    // The lake and the sea go on beyond the map.
+                    bool isOpen = TownLand.Letter(Math.Max(0, Math.Min(TownLand.Columns - 1, column)), row) == '~';
+                    if (land == '~' || isOpen) model.Of(Look.Water).AddFlat(x, 0.004f, z, TownLand.CellSize, TownLand.CellSize);
+                    if (land == 's')
+                    {
+                        model.Of(Look.Sand).AddFlat(x, 0.007f, z, TownLand.CellSize, TownLand.CellSize);
+                        // Into the water, and into the grass.
+                        for (int i = 0; i < 7; i++)
+                        {
+                            float dx = (MeshShape.Noise(seed + i) - 0.5f) * 24f, dz = (MeshShape.Noise(seed + i + 40) - 0.5f) * 24f;
+                            model.Of(Look.Sand).AddPatch(x + dx, 0.0062f, z + dz, 3f + 4f * MeshShape.Noise(seed + i + 80), seed + i);
+                        }
+                    }
+
+                    if (land != 'w') continue;
+                    model.Of(Look.Dirt).AddFlat(x, 0.006f, z, TownLand.CellSize, TownLand.CellSize);
+                    for (float line = -9f; line < 9.5f; line += 1.5f)
+                    {
+                        for (float along = -8f; along < 9f; along += 4f)
+                        {
+                            float px = x + along, pz = z + line;
+                            // Harvested in places, and never on the road.
+                            if (MeshShape.Noise(seed + (int)(line * 11f + along * 3f)) < 0.16f || TownLayout.Roads.Any(road => road.Covers(px, pz, 2.5f))
+                                || roofs.Any(roof => Math.Abs(px - roof.X) < roof.Width / 2f + 3f && Math.Abs(pz - roof.Z) < roof.Depth / 2f + 1.5f)) continue;
+                            model.Of(Look.LeavesGold).AddBox(px, 0f, pz, 3.8f, 0.5f + 0.25f * MeshShape.Noise(seed + (int)(line * 7f + along)), 0.5f, (0f, 0.2f));
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void AddRoads(Model model)
         {
             foreach (Road road in TownLayout.Roads)
             {
-                Strip(model.Of(Look.Asphalt), road, road.Along, 0f, road.Length, RoadHalf * 2f, RoadY);
-                float end = road.Length / 2f;
-                foreach ((float from, float to) in Pieces(road, 0f, -end, end, RoadHalf + 1f))
+                Strip(model.Of(road.IsCountry ? Look.AsphaltWorn : Look.Asphalt), road, road.Along, 0f, road.Length, RoadHalf * 2f, RoadY);
+                float start = road.Along - road.Length / 2f, end = road.Along + road.Length / 2f;
+                foreach ((float from, float to) in Pieces(road, 0f, start, end, RoadHalf + 1f))
                 {
                     if (to - from < 3f) continue;
                     foreach (float line in new[] { -0.14f, 0.14f })
@@ -578,12 +671,12 @@ namespace ProjectZ.Editor
                     }
                 }
 
-                foreach (float side in new[] { -1f, 1f })
+                foreach (float side in road.IsCountry ? new float[0] : new[] { -1f, 1f })
                 {
                     float offset = side * (RoadHalf + SidewalkWidth / 2f);
                     // Those along x get the corners.
                     float more = road.IsAlongX ? SidewalkWidth : 0f;
-                    foreach ((float from, float to) in Pieces(road, offset, -end - more, end + more, RoadHalf + SidewalkWidth - more))
+                    foreach ((float from, float to) in Pieces(road, offset, start - more, end + more, RoadHalf + SidewalkWidth - more))
                     {
                         if (to - from <= SidewalkWidth + 0.01f) continue;
                         float middle = (from + to) / 2f;
@@ -600,14 +693,14 @@ namespace ProjectZ.Editor
                 model.Of(Look.Trim).AddFlat(side * RoadHalf / 2f, LineY, side * (RoadHalf + 0.6f), RoadHalf - 0.6f, 0.35f);
             }
 
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 640; i++)
             {
                 Road road = TownLayout.Roads[i % TownLayout.Roads.Count];
                 float along = (MeshShape.Noise(i * 5) - 0.5f) * (road.Length - 6f);
                 float across = (MeshShape.Noise(i * 5 + 1) - 0.5f) * 5f;
                 float radius = 0.5f + 1.1f * MeshShape.Noise(i * 5 + 2);
-                model.Of(Look.AsphaltWorn).AddPatch(road.IsAlongX ? along : road.Across + across, WornY,
-                    road.IsAlongX ? road.Across + across : along, radius, i);
+                model.Of(Look.AsphaltWorn).AddPatch(road.IsAlongX ? road.Along + along : road.Across + across, WornY,
+                    road.IsAlongX ? road.Across + across : road.Along + along, radius, i);
             }
         }
 
@@ -622,7 +715,10 @@ namespace ProjectZ.Editor
         {
             var pieces = new List<(float, float)>();
             float place = road.Across + aside;
+            // Those beyond its ends do not count.
+            float first = from, last = to;
             foreach (Road other in TownLayout.Roads.Where(other => other.IsAlongX != road.IsAlongX
+                && other.Across > first - gap && other.Across < last + gap
                 && Math.Abs(place - other.Along) < other.Length / 2f).OrderBy(other => other.Across))
             {
                 if (other.Across - gap > from) pieces.Add((from, other.Across - gap));
@@ -667,13 +763,17 @@ namespace ProjectZ.Editor
             float size, int seed)
         {
             Block[] near = buildings.Concat(layout.Blocks).Where(block => block.Bottom < 1f
+                // Furniture is below a roof.
+                && (block.Kind < BlockKind.Bed || block.Kind >= BlockKind.Container)
                 && Math.Abs(block.X - west - size / 2f) < (block.Width + size) / 2f + 3f
                 && Math.Abs(block.Z - south - size / 2f) < (block.Depth + size) / 2f + 3f).ToArray();
-            Block[] walls = buildings.Where(near.Contains).ToArray();
+            Block[] walls = buildings.Where(block => Math.Abs(block.X - west - size / 2f) < (block.Width + size) / 2f + 3f
+                && Math.Abs(block.Z - south - size / 2f) < (block.Depth + size) / 2f + 3f).ToArray();
+            Road[] roads = TownLayout.Roads.Where(road => road.Covers(west + size / 2f, south + size / 2f, size)).ToArray();
             for (int i = 0; i < 20; i++)
             {
                 (float x, float z) = Place(i * 3 + 1000);
-                if (IsFree(x, z, 0.5f)) model.Of(Look.Dirt).AddPatch(x, PatchY, z, 1f + 2.4f * MeshShape.Noise(i + 77), i);
+                if (IsFree(x, z, 0.5f) && TownLand.At(x, z) != 's') model.Of(Look.Dirt).AddPatch(x, PatchY, z, 1f + 2.4f * MeshShape.Noise(i + 77), i);
             }
 
             for (int i = 0; i < 26; i++)
@@ -715,10 +815,10 @@ namespace ProjectZ.Editor
 
             bool IsFree(float x, float z, float margin)
             {
-                if (Math.Abs(x) > TownLayout.HalfSize - 1.5f || Math.Abs(z) > TownLayout.HalfSize - 1.5f) return false;
-                if (TownLayout.Roads.Any(road => road.Covers(x, z, margin))) return false;
-                return !near.Any(block =>
-                    Math.Abs(x - block.X) < block.Width / 2f + margin && Math.Abs(z - block.Z) < block.Depth / 2f + margin);
+                if (!TownLand.IsLand(x, z, 1.5f) || TownLand.At(x, z) == 'w') return false;
+                foreach (Road road in roads) if (road.Covers(x, z, margin)) return false;
+                foreach (Block block in near) if (Math.Abs(x - block.X) < block.Width / 2f + margin && Math.Abs(z - block.Z) < block.Depth / 2f + margin) return false;
+                return true;
             }
 
             (float X, float Z) Place(int number) =>

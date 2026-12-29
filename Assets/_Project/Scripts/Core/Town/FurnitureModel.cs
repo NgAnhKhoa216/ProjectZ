@@ -1,6 +1,6 @@
 using System;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     /// <summary>The shapes of furniture and of everything that can be searched.</summary>
     public static class FurnitureModel

@@ -22,9 +22,12 @@ decides, and the controller moves and attacks. `GameSession` owns the player lis
 Noise: players raise `NoiseMade` for shots and sprinting, and a screamer raises `Screamed`. `ZombieSpawner` passes
 each one to the living zombies in range. A noise makes a zombie search a place; only sight or a hit makes it chase.
 
-The town is plain data in `TownLayout`. `TownBuilder` turns it into `Town.unity`, and `TownLayoutTests` proves that every
-loot box and spawn point can be reached. To change the map, edit the layout and run **Project Z > Rebuild Town**.
-Hand edits in the scene are lost then, and the tests do not see them.
+The town is plain data in `Core/Town`. `TownLand` is a map of letters with the shape of the land, `TownLayout` has the
+buildings, `TownOutskirts` those outside of the old town, and `TownRooms` divides and furnishes them by rules. The same plan
+comes out on every computer. `TownView` builds it when the scene starts, before anything looks for it, so the scene
+file only holds the materials, loot tables, doors and spawn points. `TownLayoutTests` proves that every loot box and
+spawn point can be reached. To change the map, edit the plan. **Project Z > Rebuild Town** is needed when doors, spawn
+points or animals move. Positions in messages are centimetres in 16 bits, so nothing may be further than 327 m from the middle.
 
 `GameAudio` plays every sound by watching players and zombies, never by being called. A guest's copies raise the same
 events: most from snapshots, and shots, swings, used items and crafting from `ActionMessage`. Items, recipes and

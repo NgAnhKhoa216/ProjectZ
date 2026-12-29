@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using ProjectZ.Core;
+using ProjectZ.TownPlan;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -209,6 +210,7 @@ namespace ProjectZ.Gameplay
             {
                 version = SaveData.CurrentVersion,
                 scene = gameObject.scene.name,
+                townSize = TownLand.HalfWidth,
                 day = session.Clock.Day,
                 hour = session.Clock.Hour,
                 kills = session.Kills,
@@ -263,8 +265,9 @@ namespace ProjectZ.Gameplay
             if (data.weather <= WeatherKind.Heat) session.Weather.Restore(data.weather, data.weatherLeft);
             LoadPlayers(data, catalog);
             for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++) Vehicle.All[i].Restore(data.cars[i]);
-            // A file without cars is from the small town, and knows nothing of the doors outside of it.
-            structures.Restore(data.structures, data.cars.Count == 0 && Vehicle.All.Count > 0);
+            // A file without a size is from before the map grew. Without cars it is even older.
+            const float firstSize = 70f, secondSize = 130f;
+            structures.Restore(data.structures, data.townSize > 0f ? data.townSize : data.cars.Count == 0 ? firstSize : secondSize);
             spawner.KeepsAwayAtStart = true;
             foreach (PlaceSave mark in data.marks) session.MapMarks.Add(ToVector(mark));
             foreach (StackSave drop in data.drops)

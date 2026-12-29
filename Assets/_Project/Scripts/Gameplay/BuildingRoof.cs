@@ -18,7 +18,7 @@ namespace ProjectZ.Gameplay
         private static readonly List<BuildingRoof> All = new List<BuildingRoof>();
 
         // Shared, because they are only used within one call.
-        private static readonly Collider[] Found = new Collider[128];
+        private static readonly Collider[] Found = new Collider[512];
         private static readonly List<Renderer> Parts = new List<Renderer>();
 
         [SerializeField] private Transform viewer;
@@ -37,6 +37,9 @@ namespace ProjectZ.Gameplay
             bounds = pieces[0].bounds;
             foreach (Renderer piece in pieces) bounds.Encapsulate(piece.bounds);
         }
+
+        /// <summary>For one that the game makes itself. Call right after it is created.</summary>
+        public void Setup(Transform hidesFor) => viewer = hidesFor;
 
         private void OnEnable() => All.Add(this);
 
@@ -63,9 +66,10 @@ namespace ProjectZ.Gameplay
         // After every floor has shown its things again. A zombie on the stairs belongs to two floors.
         private void LateUpdate()
         {
+            bool wasHidden = isHidden;
             isHidden = ShouldHide();
             ShadowCastingMode mode = isHidden ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
-            foreach (Renderer piece in pieces) piece.shadowCastingMode = mode;
+            if (isHidden != wasHidden) foreach (Renderer piece in pieces) piece.shadowCastingMode = mode;
             if (isHidden) HideWhatStandsOnIt();
         }
 

@@ -60,8 +60,8 @@ namespace ProjectZ.Tests
             Assert.That(read.Day, Is.EqualTo(3));
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
-            Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40, 0UL }));
-            Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL }));
+            Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40, 0UL, 0UL, 0UL }));
+            Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL, 0UL, 0UL, 0UL }));
             Assert.That(read.FelledTrees[15], Is.EqualTo(1UL << 63));
             CarSnapshot car = read.Cars[1];
             Assert.That(car.X, Is.EqualTo(-92.4f).Within(0.006f));
@@ -174,7 +174,7 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void Structures_MostPossible_RoundTripInOnePacket()
+        public void Structures_MostPossible_RoundTripWithinOneMessage()
         {
             var structures = new List<StructureState>();
             for (int i = 0; i < GameMessages.MaxStructures; i++)
@@ -185,7 +185,8 @@ namespace ProjectZ.Tests
 
             byte[] bytes = GameMessages.WriteStructures(structures);
 
-            Assert.That(bytes.Length, Is.LessThan(1200));
+            // Sent in several packets, but Netcode takes no longer message.
+            Assert.That(bytes.Length, Is.LessThan(6000));
             Assert.That(GameMessages.TryReadStructures(bytes, out List<StructureState> read), Is.True);
             Assert.That(read, Is.EqualTo(structures));
         }

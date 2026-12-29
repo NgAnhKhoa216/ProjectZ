@@ -1,3 +1,4 @@
+using ProjectZ.TownPlan;
 using ProjectZ.Core;
 using System;
 using System.Collections.Generic;
@@ -15,7 +16,7 @@ namespace ProjectZ.Tests
 
         private const float BodyRadius = 0.5f;
         private const float LootReach = 1.5f;
-        private const int Size = (int)(TownLayout.HalfSize * 2f / Cell) + 1;
+        private const int Columns = (int)(TownLand.HalfWidth * 2f / Cell) + 1, Lines = (int)(TownLand.HalfDepth * 2f / Cell) + 1;
 
         private static readonly TownLayout Town = new TownLayout();
         private const float HeadHeight = 2f;
@@ -190,14 +191,14 @@ namespace ProjectZ.Tests
         public void Grass_GrowsInMeadowsAndNeitherOnRoadsNorInHouses()
         {
             byte[] free = Town.FindGrass();
-            int size = (int)(TownLayout.HalfSize * 2f);
+            int size = (int)(TownLand.HalfWidth * 2f);
             Assert.That(Grows(0f, 20f), Is.False, "road");
             foreach (Block roof in Town.Roofs) Assert.That(Grows(roof.X, roof.Z), Is.False, $"({roof.X}, {roof.Z})");
-            Assert.That(free.Sum(bits => Enumerable.Range(0, 8).Count(bit => (bits & (1 << bit)) != 0)), Is.GreaterThan(size * size / 3));
+            Assert.That(free.Sum(bits => Enumerable.Range(0, 8).Count(bit => (bits & (1 << bit)) != 0)), Is.GreaterThan(90000));
 
             bool Grows(float x, float z)
             {
-                int bit = (int)(z + TownLayout.HalfSize) * size + (int)(x + TownLayout.HalfSize);
+                int bit = (int)(z + TownLand.HalfDepth) * size + (int)(x + TownLand.HalfWidth);
                 return (free[bit / 8] & (1 << (bit % 8))) != 0;
             }
         }
@@ -243,10 +244,15 @@ namespace ProjectZ.Tests
         [Test]
         public void Blocks_StayInsideTheTown()
         {
-            foreach (Block block in Town.Blocks.Where(block => block.Kind != BlockKind.Fence))
+            foreach (Block block in Town.Blocks)
             {
-                Assert.That(Math.Abs(block.X) + block.Width / 2f, Is.LessThan(TownLayout.HalfSize), $"{block.Kind}");
-                Assert.That(Math.Abs(block.Z) + block.Depth / 2f, Is.LessThan(TownLayout.HalfSize), $"{block.Kind}");
+                foreach (float x in new[] { -1f, 1f })
+                {
+                    foreach (float z in new[] { -1f, 1f })
+                    {
+                        Assert.That(TownLand.IsLand(block.X + x * block.Width / 2f, block.Z + z * block.Depth / 2f), Is.True, $"{block.Kind} at ({block.X}, {block.Z})");
+                    }
+                }
             }
         }
 
@@ -319,21 +325,44 @@ namespace ProjectZ.Tests
         {
             foreach (Road road in TownLayout.Roads)
             {
+                Block[] near = Town.Blocks.Where(block => road.Covers(block.X, block.Z, 3f)).ToArray();
                 for (float along = -road.Length / 2f + 3f; along < road.Length / 2f - 3f; along += 0.5f)
                 {
                     // The widest gap across the road at this place.
                     float gap = 0f, widest = 0f;
                     for (float across = -Road.Half; across <= Road.Half; across += 0.1f)
                     {
-                        float x = road.IsAlongX ? along : road.Across + across;
-                        float z = road.IsAlongX ? road.Across + across : along;
-                        gap = IsBlocked(x, z, 0f, 0f, false) ? 0f : gap + 0.1f;
+                        float x = road.IsAlongX ? road.Along + along : road.Across + across;
+                        float z = road.IsAlongX ? road.Across + across : road.Along + along;
+                        bool isLand = TownLand.IsLand(x, z);
+                        gap = !isLand || near.Any(block => block.Bottom < HeadHeight && Inside(x - block.X, z - block.Z, block.Width, block.Depth, 0f)) ? 0f : gap + 0.1f;
                         widest = Math.Max(widest, gap);
                     }
 
                     Assert.That(widest, Is.GreaterThan(3f), $"road at {road.Across}, {along} along it");
                 }
             }
+        }
+
+        [Test]
+        public void Land_IsOnePieceAndNotASquare()
+        {
+            for (int row = 0; row < TownLand.RowCount; row++)
+            {
+                for (int column = 0; column < TownLand.Columns; column++)
+                {
+                    if (!TownLand.IsLand(TownLand.Letter(column, row))) continue;
+                    (float x, float z) = TownLand.Middle(column, row);
+                    bool isReached = false;
+                    for (float dx = -9f; dx <= 9f; dx += 1f) for (float dz = -9f; dz <= 9f; dz += 1f) isReached |= IsReachable(x + dx, z + dz, 0f);
+                    Assert.That(isReached, Is.True, $"({x}, {z})");
+                }
+            }
+
+            float area = TownLand.Pieces.Sum(piece => piece.Width * piece.Depth);
+            TestContext.Out.WriteLine($"{area} square metres, {Town.Roofs.Count + Town.WalkableRoofs.Count} buildings, {Town.Loot.Count} boxes, {Town.Panes.Count} windows, "
+                + $"{Town.Doors.Count} doors, {Town.Blocks.Count(block => block.Kind >= BlockKind.Bed)} pieces of furniture");
+            Assert.That(area, Is.LessThan(TownLand.HalfWidth * TownLand.HalfDepth * 4f * 0.85f));
         }
 
         [Test]
@@ -355,7 +384,7 @@ namespace ProjectZ.Tests
             Town.WalkableRoofs.Any(roof => Inside(spot.X - roof.X, spot.Z - roof.Z, roof.Width, roof.Depth, 0f));
 
         private static bool IsReachable(float x, float z, float y) =>
-            Reachable[(int)Math.Round(y / TownLayout.StoreyHeight)][ToCell(x), ToCell(z)];
+            Reachable[(int)Math.Round(y / TownLayout.StoreyHeight)][ToColumn(x), ToLine(z)];
 
         private static bool CanReachLoot(Spot loot)
         {
@@ -367,7 +396,6 @@ namespace ProjectZ.Tests
                     float x = loot.X + i * Cell;
                     float z = loot.Z + j * Cell;
                     if (i * i + j * j > range * range) continue;
-                    if (Math.Abs(x) >= TownLayout.HalfSize || Math.Abs(z) >= TownLayout.HalfSize) continue;
                     if (IsReachable(x, z, loot.Y) && HasClearLine(x, z, loot)) return true;
                 }
             }
@@ -378,10 +406,12 @@ namespace ProjectZ.Tests
         private static bool HasClearLine(float x, float z, Spot target)
         {
             const int steps = 30;
+            Block[] near = Town.Blocks.Where(block => Inside(target.X - block.X, target.Z - block.Z, block.Width, block.Depth, 2f)
+                && block.Bottom < target.Y + HeadHeight && block.Bottom + block.Height > target.Y + 0.01f).ToArray();
             for (int i = 0; i <= steps; i++)
             {
                 float t = i / (float)steps;
-                if (IsBlocked(x + (target.X - x) * t, z + (target.Z - z) * t, target.Y, 0f, false)) return false;
+                if (near.Any(block => Inside(x + (target.X - x) * t - block.X, z + (target.Z - z) * t - block.Z, block.Width, block.Depth, 0f))) return false;
             }
 
             return true;
@@ -390,13 +420,13 @@ namespace ProjectZ.Tests
         /// <summary>The ground is entered at the player start, and an upper floor from its stairs.</summary>
         private static bool[,] Walk(float level)
         {
-            var reached = new bool[Size, Size];
+            var reached = new bool[Columns, Lines];
             var open = new Queue<(int, int)>();
-            if (level == 0f) Visit(ToCell(0f), ToCell(0f));
+            if (level == 0f) Visit(ToColumn(0f), ToLine(0f));
             foreach (Flight flight in Town.InnerFlights)
             {
                 if (Math.Abs(flight.Y + TownLayout.StoreyHeight - level) > 0.01f) continue;
-                Visit(ToCell(flight.X + flight.DirectionX * (Flight.Length + 0.75f)), ToCell(flight.Z));
+                Visit(ToColumn(flight.X + flight.DirectionX * (Flight.Length + 0.75f)), ToLine(flight.Z));
             }
 
             while (open.Count > 0)
@@ -412,9 +442,10 @@ namespace ProjectZ.Tests
 
             void Visit(int i, int j)
             {
-                if (i < 0 || j < 0 || i >= Size || j >= Size || reached[i, j]) return;
+                if (i < 0 || j < 0 || i >= Columns || j >= Lines || reached[i, j]) return;
+                if (level == 0f && !TownLand.IsLand(ToX(i), ToZ(j), BodyRadius)) return;
                 if (Taken[(int)Math.Round(level / TownLayout.StoreyHeight)][i, j]) return;
-                if (level > 0f && !IsOnFloor(ToWorld(i), ToWorld(j), level)) return;
+                if (level > 0f && !IsOnFloor(ToX(i), ToZ(j), level)) return;
                 reached[i, j] = true;
                 open.Enqueue((i, j));
             }
@@ -433,7 +464,7 @@ namespace ProjectZ.Tests
 
         private static bool[,] Draw(float level)
         {
-            var taken = new bool[Size, Size];
+            var taken = new bool[Columns, Lines];
             foreach (Block block in Town.Blocks)
             {
                 // What is above the head or below the feet is not in the way.
@@ -452,40 +483,25 @@ namespace ProjectZ.Tests
             void Fill(float x, float z, float width, float depth)
             {
                 float halfX = width / 2f + BodyRadius, halfZ = depth / 2f + BodyRadius;
-                for (int i = Math.Max(0, ToCell(x - halfX)); i <= Math.Min(Size - 1, ToCell(x + halfX)); i++)
+                for (int i = Math.Max(0, ToColumn(x - halfX)); i <= Math.Min(Columns - 1, ToColumn(x + halfX)); i++)
                 {
-                    for (int j = Math.Max(0, ToCell(z - halfZ)); j <= Math.Min(Size - 1, ToCell(z + halfZ)); j++)
+                    for (int j = Math.Max(0, ToLine(z - halfZ)); j <= Math.Min(Lines - 1, ToLine(z + halfZ)); j++)
                     {
-                        taken[i, j] |= Inside(ToWorld(i) - x, ToWorld(j) - z, width, depth, BodyRadius);
+                        taken[i, j] |= Inside(ToX(i) - x, ToZ(j) - z, width, depth, BodyRadius);
                     }
                 }
             }
         }
 
-        private static bool IsBlocked(float x, float z, float level, float margin, bool includeLoot)
-        {
-            foreach (Block block in Town.Blocks)
-            {
-                // What is above the head or below the feet is not in the way.
-                if (block.Bottom >= level + HeadHeight || block.Bottom + block.Height <= level + 0.01f) continue;
-                if (Inside(x - block.X, z - block.Z, block.Width, block.Depth, margin)) return true;
-            }
-
-            if (!includeLoot) return false;
-            foreach ((Place _, Spot spot) in Town.Loot)
-            {
-                if (Math.Abs(spot.Y - level) > 0.01f) continue;
-                if (Inside(x - spot.X, z - spot.Z, TownLayout.LootWidth, TownLayout.LootDepth, margin)) return true;
-            }
-
-            return false;
-        }
-
         private static bool Inside(float dx, float dz, float width, float depth, float margin) =>
             Math.Abs(dx) < width / 2f + margin && Math.Abs(dz) < depth / 2f + margin;
 
-        private static int ToCell(float value) => (int)Math.Round((value + TownLayout.HalfSize) / Cell);
+        private static int ToColumn(float x) => (int)Math.Round((x + TownLand.HalfWidth) / Cell);
 
-        private static float ToWorld(int cell) => cell * Cell - TownLayout.HalfSize;
+        private static int ToLine(float z) => (int)Math.Round((z + TownLand.HalfDepth) / Cell);
+
+        private static float ToX(int column) => column * Cell - TownLand.HalfWidth;
+
+        private static float ToZ(int line) => line * Cell - TownLand.HalfDepth;
     }
 }

@@ -1,6 +1,6 @@
 using System;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     public enum TreeSpecies
     {

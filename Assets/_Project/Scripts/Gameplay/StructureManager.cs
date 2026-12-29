@@ -19,9 +19,6 @@ namespace ProjectZ.Gameplay
         private const float GridSize = 0.5f;
         private const float MaxHeightDifference = 2.5f;
 
-        /// <summary>From the middle to the edge, before there were outer districts.</summary>
-        private const float SmallTownSize = 70f;
-
         /// <summary>Lets a barricade touch the walls beside a door without counting as overlapping.</summary>
         private const float Tolerance = 0.08f;
 
@@ -56,7 +53,7 @@ namespace ProjectZ.Gameplay
         private bool isReplica;
         private bool wasMirrored;
         private List<StructureSave> saved;
-        private bool isFromSmallTown;
+        private float savedTownSize;
 
         /// <summary>Raised with the place when something was built or repaired.</summary>
         public event Action<Vector3> Worked;
@@ -84,17 +81,13 @@ namespace ProjectZ.Gameplay
             if (saved != null)
             {
                 foreach (StructureSave save in saved) CreateSaved(save);
-                if (!isFromSmallTown)
-                {
-                    Version++;
-                    return;
-                }
             }
 
             int type = Array.FindIndex(types, config => config.Prefab.GetComponent<Door>() != null);
             foreach (Transform point in doorPoints)
             {
-                bool isOutside = Mathf.Max(Mathf.Abs(point.position.x), Mathf.Abs(point.position.z)) > SmallTownSize;
+                // The town has grown since then, and the new part needs its doors.
+                bool isOutside = Mathf.Max(Mathf.Abs(point.position.x), Mathf.Abs(point.position.z)) > savedTownSize;
                 if (saved != null && !isOutside) continue;
                 byte turn = (byte)(Mathf.RoundToInt(point.eulerAngles.y / DegreesPerTurn) % Turns);
                 Create(++lastId, (byte)type, point.position.x, point.position.z, turn);
@@ -260,11 +253,11 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Puts these up instead of the doors of a new town. Call before its Start.</summary>
         /// <param name="structuresToCreate">From the saved game.</param>
-        /// <param name="needsOuterDoors">Whether it was saved before the town grew.</param>
-        public void Restore(List<StructureSave> structuresToCreate, bool needsOuterDoors)
+        /// <param name="townSize">How far the town went in each direction when it was saved.</param>
+        public void Restore(List<StructureSave> structuresToCreate, float townSize)
         {
             saved = structuresToCreate;
-            isFromSmallTown = needsOuterDoors;
+            savedTownSize = townSize;
         }
 
         private void CreateSaved(in StructureSave save)

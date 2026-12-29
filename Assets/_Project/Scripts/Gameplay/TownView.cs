@@ -1,0 +1,355 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using ProjectZ.Core;
+using ProjectZ.TownPlan;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Debug = UnityEngine.Debug;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// Builds the whole town from its plan when the scene starts, before anything looks for it. The scene
+    /// only has to know the materials and the loot, so the map can be large and its file stays small.
+    /// </summary>
+    [DefaultExecutionOrder(-200)]
+    public sealed class TownView : MonoBehaviour
+    {
+        /// <summary>Ignore Raycast. Characters, window glass and cars are on it.</summary>
+        private const int CharacterLayer = 2;
+        private const float BorderHeight = 12f;
+
+        private static TownLayout layout;
+
+        [Tooltip("One for each Look, in the order of the enum.")]
+        [SerializeField] private Material[] materials = new Material[0];
+
+        [Tooltip("One for each Place, in the order of the enum.")]
+        [SerializeField] private LootTable[] tables = new LootTable[0];
+
+        [Tooltip("Roofs and floors hide for this one.")]
+        [SerializeField] private Transform viewer;
+
+        // Shapes that are used many times.
+        private readonly Dictionary<string, (Mesh Mesh, Material[] Materials)> shared = new Dictionary<string, (Mesh, Material[])>();
+        private readonly List<Mesh> made = new List<Mesh>();
+
+        /// <summary>The plan, which is the same on every computer.</summary>
+        public static TownLayout Layout => layout ??= new TownLayout();
+
+        private void Awake()
+        {
+            var watch = Stopwatch.StartNew();
+            Build();
+            Debug.Log($"The town was built in {watch.ElapsedMilliseconds} ms.");
+        }
+
+        // They belong to no file, so nothing else would free them.
+        private void OnDestroy()
+        {
+            foreach (Mesh mesh in made) Destroy(mesh);
+        }
+
+        private void Build()
+        {
+            Transform town = transform;
+            foreach ((float x, float z, float width, float depth) in TownLand.Pieces)
+            {
+                CreateSolid(town, "Ground", new Vector3(x, -0.5f, z), new Vector3(width, 1f, depth));
+            }
+
+            Show(Child(town, "Streets", Vector3.zero), TownModel.OfStreets(Layout), Vector3.zero);
+            for (int i = 0; i < TownModel.NatureColumns * TownModel.NatureRows; i++)
+            {
+                Show(Child(town, "Nature", Vector3.zero), TownModel.OfNature(Layout, i), Vector3.zero);
+            }
+
+            foreach (Block block in Layout.Blocks) CreateBlock(town, block);
+            foreach (Flight flight in Layout.Flights.Concat(Layout.InnerFlights)) CreateSlope(town, flight);
+            foreach ((Place place, Spot spot) in Layout.Loot) CreateLootBox(town, place, spot);
+            foreach (Pane pane in Layout.Panes) CreatePane(town, pane);
+            // Part of the town, because people walk on them.
+            foreach (Block roof in Layout.WalkableRoofs) CreateRoof(town, roof, true);
+            foreach (Block[] floor in Layout.Floors) CreateFloor(town, floor);
+
+            Transform roofs = CreateRoot("Roofs");
+            foreach (Block roof in Layout.Roofs) CreateRoof(roofs, roof, false);
+            Transform wild = CreateRoot("Wild");
+            foreach (Block block in Layout.Wild) ShowShared(Child(wild, block.Kind.ToString(), new Vector3(block.X, 0f, block.Z)), block);
+            CreateBorder(CreateRoot("Border"));
+            for (int i = 0; i < Layout.Cars.Count; i++) CreateCar(Layout.Cars[i], i);
+        }
+
+        /// <summary>Not below the town, because zombies do not walk there.</summary>
+        private Transform CreateRoot(string title)
+        {
+            var root = new GameObject(title);
+            SceneManager.MoveGameObjectToScene(root, gameObject.scene);
+            return root.transform;
+        }
+
+        private static Transform Child(Transform parent, string title, Vector3 place)
+        {
+            Transform child = new GameObject(title).transform;
+            child.SetParent(parent, false);
+            child.localPosition = place;
+            return child;
+        }
+
+        private static Transform CreateSolid(Transform parent, string title, Vector3 middle, Vector3 size)
+        {
+            Transform solid = Child(parent, title, middle);
+            solid.gameObject.AddComponent<BoxCollider>().size = size;
+            return solid;
+        }
+
+        private static Vector3 MiddleOf(Block block) => new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z);
+
+        private void CreateBlock(Transform parent, Block block)
+        {
+            Vector3 middle = MiddleOf(block);
+            Transform solid = CreateSolid(parent, block.Kind.ToString(), middle, new Vector3(block.Width, block.Height, block.Depth));
+            if (block.Kind == BlockKind.Tree || ThingModel.Knows(block.Kind))
+            {
+                Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
+                ShowShared(look, block);
+                if (block.Kind != BlockKind.DoubleBed && block.Kind != BlockKind.SingleBed && block.Kind != BlockKind.HospitalBed) return;
+                // A sleeper lies along the bed itself, from the head to the feet, which look into the room.
+                Quaternion turned = look.localRotation;
+                solid.localRotation = turned * Quaternion.Euler(0f, 180f, 0f);
+                look.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                if (block.Turn % 2 == 1) solid.GetComponent<BoxCollider>().size = new Vector3(block.Depth, block.Height, block.Width);
+                solid.gameObject.AddComponent<Bed>();
+                return;
+            }
+
+            Show(solid, TownModel.OfBlock(block), middle);
+            if (block.Kind == BlockKind.Bed) solid.gameObject.AddComponent<Bed>();
+        }
+
+        /// <summary>Trees and furniture share a few shapes, which are turned.</summary>
+        private void ShowShared(Transform look, Block block)
+        {
+            string key;
+            System.Func<TownModel.Model> create;
+            if (block.Kind == BlockKind.Tree)
+            {
+                TreeSpecies species = TreeModel.SpeciesAt(block.X, block.Z);
+                int tree = TreeModel.VariantAt(block.X, block.Z);
+                look.localRotation = Quaternion.Euler(0f, Mathf.Abs((int)(block.X * 37f + block.Z * 91f)) * 47 % 360, 0f);
+                key = $"Tree {species} {tree}";
+                create = () => TreeModel.Of(species, tree);
+            }
+            else
+            {
+                bool isTurned = block.Turn % 2 == 1;
+                float width = isTurned ? block.Depth : block.Width, depth = isTurned ? block.Width : block.Depth, height = block.Height;
+                int variant = ThingModel.VariantAt(block.X, block.Z);
+                BlockKind kind = block.Kind;
+                look.localRotation = Quaternion.Euler(0f, block.Turn * 90f, 0f);
+                key = $"{kind} {width:0.00} {height:0.0} {depth:0.00} {variant}";
+                create = () => ThingModel.Of(kind, width, depth, height, variant);
+            }
+
+            if (!shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape)) shared.Add(key, shape = Join(create(), Vector3.zero));
+            Put(look, shape.Mesh, shape.Materials);
+        }
+
+        /// <param name="target">Gets the shape.</param>
+        /// <param name="model">In positions of the world, or around the target.</param>
+        /// <param name="origin">Of the target in those positions.</param>
+        private void Show(Transform target, TownModel.Model model, Vector3 origin)
+        {
+            if (model.Count == 0) return;
+            (Mesh mesh, Material[] looks) = Join(model, origin);
+            Put(target, mesh, looks);
+        }
+
+        private static void Put(Transform target, Mesh mesh, Material[] looks)
+        {
+            target.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            target.gameObject.AddComponent<MeshRenderer>().sharedMaterials = looks;
+        }
+
+        /// <summary>One mesh with a part for each look.</summary>
+        private (Mesh, Material[]) Join(TownModel.Model model, Vector3 origin)
+        {
+            int count = model.Values.Sum(shape => shape.Positions.Count) / 3;
+            var corners = new Vector3[count];
+            var uvs = new Vector2[count];
+            // More corners than 16 bits can count need larger numbers.
+            var mesh = new Mesh { indexFormat = count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16, subMeshCount = model.Count };
+            var looks = new Material[model.Count];
+            int first = 0;
+            foreach (MeshShape shape in model.Values)
+            {
+                for (int i = 0; i < shape.Positions.Count / 3; i++)
+                {
+                    corners[first + i] = new Vector3(shape.Positions[i * 3], shape.Positions[i * 3 + 1], shape.Positions[i * 3 + 2]) - origin;
+                    uvs[first + i] = new Vector2(shape.Uvs[i * 2], shape.Uvs[i * 2 + 1]);
+                }
+
+                first += shape.Positions.Count / 3;
+            }
+
+            mesh.vertices = corners;
+            mesh.uv = uvs;
+            first = 0;
+            int part = 0;
+            foreach (KeyValuePair<Look, MeshShape> shape in model)
+            {
+                mesh.SetTriangles(shape.Value.Triangles, part, true, first);
+                looks[part++] = materials[(int)shape.Key];
+                first += shape.Value.Positions.Count / 3;
+            }
+
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            made.Add(mesh);
+            return (mesh, looks);
+        }
+
+        /// <summary>An invisible slope over the steps, which walks better than edges do.</summary>
+        private static void CreateSlope(Transform parent, Flight flight)
+        {
+            const float thickness = 0.2f;
+            var direction = new Vector3(flight.DirectionX, 0f, flight.DirectionZ);
+            Vector3 way = direction * Flight.Length + Vector3.up * TownLayout.RoofTop;
+            Quaternion rotation = Quaternion.LookRotation(way);
+            Transform slope = CreateSolid(parent, "Slope", new Vector3(flight.X, flight.Y, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f),
+                new Vector3(Flight.Width, thickness, way.magnitude));
+            slope.localRotation = rotation;
+        }
+
+        private void CreateLootBox(Transform parent, Place place, Spot spot)
+        {
+            (float width, float height, float depth) = FurnitureModel.LootSize(place, spot);
+            Transform box = CreateSolid(parent, $"{place} Loot", new Vector3(spot.X, spot.Y + height / 2f, spot.Z), new Vector3(width, height, depth));
+            // Every second shelf is turned, so that they do not look like copies.
+            bool isTurned = place == Place.MarketShelf ? (int)spot.Z % 2 == 0 : FurnitureModel.FacesNorth(Layout, spot);
+            if (isTurned) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            Transform closed = ShowBox(false), opened = ShowBox(true);
+            opened.gameObject.SetActive(false);
+            box.gameObject.AddComponent<LootContainer>().Setup(tables[(int)place], closed.gameObject, opened.gameObject);
+
+            Transform ShowBox(bool isOpen)
+            {
+                string key = $"{place} {width:0.0} {height:0.0} {isOpen}";
+                if (!shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape))
+                {
+                    shared.Add(key, shape = Join(FurnitureModel.OfLoot(place, width, height, depth, isOpen), Vector3.zero));
+                }
+
+                Transform look = Child(box, isOpen ? "Opened" : "Closed", Vector3.zero);
+                Put(look, shape.Mesh, shape.Materials);
+                return look;
+            }
+        }
+
+        private void CreatePane(Transform parent, Pane pane)
+        {
+            Transform window = Child(parent, "Window", new Vector3(pane.X, pane.Y, pane.Z));
+            window.localRotation = Quaternion.Euler(0f, pane.IsAlongX ? 0f : 90f, 0f);
+            var reach = window.gameObject.AddComponent<BoxCollider>();
+            reach.isTrigger = true;
+            reach.size = new Vector3(pane.Width, TownLayout.PaneHeight, 0.3f);
+
+            Transform intact = CreateSolid(window, "Glass", Vector3.zero, new Vector3(pane.Width, TownLayout.PaneHeight, 0.06f));
+            // Shots look at this layer, and the eyes of zombies do not.
+            intact.gameObject.layer = CharacterLayer;
+            Show(intact, TownModel.OfPane(pane.Width), Vector3.zero);
+            Transform broken = Child(window, "Shards", Vector3.zero);
+            Show(broken, TownModel.OfBrokenPane(pane.Width, (int)(pane.X * 7f + pane.Z * 3f + pane.Y)), Vector3.zero);
+            foreach (Renderer part in window.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = ShadowCastingMode.Off;
+            broken.gameObject.SetActive(false);
+            window.gameObject.AddComponent<WindowPane>().Setup(intact.gameObject, broken.gameObject);
+        }
+
+        private void CreateRoof(Transform parent, Block roof, bool isSolid)
+        {
+            Transform root = Child(parent, "Roof", Vector3.zero);
+            Show(root, TownModel.OfRoof(roof), Vector3.zero);
+            // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
+            if (isSolid)
+            {
+                CreateSolid(root, "Surface", new Vector3(roof.X, roof.Height + TownLayout.RoofThickness / 2f, roof.Z),
+                    new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth));
+            }
+
+            root.gameObject.AddComponent<BuildingRoof>().Setup(viewer);
+        }
+
+        private void CreateFloor(Transform parent, Block[] pieces)
+        {
+            Transform root = Child(parent, "Floor", Vector3.zero);
+            Show(root, TownModel.OfFloor(pieces, Layout.Details), Vector3.zero);
+            foreach (Block piece in pieces) CreateSolid(root, "Piece", MiddleOf(piece), new Vector3(piece.Width, piece.Height, piece.Depth));
+            root.gameObject.AddComponent<BuildingRoof>().Setup(viewer);
+        }
+
+        /// <summary>Invisible walls along the water and the rocks.</summary>
+        private static void CreateBorder(Transform border)
+        {
+            const float thickness = 1f;
+            foreach (Shore shore in TownLand.Shores)
+            {
+                var from = new Vector3(shore.FromX, 0f, shore.FromZ);
+                var to = new Vector3(shore.ToX, 0f, shore.ToZ);
+                var outward = new Vector3(shore.OutX, 0f, shore.OutZ);
+                Vector3 along = to - from;
+                CreateSolid(border, "Edge", (from + to) / 2f + outward * thickness / 2f + Vector3.up * BorderHeight / 2f,
+                    new Vector3(Mathf.Abs(along.x) + Mathf.Abs(outward.x) * thickness, BorderHeight, Mathf.Abs(along.z) + Mathf.Abs(outward.z) * thickness));
+            }
+        }
+
+        /// <summary>One that can be driven. It is not a part of the town, because it does not stay where it is.</summary>
+        private void CreateCar(ParkedCar car, int number)
+        {
+            VehicleSpec spec = VehicleSpec.Of(car.Kind);
+            float width = spec.Width, height = spec.Height, length = spec.Length;
+            Transform root = CreateRoot("Car");
+            // Its scripts start once it is complete.
+            root.gameObject.SetActive(false);
+            root.SetPositionAndRotation(new Vector3(car.X, 0f, car.Z), Quaternion.Euler(0f, car.Yaw, 0f));
+            var reach = root.gameObject.AddComponent<BoxCollider>();
+            reach.isTrigger = true;
+            reach.center = Vector3.up * height / 2f;
+            reach.size = new Vector3(width + 0.5f, height, length + 0.5f);
+            root.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+
+            Transform body = Child(root, "Body", Vector3.zero);
+            body.gameObject.layer = CharacterLayer;
+            var solid = body.gameObject.AddComponent<BoxCollider>();
+            solid.center = Vector3.up * (height / 2f + 0.05f);
+            solid.size = new Vector3(width, height - 0.1f, length);
+            // One object for each look, because broken windows get another colour.
+            foreach (KeyValuePair<Look, MeshShape> part in VehicleModel.Of(car.Kind, car.Paint))
+            {
+                Show(Child(body, $"Car {part.Key}", Vector3.zero), new TownModel.Model { { part.Key, part.Value } }, Vector3.zero);
+            }
+
+            // Zombies walk around it while it stands.
+            var hole = root.gameObject.AddComponent<NavMeshObstacle>();
+            hole.shape = NavMeshObstacleShape.Box;
+            hole.center = Vector3.up * height / 2f;
+            hole.size = new Vector3(width, height, length);
+            hole.carving = true;
+            hole.carveOnlyStationary = true;
+
+            var light = Child(root, "Headlight", new Vector3(0f, spec.IsOpen ? 0.9f : height * 0.42f, length / 2f + 0.15f)).gameObject.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
+            light.spotAngle = 78f;
+            light.range = 30f;
+            light.intensity = 130f;
+            light.color = new Color(1f, 0.93f, 0.8f);
+            light.shadows = LightShadows.Soft;
+
+            root.gameObject.AddComponent<Vehicle>().Setup(number, car.Kind, car.Fuel, car.Health, light);
+            root.gameObject.SetActive(true);
+        }
+    }
+}

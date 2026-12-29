@@ -1,3 +1,4 @@
+using ProjectZ.TownPlan;
 using System;
 using System.Linq;
 using ProjectZ.Core;
@@ -10,17 +11,11 @@ using static ProjectZ.Editor.PrototypeSetup;
 
 namespace ProjectZ.Editor
 {
-    /// <summary>Turns <see cref="TownLayout"/> into the Town scene and its loot tables.</summary>
+    /// <summary>Makes the Town scene, in which <see cref="TownView"/> builds the town, and the loot tables.</summary>
     internal static class TownBuilder
     {
         internal const string ScenePath = Root + "/Scenes/Town.unity";
         internal const string SpawnConfigPath = Root + "/Configs/TownSpawns.asset";
-
-        // Of the scene that is being built.
-        private static readonly System.Collections.Generic.Dictionary<string, Transform> Shared =
-            new System.Collections.Generic.Dictionary<string, Transform>();
-        private static readonly System.Collections.Generic.Dictionary<(TreeSpecies, int), (Mesh, Material[])> Trees =
-            new System.Collections.Generic.Dictionary<(TreeSpecies, int), (Mesh, Material[])>();
 
         /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
         [MenuItem("Project Z/Rebuild Town")]
@@ -41,7 +36,16 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
             {
                 EditorSceneManager.OpenScene(ScenePath);
-                CreateBorder(TownLayout.HalfSize);
+                var existing = GameObject.Find("Town");
+                if (existing == null || existing.GetComponent<TownView>() == null)
+                {
+                    Debug.LogWarning("The map has grown. Run Project Z > Rebuild Town to get the new one.");
+                }
+                else
+                {
+                    FillTown(existing.GetComponent<TownView>());
+                }
+
                 CompleteOpenScene();
                 AnimalBuilder.AddHomesToScene();
                 StoryBuilder.AddToScene();
@@ -52,32 +56,18 @@ namespace ProjectZ.Editor
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var layout = new TownLayout();
-            Shared.Clear();
-            Trees.Clear();
-            CreateGrass(layout);
+            CreateGrass();
             CreateLighting();
-            Transform town = CreateGround(layout);
-            foreach (Block block in layout.Blocks) CreateBlock(town, block);
-            foreach ((Place place, Spot spot) in layout.Loot) CreateLootBox(town, layout, place, spot);
-            foreach (Flight flight in layout.Flights.Concat(layout.InnerFlights)) CreateSlope(town, flight);
-            foreach (Pane pane in layout.Panes) CreatePane(town, pane);
-            CreateBorder(TownLayout.HalfSize);
-
-            // Added last: it scans the solid objects above.
+            // Everything that stands around is made from the plan when the game starts.
+            var town = new GameObject("Town").AddComponent<TownView>();
             var navMesh = new SerializedObject(town.gameObject.AddComponent<ArenaNavMesh>());
-            const float size = TownLayout.HalfSize * 2f + 10f;
-            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(size, 40f, size));
+            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(TownLand.HalfWidth * 2f + 10f, 40f, TownLand.HalfDepth * 2f + 10f));
             navMesh.ApplyModifiedPropertiesWithoutUndo();
 
             PlayerCharacter player = CreateGame(
                 SpawnConfigPath, ToPositions(layout.SpawnPoints), ToPositions(layout.StartingZombies));
-            Transform roofs = new GameObject("Roofs").transform;
-            foreach (Block roof in layout.Roofs) CreateRoof(roofs, roof, player.transform, false);
-            // Part of the town, because it is walkable.
-            foreach (Block roof in layout.WalkableRoofs) CreateRoof(town, roof, player.transform, true);
-            foreach (Block[] floor in layout.Floors) CreateFloor(town, floor, player.transform);
-
-            for (int i = 0; i < layout.Cars.Count; i++) CreateCar(layout.Cars[i], i);
+            Set(town, "viewer", player.transform);
+            FillTown(town);
             CompleteOpenScene();
             AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
@@ -193,72 +183,15 @@ namespace ProjectZ.Editor
         private static Vector3[] ToPositions(System.Collections.Generic.IReadOnlyList<Spot> spots) =>
             spots.Select(spot => new Vector3(spot.X, spot.Y, spot.Z)).ToArray();
 
-        private static Transform CreateGround(TownLayout layout)
+        /// <summary>Gives the town the materials and the loot, which it cannot find by itself.</summary>
+        private static void FillTown(TownView town)
         {
-            Transform town = new GameObject("Town").transform;
-            const float size = TownLayout.HalfSize * 2f + 2f;
-            CreateSolid(town, "Ground", Vector3.down * 0.5f, new Vector3(size, 1f, size));
-            Show(town, "Streets", TownModel.OfStreets(layout));
-            for (int i = 0; i < TownModel.NatureParts * TownModel.NatureParts; i++)
-            {
-                Show(town, $"Nature {i}", TownModel.OfNature(layout, i));
-            }
-
-            return town;
+            Set(town, "materials", Enum.GetValues(typeof(Look)).Cast<Look>().Select(look => look == Look.None ? null : (UnityEngine.Object)MaterialOf(look)).ToArray());
+            Set(town, "tables", Enum.GetValues(typeof(Place)).Cast<Place>().Select(place => (UnityEngine.Object)AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place))).ToArray());
         }
 
-        private static void CreateBlock(Transform parent, Block block)
-        {
-            Transform solid = CreateSolid(parent, block.Kind.ToString(), MiddleOf(block),
-                new Vector3(block.Width, block.Height, block.Depth));
-            if (block.Kind == BlockKind.Tree)
-            {
-                PlantTree(solid, block);
-                return;
-            }
-
-            // Below the solid part, so that a hidden floor hides both.
-            Show(solid, "Look", TownModel.OfBlock(block));
-        }
-
-        /// <summary>There are hundreds, so they share a few shapes with one renderer each. Each one is turned another way.</summary>
-        private static void PlantTree(Transform solid, Block block)
-        {
-            int number = Mathf.Abs((int)(block.X * 37f + block.Z * 91f));
-            Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
-            look.localRotation = Quaternion.Euler(0f, number * 47 % 360, 0f);
-            TreeSpecies species = TreeModel.SpeciesAt(block.X, block.Z);
-            int variant = TreeModel.VariantAt(block.X, block.Z);
-            if (!Trees.TryGetValue((species, variant), out (Mesh Mesh, Material[] Materials) shape))
-            {
-                shape = Join($"Tree {species} {variant}", TreeModel.Of(species, variant));
-                Trees.Add((species, variant), shape);
-            }
-
-            look.gameObject.AddComponent<MeshFilter>().sharedMesh = shape.Mesh;
-            look.gameObject.AddComponent<MeshRenderer>().sharedMaterials = shape.Materials;
-        }
-
-        /// <summary>All looks in one mesh. The first one is the first material.</summary>
-        private static (Mesh, Material[]) Join(string name, TownModel.Model model)
-        {
-            var parts = new CombineInstance[model.Count()];
-            int index = 0;
-            foreach (MeshShape shape in model.Select(part => part.Value))
-            {
-                var mesh = new Mesh();
-                Fill(mesh, shape);
-                parts[index++].mesh = mesh;
-            }
-
-            var whole = new Mesh { name = name };
-            whole.CombineMeshes(parts, false, false);
-            foreach (CombineInstance part in parts) UnityEngine.Object.DestroyImmediate(part.mesh);
-            return (whole, model.Select(part => MaterialOf(part.Key)).ToArray());
-        }
-
-        /// <summary>Only where it may grow is stored. GrassField does the rest while the game runs.</summary>
-        private static void CreateGrass(TownLayout layout)
+        /// <summary>The shapes and materials of the plants. GrassField does the rest while the game runs.</summary>
+        private static void CreateGrass()
         {
             var field = new GameObject("Grass").AddComponent<GrassField>();
             var shapes = new UnityEngine.Object[GrassModel.Names.Length];
@@ -284,83 +217,6 @@ namespace ProjectZ.Editor
 
             Set(field, "shapes", shapes);
             Set(field, "materials", materials);
-            var serialized = new SerializedObject(field);
-            byte[] free = layout.FindGrass();
-            Property(serialized, "size").intValue = (int)(TownLayout.HalfSize * 2f);
-            SerializedProperty list = Property(serialized, "free");
-            list.arraySize = free.Length;
-            for (int i = 0; i < free.Length; i++) list.GetArrayElementAtIndex(i).intValue = free[i];
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        /// <summary>Shows a shape that is used many times, but only stores it once.</summary>
-        private static void ShowShared(string name, Transform parent, Func<TownModel.Model> create)
-        {
-            if (!Shared.TryGetValue(name, out Transform first))
-            {
-                Show(parent, name, create(), false);
-                Shared.Add(name, parent);
-                return;
-            }
-
-            foreach (Transform part in first) UnityEngine.Object.Instantiate(part.gameObject, parent, false).name = part.name;
-        }
-
-        /// <summary>One that can be driven. It is not a part of the town, because it does not stay where it is.</summary>
-        private static void CreateCar(ParkedCar car, int number)
-        {
-            VehicleSpec spec = VehicleSpec.Of(car.Kind);
-            float width = spec.Width, height = spec.Height, length = spec.Length;
-            var root = new GameObject("Car");
-            root.transform.SetPositionAndRotation(new Vector3(car.X, 0f, car.Z), Quaternion.Euler(0f, car.Yaw, 0f));
-            var reach = root.AddComponent<BoxCollider>();
-            reach.isTrigger = true;
-            reach.center = Vector3.up * height / 2f;
-            reach.size = new Vector3(width + 0.5f, height, length + 0.5f);
-            root.AddComponent<Rigidbody>().isKinematic = true;
-
-            Transform body = Child(root.transform, "Body", Vector3.zero);
-            body.gameObject.layer = CharacterLayer;
-            var solid = body.gameObject.AddComponent<BoxCollider>();
-            solid.center = Vector3.up * (height / 2f + 0.05f);
-            solid.size = new Vector3(width, height - 0.1f, length);
-            Show(body, "Car", VehicleModel.Of(car.Kind, car.Paint), false);
-
-            // Zombies walk around it while it stands.
-            var hole = root.AddComponent<UnityEngine.AI.NavMeshObstacle>();
-            hole.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
-            hole.center = Vector3.up * height / 2f;
-            hole.size = new Vector3(width, height, length);
-            hole.carving = true;
-            hole.carveOnlyStationary = true;
-
-            var light = Child(root.transform, "Headlight", new Vector3(0f, spec.IsOpen ? 0.9f : height * 0.42f, length / 2f + 0.15f)).gameObject.AddComponent<Light>();
-            light.type = LightType.Spot;
-            light.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
-            light.spotAngle = 78f;
-            light.range = 30f;
-            light.intensity = 130f;
-            light.color = new Color(1f, 0.93f, 0.8f);
-            light.shadows = LightShadows.Soft;
-
-            var vehicle = root.AddComponent<Vehicle>();
-            Set(vehicle, "headlight", light);
-            var serialized = new SerializedObject(vehicle);
-            Property(serialized, "number").intValue = number;
-            Property(serialized, "kind").intValue = (int)car.Kind;
-            Property(serialized, "startFuel").floatValue = car.Fuel;
-            Property(serialized, "startHealth").floatValue = car.Health;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static Vector3 MiddleOf(Block block) =>
-            new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z);
-
-        private static Transform CreateSolid(Transform parent, string name, Vector3 middle, Vector3 size)
-        {
-            Transform solid = Child(parent, name, middle);
-            solid.gameObject.AddComponent<BoxCollider>().size = size;
-            return solid;
         }
 
         /// <summary>
@@ -407,46 +263,6 @@ namespace ProjectZ.Editor
             mesh.RecalculateBounds();
         }
 
-        /// <summary>An invisible slope over the steps, which walks better than edges do.</summary>
-        private static void CreateSlope(Transform parent, Flight flight)
-        {
-            const float thickness = 0.2f;
-            var direction = new Vector3(flight.DirectionX, 0f, flight.DirectionZ);
-            Vector3 way = direction * Flight.Length + Vector3.up * TownLayout.RoofTop;
-            Quaternion rotation = Quaternion.LookRotation(way);
-            var slope = new GameObject("Slope").AddComponent<BoxCollider>();
-            slope.transform.SetParent(parent, false);
-            slope.transform.SetPositionAndRotation(
-                new Vector3(flight.X, flight.Y, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f), rotation);
-            slope.size = new Vector3(Flight.Width, thickness, way.magnitude);
-        }
-
-        private static void CreatePane(Transform parent, Pane pane)
-        {
-            Transform window = Child(parent, "Window", new Vector3(pane.X, pane.Y, pane.Z));
-            window.localRotation = Quaternion.Euler(0f, pane.IsAlongX ? 0f : 90f, 0f);
-            var reach = window.gameObject.AddComponent<BoxCollider>();
-            reach.isTrigger = true;
-            reach.size = new Vector3(pane.Width, TownLayout.PaneHeight, 0.3f);
-
-            Transform intact = Child(window, "Glass", Vector3.zero);
-            // Shots look at this layer, and the eyes of zombies do not.
-            intact.gameObject.layer = CharacterLayer;
-            intact.gameObject.AddComponent<BoxCollider>().size = new Vector3(pane.Width, TownLayout.PaneHeight, 0.06f);
-            Show(intact, "Glass", TownModel.OfPane(pane.Width), false);
-            Transform broken = Child(window, "Shards", Vector3.zero);
-            Show(broken, "Shards", TownModel.OfBrokenPane(pane.Width, (int)(pane.X * 7f + pane.Z * 3f + pane.Y)), false);
-            foreach (Renderer part in window.GetComponentsInChildren<Renderer>())
-            {
-                part.shadowCastingMode = ShadowCastingMode.Off;
-            }
-
-            broken.gameObject.SetActive(false);
-            var view = window.gameObject.AddComponent<WindowPane>();
-            Set(view, "intact", intact.gameObject);
-            Set(view, "broken", broken.gameObject);
-        }
-
         private static Material MaterialOf(Look look)
         {
             (string texture, string hex, float metres) = TownLooks.Of(look);
@@ -454,6 +270,7 @@ namespace ProjectZ.Editor
             Material material = CreateMaterial($"Town{look}", color);
             material.SetFloat("_Smoothness", 0.08f);
             if (look == Look.WindowGlass) MakeTransparent(material, 0.32f);
+            if (look == Look.Water) material.SetFloat("_Smoothness", 0.82f);
             if (texture == null) return material;
 
             string path = $"{Root}/Textures/{texture}.png";
@@ -480,63 +297,6 @@ namespace ProjectZ.Editor
             material.SetOverrideTag("RenderType", "Transparent");
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.renderQueue = (int)RenderQueue.Transparent;
-        }
-
-        private static void CreateLootBox(Transform parent, TownLayout layout, Place place, Spot spot)
-        {
-            (float width, float height, float depth) = FurnitureModel.LootSize(place, spot);
-            Transform box = CreateSolid(parent, $"{place} Loot", new Vector3(spot.X, spot.Y + height / 2f, spot.Z),
-                new Vector3(width, height, depth));
-            if (FurnitureModel.FacesNorth(layout, spot)) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            Transform closed = Child(box, "Closed", Vector3.zero);
-            Transform opened = Child(box, "Opened", Vector3.zero);
-            if (place == Place.MarketShelf)
-            {
-                // Every second one is turned, so that they do not look like copies.
-                if ((int)spot.Z % 2 == 0) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                ShowShared("Full Shelf", closed, () => FurnitureModel.OfLoot(place, width, height, depth, false));
-                ShowShared("Empty Shelf", opened, () => FurnitureModel.OfLoot(place, width, height, depth, true));
-            }
-            else
-            {
-                Show(closed, "Closed", FurnitureModel.OfLoot(place, width, height, depth, false), false);
-                Show(opened, "Opened", FurnitureModel.OfLoot(place, width, height, depth, true), false);
-            }
-
-            opened.gameObject.SetActive(false);
-
-            var container = box.gameObject.AddComponent<LootContainer>();
-            Set(container, "table", AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place)));
-            Set(container, "closed", closed.gameObject);
-            Set(container, "opened", opened.gameObject);
-        }
-
-        private static void CreateRoof(Transform parent, Block roof, Transform viewer, bool isSolid)
-        {
-            Transform root = CreateHidingRoot(parent, "Roof", viewer);
-            Show(root, "Roof", TownModel.OfRoof(roof));
-            // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
-            if (!isSolid) return;
-            CreateSolid(root, "Surface", new Vector3(roof.X, roof.Height + TownLayout.RoofThickness / 2f, roof.Z),
-                new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth));
-        }
-
-        private static void CreateFloor(Transform parent, Block[] pieces, Transform viewer)
-        {
-            Transform root = CreateHidingRoot(parent, "Floor", viewer);
-            Show(root, "Floor", TownModel.OfFloor(pieces));
-            foreach (Block piece in pieces)
-            {
-                CreateSolid(root, "Piece", MiddleOf(piece), new Vector3(piece.Width, piece.Height, piece.Depth));
-            }
-        }
-
-        private static Transform CreateHidingRoot(Transform parent, string name, Transform viewer)
-        {
-            var root = new GameObject(name);
-            root.transform.SetParent(parent, false);
-            Set(root.AddComponent<BuildingRoof>(), "viewer", viewer);
-            return root.transform;
         }
 
         /// <summary>The places where a new game can begin, once.</summary>

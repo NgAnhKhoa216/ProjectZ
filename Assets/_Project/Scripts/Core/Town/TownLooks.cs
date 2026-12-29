@@ -1,6 +1,6 @@
 using System;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     /// <summary>The colour and texture of every look: muted, a little dirty, nothing bright.</summary>
     public static class TownLooks
@@ -56,6 +56,9 @@ namespace ProjectZ.Editor
                 case Look.GrassBlade: return (null, "#5f7038", 1f);
                 case Look.GrassDry: return (null, "#87864c", 1f);
                 case Look.Flower: return (null, "#d9cf9c", 1f);
+                case Look.Water: return (null, "#35545f", 1f);
+                case Look.Sand: return ("Concrete", "#b8a47a", 6f);
+                case Look.Blood: return (null, "#4a0f0c", 1f);
                 case Look.Signs: return ("Signs", "#ffffff", 1f);
                 default: throw new ArgumentOutOfRangeException(nameof(look), look, null);
             }

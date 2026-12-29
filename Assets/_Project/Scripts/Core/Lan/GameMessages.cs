@@ -310,21 +310,21 @@ namespace ProjectZ.Core.Lan
         public const int ZombiesPerPacket = 90;
 
         /// <summary>Keeps the list of structures within one packet.</summary>
-        public const int MaxStructures = 128;
+        public const int MaxStructures = 384;
 
         /// <summary>Keeps the list of dropped items within one packet.</summary>
         public const int MaxDrops = 100;
 
         /// <summary>One bit each in WorldSnapshot.BrokenWindows.</summary>
-        public const int MaxWindows = 128;
+        public const int MaxWindows = 320;
 
         /// <summary>One bit each in WorldSnapshot.FelledTrees.</summary>
-        public const int MaxTrees = 1024;
+        public const int MaxTrees = 2048;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
-        public const int MaxLootBoxes = 192;
+        public const int MaxLootBoxes = 320;
 
-        public const int MaxCars = 16;
+        public const int MaxCars = 24;
         private const float CarYawSteps = 100f;
         private const float CarSpeedSteps = 8f;
 
@@ -713,7 +713,7 @@ namespace ProjectZ.Core.Lan
         public static byte[] WriteStructures(IReadOnlyList<StructureState> structures) =>
             LanMessages.Write(LanMessages.Kind.Structures, writer =>
             {
-                writer.Write((byte)structures.Count);
+                writer.Write((ushort)structures.Count);
                 foreach (StructureState structure in structures)
                 {
                     writer.Write(structure.Id);
@@ -731,7 +731,8 @@ namespace ProjectZ.Core.Lan
             var read = new List<StructureState>();
             bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Structures, reader =>
             {
-                int count = ReadCount(reader, MaxStructures);
+                int count = reader.ReadUInt16();
+                if (count > MaxStructures) throw new FormatException("Too many structures");
                 for (int i = 0; i < count; i++)
                 {
                     var state = new StructureState

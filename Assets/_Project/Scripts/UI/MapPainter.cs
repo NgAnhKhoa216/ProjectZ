@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using ProjectZ.Gameplay;
+using ProjectZ.TownPlan;
 using UnityEngine;
 
 namespace ProjectZ.UI
@@ -12,7 +13,7 @@ namespace ProjectZ.UI
     /// </summary>
     internal sealed class MapPainter
     {
-        private const int PixelsPerMetre = 4;
+        private const int PixelsPerMetre = 3;
         private const float Brightness = 1.15f;
 
         private static readonly Color Roof = new Color(0.52f, 0.47f, 0.42f);
@@ -25,12 +26,17 @@ namespace ProjectZ.UI
 
         public MapPainter(Transform world)
         {
+            Bounds[] roofs = BuildingRoof.Buildings.ToArray();
             Renderer[] parts = world.GetComponentsInChildren<Renderer>()
                 .Where(part => part.GetComponentInParent<LootContainer>() == null
-                    && part.GetComponentInParent<BuildingRoof>() == null)
+                    && part.GetComponentInParent<BuildingRoof>() == null
+                    // Nobody sees what is below a roof.
+                    && !roofs.Any(roof => IsInside(roof, part.bounds.min) && IsInside(roof, part.bounds.max)))
                 .ToArray();
-            // The ground is the largest.
-            Area = parts.Select(part => part.bounds).OrderByDescending(bounds => bounds.size.x * bounds.size.z).First();
+            // The ground of the town goes on beyond its edge. Elsewhere the ground is the largest part.
+            Area = world.GetComponent<TownView>() != null
+                ? new Bounds(Vector3.zero, new Vector3(TownLand.HalfWidth * 2f, 1f, TownLand.HalfDepth * 2f))
+                : parts.Select(part => part.bounds).OrderByDescending(bounds => bounds.size.x * bounds.size.z).First();
             width = Mathf.CeilToInt(Area.size.x * PixelsPerMetre);
             height = Mathf.CeilToInt(Area.size.z * PixelsPerMetre);
             pixels = new Color32[width * height];
@@ -39,13 +45,11 @@ namespace ProjectZ.UI
 
             foreach (Renderer part in parts)
             {
-                Color color = part.sharedMaterial.color * Brightness;
-                color.a = 1f;
-                Fill(part.GetComponent<MeshFilter>(), color);
+                Fill(part.GetComponent<MeshFilter>(), part.sharedMaterials);
             }
 
             LootContainer[] boxes = world.GetComponentsInChildren<LootContainer>();
-            foreach (Bounds roof in BuildingRoof.Buildings)
+            foreach (Bounds roof in roofs)
             {
                 Fill(roof, 0, RoofEdge);
                 Fill(roof, 2, Roof);
@@ -74,7 +78,7 @@ namespace ProjectZ.UI
         private static string NameFrom(string box) => Regex.Replace(box.Replace(" Loot", ""), "(?<=[a-z])(?=[A-Z])", " ");
 
         /// <summary>Draws the triangles that can be seen from above, the highest on top.</summary>
-        private void Fill(MeshFilter shape, Color32 color)
+        private void Fill(MeshFilter shape, Material[] looks)
         {
             if (shape == null || shape.sharedMesh == null) return;
             Vector3[] corners = shape.sharedMesh.vertices;
@@ -84,10 +88,15 @@ namespace ProjectZ.UI
                 corners[i] = new Vector3(corners[i].x * PixelsPerMetre, corners[i].y, corners[i].z * PixelsPerMetre);
             }
 
-            int[] triangles = shape.sharedMesh.triangles;
-            for (int i = 0; i < triangles.Length; i += 3)
+            for (int part = 0; part < shape.sharedMesh.subMeshCount; part++)
             {
-                Fill(corners[triangles[i]], corners[triangles[i + 1]], corners[triangles[i + 2]], color);
+                Color color = looks[part].color * Brightness;
+                color.a = 1f;
+                int[] triangles = shape.sharedMesh.GetTriangles(part);
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    Fill(corners[triangles[i]], corners[triangles[i + 1]], corners[triangles[i + 2]], color);
+                }
             }
         }
 

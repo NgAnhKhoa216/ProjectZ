@@ -116,6 +116,16 @@ namespace ProjectZ.Gameplay
         private int FreeSeat => Array.FindIndex(seats, 0, spec.Seats, one => one == null);
         public float Seconds => 0f;
 
+        /// <summary>For one that the game makes itself. Call before it is active.</summary>
+        public void Setup(int ownNumber, VehicleKind ownKind, float fuelShare, float healthShare, Light lamp)
+        {
+            number = ownNumber;
+            kind = ownKind;
+            startFuel = fuelShare;
+            startHealth = healthShare;
+            headlight = lamp;
+        }
+
         private void Awake()
         {
             spec = VehicleSpec.Of(kind);

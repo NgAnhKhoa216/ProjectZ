@@ -102,14 +102,14 @@ The release waits for these. The order is the wish of the project owner.
 | 2c. After playing 2b | Climbing over fences in one move and a smoother climb, other crash sounds for metal, wood, stone, bins and poles, trash that flies out of bins, animals that run from cars, crawling zombies that can be hit, bandages that only slow down, visible bags, body armour and helmets, holding or dragging what hurts | Written, not run in Unity |
 | 3. Vehicles | 12 instead of 4: cars, pickups, vans, trucks and motorbikes, each with its own model, speed, weight and tank. Some tanks are empty in every new game. Rain makes roads slippery, heat wears the engine, cold makes it start late, and a damaged engine is weaker. Riders of a motorbike are seen, can be hit, and fall off in a crash. Needs Rebuild Town | Written, not run in Unity |
 | 4. Nature | 713 trees of 4 species in 16 shapes, denser woods and trees between the houses, thick grass, ferns, flowers, bushes, stones and fallen trunks. An axe fells a tree with 6 strikes, or 3 strong ones. It falls away from the player, crushes zombies, leaves a stump and drops wood. Crowns between the camera and the player are hidden. Needs Rebuild Town | Written, not run in Unity |
-| 5. The really big map | Not a square, with full buildings. The scene file has 47 MB already, so the town must no longer be stored as shapes in the scene | Not started |
+| 5. The really big map | About 3 times the land, with a lake, a sea, beaches, forests, fields and rocks as its edge instead of a square. 91 buildings, about half of them new: a village at the lake, a harbour with containers and halls, cabins, a sawmill and a campsite in the north, farms in the south. New buildings have several rooms, and all have furniture: about 2100 pieces of over 50 kinds, also rugs, papers and stains. 22 vehicles, 24 starts, 263 boxes. Radio parts are hidden in 4 kinds of places each, with vaguer hints. The town is now built from its plan when the game starts, so the scene file is small. Needs Rebuild Town and a new game | Written, not run in Unity |
 | 6. New look of all screens | | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 220 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 221 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -168,10 +168,16 @@ The release waits for these. The order is the wish of the project owner.
 - Loot, weather and need numbers are first guesses and need playtesting.
 - Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 200 disappears.
 
+- An old saved game opens in the new town: its things and doors stay, but trees and furniture stand elsewhere, so somebody
+  can wake up inside of a wardrobe. A new game is better.
+- The rooms are furnished by rules, not by hand. Some large halls look empty in a corner.
+- Nobody can swim. The water, the rocks and the wild forest are the end of the map.
+
 ## Next tasks
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 31. The goods in the supermarket need Rebuild Town once more. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
+   version is 32. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. The next round of the second wish list.
 3. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.

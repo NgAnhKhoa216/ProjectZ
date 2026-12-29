@@ -58,6 +58,13 @@ namespace ProjectZ.Gameplay
         public float Seconds => 0f;
         public bool IsUnaware => false;
 
+        /// <summary>For one that the game makes itself. Call right after it is created.</summary>
+        public void Setup(GameObject glass, GameObject shards)
+        {
+            intact = glass;
+            broken = shards;
+        }
+
         private void OnEnable() => all.Add(this);
 
         private void OnDisable() => all.Remove(this);

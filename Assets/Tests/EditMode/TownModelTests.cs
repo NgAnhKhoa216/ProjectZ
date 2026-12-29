@@ -1,3 +1,4 @@
+using ProjectZ.TownPlan;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,19 +32,18 @@ namespace ProjectZ.Tests
             var town = new TownLayout();
             IEnumerable<TownModel.Model> models = town.Blocks.Select(block => TownModel.OfBlock(block))
                 .Concat(town.Roofs.Concat(town.WalkableRoofs).Select(roof => TownModel.OfRoof(roof)))
-                .Concat(town.Floors.Select(floor => TownModel.OfFloor(floor)))
+                .Concat(town.Floors.Select(floor => TownModel.OfFloor(floor, town.Details)))
                 .Concat(town.Panes.Select(pane => TownModel.OfPane(pane.Width)))
                 .Concat(town.Panes.Select(pane => TownModel.OfBrokenPane(pane.Width, 5)))
                 .Append(TownModel.OfStreets(town))
-                .Concat(Enumerable.Range(0, TownModel.NatureParts * TownModel.NatureParts).Select(part => TownModel.OfNature(town, part)));
+                .Concat(Enumerable.Range(0, TownModel.NatureColumns * TownModel.NatureRows).Select(part => TownModel.OfNature(town, part)));
             foreach (TownModel.Model model in models)
             {
                 foreach (KeyValuePair<Look, MeshShape> part in model)
                 {
                     Assert.That(TownLooks.Of(part.Key).Metres, Is.GreaterThan(0f));
                     Assert.That(part.Value.Uvs.Count / 2, Is.EqualTo(part.Value.Positions.Count / 3));
-                    Assert.That(part.Value.Positions.All(value => Math.Abs(value) < TownLayout.HalfSize + 3f), Is.True,
-                        $"{part.Key}");
+                    Assert.That(part.Value.Positions.All(value => Math.Abs(value) < TownLand.HalfWidth + 62f), Is.True, $"{part.Key}");
                 }
             }
         }

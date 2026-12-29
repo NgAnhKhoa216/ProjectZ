@@ -46,6 +46,14 @@ namespace ProjectZ.Gameplay
 
         public bool IsEmpty => mirroredEmpty ?? contents.Count == 0 && hidden == null;
 
+        /// <summary>For one that the game makes itself. Call right after it is created.</summary>
+        public void Setup(LootTable contentsTable, GameObject whileFull, GameObject onceEmpty)
+        {
+            table = contentsTable;
+            closed = whileFull;
+            opened = onceEmpty;
+        }
+
         /// <summary>Hides something for Story mode in it. Only the host knows.</summary>
         /// <param name="onFound">Called once, by whoever searches it.</param>
         public void Hide(Action onFound)

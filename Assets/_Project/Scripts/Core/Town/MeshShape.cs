@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     /// <summary>
     /// A low-poly shape in metres, as plain numbers without Unity types, so that it can also be drawn

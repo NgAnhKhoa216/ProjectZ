@@ -1,3 +1,4 @@
+using ProjectZ.TownPlan;
 using NUnit.Framework;
 using ProjectZ.Core;
 using ProjectZ.Editor;

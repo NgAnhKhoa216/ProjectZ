@@ -18,6 +18,9 @@ namespace ProjectZ.Core
         public int day;
         public float hour;
         public int kills;
+
+        /// <summary>From the middle to the east and west edge. 0 in a file from before the map got this large.</summary>
+        public float townSize;
         public WeatherKind weather;
         public float weatherLeft;
 

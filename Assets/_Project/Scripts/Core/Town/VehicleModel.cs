@@ -1,7 +1,7 @@
 using System;
 using ProjectZ.Core;
 
-namespace ProjectZ.Editor
+namespace ProjectZ.TownPlan
 {
     /// <summary>Everything that can be driven, around its own middle on the ground, and looking along z.</summary>
     public static class VehicleModel
