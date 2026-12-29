@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: ShotgunItem
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Shotgun
+  <Picture>k__BackingField: {fileID: 2800000, guid: a64a31ca019aa97f79f698904d682339, type: 3}
   <MaxStack>k__BackingField: 1
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: 62bcbe74c79b7b1e4b3e4004e7393162, type: 3}
@@ -31,3 +35,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 11400000, guid: a1433d36b19f2a9d68775e4aef522b97, type: 2}
+  <BagSlots>k__BackingField: 0

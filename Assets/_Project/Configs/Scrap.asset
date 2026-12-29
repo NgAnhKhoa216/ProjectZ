@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Scrap
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Scrap
+  <Picture>k__BackingField: {fileID: 2800000, guid: 7cb773de23a5301418d3707cbb11caaf, type: 3}
   <MaxStack>k__BackingField: 10
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: d3273e3d156e11dc7ac45c2ad51f9216, type: 3}
@@ -33,3 +37,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

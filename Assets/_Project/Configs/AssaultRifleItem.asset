@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: AssaultRifleItem
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Assault rifle
+  <Picture>k__BackingField: {fileID: 2800000, guid: 7c4b7765a71b7b160b4e1b14f01ec651, type: 3}
   <MaxStack>k__BackingField: 1
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: 62bcbe74c79b7b1e4b3e4004e7393162, type: 3}
@@ -32,3 +36,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 11400000, guid: cb1ff6b96baad4496828a0921c74e088, type: 2}
+  <BagSlots>k__BackingField: 0

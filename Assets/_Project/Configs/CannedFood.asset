@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: CannedFood
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Canned food
+  <Picture>k__BackingField: {fileID: 2800000, guid: 3131425e3c06ec30f88eae370f2924dc, type: 3}
   <MaxStack>k__BackingField: 5
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 45
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: 281338ae9e4db4f7292c3a0e63fc98f8, type: 3}
@@ -40,3 +44,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

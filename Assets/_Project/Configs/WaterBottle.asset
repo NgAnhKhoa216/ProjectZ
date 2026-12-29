@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: WaterBottle
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Water
+  <Picture>k__BackingField: {fileID: 2800000, guid: 314ee9d3e8302436b93b4366fe6d219d, type: 3}
   <MaxStack>k__BackingField: 5
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 45
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: b0dfb08a0e202e615a9763eb12f8474d, type: 3}
@@ -56,3 +60,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

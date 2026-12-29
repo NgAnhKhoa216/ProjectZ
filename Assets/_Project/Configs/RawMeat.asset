@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: RawMeat
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Raw meat
+  <Picture>k__BackingField: {fileID: 2800000, guid: 2fa907a58d74fbd27b901f22f9ca05d5, type: 3}
   <MaxStack>k__BackingField: 5
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 15
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: 9e1d165da9c250514bf364729b511ff5, type: 3}
@@ -40,3 +44,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

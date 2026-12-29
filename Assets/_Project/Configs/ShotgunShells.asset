@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: ShotgunShells
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Shells
+  <Picture>k__BackingField: {fileID: 2800000, guid: c205332a35fb3c08b8d8472c7b7b775c, type: 3}
   <MaxStack>k__BackingField: 24
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: e2b4932bdac6b1b28823eeffcde4fca1, type: 3}
@@ -29,3 +33,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

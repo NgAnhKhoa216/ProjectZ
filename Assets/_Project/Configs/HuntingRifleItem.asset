@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: HuntingRifleItem
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Hunting rifle
+  <Picture>k__BackingField: {fileID: 2800000, guid: c42944df8aa1e4a96ae7128d55ec72bd, type: 3}
   <MaxStack>k__BackingField: 1
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: 62bcbe74c79b7b1e4b3e4004e7393162, type: 3}
@@ -32,3 +36,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 11400000, guid: 969d176c592f2160384c814ce94dbcea, type: 2}
+  <BagSlots>k__BackingField: 0

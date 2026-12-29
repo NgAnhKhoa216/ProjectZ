@@ -13,10 +13,14 @@ MonoBehaviour:
   m_Name: Wood
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Wood
+  <Picture>k__BackingField: {fileID: 2800000, guid: 2af066313302b406a8be423af64fecce, type: 3}
   <MaxStack>k__BackingField: 10
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
   <ThirstRestored>k__BackingField: 0
+  <Treats>k__BackingField: 0
+  <TreatsWholeBody>k__BackingField: 0
+  <PainReliefSeconds>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: a863870f941983c1395c60fe3d82a822, type: 3}
@@ -38,3 +42,4 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <BagSlots>k__BackingField: 0

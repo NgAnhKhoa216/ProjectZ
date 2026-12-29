@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Splint
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.ItemConfig
   <DisplayName>k__BackingField: Splint
+  <Picture>k__BackingField: {fileID: 2800000, guid: 2b0e972bc42009ed2bf5a8752c0ef904, type: 3}
   <MaxStack>k__BackingField: 3
   <HealthRestored>k__BackingField: 0
   <HungerRestored>k__BackingField: 0
