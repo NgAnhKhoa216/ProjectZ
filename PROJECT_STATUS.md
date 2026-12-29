@@ -69,11 +69,19 @@ Save compatibility comes with saves in Phase 7.
 | 3. Speed | Measure with many zombies, fix what is slow | Measured in the editor on a laptop with Intel UHD graphics, while recording the screen: 52 fps in the quiet town, 38 fps with 71 creatures. About 14 of 26 ms were the game, the rest the editor. Hidden zombies are not posed any more, and the HUD refreshes half as often. A real build stays above 60 fps on the same laptop, reported by the project owner. Done |
 | 4. Packaging | Icon, version 0.9.0, Build Both, `tools/release/package.py` with a guide and the licences for players, co-op goes on in the background, 0.8 s rest between jumps | Written, not run in Unity. The packing script was tested with a made-up build |
 
+## Wishes before 1.0
+
+| Round | Content | State |
+|---|---|---|
+| 1. Feel | Gun down until it is needed, aiming with the right button, a scope for the hunting rifle, reload animations, zoom with - and =, nearer view in buildings, slower walk, more light in buildings | Written, not run in Unity |
+| 2. Wounds | Injuries of legs, arms, chest and head with effects, and a body in the HUD | Not started |
+| 3. Pictures | A picture for every item | Not started |
+
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 163 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 164 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -125,7 +133,6 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype**, **Build Both** and `python3 tools/release/package.py`, and test both files on
-   the two computers, best on one that never had the game.
-2. Antigravity has not reviewed `b158c00..HEAD` yet.
-3. When nothing serious is left, set the version to 1.0.0 in the Player settings and pack the release.
+1. Run **Project Z > Set Up Prototype** and playtest round 1. New builds on all computers, because the LAN version is 19.
+2. Rounds 2 and 3.
+3. Test a packed release on two computers. Antigravity has not reviewed `b158c00..HEAD` yet.

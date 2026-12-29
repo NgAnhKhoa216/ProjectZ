@@ -19,6 +19,9 @@ namespace ProjectZ.Gameplay
         public bool Walk { get; set; }
         public bool Light { get; set; }
 
+        /// <summary>Holds the gun up for a more exact shot.</summary>
+        public bool Aim { get; set; }
+
         /// <summary>Climbs onto what is ahead, or jumps when there is nothing.</summary>
         public bool Jump { get; set; }
         public bool Fire { get; set; }

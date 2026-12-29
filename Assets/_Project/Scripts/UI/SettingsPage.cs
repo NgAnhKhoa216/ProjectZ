@@ -13,6 +13,7 @@ namespace ProjectZ.UI
             AddVolume("Volume", GameSettings.Master, GameSettings.SetMaster);
             AddVolume("Sounds", GameSettings.Effects, GameSettings.SetEffects);
             AddVolume("Music", GameSettings.Music, GameSettings.SetMusic);
+            AddSlider("View distance", GameSettings.View, GameSettings.MinView, GameSettings.MaxView, GameSettings.SetView);
             AddSwitch("Fullscreen", Screen.fullScreen, GameSettings.SetFullscreen);
             AddSwitch("VSync", GameSettings.IsVSyncOn, GameSettings.SetVSync);
             AddSwitch("Show FPS", GameSettings.IsFpsShown, GameSettings.SetFpsShown);
@@ -24,11 +25,13 @@ namespace ProjectZ.UI
             }, true));
         }
 
-        private void AddVolume(string title, float value, Action<float> set)
+        private void AddVolume(string title, float value, Action<float> set) => AddSlider(title, value, 0f, 1f, set);
+
+        private void AddSlider(string title, float value, float min, float max, Action<float> set)
         {
             Label label = UiStyle.CreateText("", 16, TextAnchor.MiddleLeft);
             label.style.marginTop = 8f;
-            var slider = new Slider(0f, 1f) { value = value };
+            var slider = new Slider(min, max) { value = value };
             ShowValue(value);
             slider.RegisterValueChangedCallback(change =>
             {

@@ -47,6 +47,13 @@ namespace ProjectZ.Gameplay
             fog = new Color(0.02f, 0.025f, 0.04f)
         };
 
+        /// <summary>
+        /// Light from all sides in a building: a factor, and something on top, like eyes that get used to
+        /// the dark.
+        /// </summary>
+        [field: SerializeField, Min(0f)] public float IndoorFactor { get; private set; } = 1.4f;
+        [field: SerializeField] public Color IndoorLight { get; private set; } = new Color(0.14f, 0.145f, 0.16f);
+
         public DayClock CreateClock() => new DayClock(secondsPerDay, startHour, sunrise, sunset, twilightHours);
     }
 }

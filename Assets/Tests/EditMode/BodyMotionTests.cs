@@ -86,6 +86,28 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void PoseHuman_WholeReload_MovesTheLeftHandWithoutAJump()
+        {
+            foreach (ReloadStyle style in Enum.GetValues(typeof(ReloadStyle)))
+            {
+                var pose = new BodyPose();
+                float before = 0f, most = 0f, least = 0f;
+                for (int i = 0; i <= 200; i++)
+                {
+                    BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.LongReload, ReloadStyle = style, Reload = i / 200f }, Thigh, Shin);
+                    float elbow = pose.Angles[(int)Bone.ForearmL * 3];
+                    if (i > 0) Assert.That(Math.Abs(elbow - before), Is.LessThan(12f), $"{style} at {i / 200f}");
+                    if (i == 0) most = least = elbow;
+                    most = Math.Max(most, elbow);
+                    least = Math.Min(least, elbow);
+                    before = elbow;
+                }
+
+                Assert.That(most - least, Is.GreaterThan(30f), $"{style} hardly moves");
+            }
+        }
+
+        [Test]
         public void PhaseFor_OneFullCycle_CoversTheDistanceOfItsSteps()
         {
             // A walk, where one foot is always on the ground.

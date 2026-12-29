@@ -78,7 +78,7 @@ namespace ProjectZ.Tests
             var input = new InputMessage
             {
                 Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Light = true, Fire = true,
-                Jump = true, Walk = true,
+                Jump = true, Walk = true, Aim = true,
                 Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
                 Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurn = 3,
                 BuildTarget = 700

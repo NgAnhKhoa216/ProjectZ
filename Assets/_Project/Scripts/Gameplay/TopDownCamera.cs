@@ -17,11 +17,22 @@ namespace ProjectZ.Gameplay
         [SerializeField, Min(1f)] private float viewDistance = 32f;
         [SerializeField, Min(0f)] private float smoothSeconds = 0.12f;
 
+        [Tooltip("Of the normal view, while the target is in a building, and while it looks through a scope.")]
+        [SerializeField, Range(0.3f, 1f)] private float indoorView = 0.72f;
+        [SerializeField, Range(0.3f, 1f)] private float scopeView = 0.8f;
+        [SerializeField, Min(0.01f)] private float zoomSeconds = 0.3f;
+
         private Vector3 velocity;
+        private float zoomVelocity;
+        private Camera view;
+        private PlayerCharacter player;
+        private LocalPlayerInput input;
 
         private void Awake()
         {
-            var view = GetComponent<Camera>();
+            view = GetComponent<Camera>();
+            player = target.GetComponent<PlayerCharacter>();
+            input = target.GetComponent<LocalPlayerInput>();
             view.orthographic = true;
             view.orthographicSize = halfHeight;
             view.farClipPlane = viewDistance * 4f;
@@ -35,10 +46,27 @@ namespace ProjectZ.Gameplay
         {
             transform.rotation = Rotation;
             transform.position = Vector3.SmoothDamp(transform.position, Goal(), ref velocity, smoothSeconds);
+
+            float wanted = halfHeight * GameSettings.View;
+            if (BuildingRoof.AreaAround(target.position) > 0f) wanted *= indoorView;
+            if (player.IsAiming && player.Weapons.Current.Config.HasScope) wanted *= scopeView;
+            view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, wanted, ref zoomVelocity, zoomSeconds);
         }
 
         private Quaternion Rotation => Quaternion.Euler(viewPitch, viewYaw, 0f);
 
-        private Vector3 Goal() => target.position - Rotation * Vector3.forward * viewDistance;
+        private Vector3 Goal()
+        {
+            Vector3 middle = target.position;
+            if (player.IsAiming)
+            {
+                // From the place on the screen and not in the world, or the view would run after itself.
+                Vector2 pointer = Vector2.ClampMagnitude(input.PointerFromMiddle, 1f);
+                middle += Quaternion.Euler(0f, viewYaw, 0f) * new Vector3(pointer.x, 0f, pointer.y)
+                    * player.Weapons.Current.Config.AimDistance;
+            }
+
+            return middle - Rotation * Vector3.forward * viewDistance;
+        }
     }
 }

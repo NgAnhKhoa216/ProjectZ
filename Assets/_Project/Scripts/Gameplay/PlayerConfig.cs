@@ -9,8 +9,8 @@ namespace ProjectZ.Gameplay
     public sealed class PlayerConfig : ScriptableObject
     {
         [field: SerializeField, Min(1f)] public float MaxHealth { get; private set; } = 100f;
-        [field: SerializeField, Min(0f)] public float MoveSpeed { get; private set; } = 4.5f;
-        [field: SerializeField, Min(1f)] public float SprintMultiplier { get; private set; } = 1.5f;
+        [field: SerializeField, Min(0f)] public float MoveSpeed { get; private set; } = 3.2f;
+        [field: SerializeField, Min(1f)] public float SprintMultiplier { get; private set; } = 1.7f;
 
         /// <summary>A blade is lighter than a gun.</summary>
         [field: SerializeField, Min(1f)] public float MeleeSpeedMultiplier { get; private set; } = 1.12f;
@@ -36,6 +36,17 @@ namespace ProjectZ.Gameplay
 
         /// <summary>How far zombies notice a crouching player, as a part of their normal range.</summary>
         [field: SerializeField, Range(0f, 1f)] public float CrouchDetectFactor { get; private set; } = 0.5f;
+
+        [field: Header("Aiming")]
+        /// <summary>From raising the gun to a steady hand.</summary>
+        [field: SerializeField, Min(0.01f)] public float AimSeconds { get; private set; } = 0.35f;
+
+        /// <summary>Of the spread of the gun, with a steady hand.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float AimSpreadFactor { get; private set; } = 0.4f;
+
+        /// <summary>On top of the spread of the gun, without aiming.</summary>
+        [field: SerializeField, Range(0f, 45f)] public float HipSpreadDegrees { get; private set; } = 4f;
+        [field: SerializeField, Range(0.1f, 1f)] public float AimSpeedMultiplier { get; private set; } = 0.5f;
 
         [field: Header("Jumping and climbing")]
         [field: SerializeField, Min(0f)] public float JumpHeight { get; private set; } = 1f;

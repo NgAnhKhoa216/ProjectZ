@@ -9,6 +9,7 @@ namespace ProjectZ.Gameplay
         private const string EffectsKey = "EffectsVolume";
         private const string MusicKey = "MusicVolume";
         private const string VSyncKey = "VSync";
+        private const string ViewKey = "View";
         private const string FpsKey = "ShowFps";
 
         public static float Master { get; private set; } = 1f;
@@ -21,6 +22,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Whether pictures wait for the screen. Without it the game is not limited in frames.</summary>
         public static bool IsVSyncOn { get; private set; } = true;
 
+        public const float MinView = 0.6f;
+        public const float MaxView = 1.25f;
+
+        /// <summary>How much of the town is seen, as a part of the normal view. Smaller is nearer.</summary>
+        public static float View { get; private set; } = 1f;
+
         public static bool IsFpsShown { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -30,9 +37,12 @@ namespace ProjectZ.Gameplay
             Effects = PlayerPrefs.GetFloat(EffectsKey, 1f);
             Music = PlayerPrefs.GetFloat(MusicKey, 1f);
             IsVSyncOn = PlayerPrefs.GetInt(VSyncKey, 1) == 1;
+            View = Mathf.Clamp(PlayerPrefs.GetFloat(ViewKey, 1f), MinView, MaxView);
             IsFpsShown = PlayerPrefs.GetInt(FpsKey, 0) == 1;
             Apply();
         }
+
+        public static void SetView(float view) => PlayerPrefs.SetFloat(ViewKey, View = Mathf.Clamp(view, MinView, MaxView));
 
         public static void SetFpsShown(bool isShown) => PlayerPrefs.SetInt(FpsKey, (IsFpsShown = isShown) ? 1 : 0);
 

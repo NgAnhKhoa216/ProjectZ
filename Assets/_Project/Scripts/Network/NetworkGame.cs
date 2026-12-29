@@ -91,6 +91,8 @@ namespace ProjectZ.Network
             public bool IsVaulting;
             public bool IsSearching;
             public bool IsAirborne;
+            public bool IsAiming;
+            public bool IsReloading;
         }
 
         private sealed class ZombieReplica
@@ -362,6 +364,8 @@ namespace ProjectZ.Network
                     IsVaulting = character.IsVaulting,
                     IsSearching = character.IsSearching,
                     IsAirborne = character.IsAirborne,
+                    IsAiming = character.IsAiming,
+                    IsReloading = character.IsReloading,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
                     Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
@@ -470,7 +474,8 @@ namespace ProjectZ.Network
                 Transform body = member.Character.transform;
                 member.Character.MirrorPose(Follow(body.position, member.Position, share),
                     Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn,
-                    member.IsClimbing, member.IsVaulting, member.IsSearching, member.IsAirborne);
+                    member.IsClimbing, member.IsVaulting, member.IsSearching, member.IsAirborne,
+                    member.IsAiming, member.IsReloading);
             }
 
             foreach (ZombieReplica replica in zombies.Values)
@@ -526,6 +531,8 @@ namespace ProjectZ.Network
                 member.IsVaulting = player.IsVaulting;
                 member.IsSearching = player.IsSearching;
                 member.IsAirborne = player.IsAirborne;
+                member.IsAiming = player.IsAiming;
+                member.IsReloading = player.IsReloading;
                 WeaponConfig weapon = session.Catalog.WeaponAt(player.Weapon);
                 if (weapon != null && weapon != member.Character.Weapons.Current.Config)
                 {
@@ -676,6 +683,7 @@ namespace ProjectZ.Network
             Crouch = intent.Crouch,
             Light = intent.Light,
             Walk = intent.Walk,
+            Aim = intent.Aim,
             Jump = intent.Jump,
             Fire = intent.Fire,
             Reload = intent.Reload,
@@ -700,6 +708,7 @@ namespace ProjectZ.Network
             Crouch = input.Crouch,
             Light = input.Light,
             Walk = input.Walk,
+            Aim = input.Aim,
             Jump = input.Jump,
             Fire = input.Fire,
             Reload = input.Reload,
