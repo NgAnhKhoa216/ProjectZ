@@ -344,6 +344,14 @@ namespace ProjectZ.Network
                 Hordes = session.Hordes, HordeDirection = session.HordeDirection,
                 Weather = session.Weather.Kind, Strikes = session.Weather.Strikes
             };
+            if (session.Story != null)
+            {
+                Story story = session.Story.Progress;
+                world.Story = story.Stage;
+                world.StoryParts = story.Parts;
+                world.StoryLeft = story.SecondsLeft;
+            }
+
             for (int i = 0; i < containers.Length; i++)
             {
                 if (containers[i].IsEmpty) world.EmptyLoot[i / 64] |= 1UL << (i % 64);
@@ -544,6 +552,7 @@ namespace ProjectZ.Network
             session.Mirror(world.Day, world.Hour, world.Kills);
             session.MirrorHorde(world.Hordes, world.HordeDirection);
             session.Weather.Mirror(world.Weather, world.Strikes);
+            if (session.Story != null) session.Story.Progress.Mirror(world.Story, world.StoryParts, world.StoryLeft);
             // At once, as in a saved game that the host goes on with.
             if (isFirst) session.Weather.Restore(world.Weather, 0f);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot[i / 64] & (1UL << (i % 64))) != 0);

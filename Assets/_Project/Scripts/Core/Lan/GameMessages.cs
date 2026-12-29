@@ -117,6 +117,11 @@ namespace ProjectZ.Core.Lan
         public byte Hordes, HordeDirection;
         public WeatherKind Weather;
 
+        /// <summary>See Story.</summary>
+        public StoryStage Story;
+        public byte StoryParts;
+        public float StoryLeft;
+
         /// <summary>Goes up with every lightning.</summary>
         public byte Strikes;
 
@@ -375,6 +380,9 @@ namespace ProjectZ.Core.Lan
             writer.Write(world.HordeDirection);
             writer.Write((byte)world.Weather);
             writer.Write(world.Strikes);
+            writer.Write((byte)world.Story);
+            writer.Write(world.StoryParts);
+            writer.Write(world.StoryLeft);
 
             writer.Write((byte)world.Players.Count);
             foreach (PlayerSnapshot player in world.Players)
@@ -438,6 +446,10 @@ namespace ProjectZ.Core.Lan
                 read.Weather = (WeatherKind)reader.ReadByte();
                 if (read.Weather > WeatherKind.Heat) throw new FormatException("Unknown weather");
                 read.Strikes = reader.ReadByte();
+                read.Story = (StoryStage)reader.ReadByte();
+                if (read.Story > StoryStage.Rescued) throw new FormatException("Unknown part of the story");
+                read.StoryParts = reader.ReadByte();
+                read.StoryLeft = ReadFinite(reader);
 
                 int players = ReadCount(reader, LanProtocol.MaxPlayers);
                 for (int i = 0; i < players; i++)

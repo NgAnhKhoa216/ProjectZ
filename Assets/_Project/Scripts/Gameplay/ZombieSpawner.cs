@@ -128,6 +128,12 @@ namespace ProjectZ.Gameplay
             if (untilHorde > 0f) return;
 
             untilHorde = Random.Range(config.MinSecondsBetweenHordes, config.MaxSecondsBetweenHordes);
+            SendHorde(level);
+        }
+
+        /// <summary>A crowd of the size for this level sets out right now.</summary>
+        public void SendHorde(int level)
+        {
             Transform origin = PickSpawnPoint();
             int size = Mathf.Min(config.HordeSizeAt(level), MaxTotal - alive.Count);
             if (origin == null || size <= 0 || config.CommonPrefab == null) return;

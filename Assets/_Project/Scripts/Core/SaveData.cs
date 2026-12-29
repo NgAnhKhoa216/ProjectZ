@@ -21,6 +21,11 @@ namespace ProjectZ.Core
         public WeatherKind weather;
         public float weatherLeft;
 
+        /// <summary>None in Endless Survival.</summary>
+        public StoryStage storyStage;
+        public byte storyParts;
+        public float storyLeft;
+
         /// <summary>The one who plays at the computer with the file. In co-op the host, with 0 health when dead.</summary>
         public PlayerSave player = new PlayerSave();
 

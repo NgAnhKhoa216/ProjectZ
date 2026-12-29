@@ -22,6 +22,7 @@ namespace ProjectZ.Gameplay
         private const int HordeVoices = 9;
         private const float HordeDistance = 9f;
         private const float EngineRange = 60f;
+        private const float HelicopterRange = 190f;
 
         /// <summary>Smaller losses, such as hunger, hurt all the time and make no sound.</summary>
         private const float AudibleDamage = 1f;
@@ -45,6 +46,9 @@ namespace ProjectZ.Gameplay
         private readonly List<(Vehicle Car, AudioSource Engine)> engines = new List<(Vehicle, AudioSource)>();
         private float muffled;
         private byte lastStrikes;
+        private AudioSource rotors;
+        private StoryStage lastStage;
+        private int lastParts;
         private float danger;
         private float untilGroan;
 
@@ -76,6 +80,9 @@ namespace ProjectZ.Gameplay
             ambienceNight = CreateLoop("Ambience Night", bank.ambienceNight);
             rain = CreateLoop("Rain", bank.rain);
             fire = CreateLoop("Fire", bank.fire);
+            rotors = CreateLoop("Helicopter", bank.helicopter);
+            rotors.spatialBlend = 0.7f;
+            rotors.maxDistance = HelicopterRange;
 
             // Before the spawner's Start, which creates the first zombies.
             spawner.ZombieCreated += OnZombieCreated;
@@ -96,6 +103,12 @@ namespace ProjectZ.Gameplay
             lastWeapon = localPlayer.Weapons.Current.Config;
             CountItems(lastItems);
             lastStrikes = session.Weather.Strikes;
+            if (session.Story != null)
+            {
+                lastStage = session.Story.Progress.Stage;
+                lastParts = session.Story.Progress.FoundCount;
+            }
+
             foreach (Vehicle car in Vehicle.All)
             {
                 AudioSource engine = CreateLoop("Engine", bank.engine);
@@ -376,6 +389,26 @@ namespace ProjectZ.Gameplay
             Play(bank.thunder, transform.position + new Vector3(aside.x, 20f, aside.y));
         }
 
+        private void FollowStory(StoryManager story)
+        {
+            Transform helicopter = story.Helicopter;
+            float near = 0f;
+            if (helicopter != null)
+            {
+                rotors.transform.position = helicopter.position;
+                near = 1f - Mathf.Clamp01(Vector3.Distance(helicopter.position, transform.position) / HelicopterRange);
+            }
+
+            // The part that has no direction also gets quieter with the distance.
+            rotors.volume = bank.helicopterVolume * GameSettings.Effects * near * near;
+
+            // The voice on the radio is heard everywhere.
+            if (story.Progress.Stage != lastStage && lastStage != StoryStage.None) Play(bank.radio, transform.position);
+            if (story.Progress.FoundCount > lastParts) Play(bank.levelUp, transform.position);
+            lastStage = story.Progress.Stage;
+            lastParts = story.Progress.FoundCount;
+        }
+
         private void MixLoops()
         {
             if (session.Weather.Strikes != lastStrikes) StartCoroutine(PlayThunder());
@@ -385,6 +418,7 @@ namespace ProjectZ.Gameplay
             rain.volume = bank.rainVolume * GameSettings.Effects * session.Weather.Rain * Mathf.Lerp(1f, bank.indoorRain, muffled);
             fire.volume = bank.fireVolume * GameSettings.Effects * Campfire.WarmthAt(localPlayer.transform.position);
 
+            if (session.Story != null) FollowStory(session.Story);
             foreach ((Vehicle car, AudioSource engine) in engines)
             {
                 engine.transform.position = car.transform.position;

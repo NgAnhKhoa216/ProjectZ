@@ -44,7 +44,8 @@ namespace ProjectZ.Editor
         Goods,
         Signs,
         WindowGlass,
-        Cardboard
+        Cardboard,
+        ArmyGreen
     }
 
     /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>

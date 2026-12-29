@@ -19,6 +19,15 @@ namespace ProjectZ.UI
         [SerializeField] private string gameScene = "Town";
 
         private VisualElement mainPage;
+        private VisualElement storyPage;
+        private VisualElement endlessPage;
+
+        /// <summary>The open one of the two above, or null.</summary>
+        private VisualElement modePage;
+        private VisualElement storyForm;
+        private VisualElement endlessForm;
+        private Button modeButton;
+        private bool isRoomStory;
         private VisualElement lanPage;
         private VisualElement lobbyPage;
         private VisualElement settingsPage;
@@ -51,6 +60,8 @@ namespace ProjectZ.UI
             root.style.justifyContent = Justify.Center;
             root.style.color = UiStyle.Text;
             root.Add(mainPage = CreateMainPage());
+            root.Add(storyPage = CreateModePage(true));
+            root.Add(endlessPage = CreateModePage(false));
             root.Add(settingsPage = Page("Settings"));
             settingsPage.Add(new SettingsPage(() => ShowSettings(false)));
             root.Add(lanPage = CreateLanPage());
@@ -67,22 +78,66 @@ namespace ProjectZ.UI
         private VisualElement CreateMainPage()
         {
             VisualElement page = Page("PROJECT Z");
-            SaveData saved = GameSaver.Read(false, out string problem);
-            if (saved != null)
-            {
-                page.Add(UiStyle.CreateButton($"Continue   (Day {saved.day}, level {saved.player.level})",
-                    () => GameSaver.Play(gameScene, saved), true));
-            }
-
-            page.Add(CreateStartButton("New Game", saved != null || problem.Length > 0,
-                () => GameSaver.Play(gameScene, null)));
-            AddProblem(page, problem);
-
+            page.Add(UiStyle.CreateButton("Story Mode", () => ShowMode(storyPage), true));
+            page.Add(UiStyle.CreateButton("Endless Survival", () => ShowMode(endlessPage), true));
             page.Add(UiStyle.CreateButton("LAN Co-op", () => ShowLan(true)));
             page.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
             page.Add(UiStyle.CreateButton("Exit Game", UiStyle.ExitGame));
             page.Add(Text($"Version {Application.version}     LAN {LanProtocol.Version}", 13));
             return page;
+        }
+
+        /// <summary>Alone in one of the two modes. Each has its own saved game.</summary>
+        private VisualElement CreateModePage(bool withStory)
+        {
+            VisualElement page = Page(withStory ? "Story Mode" : "Endless Survival");
+            page.Add(Text(DescribeMode(withStory), 15));
+            SaveData saved = GameSaver.Read(false, withStory, out string problem);
+            if (saved != null)
+            {
+                page.Add(UiStyle.CreateButton($"Continue   (Day {saved.day}, level {saved.player.level})",
+                    () => GameSaver.Play(gameScene, saved, withStory), true));
+            }
+
+            page.Add(CreateStartButton("New Game", saved != null || problem.Length > 0,
+                () => GameSaver.Play(gameScene, null, withStory)));
+            AddProblem(page, problem);
+            page.Add(UiStyle.CreateButton("Back", () => ShowMode(null)));
+            return page;
+        }
+
+        private static string DescribeMode(bool withStory) => withStory
+            ? "Find the parts of a radio, call for help, and hold out until the helicopter lands."
+            : "There is no rescue. How many days can you survive?";
+
+        private void ShowMode(VisualElement page)
+        {
+            modePage = page;
+            Refresh();
+        }
+
+        /// <summary>The part of the LAN page for whoever makes a room.</summary>
+        private VisualElement CreateHostForm(bool withStory)
+        {
+            var form = new VisualElement();
+            form.Add(Text(DescribeMode(withStory), 14));
+            SaveData saved = GameSaver.Read(true, withStory, out string problem);
+            if (saved != null)
+            {
+                form.Add(UiStyle.CreateButton($"Continue Saved Room   (Day {saved.day})", () => CreateRoom(saved), true));
+            }
+
+            form.Add(CreateStartButton("Create Room", saved != null || problem.Length > 0, () => CreateRoom(null)));
+            AddProblem(form, problem);
+            return form;
+        }
+
+        private void ChooseRoomMode(bool withStory)
+        {
+            isRoomStory = withStory;
+            modeButton.text = $"Mode:  {(withStory ? "Story Mode" : "Endless Survival")}     (click to change)";
+            UiStyle.Show(storyForm, withStory);
+            UiStyle.Show(endlessForm, !withStory);
         }
 
         private static void AddProblem(VisualElement page, string problem)
@@ -120,14 +175,10 @@ namespace ProjectZ.UI
 
             nameField = UiStyle.CreateField("Your name", PlayerPrefs.GetString(NameKey, ""), PlayerName.MaxLength);
             lanForm.Add(nameField);
-            SaveData saved = GameSaver.Read(true, out string problem);
-            if (saved != null)
-            {
-                lanForm.Add(UiStyle.CreateButton($"Continue Saved Room   (Day {saved.day})", () => CreateRoom(saved), true));
-            }
-
-            lanForm.Add(CreateStartButton("Create Room", saved != null || problem.Length > 0, () => CreateRoom(null)));
-            AddProblem(lanForm, problem);
+            lanForm.Add(modeButton = UiStyle.CreateButton("", () => ChooseRoomMode(!isRoomStory)));
+            lanForm.Add(storyForm = CreateHostForm(true));
+            lanForm.Add(endlessForm = CreateHostForm(false));
+            ChooseRoomMode(true);
 
             codeField = UiStyle.CreateField("Room code", "", RoomCode.Length);
             lanForm.Add(Spaced(codeField));
@@ -167,7 +218,10 @@ namespace ProjectZ.UI
         {
             bool inRoom = session.State == RoomState.InRoom;
             bool isBusy = session.State == RoomState.Searching || session.State == RoomState.Connecting;
-            UiStyle.Show(mainPage, !inRoom && !isLanOpen && !isSettingsOpen);
+            bool isFront = !inRoom && !isLanOpen && !isSettingsOpen;
+            UiStyle.Show(mainPage, isFront && modePage == null);
+            UiStyle.Show(storyPage, isFront && modePage == storyPage);
+            UiStyle.Show(endlessPage, isFront && modePage == endlessPage);
             UiStyle.Show(settingsPage, !inRoom && !isLanOpen && isSettingsOpen);
             UiStyle.Show(lanPage, !inRoom && isLanOpen);
             UiStyle.Show(lobbyPage, inRoom);
@@ -189,7 +243,7 @@ namespace ProjectZ.UI
         {
             codeLabel.text = session.Code == null ? "Joined by address" : $"Room {session.Code}";
             addressLabel.text = session.IsHost
-                ? $"Address: {string.Join(" or ", LanAddresses.Own())}   Port: {LanProtocol.GamePort}{DescribeSave()}"
+                ? $"{(isRoomStory ? "Story Mode" : "Endless Survival")}\nAddress: {string.Join(" or ", LanAddresses.Own())}   Port: {LanProtocol.GamePort}{DescribeSave()}"
                 : "";
             lobbyMessage.text = session.Message;
             readyButton.text = IsLocalReady() ? "Not Ready" : "Ready";
@@ -223,7 +277,7 @@ namespace ProjectZ.UI
 
         private void StartRoom()
         {
-            GameSaver.PrepareRoom(roomSave);
+            GameSaver.PrepareRoom(roomSave, isRoomStory);
             session.StartGame();
         }
 

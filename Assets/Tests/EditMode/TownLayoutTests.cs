@@ -226,6 +226,34 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Story_EverythingCanBeReachedAndTheHelicopterHasRoom()
+        {
+            const float reach = 1.4f;
+            foreach (Spot spot in Town.StoryParts.Select(part => part.Spot).Append(Town.Radio))
+            {
+                bool canReach = false;
+                for (float x = -reach; x <= reach; x += Cell)
+                {
+                    for (float z = -reach; z <= reach; z += Cell)
+                    {
+                        canReach |= IsReachable(spot.X + x, spot.Z + z, spot.Y) && HasClearLine(spot.X + x, spot.Z + z, spot);
+                    }
+                }
+
+                Assert.That(canReach, Is.True, $"({spot.X}, {spot.Y}, {spot.Z})");
+            }
+
+            Assert.That(IsReachable(Town.Landing.X, Town.Landing.Z, 0f), Is.True);
+            foreach (Block block in Town.Blocks)
+            {
+                // Trees are wider above.
+                float margin = block.Kind == BlockKind.Tree ? 6.3f : 5.5f;
+                Assert.That(Inside(Town.Landing.X - block.X, Town.Landing.Z - block.Z, block.Width, block.Depth, margin * 0.75f)
+                    && Math.Sqrt(Math.Pow(Town.Landing.X - block.X, 2) + Math.Pow(Town.Landing.Z - block.Z, 2)) < margin, Is.False, $"{block.Kind}");
+            }
+        }
+
+        [Test]
         public void Roads_LeaveRoomForACarEverywhere()
         {
             foreach (Road road in TownLayout.Roads)

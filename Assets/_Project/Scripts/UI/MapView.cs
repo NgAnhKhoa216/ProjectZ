@@ -12,6 +12,7 @@ namespace ProjectZ.UI
     /// </summary>
     internal sealed class MapView : VisualElement
     {
+        private static readonly Color Goal = new Color(1f, 0.55f, 0.1f);
         private static readonly Color Self = new Color(1f, 0.85f, 0.35f);
         private static readonly Color Mark = new Color(0.95f, 0.3f, 0.2f);
         private static readonly Color Teammate = new Color(0.4f, 0.7f, 1f);
@@ -32,6 +33,7 @@ namespace ProjectZ.UI
         private readonly VisualElement[] cars;
         private readonly List<Vector3> marks;
         private readonly List<VisualElement> markDots = new List<VisualElement>();
+        private readonly List<VisualElement> goalDots = new List<VisualElement>();
         private readonly Dictionary<PlayerCharacter, VisualElement> team =
             new Dictionary<PlayerCharacter, VisualElement>();
 
@@ -98,6 +100,7 @@ namespace ProjectZ.UI
             self.style.rotate = new Rotate(new Angle(player.transform.eulerAngles.y));
 
             ShowMarks(center);
+            ShowGoals(center);
             // Only when somebody left, because looking costs memory in every frame.
             bool hasSomebodyLeft = team.Count > session.Players.Count - 1;
             if (hasSomebodyLeft) foreach (PlayerCharacter gone in team.Keys.Where(other => !session.Players.Contains(other)).ToArray())
@@ -126,6 +129,28 @@ namespace ProjectZ.UI
 
             if (marks.Count == MaxMarks) marks.RemoveAt(0);
             marks.Add(new Vector3(area.min.x + place.x / scale, 0f, area.max.z - place.y / scale));
+        }
+
+        /// <summary>Where the story goes on. One that is too far for the small map stays at its edge.</summary>
+        private void ShowGoals(Vector2 center)
+        {
+            int count = 0;
+            if (session.Story != null) foreach (Vector3 goal in session.Story.Goals)
+            {
+                if (count == goalDots.Count)
+                {
+                    VisualElement dot = CreateDot(Goal, MarkSize);
+                    UiStyle.SetBorder(dot, 2f, Color.black);
+                    UiStyle.SetCorners(dot, 2f);
+                    goalDots.Add(dot);
+                }
+
+                Vector2 place = ToMap(goal);
+                if (!isWhole) place = center + Vector2.ClampMagnitude(place - center, size / 2f - MarkSize);
+                PutDot(goalDots[count++], place);
+            }
+
+            for (int i = 0; i < goalDots.Count; i++) UiStyle.Show(goalDots[i], i < count);
         }
 
         private void ShowMarks(Vector2 center)

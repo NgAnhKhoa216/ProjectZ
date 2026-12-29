@@ -15,6 +15,7 @@ namespace ProjectZ.UI
         private const float SecondsBetweenRefreshes = 0.1f;
         private const float SecondsPerFpsCount = 0.5f;
         private const float NoticeSeconds = 2.5f;
+        private const float StoryNoticeSeconds = 9f;
         private const float WeaponNoticeSeconds = 1f;
         private const float HordeNoticeSeconds = 7f;
         private const float HurtFadeSeconds = 0.6f;
@@ -63,6 +64,10 @@ namespace ProjectZ.UI
         private Label notice;
         private Label weather;
         private Label heat;
+        private VisualElement goalPanel;
+        private Label goal;
+        private StoryStage lastStage;
+        private int lastParts;
         private Label downTitle;
         private Label downHint;
         private Label endTitle;
@@ -145,6 +150,7 @@ namespace ProjectZ.UI
             RefreshWeapon();
             RefreshSlots();
             RefreshTeam();
+            RefreshStory();
             RefreshCrafting();
             RefreshBuilding();
             RefreshMessages();
@@ -253,6 +259,10 @@ namespace ProjectZ.UI
             panel.Add(weather = UiStyle.CreateText("", 14));
             weather.style.color = UiStyle.Faint;
             row.Add(panel);
+            row.Add(goalPanel = UiStyle.CreatePanel(7f));
+            goalPanel.style.marginTop = 6f;
+            goalPanel.style.paddingLeft = goalPanel.style.paddingRight = 16f;
+            goalPanel.Add(goal = UiStyle.CreateText("", 15));
             return row;
         }
 
@@ -438,6 +448,46 @@ namespace ProjectZ.UI
             for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i]);
         }
 
+        private void RefreshStory()
+        {
+            Story story = session.Story == null ? null : session.Story.Progress;
+            bool hasGoal = story != null && story.Stage != StoryStage.None && !session.IsOver;
+            UiStyle.Show(goalPanel, hasGoal);
+            if (!hasGoal) return;
+
+            goal.text = DescribeGoal(story);
+            if (story.Stage != lastStage)
+            {
+                string news = story.Stage == StoryStage.FindParts ? "The radio in the police station could call for help. Find its parts (M)"
+                    : story.Stage == StoryStage.HoldOut ? "Radio: \"We hear you! Get to the military base. And hurry, everything heard you.\""
+                    : "Pilot: \"We are on the ground. Everybody in, now!\"";
+                ShowNotice(news, StoryNoticeSeconds);
+            }
+            else if (story.FoundCount > lastParts)
+            {
+                ShowNotice(story.HasAllParts ? "That was the last part. Back to the radio!" : "One more part for the radio", NoticeSeconds);
+            }
+
+            lastStage = story.Stage;
+            lastParts = story.FoundCount;
+        }
+
+        private string DescribeGoal(Story story)
+        {
+            int seconds = Mathf.CeilToInt(story.SecondsLeft);
+            if (story.Stage == StoryStage.HoldOut) return $"Hold out at the military base\nHelicopter in {seconds / 60}:{seconds % 60:00}";
+            if (story.Stage == StoryStage.Landed) return "The helicopter is here!\nEverybody has to stand next to it";
+            if (story.HasAllParts) return "Repair the radio in the police station";
+            var lines = new List<string> { $"Find the parts of the radio   {story.FoundCount} / {Story.PartCount}" };
+            for (int i = 0; i < Story.PartCount; i++)
+            {
+                StoryItem part = session.Story.Parts[i];
+                if (!story.HasPart(i)) lines.Add($"{char.ToUpper(part.DisplayName[0])}{part.DisplayName.Substring(1)}  -  {part.PlaceName}");
+            }
+
+            return string.Join("\n", lines);
+        }
+
         private void RefreshTeam()
         {
             foreach (PlayerCharacter gone in teammates.Keys.Where(other => !session.Players.Contains(other)).ToList())
@@ -577,6 +627,7 @@ namespace ProjectZ.UI
             }
 
             if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
+            else if (isSearching && !player.IsTreating && player.ReachableLoot is StoryItem) prompt.text = "Repairing the radio...";
             else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
             else if (verb != null) prompt.text = $"E   {verb}";
             Vehicle car = player.Car;
@@ -593,10 +644,18 @@ namespace ProjectZ.UI
             searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
             UiStyle.Show(notice, !isDead && Time.time < noticeUntil);
 
-            UiStyle.Show(end, isDead);
+            UiStyle.Show(end, isDead || session.IsRescued);
+            if (session.IsRescued)
+            {
+                endTitle.text = "RESCUED";
+                endTitle.style.color = new Color(0.75f, 0.9f, 0.6f);
+                end.style.backgroundColor = new Color(0f, 0.04f, 0.02f, 0.4f);
+            }
+
+            string result = session.IsRescued ? $"You survived {session.Clock.Day} days and {session.Kills} zombies.\n\n" : "";
             if (!session.IsOver) endHint.text = "Your team fights on";
-            else if (session.IsReplica) endHint.text = "Waiting for the host to restart      Esc   Menu";
-            else endHint.text = "Enter   Restart      Esc   Menu";
+            else if (session.IsReplica) endHint.text = result + "Waiting for the host to restart      Esc   Menu";
+            else endHint.text = result + "Enter   Restart      Esc   Menu";
         }
     }
 }

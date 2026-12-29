@@ -83,6 +83,9 @@ namespace ProjectZ.Gameplay
         public SoundSet thunder = new SoundSet(1f, 200f);
         public SoundSet cough = new SoundSet(0.75f, 22f);
 
+        [Header("Story")]
+        public SoundSet radio = new SoundSet(0.8f, 60f) { pitchVariation = 0f };
+
         [Header("Cars")]
         public SoundSet crash = new SoundSet(1f, 60f);
 
@@ -90,6 +93,7 @@ namespace ProjectZ.Gameplay
         public AudioClip rain;
         public AudioClip fire;
         public AudioClip engine;
+        public AudioClip helicopter;
         public AudioClip musicCalm;
         public AudioClip musicDanger;
         public AudioClip ambienceDay;
@@ -99,6 +103,7 @@ namespace ProjectZ.Gameplay
         [Range(0f, 1f)] public float rainVolume = 0.6f;
         [Range(0f, 1f)] public float fireVolume = 0.5f;
         [Range(0f, 1f)] public float engineVolume = 0.55f;
+        [Range(0f, 1f)] public float helicopterVolume = 0.9f;
 
         [Tooltip("Of the rain, heard in a building.")]
         [Range(0f, 1f)] public float indoorRain = 0.4f;

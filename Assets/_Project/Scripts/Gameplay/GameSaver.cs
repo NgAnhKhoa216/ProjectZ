@@ -25,6 +25,9 @@ namespace ProjectZ.Gameplay
         private static SaveData toLoad;
         private static bool isFromMenu;
 
+        /// <summary>What was chosen in the menu. Endless Survival otherwise.</summary>
+        private static bool isStory;
+
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
         [SerializeField] private ZombieSpawner spawner;
@@ -44,24 +47,31 @@ namespace ProjectZ.Gameplay
         /// <summary>Loads a scene for a new game, or to go on with a saved one.</summary>
         /// <param name="scene">For a new game.</param>
         /// <param name="saved">Null for a new game.</param>
-        public static void Play(string scene, SaveData saved)
+        /// <param name="withStory">Whether it is Story mode.</param>
+        public static void Play(string scene, SaveData saved, bool withStory)
         {
             isFromMenu = true;
+            isStory = withStory;
             toLoad = saved;
             SceneManager.LoadScene(saved == null ? scene : saved.scene);
         }
 
         /// <summary>Call right before a room starts its game.</summary>
         /// <param name="saved">Null for a new game.</param>
-        public static void PrepareRoom(SaveData saved) => toLoad = saved;
+        /// <param name="withStory">Whether it is Story mode.</param>
+        public static void PrepareRoom(SaveData saved, bool withStory)
+        {
+            toLoad = saved;
+            isStory = withStory;
+        }
 
         /// <summary>The saved game, or null. The problem is empty when there simply is none.</summary>
-        public static SaveData Read(bool isCoop, out string problem)
+        public static SaveData Read(bool isCoop, bool withStory, out string problem)
         {
             problem = "";
             try
             {
-                foreach (string text in OpenFile(isCoop).Read())
+                foreach (string text in OpenFile(isCoop, withStory).Read())
                 {
                     SaveData data = Parse(text);
                     if (data != null) return data;
@@ -77,8 +87,12 @@ namespace ProjectZ.Gameplay
             return null;
         }
 
-        private static SaveFile OpenFile(bool isCoop) => new SaveFile(
-            Path.Combine(Application.persistentDataPath, isCoop ? "coop.json" : "save.json"));
+        /// <summary>Each mode has its own. Those of Endless Survival have the names from before there was a story.</summary>
+        private static SaveFile OpenFile(bool isCoop, bool withStory) => new SaveFile(
+            Path.Combine(Application.persistentDataPath, NameOf(isCoop, withStory)));
+
+        private static string NameOf(bool isCoop, bool withStory) =>
+            withStory ? isCoop ? "coop-story.json" : "story.json" : isCoop ? "coop.json" : "save.json";
 
         private static SaveData Parse(string text)
         {
@@ -112,7 +126,8 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
-            file = OpenFile(!session.IsSolo);
+            file = OpenFile(!session.IsSolo, isStory);
+            if (isStory && session.Story != null && data == null) session.Story.Progress.Begin();
             session.Leaving += SaveIfAlive;
             session.PlayerLeft += Remember;
             containers = ArenaNavMesh.World.GetComponentsInChildren<LootContainer>();
@@ -184,6 +199,9 @@ namespace ProjectZ.Gameplay
                 kills = session.Kills,
                 weather = session.Weather.Kind,
                 weatherLeft = session.Weather.SecondsLeft,
+                storyStage = session.Story == null ? StoryStage.None : session.Story.Progress.Stage,
+                storyParts = session.Story == null ? (byte)0 : session.Story.Progress.Parts,
+                storyLeft = session.Story == null ? 0f : session.Story.Progress.SecondsLeft,
                 player = player.Describe(catalog),
                 structures = structures.Describe()
             };
@@ -216,6 +234,11 @@ namespace ProjectZ.Gameplay
         {
             ContentCatalog catalog = session.Catalog;
             session.Mirror(data.day, data.hour, data.kills);
+            if (session.Story != null && data.storyStage < StoryStage.Rescued)
+            {
+                session.Story.Progress.Mirror(data.storyStage, data.storyParts, data.storyLeft);
+            }
+
             if (data.weather <= WeatherKind.Heat) session.Weather.Restore(data.weather, data.weatherLeft);
             LoadPlayers(data, catalog);
             for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++) Vehicle.All[i].Restore(data.cars[i]);

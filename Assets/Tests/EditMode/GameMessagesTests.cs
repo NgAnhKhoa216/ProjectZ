@@ -11,7 +11,8 @@ namespace ProjectZ.Tests
         private static WorldSnapshot CreateWorld(int zombies)
         {
             var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, Hordes = 2,
-                HordeDirection = 7, Weather = WeatherKind.Storm, Strikes = 200 };
+                HordeDirection = 7, Weather = WeatherKind.Storm, Strikes = 200,
+                Story = StoryStage.HoldOut, StoryParts = 15, StoryLeft = 121.5f };
             world.EmptyLoot[1] = 1UL << 40;
             world.BrokenWindows[0] = 1UL << 33;
             for (int i = 0; i < GameMessages.MaxCars; i++)
@@ -66,6 +67,7 @@ namespace ProjectZ.Tests
             Assert.That(read.HordeDirection, Is.EqualTo(7));
             Assert.That(read.Weather, Is.EqualTo(WeatherKind.Storm));
             Assert.That(read.Strikes, Is.EqualTo(200));
+            Assert.That((read.Story, read.StoryParts, read.StoryLeft), Is.EqualTo((StoryStage.HoldOut, (byte)15, 121.5f)));
             Assert.That(read.Players[1].IsLightOn, Is.True);
             Assert.That(read.Players[1].IsClimbing, Is.False);
             Assert.That(read.Players[1].IsSearching, Is.True);

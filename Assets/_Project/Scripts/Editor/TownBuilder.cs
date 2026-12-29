@@ -40,6 +40,7 @@ namespace ProjectZ.Editor
                 CreateBorder(TownLayout.HalfSize);
                 CompleteOpenScene();
                 AnimalBuilder.AddHomesToScene();
+                StoryBuilder.AddToScene();
                 SaveOpenScene(ScenePath);
                 return;
             }
@@ -73,6 +74,7 @@ namespace ProjectZ.Editor
             CompleteOpenScene();
             AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
+            StoryBuilder.AddToScene();
             SaveOpenScene(ScenePath);
             // The materials of the town.
             AssetDatabase.SaveAssets();
@@ -278,7 +280,7 @@ namespace ProjectZ.Editor
         /// <param name="name">For the hierarchy.</param>
         /// <param name="model">The shapes.</param>
         /// <param name="isInWorld">Whether the shapes are in world positions, and not around the parent.</param>
-        private static void Show(Transform parent, string name, TownModel.Model model, bool isInWorld = true)
+        internal static void Show(Transform parent, string name, TownModel.Model model, bool isInWorld = true)
         {
             foreach ((Look look, MeshShape shape) in model.Select(part => (part.Key, part.Value)))
             {

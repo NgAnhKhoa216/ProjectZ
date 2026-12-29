@@ -33,6 +33,14 @@ H                Your body and wounds
 In a car:  W S drive, A D steer, Space brake, F light, E get in and out
 
 
+TWO MODES
+
+Story Mode         Find four parts of a radio, repair it in the police station, and
+                   hold out at the military base until the helicopter lands. All who
+                   are alive have to stand next to it. The map (M) shows where to go.
+Endless Survival   There is no rescue. How many days can you survive?
+
+
 GOOD TO KNOW
 
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.

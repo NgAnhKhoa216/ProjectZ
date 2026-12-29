@@ -299,6 +299,30 @@ def crash(seed_low):
     return s
 
 
+def helicopter():
+    t = loop_times()
+    # Exactly 11 blades per second, so that the loop fits.
+    beat = (t * 11) % 1
+    thud = np.exp(-beat / 0.16) * np.minimum(beat / 0.02, 1)
+    out = norm(loop_noise(35, 260)) * thud * 1.4 + norm(loop_noise(300, 2600)) * (0.25 + 0.75 * thud) * 0.35
+    return out + tone(430) * 0.05 + tone(645) * 0.03 + tone(44) * thud * 0.5
+
+
+def radio():
+    seconds = 2.6
+    t = times(seconds)
+    s = band(noise(seconds), 900, 4200) * 0.35
+    # A voice that nobody can understand, between two beeps.
+    for i, start in enumerate(np.arange(0.35, 2.0, 0.17)):
+        late = np.maximum(t - start, 0)
+        pitch = 120 + 30 * np.sin(i * 1.7)
+        buzz = np.sign(np.sin(2 * np.pi * pitch * late)) * (late > 0) * (late < 0.13)
+        s += band(buzz, 450 + 130 * (i % 3), 2400) * 0.8
+    for start in (0.05, 2.25):
+        s += np.sin(2 * np.pi * 1150 * t) * (t > start) * (t < start + 0.12) * 0.6
+    return band(s, 400, 3200)
+
+
 def save(folder, name, signal, peak, rate=RATE):
     if rate == RATE:
         # Ends at silence, or the cut would click.
@@ -371,6 +395,8 @@ def main():
     save(folder, "Engine", engine(), 0.7, LOOP_RATE)
     save(folder, "Crash1", crash(240), 0.95)
     save(folder, "Crash2", crash(330), 0.95)
+    save(folder, "Helicopter", helicopter(), 0.9, LOOP_RATE)
+    save(folder, "Radio", radio(), 0.6)
 
 
 if __name__ == "__main__":

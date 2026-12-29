@@ -78,8 +78,8 @@ namespace ProjectZ.Gameplay
 
         private void LateUpdate()
         {
-            // The windows of a car are dark.
-            bool isInCar = character.Car != null;
+            // The windows of a car are dark, and those of the helicopter as well.
+            bool isInCar = character.Car != null || character.Session.IsRescued;
             if (isInCar || wasInCar) figure.Skin.forceRenderingOff = isInCar;
             wasInCar = isInCar;
             if (isInCar)

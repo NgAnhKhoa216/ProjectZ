@@ -71,9 +71,13 @@ measure the distance to the outside of a car, and it absorbs their damage until 
 Town size: the zombies of a building only exist while a player is within 55 m, and wait again when everybody is far away.
 Grass and bushes are cut into 16 parts, and all trees share 8 shapes.
 
+Modes: `Story` in Core is the state of the radio rescue, and `StoryManager` in the scene shows it. Its stage is None in
+Endless Survival, which hides everything of it. The menu tells `GameSaver` the mode, which begins a story or loads one. The
+flight of the helicopter only depends on the seconds that are left. `GameSession.IsOver` is also true after a rescue.
+
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
-files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the
+files are `save.json` and, for a co-op host, `coop.json` (`story.json` and `coop-story.json` in Story mode) in Unity's folder for persistent data. Guests save nothing: the
 host restores their characters by name before the first message goes out. Items and weapons are catalog numbers, so only add to the end
 of the catalog and of the structure types.
 

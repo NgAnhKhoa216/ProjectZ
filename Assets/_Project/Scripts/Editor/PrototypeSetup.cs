@@ -1026,6 +1026,8 @@ namespace ProjectZ.Editor
             FillLoop("rain", "Rain");
             FillLoop("fire", "Fire");
             FillLoop("engine", "Engine");
+            FillLoop("helicopter", "Helicopter");
+            FillSet("radio", "Radio");
             FillSet("crash", "Crash1", "Crash2");
             FillSet("vault", "Pickup");
             FillLoop("musicCalm", "MusicCalm");

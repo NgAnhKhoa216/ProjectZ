@@ -36,10 +36,18 @@ namespace ProjectZ.Gameplay
         /// <summary>Set in co-op, where leaving also closes the connection. Null loads the menu.</summary>
         public Action ReturnToMenuHandler { get; set; }
 
+        /// <summary>The story of the town. Set by its manager. Null in a scene without one.</summary>
+        public StoryManager Story { get; set; }
+
+        /// <summary>The good end of Story mode.</summary>
+        public bool IsRescued => Story != null && Story.Progress.Stage == StoryStage.Rescued;
+
+        /// <summary>Everybody is dead, or rescued.</summary>
         public bool IsOver
         {
             get
             {
+                if (IsRescued) return true;
                 foreach (PlayerCharacter player in players)
                 {
                     if (!player.Health.IsDead) return false;
@@ -206,6 +214,8 @@ namespace ProjectZ.Gameplay
             PlayerCharacter nearest = null;
             distance = float.PositiveInfinity;
             float best = float.PositiveInfinity;
+            // They sit in the helicopter.
+            if (IsRescued) return null;
             foreach (PlayerCharacter player in players)
             {
                 if (player.Health.IsDead) continue;
