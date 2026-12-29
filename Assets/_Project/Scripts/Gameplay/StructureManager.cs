@@ -39,6 +39,10 @@ namespace ProjectZ.Gameplay
         [SerializeField, Min(0f)] private float doorNoise = 9f;
         [SerializeField, Min(0f)] private float quietDoorNoise = 1.5f;
 
+        [Tooltip("Health that a campfire loses per second, and on top of that in heavy rain without a roof.")]
+        [SerializeField, Min(0f)] private float burning = 1f;
+        [SerializeField, Min(0f)] private float burningInRain = 5f;
+
         [Tooltip("Where doors are when the game starts.")]
         [SerializeField] private Transform[] doorPoints = Array.Empty<Transform>();
 
@@ -97,6 +101,11 @@ namespace ProjectZ.Gameplay
             {
                 // A trap can make a zombie burst, which can destroy several structures at once.
                 if (i < structures.Count && structures[i].Config.IsTrap) RunTrap(structures[i]);
+            }
+
+            for (int i = structures.Count - 1; i >= 0; i--)
+            {
+                if (structures[i].IsFire) Burn(structures[i]);
             }
         }
 
@@ -192,7 +201,7 @@ namespace ProjectZ.Gameplay
 
                 // The host does not say why it is gone. A damaged one most likely broke.
                 Vector3 position = structure.transform.position;
-                bool wasDamaged = structure.Health.Current < structure.Health.Max;
+                bool wasDamaged = structure.Health.Current < structure.Health.Max && !structure.IsFire;
                 Remove(structure);
                 if (wasDamaged) Broke?.Invoke(position);
             }
@@ -216,7 +225,7 @@ namespace ProjectZ.Gameplay
                 // The doors of the town are there from the start, without a sound.
                 if (isNew && !wasMirrored) continue;
                 if (isNew || structure.Health.Current > before) Worked?.Invoke(structure.transform.position);
-                else if (structure.Health.Current < before) Hit?.Invoke(structure.transform.position);
+                else if (structure.Health.Current < before && !structure.IsFire) Hit?.Invoke(structure.transform.position);
             }
 
             wasMirrored = true;
@@ -305,6 +314,27 @@ namespace ProjectZ.Gameplay
                 Vector2 aside = UnityEngine.Random.insideUnitCircle * 0.6f;
                 drops.Restore(slot.Item, slot.Count, box.transform.position + new Vector3(aside.x, 0f, aside.y));
             }
+        }
+
+        /// <summary>Uses up its wood without a sound. Guests hear of it in steps.</summary>
+        private void Burn(Structure fire)
+        {
+            const float step = 0.05f;
+            bool hasRoof = BuildingRoof.AreaAround(fire.transform.position) > 0f;
+            float speed = burning + (hasRoof ? 0f : burningInRain * session.Weather.Rain);
+            int before = Mathf.CeilToInt(fire.Health.Current / fire.Health.Max / step);
+            fire.Health.TakeDamage(speed * Time.deltaTime * session.TimeFactor);
+            if (fire.Health.IsDead) Remove(fire);
+            else if (Mathf.CeilToInt(fire.Health.Current / fire.Health.Max / step) == before) return;
+            else fire.Paint();
+            Version++;
+        }
+
+        /// <summary>Puts more wood on a fire.</summary>
+        public void Stoke(PlayerCharacter player, Structure fire)
+        {
+            if (player.Inventory.Count(fire.Config.RepairItem) == 0) player.Notice(PlayerNotice.NoWood);
+            else Repair(player, fire);
         }
 
         private void Repair(PlayerCharacter builder, Structure structure)

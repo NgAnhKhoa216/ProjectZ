@@ -39,6 +39,10 @@ namespace ProjectZ.Gameplay
         private AudioSource musicDanger;
         private AudioSource ambienceDay;
         private AudioSource ambienceNight;
+        private AudioSource rain;
+        private AudioSource fire;
+        private float muffled;
+        private byte lastStrikes;
         private float danger;
         private float untilGroan;
 
@@ -68,6 +72,8 @@ namespace ProjectZ.Gameplay
             musicDanger = CreateLoop("Music Danger", bank.musicDanger);
             ambienceDay = CreateLoop("Ambience Day", bank.ambienceDay);
             ambienceNight = CreateLoop("Ambience Night", bank.ambienceNight);
+            rain = CreateLoop("Rain", bank.rain);
+            fire = CreateLoop("Fire", bank.fire);
 
             // Before the spawner's Start, which creates the first zombies.
             spawner.ZombieCreated += OnZombieCreated;
@@ -87,6 +93,7 @@ namespace ProjectZ.Gameplay
             lastLevel = localPlayer.Experience.Level;
             lastWeapon = localPlayer.Weapons.Current.Config;
             CountItems(lastItems);
+            lastStrikes = session.Weather.Strikes;
         }
 
         private AudioSource CreateSource(string sourceName, float spatialBlend)
@@ -144,6 +151,7 @@ namespace ProjectZ.Gameplay
                 if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
             };
             player.ItemUsed += item => Play(item.UseSound.Or(bank.use), player.transform.position);
+            player.Coughed += () => Play(bank.cough, player.transform.position);
             player.Crafted += recipe => Play(recipe.CraftSound, player.transform.position);
             player.Health.Died += () => Play(bank.playerDeath, player.transform.position);
         }
@@ -344,8 +352,22 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        private IEnumerator PlayThunder()
+        {
+            yield return new WaitForSeconds(Weather.ThunderDelay);
+            Vector2 aside = Random.insideUnitCircle.normalized * 40f;
+            Play(bank.thunder, transform.position + new Vector3(aside.x, 20f, aside.y));
+        }
+
         private void MixLoops()
         {
+            if (session.Weather.Strikes != lastStrikes) StartCoroutine(PlayThunder());
+            lastStrikes = session.Weather.Strikes;
+            bool isInside = BuildingRoof.AreaAround(localPlayer.transform.position) > 0f;
+            muffled = Mathf.MoveTowards(muffled, isInside ? 1f : 0f, Time.deltaTime * 2f);
+            rain.volume = bank.rainVolume * GameSettings.Effects * session.Weather.Rain * Mathf.Lerp(1f, bank.indoorRain, muffled);
+            fire.volume = bank.fireVolume * GameSettings.Effects * Campfire.WarmthAt(localPlayer.transform.position);
+
             int chasing = 0;
             foreach (ZombieController zombie in spawner.Spawned)
             {

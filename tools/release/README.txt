@@ -40,6 +40,10 @@ GOOD TO KNOW
   without disinfectant, and a broken leg needs a splint. Stand still for it.
 - Build a bed and a storage box (B), or sleep in the beds of the town. The night
   passes quickly when everybody sleeps, and it heals.
+- Watch the weather. Rain and cold nights make you ill: go inside, or build a
+  campfire (B) and feed it with wood (E). Painkillers help against a fever. A
+  heat wave makes thirsty, so stay in the shade of a house.
+- Rain and thunder cover your noise, and zombies see less in the fog.
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
 - At 0 health you go down but are not dead yet. You have about a minute and 12

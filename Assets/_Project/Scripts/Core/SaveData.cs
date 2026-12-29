@@ -18,6 +18,8 @@ namespace ProjectZ.Core
         public int day;
         public float hour;
         public int kills;
+        public WeatherKind weather;
+        public float weatherLeft;
 
         /// <summary>The one who plays at the computer with the file. In co-op the host, with 0 health when dead.</summary>
         public PlayerSave player = new PlayerSave();
@@ -77,6 +79,11 @@ namespace ProjectZ.Core
         public float downLeft;
         public int downCount;
         public int lastRounds;
+        public float wetness;
+
+        /// <summary>0 in an older file.</summary>
+        public float bodyTemperature;
+        public float sickness;
     }
 
     [Serializable]

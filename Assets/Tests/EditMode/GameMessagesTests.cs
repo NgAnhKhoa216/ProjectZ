@@ -12,7 +12,7 @@ namespace ProjectZ.Tests
         {
             var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, EmptyLoot = 1UL << 40, Hordes = 2,
                 BrokenWindows = 1UL << 33,
-                HordeDirection = 7 };
+                HordeDirection = 7, Weather = WeatherKind.Storm, Strikes = 200 };
             for (byte i = 0; i < LanProtocol.MaxPlayers; i++)
             {
                 world.Players.Add(new PlayerSnapshot
@@ -48,6 +48,8 @@ namespace ProjectZ.Tests
             Assert.That(read.BrokenWindows, Is.EqualTo(1UL << 33));
             Assert.That(read.Hordes, Is.EqualTo(2));
             Assert.That(read.HordeDirection, Is.EqualTo(7));
+            Assert.That(read.Weather, Is.EqualTo(WeatherKind.Storm));
+            Assert.That(read.Strikes, Is.EqualTo(200));
             Assert.That(read.Players[1].IsLightOn, Is.True);
             Assert.That(read.Players[1].IsClimbing, Is.False);
             Assert.That(read.Players[1].IsSearching, Is.True);
@@ -102,7 +104,7 @@ namespace ProjectZ.Tests
         public void Owner_RoundTrip_KeepsSlotsAndWeapons()
         {
             var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
-                Points = 33, NoticeCount = 2, Notice = PlayerNotice.Danger, IsSleeping = true, CurrentWeapon = 1 };
+                Points = 33, NoticeCount = 2, Wetness = 0.5f, BodyTemperature = 35.5f, Sickness = 0.25f, Notice = PlayerNotice.Danger, IsSleeping = true, CurrentWeapon = 1 };
             state.IsTreating = true;
             state.IsDown = true;
             state.DownLeft = 41.5f;
@@ -118,6 +120,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Slots, Is.EqualTo(state.Slots));
             Assert.That(read.Wounds, Is.EqualTo(state.Wounds));
             Assert.That(read.IsTreating, Is.True);
+            Assert.That(read.Wetness == 0.5f && read.BodyTemperature == 35.5f && read.Sickness == 0.25f, Is.True);
             Assert.That(read.Box, Is.EqualTo(state.Box));
             Assert.That(read.IsSleeping && read.Notice == PlayerNotice.Danger, Is.True);
             Assert.That(read.IsDown && read.DownLeft == 41.5f && read.LastRounds == 9, Is.True);

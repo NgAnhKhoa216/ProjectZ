@@ -54,6 +54,8 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float IndoorFactor { get; private set; } = 1.4f;
         [field: SerializeField] public Color IndoorLight { get; private set; } = new Color(0.14f, 0.145f, 0.16f);
 
+        [field: SerializeField] public WeatherTuning Weather { get; private set; } = new WeatherTuning();
+
         public DayClock CreateClock() => new DayClock(secondsPerDay, startHour, sunrise, sunset, twilightHours);
     }
 }

@@ -21,7 +21,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
-        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door", "Bed", "StorageBox" };
+        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door", "Bed", "StorageBox", "Campfire" };
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         /// <summary>Raise it when Rebalance gets new numbers.</summary>
@@ -581,6 +581,7 @@ namespace ProjectZ.Editor
             AddBloodToScene();
             AddSaverToScene();
             AddRestToScene();
+            AddWeatherToScene();
         }
 
         /// <summary>
@@ -664,6 +665,21 @@ namespace ProjectZ.Editor
             var rest = new GameObject("Rest").AddComponent<RestManager>();
             Set(rest, "session", FindInScene<GameSession>("Game Session"));
             Set(rest, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
+        }
+
+        private static void AddWeatherToScene()
+        {
+            if (GameObject.Find("Weather") != null) return;
+            const string shader = "Universal Render Pipeline/Unlit";
+            Material rain = CreateMaterial("Rain", Color.white, shader);
+            Material fog = CreateMaterial("Fog", Color.white, shader);
+            TownBuilder.MakeTransparent(rain, 0.5f);
+            TownBuilder.MakeTransparent(fog, 0.6f);
+            var view = new GameObject("Weather").AddComponent<WeatherView>();
+            Set(view, "session", FindInScene<GameSession>("Game Session"));
+            Set(view, "viewCamera", FindInScene<Camera>("Main Camera"));
+            Set(view, "rainMaterial", rain);
+            Set(view, "fogMaterial", fog);
         }
 
         private static void AddSaverToScene()
@@ -759,6 +775,10 @@ namespace ProjectZ.Editor
             Create("StorageBox", new Vector3(1.2f, 0.75f, 0.7f), false, new[] { (wood, 4), (scrap, 2) },
                 ("DisplayName", "Storage box"), ("MaxHealth", 300f), ("RepairShare", 0.3f));
 
+            // Nobody bumps into it.
+            Create("Campfire", new Vector3(1f, 0.6f, 1f), true, new[] { (wood, 3) },
+                ("DisplayName", "Campfire"), ("MaxHealth", 240f), ("RepairShare", 0.35f));
+
             void Create(string file, Vector3 size, bool isTrap, (ItemConfig Item, int Count)[] cost,
                 params (string Name, object Value)[] values)
             {
@@ -796,6 +816,10 @@ namespace ProjectZ.Editor
             if (name == "Door")
             {
                 AddLeaves(root, size, material);
+            }
+            else if (name == "Campfire")
+            {
+                AddFire(root);
             }
             else if (name == "Bed" || name == "StorageBox")
             {
@@ -867,12 +891,65 @@ namespace ProjectZ.Editor
                 Part("Lock", metal, 0f, 0.55f, size.z / 2f, 0.13f, 0.16f, 0.05f);
             }
 
-            var serialized = new SerializedObject(root.GetComponent<Structure>());
-            Property(serialized, "hasOwnColors").boolValue = true;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            KeepColors(root);
 
             void Part(string name, Material material, float x, float y, float z, float width, float height, float depth) =>
                 Shape(PrimitiveType.Cube, root.transform, name, new Vector3(x, y, z), new Vector3(width, height, depth), material, false);
+        }
+
+        private static void KeepColors(GameObject root)
+        {
+            var serialized = new SerializedObject(root.GetComponent<Structure>());
+            Property(serialized, "hasOwnColors").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Logs in a ring of stones, and flames that the campfire moves.</summary>
+        private static void AddFire(GameObject root)
+        {
+            Material stone = CreateMaterial("FireStone", new Color(0.33f, 0.32f, 0.31f));
+            Material log = CreateMaterial("FireLog", new Color(0.2f, 0.13f, 0.08f));
+            for (int i = 0; i < 9; i++)
+            {
+                Quaternion turn = Quaternion.Euler(0f, i * 40f, 0f);
+                GameObject part = Shape(PrimitiveType.Cube, root.transform, "Stone", turn * Vector3.forward * 0.42f + Vector3.up * 0.07f,
+                    new Vector3(0.22f, 0.15f + i % 3 * 0.03f, 0.16f), stone, false);
+                part.transform.localRotation = turn * Quaternion.Euler(0f, i % 2 * 20f, 8f);
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                Quaternion turn = Quaternion.Euler(0f, i * 90f + 20f, 0f);
+                GameObject part = Shape(PrimitiveType.Cube, root.transform, "Log", turn * Vector3.forward * 0.13f + Vector3.up * 0.17f,
+                    new Vector3(0.09f, 0.09f, 0.44f), log, false);
+                part.transform.localRotation = turn * Quaternion.Euler(38f, 0f, 0f);
+            }
+
+            var campfire = new SerializedObject(root.AddComponent<Campfire>());
+            SerializedProperty flames = Property(campfire, "flames");
+            const string shader = "Universal Render Pipeline/Unlit";
+            Material outer = CreateMaterial("FlameOuter", new Color(0.95f, 0.36f, 0.06f), shader);
+            Material inner = CreateMaterial("FlameInner", new Color(1f, 0.78f, 0.25f), shader);
+            for (int i = 0; i < 5; i++)
+            {
+                float height = i == 0 ? 0.42f : 0.26f + i % 2 * 0.06f;
+                Vector3 place = i == 0 ? Vector3.zero : Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * 0.13f;
+                Transform flame = Child(root.transform, "Flame", place + Vector3.up * 0.14f);
+                // A square on its corner is a tongue of fire.
+                GameObject tongue = Shape(PrimitiveType.Cube, flame, "Tongue", Vector3.up * height * 0.6f,
+                    Vector3.one * height * 0.6f, i == 0 ? inner : outer, false);
+                tongue.transform.localRotation = Quaternion.FromToRotation(Vector3.one, Vector3.up);
+                Append(flames).objectReferenceValue = flame;
+            }
+
+            var glow = Child(root.transform, "Glow", Vector3.up * 0.9f).gameObject.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = new Color(1f, 0.6f, 0.28f);
+            glow.range = 8f;
+            glow.intensity = 5f;
+            Property(campfire, "glow").objectReferenceValue = glow;
+            campfire.ApplyModifiedPropertiesWithoutUndo();
+            KeepColors(root);
         }
 
         /// <summary>Two halves of a door that turn at the outer edges.</summary>
@@ -933,6 +1010,10 @@ namespace ProjectZ.Editor
             FillSet("doorClose", "Hit2");
             FillSet("glass", "Glass");
             FillSet("heartbeat", "Heartbeat");
+            FillSet("thunder", "Thunder1", "Thunder2");
+            FillSet("cough", "Cough1", "Cough2");
+            FillLoop("rain", "Rain");
+            FillLoop("fire", "Fire");
             FillSet("vault", "Pickup");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");

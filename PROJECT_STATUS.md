@@ -84,8 +84,8 @@ The release waits for these. The order is the wish of the project owner.
 | Step | Content | State |
 |---|---|---|
 | 1. Knocked down | At 0 health a last stand with 80 health, 60 seconds and 12 bullets, helping friends up, treating friends, getting up alone with a bandage or first aid kit | Works, reported by the project owner |
-| 2. Safe house | Beds of the town and built ones to sleep through the night, which heals, and built storage boxes with 16 slots that are saved | Written, not run in Unity |
-| 3. Weather | Rain, fog and thunder, which also hide noise | Not started |
+| 2. Safe house | Beds of the town and built ones to sleep through the night, which heals, and built storage boxes with 16 slots that are saved | Works, reported by the project owner |
+| 3. Weather | Clear, cloudy, rain, thunderstorm, fog and heat wave with temperatures. Rain and thunder cover noise, fog shortens the sight of zombies. Players get wet, cold or too hot, cough and get a fever. A campfire that burns down | Written, not run in Unity |
 | 4. Bigger town | New districts and buildings, a car to drive | Not started |
 | 5. Modes | Story mode with a goal, and Endless Survival | Not started, last on purpose |
 
@@ -93,7 +93,7 @@ The release waits for these. The order is the wish of the project owner.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 176 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 184 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -140,11 +140,12 @@ The release waits for these. The order is the wish of the project owner.
 - In a saved game zombies, animals, corpses and blood are not kept, and new ones come.
 - Only the host has the file of a co-op game. Friends are found by name, so two with the same name can get each
   other's things. Who was dead when it was saved starts over.
-- Loot and need numbers are first guesses and need playtesting.
+- The ground does not look wet in the rain. Animals and zombies feel no weather, and trees do not keep rain off.
+- Loot, weather and need numbers are first guesses and need playtesting.
 - Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 200 disappears.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype** and playtest beds and storage boxes, alone and with two computers. New builds,
-   because the LAN version is 22.
-2. Step 3 of the bigger plans: weather.
+1. Run **Project Z > Set Up Prototype** and playtest the weather, alone and with two computers. New builds, because the
+   LAN version is 23. Look at the frame rate in a thunderstorm and in fog.
+2. Step 4 of the bigger plans: the bigger town and a car.

@@ -265,7 +265,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>What the inspector does when Surface Type is set to Transparent.</summary>
-        private static void MakeTransparent(Material material, float alpha)
+        internal static void MakeTransparent(Material material, float alpha)
         {
             Color color = material.GetColor("_BaseColor");
             color.a = alpha;

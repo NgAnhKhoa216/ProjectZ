@@ -68,7 +68,8 @@ namespace ProjectZ.Core.Lan
         NotTired,
         Danger,
         StillBleeding,
-        BedTaken
+        BedTaken,
+        NoWood
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -111,6 +112,10 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Goes up with every horde, which comes from this direction in steps of 45 degrees.</summary>
         public byte Hordes, HordeDirection;
+        public WeatherKind Weather;
+
+        /// <summary>Goes up with every lightning.</summary>
+        public byte Strikes;
 
         /// <summary>One bit per loot box, set when it is empty.</summary>
         public ulong EmptyLoot;
@@ -157,6 +162,9 @@ namespace ProjectZ.Core.Lan
         public bool IsDown;
         public float DownLeft;
         public byte LastRounds;
+
+        /// <summary>See BodyHeat.</summary>
+        public float Wetness, BodyTemperature, Sickness;
         public bool IsSleeping;
 
         /// <summary>What is in the storage box that this player has open, or null.</summary>
@@ -204,7 +212,8 @@ namespace ProjectZ.Core.Lan
         Shot,
         Swing,
         UseItem,
-        Craft
+        Craft,
+        Cough
     }
 
     /// <summary>Something a player did that others can see or hear.</summary>
@@ -333,6 +342,8 @@ namespace ProjectZ.Core.Lan
             writer.Write(world.BrokenWindows);
             writer.Write(world.Hordes);
             writer.Write(world.HordeDirection);
+            writer.Write((byte)world.Weather);
+            writer.Write(world.Strikes);
 
             writer.Write((byte)world.Players.Count);
             foreach (PlayerSnapshot player in world.Players)
@@ -381,6 +392,9 @@ namespace ProjectZ.Core.Lan
                 read.BrokenWindows = reader.ReadUInt64();
                 read.Hordes = reader.ReadByte();
                 read.HordeDirection = reader.ReadByte();
+                read.Weather = (WeatherKind)reader.ReadByte();
+                if (read.Weather > WeatherKind.Heat) throw new FormatException("Unknown weather");
+                read.Strikes = reader.ReadByte();
 
                 int players = ReadCount(reader, LanProtocol.MaxPlayers);
                 for (int i = 0; i < players; i++)
@@ -446,6 +460,9 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.IsDown);
             writer.Write(state.DownLeft);
             writer.Write(state.LastRounds);
+            writer.Write(state.Wetness);
+            writer.Write(state.BodyTemperature);
+            writer.Write(state.Sickness);
             writer.Write(state.IsSleeping);
             writer.Write(state.Box != null);
             if (state.Box != null) WriteSlots(writer, state.Box);
@@ -507,6 +524,9 @@ namespace ProjectZ.Core.Lan
                 read.IsDown = reader.ReadBoolean();
                 read.DownLeft = ReadFinite(reader);
                 read.LastRounds = reader.ReadByte();
+                read.Wetness = ReadFinite(reader);
+                read.BodyTemperature = ReadFinite(reader);
+                read.Sickness = ReadFinite(reader);
                 read.IsSleeping = reader.ReadBoolean();
                 if (reader.ReadBoolean()) ReadSlots(reader, read.Box = new List<SlotState>());
                 for (int i = 0; i < read.Wounds.Length; i++)
@@ -646,7 +666,7 @@ namespace ProjectZ.Core.Lan
             {
                 read.Player = reader.ReadByte();
                 read.Kind = (ActionKind)reader.ReadByte();
-                if (read.Kind > ActionKind.Craft) throw new FormatException("Unknown action");
+                if (read.Kind > ActionKind.Cough) throw new FormatException("Unknown action");
                 read.Subject = reader.ReadByte();
                 read.FromX = ReadFinite(reader);
                 read.FromY = ReadFinite(reader);

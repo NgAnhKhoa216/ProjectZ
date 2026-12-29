@@ -115,6 +115,22 @@ namespace ProjectZ.Gameplay
             return false;
         }
 
+        /// <summary>Whether rain that is seen falls there.</summary>
+        /// <param name="position">Anywhere above or below the place.</param>
+        /// <param name="top">Height of the roof that it falls on, or 0 for the ground.</param>
+        public static bool IsOpenToSky(Vector3 position, out float top)
+        {
+            top = 0f;
+            foreach (BuildingRoof building in All)
+            {
+                if (!building.IsWithin(position)) continue;
+                if (building.isHidden) return false;
+                top = Mathf.Max(top, building.bounds.max.y);
+            }
+
+            return true;
+        }
+
         /// <summary>The outline of every building, once each.</summary>
         public static IEnumerable<Bounds> Buildings
         {

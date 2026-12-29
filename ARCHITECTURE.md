@@ -58,6 +58,11 @@ Safe house: `RestManager` lets the clock, needs and wounds run faster while ever
 character stays upright, and only the figure lies down. `Storage` keeps its items on the host, and `OwnerState.Box` shows
 them to the player who has it open.
 
+Weather: `Weather` in Core belongs to the session. The host picks the kind, and guests get the kind and the number of
+lightnings, and blend rain, clouds and fog themselves. It also gives the factors for how far zombies hear and see.
+`BodyHeat` in Core turns temperature, rain, roofs and fire into wetness, body temperature and illness. `WeatherView`
+draws rain and fog around the local player. A `Campfire` has no fuel of its own: its fuel is the health of the structure.
+
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
 files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the

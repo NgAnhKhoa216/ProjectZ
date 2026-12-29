@@ -97,6 +97,15 @@ namespace ProjectZ.Gameplay
         /// <summary>How much further zombies notice somebody who bleeds.</summary>
         [field: SerializeField, Min(1f)] public float BleedingDetectFactor { get; private set; } = 1.25f;
 
+        [field: Header("Cold, heat and illness")]
+        [field: SerializeField] public BodyHeatTuning BodyHeat { get; private set; } = new BodyHeatTuning();
+
+        /// <summary>How far zombies hear a cough.</summary>
+        [field: SerializeField, Min(0f)] public float CoughNoise { get; private set; } = 9f;
+
+        /// <summary>Below this part of the water, stamina comes back at half the speed.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float DryShare { get; private set; } = 0.25f;
+
         [field: Header("Knocked down")]
         [field: SerializeField] public KnockdownTuning Knockdown { get; private set; } = new KnockdownTuning();
 

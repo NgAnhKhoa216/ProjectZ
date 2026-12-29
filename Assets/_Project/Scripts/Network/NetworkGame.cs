@@ -228,6 +228,7 @@ namespace ProjectZ.Network
                 {
                     Player = member.Index, Kind = ActionKind.UseItem, Subject = session.Catalog.IdOf(item)
                 });
+                member.Character.Coughed += () => SendAction(new ActionMessage { Player = member.Index, Kind = ActionKind.Cough });
                 member.Character.Crafted += recipe => SendAction(new ActionMessage
                 {
                     Player = member.Index, Kind = ActionKind.Craft,
@@ -338,7 +339,8 @@ namespace ProjectZ.Network
             var world = new WorldSnapshot
             {
                 Tick = ++tick, Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills,
-                Hordes = session.Hordes, HordeDirection = session.HordeDirection
+                Hordes = session.Hordes, HordeDirection = session.HordeDirection,
+                Weather = session.Weather.Kind, Strikes = session.Weather.Strikes
             };
             for (int i = 0; i < containers.Length; i++)
             {
@@ -419,7 +421,10 @@ namespace ProjectZ.Network
                 IsDown = character.IsDown,
                 DownLeft = character.DownSecondsLeft,
                 LastRounds = (byte)character.Weapons.LastRounds,
-                IsSleeping = character.IsSleeping
+                IsSleeping = character.IsSleeping,
+                Wetness = character.Heat.Wetness,
+                BodyTemperature = character.Heat.Temperature,
+                Sickness = character.Heat.Sickness
             };
             if (character.OpenBox != null)
             {
@@ -517,6 +522,9 @@ namespace ProjectZ.Network
             tick = world.Tick;
             session.Mirror(world.Day, world.Hour, world.Kills);
             session.MirrorHorde(world.Hordes, world.HordeDirection);
+            session.Weather.Mirror(world.Weather, world.Strikes);
+            // At once, as in a saved game that the host goes on with.
+            if (isFirst) session.Weather.Restore(world.Weather, 0f);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot & (1UL << i)) != 0);
             for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows & (1UL << i)) != 0, isFirst);
             ApplyPlayers(world.Players);
@@ -640,6 +648,7 @@ namespace ProjectZ.Network
             character.Wounds.MirrorPainRelief(state.HasPainRelief);
             character.MirrorKnockdown(state.IsDown, state.DownLeft, state.LastRounds);
             character.MirrorSleep(state.IsSleeping);
+            character.Heat.Mirror(state.Wetness, state.BodyTemperature, state.Sickness);
             if (state.Box == null) character.MirrorBoxClosed();
             else for (int i = 0; i < state.Box.Count; i++)
             {
@@ -691,6 +700,10 @@ namespace ProjectZ.Network
                 case ActionKind.UseItem:
                     ItemConfig item = session.Catalog.ItemAt(action.Subject);
                     if (item != null) character.ShowItemUsed(item);
+                    break;
+
+                case ActionKind.Cough:
+                    character.ShowCough();
                     break;
 
                 case ActionKind.Craft:

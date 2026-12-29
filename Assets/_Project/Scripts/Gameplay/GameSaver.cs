@@ -182,6 +182,8 @@ namespace ProjectZ.Gameplay
                 day = session.Clock.Day,
                 hour = session.Clock.Hour,
                 kills = session.Kills,
+                weather = session.Weather.Kind,
+                weatherLeft = session.Weather.SecondsLeft,
                 player = player.Describe(catalog),
                 structures = structures.Describe()
             };
@@ -213,6 +215,7 @@ namespace ProjectZ.Gameplay
         {
             ContentCatalog catalog = session.Catalog;
             session.Mirror(data.day, data.hour, data.kills);
+            if (data.weather <= WeatherKind.Heat) session.Weather.Restore(data.weather, data.weatherLeft);
             LoadPlayers(data, catalog);
             structures.Restore(data.structures);
             spawner.KeepsAwayAtStart = true;

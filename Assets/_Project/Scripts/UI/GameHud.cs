@@ -59,6 +59,8 @@ namespace ProjectZ.UI
         private VisualElement searchBar;
         private VisualElement searchFill;
         private Label notice;
+        private Label weather;
+        private Label heat;
         private Label downTitle;
         private Label downHint;
         private Label endTitle;
@@ -215,6 +217,7 @@ namespace ProjectZ.UI
                 case PlayerNotice.NotTired: return "You can only sleep at night";
                 case PlayerNotice.Danger: return "Not now, something is after you";
                 case PlayerNotice.StillBleeding: return "Stop the bleeding first (H)";
+                case PlayerNotice.NoWood: return "You have no wood";
                 case PlayerNotice.BedTaken: return "Somebody sleeps here already";
                 default: return player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full";
             }
@@ -243,6 +246,8 @@ namespace ProjectZ.UI
             VisualElement panel = UiStyle.CreatePanel(7f);
             panel.style.paddingLeft = panel.style.paddingRight = 16f;
             panel.Add(clock = UiStyle.CreateText("", 17));
+            panel.Add(weather = UiStyle.CreateText("", 14));
+            weather.style.color = UiStyle.Faint;
             row.Add(panel);
             return row;
         }
@@ -252,6 +257,10 @@ namespace ProjectZ.UI
             VisualElement panel = UiStyle.CreatePanel(8f);
             Place(panel, left: Edge, bottom: Edge);
             panel.style.width = 200f;
+            panel.Add(heat = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
+            heat.style.color = UiStyle.Warning;
+            heat.style.marginBottom = 5f;
+            heat.style.whiteSpace = WhiteSpace.Normal;
             panel.Add(health = new StatBar("Health", HealthColor, 24f));
             panel.Add(stamina = new StatBar("Stamina", StaminaColor, 18f));
             panel.Add(hunger = new StatBar("Food", HungerColor, 18f));
@@ -363,7 +372,7 @@ namespace ProjectZ.UI
                 player.Stamina.IsExhausted ? "exhausted" : player.IsCrouching ? "crouching"
                 : player.IsWalkingSlowly ? "slow" : null);
             hunger.Set(player.Hunger.Current, player.Hunger.Max, player.Hunger.IsEmpty ? "starving" : null);
-            thirst.Set(player.Thirst.Current, player.Thirst.Max, player.Thirst.IsEmpty ? "dehydrated" : null);
+            thirst.Set(player.Thirst.Current, player.Thirst.Max, player.Thirst.IsEmpty ? "dehydrated" : player.IsDry ? "very thirsty" : null);
             experience.SetPlain($"Level {player.Experience.Level}", player.Experience.Points,
                 player.Experience.PointsToNextLevel);
             kills.text = $"Kills  {session.Kills}";
@@ -371,7 +380,21 @@ namespace ProjectZ.UI
             int minutes = Mathf.FloorToInt(session.Clock.Hour * 60f);
             string frames = GameSettings.IsFpsShown ? $"     {fps} FPS" : "";
             clock.text = $"Day {session.Clock.Day}     {minutes / 60:00}:{minutes % 60:00}{frames}";
+            weather.text = $"{NameOf(session.Weather.Kind)}     {Mathf.RoundToInt(session.Weather.Temperature(session.Clock.Hour))} °C";
+            string feeling = player.Health.IsDead ? "" : HealthScreen.DescribeHeat(player.Heat);
+            UiStyle.Show(heat, feeling.Length > 0);
+            heat.text = feeling;
             clock.style.color = session.Clock.IsNight ? UiStyle.Warning : UiStyle.Text;
+        }
+
+        private static string NameOf(WeatherKind kind)
+        {
+            switch (kind)
+            {
+                case WeatherKind.Storm: return "Thunderstorm";
+                case WeatherKind.Heat: return "Heat wave";
+                default: return kind.ToString();
+            }
         }
 
         private void RefreshWeapon()

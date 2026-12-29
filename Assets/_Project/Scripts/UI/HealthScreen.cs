@@ -75,7 +75,8 @@ namespace ProjectZ.UI
             float share = player.Health.Current / player.Health.Max;
             status.text = share > 0.9f ? "Healthy" : share > 0.6f ? "Slightly hurt" : share > 0.3f ? "Badly hurt" : "Critical";
             status.style.color = share > 0.6f ? Good : share > 0.3f ? UiStyle.Warning : Bad;
-            feelings.text = Describe(wounds);
+            string heat = DescribeHeat(player.Heat);
+            feelings.text = $"Body {player.Heat.Measured:0.0} °C     {Describe(wounds)}" + (heat.Length > 0 ? $"\n{heat}" : "");
 
             foreach (Row row in rows)
             {
@@ -97,6 +98,20 @@ namespace ProjectZ.UI
             int pills = FindPainkiller();
             UiStyle.Show(painkiller, pills >= 0);
             if (pills >= 0) painkiller.text = $"Take painkillers ({player.Inventory.Slots[pills].Count})";
+        }
+
+        /// <summary>Empty when there is nothing to say.</summary>
+        internal static string DescribeHeat(BodyHeat heat)
+        {
+            var words = new List<string>();
+            if (heat.IsFreezing) words.Add("Freezing");
+            else if (heat.IsCold) words.Add("Cold");
+            if (heat.HasHeatStroke) words.Add("Heat stroke");
+            else if (heat.IsHot) words.Add("Too hot");
+            if (heat.IsWet) words.Add("Wet");
+            if (heat.HasFever) words.Add("High fever");
+            else if (heat.IsSick) words.Add("Coughing");
+            return string.Join("  -  ", words);
         }
 
         private static string Describe(Wounds wounds)

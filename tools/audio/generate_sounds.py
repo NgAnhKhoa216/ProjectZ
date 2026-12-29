@@ -245,6 +245,43 @@ def night():
     return out
 
 
+def rain():
+    out = norm(loop_noise(500, 7000)) * slow(3, 0.75) + norm(loop_noise(120, 500)) * 0.5
+    # Single drops close by.
+    for start in rng.integers(0, len(out) - 400, LOOP_SECONDS * 30):
+        t = np.arange(400) / LOOP_RATE
+        out[start:start + 400] += np.sin(2 * np.pi * rng.uniform(900, 3200) * t) * np.exp(-t / 0.004) * rng.uniform(0.1, 0.6)
+    return out
+
+
+def fire():
+    out = norm(loop_noise(60, 420)) * slow(5, 0.4) * 0.5
+    for start in rng.integers(0, len(out) - 500, LOOP_SECONDS * 9):
+        t = np.arange(500) / LOOP_RATE
+        out[start:start + 500] += rng.standard_normal(500) * np.exp(-t / rng.uniform(0.001, 0.006)) * rng.uniform(0.2, 1)
+    return out
+
+
+def thunder(seconds, crack):
+    t = times(seconds)
+    s = band(noise(seconds), 25, 160) * decay(t, seconds / 4, 0.05) * 3 + band(noise(seconds), 200, 4000) * decay(t, 0.12) * crack
+    # It rolls.
+    for start in np.sort(rng.uniform(0.2, seconds * 0.6, 5)):
+        late = np.maximum(t - start, 0)
+        s += band(noise(seconds), 30, 260) * decay(late, 0.35, 0.08) * (t > start) * rng.uniform(0.8, 2)
+    return s
+
+
+def cough(pitch):
+    t = times(0.95)
+    s = np.zeros_like(t)
+    for start, loud in [(0.0, 1.0), (0.32, 0.8), (0.56, 0.6)]:
+        late = np.maximum(t - start, 0)
+        burst = band(noise(0.95), 350, 3200) + 0.7 * band(noise(0.95), 150, 700) + 0.35 * np.sign(np.sin(2 * np.pi * pitch * late))
+        s += burst * decay(late, 0.055, 0.006) * (t > start) * loud
+    return band(s, 120, 3500)
+
+
 def save(folder, name, signal, peak, rate=RATE):
     if rate == RATE:
         # Ends at silence, or the cut would click.
@@ -308,6 +345,12 @@ def main():
     save(folder, "TailField", tail_field(), 0.8)
     save(folder, "Glass", glass(), 0.85)
     save(folder, "Heartbeat", heartbeat(), 0.9)
+    save(folder, "Rain", rain(), 0.5, LOOP_RATE)
+    save(folder, "Fire", fire(), 0.6, LOOP_RATE)
+    save(folder, "Thunder1", thunder(4.5, 1.4), 0.95)
+    save(folder, "Thunder2", thunder(5.5, 0.4), 0.9)
+    save(folder, "Cough1", cough(140), 0.7)
+    save(folder, "Cough2", cough(125), 0.7)
 
 
 if __name__ == "__main__":

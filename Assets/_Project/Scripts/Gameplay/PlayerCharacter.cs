@@ -47,6 +47,7 @@ namespace ProjectZ.Gameplay
         private float treatTime;
         private Knockdown knockdown;
 
+        private bool isSprinting;
         private bool isSleeping;
         private Vector3 besideBed;
         private Storage storage;
@@ -68,6 +69,7 @@ namespace ProjectZ.Gameplay
         public event Action<ItemConfig> ItemUsed;
 
         public event Action<RecipeConfig> Crafted;
+        public event Action Coughed;
 
         /// <summary>Raised with a short message for this player.</summary>
         public event Action<PlayerNotice> Noticed;
@@ -77,6 +79,10 @@ namespace ProjectZ.Gameplay
         public Need Hunger { get; private set; }
         public Need Thirst { get; private set; }
         public Wounds Wounds { get; private set; }
+        public BodyHeat Heat { get; private set; }
+
+        /// <summary>Whether there is so little water left that it shows.</summary>
+        public bool IsDry => Thirst.Current < Thirst.Max * config.DryShare;
         public Inventory<ItemConfig> Inventory { get; private set; }
         public PlayerWeapons Weapons { get; private set; }
         public Experience Experience { get; private set; }
@@ -106,6 +112,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Everybody in this game. Set by the session.</summary>
         public IReadOnlyList<PlayerCharacter> Team { get; set; }
+
+        /// <summary>Set by the session itself.</summary>
+        public GameSession Session { get; set; }
 
         /// <summary>On the ground with a last pistol, and dead unless somebody helps.</summary>
         public bool IsDown => Has(PlayerCondition.Down, knockdown.IsDown);
@@ -170,14 +179,15 @@ namespace ProjectZ.Gameplay
 
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
         public float DetectFactor => (IsSleeping ? config.SleepDetectFactor : IsCrouching ? config.CrouchDetectFactor
-            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (IsBleeding ? config.BleedingDetectFactor : 1f);
+            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (IsBleeding ? config.BleedingDetectFactor : 1f)
+            * Session.Weather.SightFactor;
 
         public bool IsUnaware => false;
         public bool IsNearDeath => !Health.IsDead && (IsDown || Health.Current < Health.Max * NearDeathShare);
 
         /// <summary>With the weapon in hand.</summary>
         public float WalkSpeed =>
-            config.MoveSpeed * Wounds.SpeedFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
+            config.MoveSpeed * Wounds.SpeedFactor * Heat.SpeedFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
 
         public float SprintSpeed => WalkSpeed * config.SprintMultiplier;
 
@@ -230,6 +240,7 @@ namespace ProjectZ.Gameplay
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
                 config.StaminaRecoverThreshold);
             Wounds = new Wounds(config.Wounds);
+            Heat = new BodyHeat(config.BodyHeat);
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
             Thirst = new Need(config.MaxThirst, config.SecondsToDehydrate);
             Inventory = new Inventory<ItemConfig>(config.InventorySlots, item => item.MaxStack);
@@ -422,9 +433,9 @@ namespace ProjectZ.Gameplay
         {
             Health.Heal(config.SleepHealing * deltaTime * (TimeFactor > 1f ? TimeFactor : 0f));
             flashlight.enabled = false;
-            // Nobody starves in their sleep.
-            bool isStarving = Hunger.IsEmpty || Thirst.IsEmpty;
-            if (isStarving || intent.Move != Vector3.zero || intent.Jump || intent.Interact || intent.Fire) WakeUp(false);
+            // Nobody starves or freezes in their sleep.
+            bool isSuffering = Hunger.IsEmpty || Thirst.IsEmpty || Heat.IsFreezing;
+            if (isSuffering || intent.Move != Vector3.zero || intent.Jump || intent.Interact || intent.Fire) WakeUp(false);
         }
 
         /// <param name="isRested">Whether the night is over, and not just the sleep.</param>
@@ -562,6 +573,9 @@ namespace ProjectZ.Gameplay
 
             save.wounds.AddRange(Wounds.Parts);
             save.painRelief = Wounds.PainReliefLeft;
+            save.wetness = Heat.Wetness;
+            save.bodyTemperature = Heat.Temperature;
+            save.sickness = Heat.Sickness;
             save.isDown = knockdown.IsDown;
             save.downLeft = knockdown.SecondsLeft;
             save.downCount = knockdown.Count;
@@ -589,6 +603,7 @@ namespace ProjectZ.Gameplay
             Weapons.DamageMultiplier = 1f + DamageBonus;
             for (int i = 0; i < Mathf.Min(save.wounds.Count, Core.Wounds.PartCount); i++) Wounds.Mirror((BodyPart)i, save.wounds[i]);
             Wounds.RelievePain(save.painRelief);
+            Heat.Mirror(save.wetness, save.bodyTemperature, save.sickness);
             knockdown.Mirror(save.isDown, save.downLeft, save.downCount);
             if (save.isDown) Weapons.BeginLastStand(weapon, save.lastRounds);
             Inventory.Grow(save.slots.Count);
@@ -619,6 +634,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Shows that the host's copy of this player used an item.</summary>
         public void ShowItemUsed(ItemConfig item) => ItemUsed?.Invoke(item);
+
+        /// <summary>Shows that the host's copy of this player coughed.</summary>
+        public void ShowCough() => Coughed?.Invoke();
 
         /// <summary>Shows that the host's copy of this player crafted something.</summary>
         public void ShowCrafted(RecipeConfig recipe) => Crafted?.Invoke(recipe);
@@ -717,13 +735,31 @@ namespace ProjectZ.Gameplay
         private void TickNeeds(float deltaTime)
         {
             float needs = deltaTime * (isSleeping ? config.SleepNeedsFactor : 1f);
-            Hunger.Tick(needs);
-            Thirst.Tick(needs);
-            Stamina.RegenFactor = Wounds.StaminaFactor;
+            bool hasMedicine = Wounds.PainReliefLeft > 0f;
+            Health.TakeDamage(Heat.Tick(deltaTime, FeelSurroundings(), hasMedicine));
+            Hunger.Tick(needs * Heat.HungerFactor);
+            Thirst.Tick(needs * Heat.ThirstFactor);
+            Stamina.RegenFactor = Wounds.StaminaFactor * Heat.StaminaFactor * (IsDry ? 0.5f : 1f);
+            if (!isSleeping && Heat.TickCough(deltaTime, hasMedicine, Roll))
+            {
+                Coughed?.Invoke();
+                MakeNoise(config.CoughNoise);
+            }
+
             Health.TakeDamage(Wounds.Tick(deltaTime));
             if (Hunger.IsEmpty) Health.TakeDamage(config.StarvingDamagePerSecond * deltaTime);
             if (Thirst.IsEmpty) Health.TakeDamage(config.DehydratedDamagePerSecond * deltaTime);
         }
+
+        private Surroundings FeelSurroundings() => new Surroundings
+        {
+            Temperature = Session.Weather.Temperature(Session.Clock.Hour),
+            Rain = Session.Weather.Rain,
+            Fire = Campfire.WarmthAt(transform.position),
+            IsIndoors = BuildingRoof.AreaAround(transform.position) > 0f,
+            IsRunning = isSprinting,
+            IsAsleep = isSleeping
+        };
 
         private void SetCrouching(bool isCrouching)
         {
@@ -741,6 +777,7 @@ namespace ProjectZ.Gameplay
             IsAiming = intent.Aim && Weapons.Current.Gun != null && !IsClimbing && !IsSearching;
             steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsDown && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
+            isSprinting = sprinting;
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = IsDown ? config.Knockdown.crawlSpeed : WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
@@ -773,7 +810,7 @@ namespace ProjectZ.Gameplay
             IsAirborne = airTime >= MinAirTime;
             Weapons.SpreadFactor = Mathf.Lerp(1f, config.AimSpreadFactor, steadiness);
             Weapons.ExtraSpread = (IsAirborne ? config.AirSpreadDegrees : 0f) + config.HipSpreadDegrees * (1f - steadiness)
-                + Wounds.SpreadDegrees;
+                + Wounds.SpreadDegrees + Heat.SpreadDegrees;
 
             sprintNoiseLeft -= deltaTime;
             if (sprinting && sprintNoiseLeft <= 0f)
@@ -882,7 +919,7 @@ namespace ProjectZ.Gameplay
             bool used = Health.Heal(item.HealthRestored)
                 | Hunger.Restore(item.HungerRestored)
                 | Thirst.Restore(item.ThirstRestored)
-                | (item.PainReliefSeconds > 0f && Wounds.HasAny)
+                | (item.PainReliefSeconds > 0f && (Wounds.HasAny || Heat.IsSick))
                 | (item.Weapon != null && Weapons.Acquire(item.Weapon));
             if (!used) return;
             if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);

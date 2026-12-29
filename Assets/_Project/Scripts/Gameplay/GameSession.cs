@@ -10,6 +10,7 @@ namespace ProjectZ.Gameplay
     public sealed class GameSession : MonoBehaviour
     {
         private const float DownWeight = 2.5f;
+        private static readonly Func<float> Roll = () => UnityEngine.Random.value;
 
         [SerializeField] private List<PlayerCharacter> players = new List<PlayerCharacter>();
         [SerializeField] private DayConfig dayConfig;
@@ -23,6 +24,7 @@ namespace ProjectZ.Gameplay
 
         public DayConfig DayConfig => dayConfig;
         public DayClock Clock { get; private set; }
+        public Weather Weather { get; private set; }
         public ContentCatalog Catalog => catalog;
 
         /// <summary>True on a guest's computer, where the host's game is only shown.</summary>
@@ -51,12 +53,21 @@ namespace ProjectZ.Gameplay
         {
             if (dayConfig == null) dayConfig = ScriptableObject.CreateInstance<DayConfig>();
             Clock = dayConfig.CreateClock();
-            foreach (PlayerCharacter player in players) player.Team = players;
+            Weather = new Weather(dayConfig.Weather);
+            foreach (PlayerCharacter player in players) Join(player);
         }
 
         private void Update()
         {
-            if (!IsOver && !IsReplica) Clock.Tick(Time.deltaTime * TimeFactor);
+            if (IsOver) return;
+            if (!IsReplica) Clock.Tick(Time.deltaTime * TimeFactor);
+            Weather.Tick(Time.deltaTime, TimeFactor, Clock.Hour, IsReplica ? null : Roll);
+        }
+
+        private void Join(PlayerCharacter player)
+        {
+            player.Team = players;
+            player.Session = this;
         }
 
         /// <summary>How much faster the clock goes. 1 unless everybody sleeps.</summary>
@@ -138,7 +149,7 @@ namespace ProjectZ.Gameplay
         public void AddPlayer(PlayerCharacter player)
         {
             players.Add(player);
-            player.Team = players;
+            Join(player);
         }
 
         /// <summary>Raised while the character still exists.</summary>

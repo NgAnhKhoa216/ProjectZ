@@ -1,0 +1,178 @@
+using ProjectZ.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ProjectZ.Gameplay
+{
+    /// <summary>
+    /// Rain and fog around the player at this computer. The fog is two flat layers that turn against each
+    /// other, with a hole where the player is, because the view is always from above.
+    /// </summary>
+    public sealed class WeatherView : MonoBehaviour
+    {
+        private const float DropsPerSquareMetre = 2f;
+        private const int MaxDropsPerSecond = 3600;
+        private const float RainHeight = 13f;
+        private const float FogSize = 90f;
+        private const int FogPixels = 128;
+
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
+        private static readonly Vector3 Fall = new Vector3(1.6f, -17f, 0.8f);
+
+        [SerializeField] private GameSession session;
+        [SerializeField] private Camera viewCamera;
+        [SerializeField] private Material rainMaterial;
+        [SerializeField] private Material fogMaterial;
+
+        [SerializeField, Range(0f, 1f)] private float fogDensity = 0.62f;
+
+        private readonly Renderer[] layers = new Renderer[2];
+        private MaterialPropertyBlock block;
+        private ParticleSystem rain;
+        private ParticleSystemRenderer rainLook;
+        private Texture2D fogTexture;
+        private float dropsDue;
+        private float indoors;
+
+        private void Awake()
+        {
+            block = new MaterialPropertyBlock();
+            rain = CreateRain();
+            fogTexture = PaintFog();
+            for (int i = 0; i < layers.Length; i++) layers[i] = CreateLayer();
+        }
+
+        private void OnDestroy() => Destroy(fogTexture);
+
+        // After the camera and the roofs.
+        private void LateUpdate()
+        {
+            Vector3 player = session.Players[0].transform.position;
+            Color ambient = RenderSettings.ambientLight;
+            bool isInside = BuildingRoof.AreaAround(player) > 0f;
+            indoors = Mathf.MoveTowards(indoors, isInside ? 1f : 0f, Time.deltaTime * 1.5f);
+            DropRain(player, ambient);
+            ShowFog(player, ambient);
+        }
+
+        private void DropRain(Vector3 player, Color ambient)
+        {
+            float radius = viewCamera.orthographicSize * 2.1f;
+            float perSecond = Mathf.Min(MaxDropsPerSecond, DropsPerSquareMetre * Mathf.PI * radius * radius);
+            // A slow frame must not make even more work for the next one.
+            dropsDue = Mathf.Min(dropsDue + perSecond * session.Weather.Rain * Time.deltaTime, 120f);
+            if (session.Weather.Rain <= 0f) dropsDue = 0f;
+
+            for (; dropsDue >= 1f; dropsDue--)
+            {
+                Vector2 aside = Random.insideUnitCircle * radius;
+                var ground = new Vector3(player.x + aside.x, 0f, player.z + aside.y);
+                // A roof that is hidden still keeps the rain off.
+                if (!BuildingRoof.IsOpenToSky(ground, out ground.y)) continue;
+                float seconds = (RainHeight - ground.y) / -Fall.y;
+                rain.Emit(new ParticleSystem.EmitParams
+                {
+                    position = ground - Fall * seconds, velocity = Fall, startSize = 0.022f, startLifetime = seconds
+                }, 1);
+                // Not of the same drop, which nobody can tell.
+                rain.Emit(new ParticleSystem.EmitParams
+                {
+                    position = ground + Vector3.up * 0.05f, velocity = Vector3.up * 1.5f, startSize = 0.045f, startLifetime = 0.09f
+                }, 1);
+            }
+
+            Color color = ambient * 1.5f + new Color(0.08f, 0.1f, 0.13f);
+            color.a = 0.5f;
+            block.Clear();
+            block.SetColor(BaseColor, color);
+            rainLook.SetPropertyBlock(block);
+        }
+
+        private void ShowFog(Vector3 player, Color ambient)
+        {
+            float density = session.Weather.Fog * fogDensity * Mathf.Lerp(1f, 0.35f, indoors);
+            Color color = ambient * 1.35f + new Color(0.03f, 0.032f, 0.036f);
+            color.a = density;
+            Vector3 toCamera = -viewCamera.transform.forward;
+            for (int i = 0; i < layers.Length; i++)
+            {
+                layers[i].enabled = density > 0.01f;
+                if (!layers[i].enabled) continue;
+                float height = 1.4f + i * 2f;
+                // On the line to the camera, so that the hole is seen around the player.
+                layers[i].transform.SetPositionAndRotation(player + toCamera * (height / toCamera.y),
+                    Quaternion.Euler(0f, (i == 0 ? 1.1f : -0.8f) * Time.time, 0f));
+                block.Clear();
+                block.SetColor(BaseColor, color);
+                block.SetTexture(BaseMap, fogTexture);
+                layers[i].SetPropertyBlock(block);
+            }
+        }
+
+        private ParticleSystem CreateRain()
+        {
+            var system = new GameObject("Rain").AddComponent<ParticleSystem>();
+            system.transform.SetParent(transform, false);
+            ParticleSystem.MainModule main = system.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 5000;
+            // Only what DropRain emits.
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.enabled = false;
+            rainLook = system.GetComponent<ParticleSystemRenderer>();
+            rainLook.sharedMaterial = rainMaterial;
+            rainLook.shadowCastingMode = ShadowCastingMode.Off;
+            rainLook.renderMode = ParticleSystemRenderMode.Stretch;
+            rainLook.velocityScale = 0.035f;
+            rainLook.lengthScale = 1f;
+            return system;
+        }
+
+        private Renderer CreateLayer()
+        {
+            const float half = FogSize / 2f;
+            var layer = new GameObject("Fog");
+            layer.transform.SetParent(transform, false);
+            layer.AddComponent<MeshFilter>().mesh = new Mesh
+            {
+                vertices = new[]
+                {
+                    new Vector3(-half, 0f, -half), new Vector3(-half, 0f, half), new Vector3(half, 0f, half), new Vector3(half, 0f, -half)
+                },
+                uv = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right },
+                triangles = new[] { 0, 1, 2, 0, 2, 3 }
+            };
+            var look = layer.AddComponent<MeshRenderer>();
+            look.sharedMaterial = fogMaterial;
+            look.shadowCastingMode = ShadowCastingMode.Off;
+            look.receiveShadows = false;
+            look.enabled = false;
+            return look;
+        }
+
+        /// <summary>White clouds, and nearly nothing in the middle.</summary>
+        private static Texture2D PaintFog()
+        {
+            const float clearRadius = 4f;
+            const float thickRadius = 13f;
+            var pixels = new Color32[FogPixels * FogPixels];
+            for (int y = 0; y < FogPixels; y++)
+            {
+                for (int x = 0; x < FogPixels; x++)
+                {
+                    float metres = new Vector2(x - FogPixels / 2f, y - FogPixels / 2f).magnitude * FogSize / FogPixels;
+                    float cloud = 0.65f * Mathf.PerlinNoise(x * 0.09f, y * 0.09f) + 0.35f * Mathf.PerlinNoise(x * 0.23f + 40f, y * 0.23f);
+                    float share = Mathf.SmoothStep(0.12f, 1f, (metres - clearRadius) / (thickRadius - clearRadius));
+                    byte alpha = (byte)(255f * Mathf.Clamp01(share * (0.55f + 0.7f * cloud)));
+                    pixels[y * FogPixels + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+
+            var texture = new Texture2D(FogPixels, FogPixels, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+    }
+}

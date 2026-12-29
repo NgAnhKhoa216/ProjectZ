@@ -79,13 +79,24 @@ namespace ProjectZ.Gameplay
         public SoundSet glass = new SoundSet(0.95f, 38f);
         public SoundSet vault = new SoundSet(0.7f, 14f);
 
+        [Header("Weather and illness")]
+        public SoundSet thunder = new SoundSet(1f, 200f);
+        public SoundSet cough = new SoundSet(0.75f, 22f);
+
         [Header("Loops")]
+        public AudioClip rain;
+        public AudioClip fire;
         public AudioClip musicCalm;
         public AudioClip musicDanger;
         public AudioClip ambienceDay;
         public AudioClip ambienceNight;
         [Range(0f, 1f)] public float musicVolume = 0.35f;
         [Range(0f, 1f)] public float ambienceVolume = 0.45f;
+        [Range(0f, 1f)] public float rainVolume = 0.6f;
+        [Range(0f, 1f)] public float fireVolume = 0.5f;
+
+        [Tooltip("Of the rain, heard in a building.")]
+        [Range(0f, 1f)] public float indoorRain = 0.4f;
 
         [Tooltip("This many chasing zombies nearby bring the danger music to full volume.")]
         [Min(1)] public int zombiesForFullDanger = 4;

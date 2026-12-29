@@ -29,6 +29,9 @@ namespace ProjectZ.Gameplay
         public byte Turn { get; private set; }
         public Health Health { get; private set; }
 
+        /// <summary>It gets less by itself.</summary>
+        public bool IsFire { get; private set; }
+
         /// <summary>Must be called once, right after it is created.</summary>
         public void Initialize(ushort id, byte type, StructureConfig config, byte turn)
         {
@@ -37,6 +40,7 @@ namespace ProjectZ.Gameplay
             Config = config;
             Turn = turn;
             Health = new Health(config.MaxHealth);
+            IsFire = TryGetComponent(out Campfire _);
             Paint();
         }
 

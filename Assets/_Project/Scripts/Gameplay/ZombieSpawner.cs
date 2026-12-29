@@ -222,6 +222,7 @@ namespace ProjectZ.Gameplay
 
         private void OnNoise(Vector3 position, float range)
         {
+            range *= session.Weather.HearingFactor;
             TellAll(alive);
             TellAll(animals);
 
