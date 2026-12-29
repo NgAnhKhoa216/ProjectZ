@@ -1,27 +1,24 @@
-using System;
-using System.Linq;
 using ProjectZ.Gameplay;
-using UnityEditor;
 using UnityEngine;
 using static ProjectZ.Editor.PrototypeSetup;
 
 namespace ProjectZ.Editor
 {
-    /// <summary>Puts the radio, its parts and the helicopter into the open town, once.</summary>
+    /// <summary>Puts the radio and the helicopter into the open town.</summary>
     internal static class StoryBuilder
     {
         internal static void AddToScene()
         {
-            if (GameObject.Find("Story") != null) return;
+            // New each time, because all of it is made here.
+            GameObject old = GameObject.Find("Story");
+            if (old != null) Object.DestroyImmediate(old);
             var layout = new TownLayout();
             Transform root = new GameObject("Story").transform;
             var manager = root.gameObject.AddComponent<StoryManager>();
             Set(manager, "session", GameObject.Find("Game Session").GetComponent<GameSession>());
             Set(manager, "spawner", GameObject.Find("Zombie Spawner").GetComponent<ZombieSpawner>());
 
-            Set(manager, "parts", layout.StoryParts.Select((part, i) =>
-                (UnityEngine.Object)CreateItem(manager, i, part.Name, part.PlaceName, part.Spot, StoryModel.OfPart(i))).ToArray());
-            Set(manager, "radio", CreateItem(manager, -1, "radio", "Police station", layout.Radio, StoryModel.OfRadio()));
+            Set(manager, "radio", CreateRadio(manager, layout.Radio));
 
             Transform landing = Child(root, "Landing Place", new Vector3(layout.Landing.X, 0f, layout.Landing.Z));
             TownBuilder.Show(landing, "Landing", StoryModel.OfLandingPlace(), false);
@@ -48,19 +45,17 @@ namespace ProjectZ.Editor
             helicopter.gameObject.SetActive(false);
         }
 
-        private static StoryItem CreateItem(StoryManager manager, int part, string displayName, string placeName, Spot spot,
-            TownModel.Model model)
+        private static StoryItem CreateRadio(StoryManager manager, Spot spot)
         {
-            bool isRadio = part < 0;
-            Transform root = Child(manager.transform, isRadio ? "Radio" : $"Part {displayName}", new Vector3(spot.X, spot.Y, spot.Z));
+            Transform root = Child(manager.transform, "Radio", new Vector3(spot.X, spot.Y, spot.Z));
             // Nothing that walks may get stuck on it.
             var reach = root.gameObject.AddComponent<BoxCollider>();
             reach.isTrigger = true;
-            reach.center = Vector3.up * 0.5f;
-            reach.size = isRadio ? new Vector3(1.7f, 1f, 0.8f) : new Vector3(0.7f, 1f, 0.7f);
-            TownBuilder.Show(root, displayName, model, false);
+            reach.center = Vector3.up * 0.6f;
+            reach.size = new Vector3(1.7f, 1.2f, 0.8f);
+            TownBuilder.Show(root, "Radio", StoryModel.OfRadio(), false);
 
-            var glow = Child(root, "Glow", new Vector3(0f, 1.6f, isRadio ? -0.5f : 0f)).gameObject.AddComponent<Light>();
+            var glow = Child(root, "Glow", new Vector3(0f, 1.6f, -0.5f)).gameObject.AddComponent<Light>();
             glow.type = LightType.Point;
             glow.color = new Color(1f, 0.85f, 0.45f);
             glow.range = 3.5f;
@@ -68,11 +63,6 @@ namespace ProjectZ.Editor
 
             var item = root.gameObject.AddComponent<StoryItem>();
             Set(item, "story", manager);
-            var serialized = new SerializedObject(item);
-            Property(serialized, "part").intValue = part;
-            Property(serialized, "<DisplayName>k__BackingField").stringValue = displayName;
-            Property(serialized, "<PlaceName>k__BackingField").stringValue = placeName;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
             return item;
         }
     }

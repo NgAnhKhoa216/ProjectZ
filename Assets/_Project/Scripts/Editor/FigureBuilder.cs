@@ -18,12 +18,21 @@ namespace ProjectZ.Editor
         internal static void DressZombies()
         {
             Mesh person = SaveMesh("Zombie", BodyModel.Human(1f, 0f, true, true), out BodyModel zombie);
-            string[] clothes = Enumerable.Range(1, 6).Select(number => $"Zombie{number}").ToArray();
+            // Twice the usual ones, so that a uniform is something special.
+            string[] usual = Enumerable.Range(1, 6).Select(number => $"Zombie{number}").ToArray();
+            string[] clothes = usual.Append("ZombieCop").Concat(usual).Append("ZombieMedic").ToArray();
             DressPrefab("Zombie", zombie, person, clothes);
-            foreach (string name in new[] { "Runner", "Screamer", "Stalker" }) DressPrefab(name, zombie, person, name);
+            FillPockets("Zombie", clothes.Select(outfit => outfit == "ZombieCop" ? "Cop" : outfit == "ZombieMedic" ? "Medic" : "Zombie").ToArray());
+            foreach (string name in new[] { "Runner", "Screamer", "Stalker" })
+            {
+                DressPrefab(name, zombie, person, name);
+                FillPockets(name, "Zombie");
+            }
+
 
             Mesh broad = SaveMesh("Tank", BodyModel.Human(1.4f, 0f, false, true), out BodyModel tank);
             DressPrefab("Tank", tank, broad, "Tank");
+            FillPockets("Tank", "Cop");
             Mesh swollen = SaveMesh("Bloater", BodyModel.Human(1.25f, 0.3f, false, true), out BodyModel bloater);
             DressPrefab("Bloater", bloater, swollen, "Bloater");
         }
@@ -138,6 +147,35 @@ namespace ProjectZ.Editor
                 Property(serialized, "deadAngles").vector3Value =
                     model.IsAnimal ? new Vector3(0f, 0f, 90f) : new Vector3(-90f, 0f, 0f);
                 serialized.ApplyModifiedPropertiesWithoutUndo();
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Lets a dead one be searched. The loot tables have to exist by now.</summary>
+        private static void FillPockets(string name, params string[] tables)
+        {
+            string path = $"{Root}/Prefabs/{name}.prefab";
+            GameObject root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                if (root.transform.Find("Pockets") == null)
+                {
+                    Transform place = Child(root.transform, "Pockets", new Vector3(0f, 0.5f, -0.8f));
+                    var reach = place.gameObject.AddComponent<BoxCollider>();
+                    reach.isTrigger = true;
+                    // It falls on its back.
+                    reach.size = new Vector3(1.2f, 1f, 2f);
+                    var serialized = new SerializedObject(place.gameObject.AddComponent<Carcass>());
+                    Property(serialized, "verb").stringValue = "Search the body";
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+
+                Set(root.GetComponent<ZombieController>(), "pockets", tables
+                    .Select(table => (Object)AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{table}Pockets.asset")).ToArray());
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally

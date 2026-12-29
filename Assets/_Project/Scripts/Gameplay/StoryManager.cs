@@ -22,8 +22,26 @@ namespace ProjectZ.Gameplay
         [SerializeField] private ZombieSpawner spawner;
         [SerializeField] private StoryTuning tuning = new StoryTuning();
 
+        /// <summary>A part of the radio. It is in one of the boxes of one of these places.</summary>
+        [Serializable]
+        public sealed class Part
+        {
+            public string name;
+            public string hint;
+
+            [Tooltip("How the names of the boxes begin.")]
+            public string[] places;
+        }
+
         [Tooltip("In the order of their numbers.")]
-        [SerializeField] private StoryItem[] parts = Array.Empty<StoryItem>();
+        [SerializeField] private Part[] parts =
+        {
+            new Part { name = "Car battery", hint = "garage or warehouse", places = new[] { "Garage", "Warehouse" } },
+            new Part { name = "Antenna", hint = "factory or school", places = new[] { "Factory", "School" } },
+            new Part { name = "Circuit board", hint = "hospital or clinic", places = new[] { "Hospital", "Clinic" } },
+            new Part { name = "Radio tubes", hint = "church or motel", places = new[] { "Church", "Motel" } }
+        };
+
         [SerializeField] private StoryItem radio;
         [SerializeField] private Transform landing;
         [SerializeField] private Transform helicopter;
@@ -32,10 +50,10 @@ namespace ProjectZ.Gameplay
 
         private float untilHorde = SecondsToFirstHorde;
         private float sinceRescue;
+        private readonly LootContainer[] hiding = new LootContainer[Story.PartCount];
 
         public Story Progress { get; private set; }
-        public IReadOnlyList<StoryItem> Parts => parts;
-        public StoryItem Radio => radio;
+        public IReadOnlyList<Part> Parts => parts;
         public Vector3 Landing => landing.position;
         public float RepairSeconds => Progress.HasAllParts ? tuning.repairSeconds : 0f;
 
@@ -50,6 +68,47 @@ namespace ProjectZ.Gameplay
         }
 
         private void Start() => Show();
+
+        /// <summary>A new story. The parts are somewhere else every time.</summary>
+        public void Begin()
+        {
+            Progress.Begin();
+            HideParts(Array.Empty<Vector3>());
+        }
+
+        /// <summary>Goes on with a saved one.</summary>
+        /// <param name="hidingPlaces">Of all parts, also of those that were found.</param>
+        public void Restore(StoryStage stage, byte found, float secondsLeft, IReadOnlyList<Vector3> hidingPlaces)
+        {
+            Progress.Mirror(stage, found, secondsLeft);
+            if (stage == StoryStage.FindParts) HideParts(hidingPlaces);
+        }
+
+        /// <summary>Where the parts are, for the saved game.</summary>
+        public IEnumerable<Vector3> HidingPlaces
+        {
+            get
+            {
+                foreach (LootContainer box in hiding) yield return box == null ? Vector3.zero : box.transform.position;
+            }
+        }
+
+        private void HideParts(IReadOnlyList<Vector3> known)
+        {
+            LootContainer[] boxes = ArenaNavMesh.World.GetComponentsInChildren<LootContainer>();
+            for (int i = 0; i < hiding.Length; i++)
+            {
+                int part = i;
+                // One that was saved, or any in the right places that is still free.
+                hiding[i] = i < known.Count ? Array.Find(boxes, box => Vector3.Distance(box.transform.position, known[part]) < 0.1f) : null;
+                LootContainer[] possible = Array.FindAll(boxes, box => Array.IndexOf(hiding, box) < 0
+                    && Array.Exists(parts[part].places, place => box.name.StartsWith(place + " ")));
+                if (hiding[i] == null && possible.Length > 0) hiding[i] = possible[UnityEngine.Random.Range(0, possible.Length)];
+                // Without such a box, for example in another town, nobody could ever finish.
+                if (hiding[i] == null) Progress.Take(part);
+                else if (!Progress.HasPart(part)) hiding[i].Hide(() => Progress.Take(part));
+            }
+        }
 
         private void Update()
         {
@@ -88,32 +147,25 @@ namespace ProjectZ.Gameplay
             return missing > 0 ? $"The radio is broken. {missing} parts are missing" : "Repair the radio and call for help";
         }
 
-        /// <summary>A player pressed the key at a part, or was long enough at the radio.</summary>
-        public void Use(int part, PlayerCharacter player)
+        /// <summary>A player was long enough at the radio.</summary>
+        public void Call(PlayerCharacter player)
         {
-            if (part >= 0) Progress.Take(part);
-            else if (Progress.Call()) player.MakeNoise(tuning.radioNoise);
+            if (Progress.Call()) player.MakeNoise(tuning.radioNoise);
         }
 
-        /// <summary>Where to go now, for the map.</summary>
+        /// <summary>Where to go now, for the map. Nobody knows where the parts are.</summary>
         public IEnumerable<Vector3> Goals
         {
             get
             {
                 if (Progress.Stage == StoryStage.HoldOut || Progress.Stage == StoryStage.Landed) yield return Landing;
-                if (Progress.Stage != StoryStage.FindParts) yield break;
-                if (Progress.HasAllParts) yield return radio.transform.position;
-                for (int i = 0; i < parts.Length; i++)
-                {
-                    if (!Progress.HasPart(i)) yield return parts[i].transform.position;
-                }
+                if (Progress.Stage == StoryStage.FindParts && Progress.HasAllParts) yield return radio.transform.position;
             }
         }
 
         private void Show()
         {
             StoryStage stage = Progress.Stage;
-            for (int i = 0; i < parts.Length; i++) SetActive(parts[i].gameObject, stage == StoryStage.FindParts && !Progress.HasPart(i));
             // The radio is of no more use after the call.
             SetActive(radio.gameObject, stage != StoryStage.None);
             radio.GetComponent<Collider>().enabled = stage == StoryStage.FindParts;

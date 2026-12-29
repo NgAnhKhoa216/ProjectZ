@@ -395,7 +395,8 @@ namespace ProjectZ.Network
                 var state = new CarSnapshot
                 {
                     X = car.transform.position.x, Z = car.transform.position.z, Yaw = car.transform.eulerAngles.y,
-                    Speed = car.Speed, Fuel = car.Fuel, Health = car.Health, IsLightOn = car.IsLightOn
+                    Speed = car.Speed, Fuel = car.Fuel, Health = car.Health, IsLightOn = car.IsLightOn,
+                    IsGlassBroken = car.IsGlassBroken
                 };
                 for (int seat = 0; seat < Vehicle.SeatCount; seat++)
                 {
@@ -569,7 +570,8 @@ namespace ProjectZ.Network
             {
                 Vehicle car = Vehicle.All[i];
                 CarSnapshot state = cars[i];
-                car.Mirror(new Vector3(state.X, 0f, state.Z), state.Yaw, state.Speed, state.Fuel, state.Health, state.IsLightOn);
+                car.Mirror(new Vector3(state.X, 0f, state.Z), state.Yaw, state.Speed, state.Fuel, state.Health, state.IsLightOn,
+                    state.IsGlassBroken);
                 for (int seat = 0; seat < Vehicle.SeatCount; seat++)
                 {
                     int rider = state.RiderIn(seat);

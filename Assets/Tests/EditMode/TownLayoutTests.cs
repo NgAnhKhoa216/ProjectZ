@@ -247,7 +247,7 @@ namespace ProjectZ.Tests
         public void Story_EverythingCanBeReachedAndTheHelicopterHasRoom()
         {
             const float reach = 1.4f;
-            foreach (Spot spot in Town.StoryParts.Select(part => part.Spot).Append(Town.Radio))
+            foreach (Spot spot in new[] { Town.Radio })
             {
                 bool canReach = false;
                 for (float x = -reach; x <= reach; x += Cell)

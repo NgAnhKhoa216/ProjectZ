@@ -414,12 +414,69 @@ namespace ProjectZ.Editor
                 float tall = 0.17f + 0.17f * MeshShape.Noise(i * 7);
                 float bottom = -height / 2f + board * (height - 0.05f) / 3f + 0.05f;
                 // The same thing stands next to itself a few times.
-                MeshShape shape = model.Of(goods[(i / 3 + board * 2) % goods.Length]);
-                if (i / 3 % 2 == 0) shape.AddBox(x, bottom, z, width * 0.36f, tall, step * 0.8f);
-                else shape.AddCylinder(x, bottom + tall / 2f, z, step * 0.4f, tall, 1, 8);
+                int same = i / 3 + board * 2;
+                AddGood(model, same % GoodKinds, goods[same * 5 % goods.Length], goods[(same * 5 + 3) % goods.Length], x, bottom, z, tall);
             }
 
             return model;
+        }
+
+        public const int GoodKinds = 7;
+
+        /// <summary>Something to buy: a can, bottle, box, carton, bag, jar or parcel. Labels look to both long sides.</summary>
+        public static void AddGood(Model model, int kind, Look look, Look second, float x, float y, float z, float tall)
+        {
+            const float r = 0.085f;
+            MeshShape main = model.Of(look), label = model.Of(second), trim = model.Of(Look.Trim);
+            switch (kind)
+            {
+                case 0:
+                    // Two cans on top of each other, with rims.
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float at = y + i * 0.135f;
+                        trim.AddCylinder(x, at + 0.065f, z, r, 0.13f, 1, 10);
+                        main.AddCylinder(x, at + 0.065f, z, r * 1.03f, 0.095f, 1, 10);
+                        label.AddCylinder(x, at + 0.065f, z, r * 1.05f, 0.03f, 1, 10);
+                    }
+
+                    break;
+                case 1:
+                    main.AddCylinder(x, y + tall * 0.3f, z, r * 0.8f, tall * 0.6f, 1);
+                    trim.AddCylinder(x, y + tall * 0.3f, z, r * 0.83f, tall * 0.26f, 1);
+                    main.AddBox(x, y + tall * 0.6f, z, r * 1.3f, tall * 0.18f, r * 1.3f, (r * 0.4f, r * 0.4f));
+                    main.AddCylinder(x, y + tall * 0.87f, z, r * 0.27f, tall * 0.2f, 1, 6);
+                    label.AddCylinder(x, y + tall, z, r * 0.33f, tall * 0.09f, 1, 6);
+                    break;
+                case 2:
+                    main.AddBox(x, y, z, 0.1f, tall * 1.15f, 0.21f);
+                    trim.AddBox(x, y + tall * 0.62f, z, 0.106f, tall * 0.3f, 0.17f);
+                    label.AddBox(x, y + tall * 0.14f, z, 0.106f, tall * 0.3f, 0.12f);
+                    break;
+                case 3:
+                    trim.AddBox(x, y, z, 0.15f, tall * 0.75f, 0.15f);
+                    main.AddBox(x, y + tall * 0.18f, z, 0.155f, tall * 0.3f, 0.155f);
+                    trim.AddBox(x, y + tall * 0.75f, z, 0.15f, tall * 0.25f, 0.15f, (0.07f, 0f));
+                    label.AddBox(x, y + tall, z, 0.018f, tall * 0.1f, 0.15f);
+                    break;
+                case 4:
+                    // A full bag, thin at both ends.
+                    main.AddBox(x, y, z, 0.06f, tall * 0.5f, 0.17f, (-0.045f, -0.025f));
+                    main.AddBox(x, y + tall * 0.5f, z, 0.15f, tall * 0.5f, 0.22f, (0.06f, 0.025f));
+                    label.AddBox(x, y + tall * 0.36f, z, 0.158f, tall * 0.26f, 0.13f);
+                    trim.AddBox(x, y + tall, z, 0.02f, tall * 0.08f, 0.17f);
+                    break;
+                case 5:
+                    main.AddCylinder(x, y + tall * 0.36f, z, r, tall * 0.72f, 1, 10);
+                    trim.AddCylinder(x, y + tall * 0.36f, z, r * 1.03f, tall * 0.34f, 1, 10);
+                    label.AddCylinder(x, y + tall * 0.79f, z, r * 0.88f, tall * 0.13f, 1, 10);
+                    break;
+                default:
+                    model.Of(Look.Cardboard).AddBox(x, y, z, 0.24f, tall * 0.9f, 0.23f);
+                    trim.AddBox(x, y + tall * 0.9f, z, 0.245f, 0.006f, 0.05f);
+                    main.AddBox(x, y + tall * 0.3f, z, 0.246f, tall * 0.28f, 0.12f);
+                    break;
+            }
         }
 
         /// <param name="gaps">How much of it is sold out, from 0 to 1.</param>
@@ -444,8 +501,8 @@ namespace ProjectZ.Editor
                 float bottom = block.Bottom + i % (boards - 1) * (block.Height - 0.05f) / (boards - 1) + 0.05f;
                 float height = 0.14f + 0.2f * MeshShape.Noise(seed + i * 11);
                 Look look = i % 5 == 0 ? Look.CarBlue : i % 3 == 0 ? Look.CarRed : Look.Goods;
-                model.Of(look).AddBox(block.X + (alongX ? along : across), bottom, block.Z + (alongX ? across : along),
-                    0.22f, height, 0.22f);
+                AddGood(model, i / 2 % GoodKinds, look, i % 4 == 0 ? Look.Leaves : Look.Hydrant, block.X + (alongX ? along : across), bottom,
+                    block.Z + (alongX ? across : along), height);
             }
         }
 

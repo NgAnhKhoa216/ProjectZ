@@ -116,6 +116,8 @@ namespace ProjectZ.Gameplay
                 engine.maxDistance = EngineRange;
                 engines.Add((car, engine));
                 car.Crashed += place => Play(bank.crash, place);
+                car.Beaten += place => Play(bank.structureHit, place);
+                car.GlassBroke += place => Play(bank.glass.Or(bank.structureBreak), place);
                 car.DoorUsed += () => Play(bank.doorClose, car.transform.position);
             }
         }

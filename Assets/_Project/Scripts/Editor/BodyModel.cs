@@ -370,6 +370,8 @@ namespace ProjectZ.Editor
             ("Zombie4", "929a80 6a6458 596b45 5a5348 26221f 5a3028 1c1c1c 58140f"),
             ("Zombie5", "868f7c 2c2622 a07a3c 3a3a44 2b241d 5a3028 1c1c1c 58140f"),
             ("Zombie6", "8c8f78 47382a 6a5470 484c50 26221f 5a3028 1c1c1c 58140f"),
+            ("ZombieCop", "8a9478 24211d 2c3a55 1f2530 151515 c9a94a 1c1c1c 58140f"),
+            ("ZombieMedic", "97987f 5a4a30 b9cfcb 6fa09c c9c6bc a83228 1c1c1c 6a140f"),
             ("Runner", "a3a582 2a2622 b59b46 2e333c b8b4a8 5a3028 1c1c1c 6a140f"),
             ("Screamer", "c2c6ba dcd8cc c9c6bc 8f8d86 8a7f72 5a3028 1c1c1c 8a1a12"),
             ("Tank", "6f7a68 201d1a 3a3d42 2c2e33 1c1a18 5a3028 1c1c1c 58140f"),

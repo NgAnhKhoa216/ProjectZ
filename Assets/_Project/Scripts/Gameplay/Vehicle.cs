@@ -26,6 +26,7 @@ namespace ProjectZ.Gameplay
         private const float ExitSpeed = 2f;
 
         private static readonly List<Vehicle> Cars = new List<Vehicle>();
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly Collider[] Found = new Collider[48];
 
         [SerializeField] private CarTuning tuning = new CarTuning();
@@ -43,9 +44,6 @@ namespace ProjectZ.Gameplay
         [Tooltip("Damage to a built structure for each metre per second.")]
         [SerializeField, Min(0f)] private float smashDamage = 22f;
 
-        [Tooltip("Part of its health for each point of damage by zombies.")]
-        [SerializeField, Min(0f)] private float damageShare = 0.0025f;
-
         [Tooltip("Metres at which zombies hear the engine, standing and at full speed.")]
         [SerializeField, Min(0f)] private float idleNoise = 11f;
         [SerializeField, Min(0f)] private float fullNoise = 26f;
@@ -58,6 +56,7 @@ namespace ProjectZ.Gameplay
         private bool isBraking;
         private float untilNoise;
         private bool isReplica;
+        private bool wasGlassBroken;
         private Vector3 shownPosition;
         private Quaternion shownRotation;
 
@@ -66,6 +65,10 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Raised with the place after driving against something hard.</summary>
         public event Action<Vector3> Crashed;
+
+        /// <summary>Raised with the place when a zombie hits it, and when the windows break.</summary>
+        public event Action<Vector3> Beaten;
+        public event Action<Vector3> GlassBroke;
 
         /// <summary>Raised when somebody got in or out.</summary>
         public event Action DoorUsed;
@@ -80,6 +83,7 @@ namespace ProjectZ.Gameplay
         public float Fuel => motion.Fuel;
         public float Health => motion.Health;
         public bool IsLightOn { get; private set; }
+        public bool IsGlassBroken => motion.IsGlassBroken;
         public bool IsRunning => Driver != null && motion.CanRun;
         public bool CanGetOut => Mathf.Abs(motion.Speed) < ExitSpeed;
 
@@ -140,10 +144,14 @@ namespace ProjectZ.Gameplay
         /// <summary>From now on it only shows what the host reports.</summary>
         public void BecomeReplica() => isReplica = true;
 
-        public void Mirror(Vector3 position, float yaw, float speed, float fuel, float health, bool isLightOn)
+        public void Mirror(Vector3 position, float yaw, float speed, float fuel, float health, bool isLightOn, bool isGlassBroken)
         {
-            const float visibleDamage = 0.03f;
-            if (motion.Health - health > visibleDamage) Crashed?.Invoke(position);
+            const float visibleDamage = 0.03f, beating = 0.007f;
+            float lost = motion.Health - health;
+            if (lost > visibleDamage) Crashed?.Invoke(position);
+            else if (lost > beating) Beaten?.Invoke(position);
+            motion.MirrorGlass(isGlassBroken ? 1f : 0f);
+            ShowGlass(true);
             shownPosition = position;
             shownRotation = Quaternion.Euler(0f, yaw, 0f);
             motion.Mirror(speed, fuel, health);
@@ -159,13 +167,16 @@ namespace ProjectZ.Gameplay
 
         public CarSave Describe() => new CarSave
         {
-            place = GameSaver.ToSave(transform.position), yaw = transform.eulerAngles.y, fuel = Fuel, health = Health
+            place = GameSaver.ToSave(transform.position), yaw = transform.eulerAngles.y, fuel = Fuel, health = Health,
+            glassDamage = motion.GlassDamage
         };
 
         public void Restore(in CarSave save)
         {
             transform.SetPositionAndRotation(GameSaver.ToVector(save.place), Quaternion.Euler(0f, save.yaw, 0f));
             motion.Mirror(0f, save.fuel, save.health);
+            motion.MirrorGlass(save.glassDamage);
+            ShowGlass(false);
         }
 
         private void Update()
@@ -259,16 +270,39 @@ namespace ProjectZ.Gameplay
             Driver.MakeNoise(Mathf.Lerp(idleNoise, fullNoise, SpeedShare));
         }
 
-        /// <summary>Zombies beat on it. Returns false when it is broken and protects nobody any more.</summary>
+        /// <summary>Zombies beat on it. Returns false once the windows are broken, when it protects nobody any more.</summary>
         public bool TryAbsorb(float damage)
         {
-            if (motion.Health <= 0f) return false;
-            motion.Hurt(damage * damageShare);
-            return true;
+            bool isSafe = motion.Beat(damage);
+            if (isSafe) Beaten?.Invoke(transform.position);
+            if (isSafe && motion.IsGlassBroken) ShowGlass(true);
+            return isSafe;
+        }
+
+        /// <summary>Dark holes instead of windows.</summary>
+        private void ShowGlass(bool isLoud)
+        {
+            bool isBroken = motion.IsGlassBroken;
+            if (isBroken == wasGlassBroken) return;
+            wasGlassBroken = isBroken;
+            foreach (Renderer part in GetComponentsInChildren<Renderer>())
+            {
+                if (!part.name.EndsWith("Glass")) continue;
+                var block = new MaterialPropertyBlock();
+                block.SetColor(BaseColor, isBroken ? new Color(0.015f, 0.015f, 0.018f) : part.sharedMaterial.color);
+                part.SetPropertyBlock(block);
+            }
+
+            if (isBroken && isLoud) GlassBroke?.Invoke(transform.position + Vector3.up);
         }
 
         /// <summary>Fills the tank or repairs the engine. Returns false when that was of no use.</summary>
-        public bool Service(ItemConfig item) => motion.Service(item.FuelRestored, item.CarRepair);
+        public bool Service(ItemConfig item)
+        {
+            bool isUseful = motion.Service(item.FuelRestored, item.CarRepair);
+            ShowGlass(false);
+            return isUseful;
+        }
 
         /// <summary>The nearest car that somebody can work on, or null.</summary>
         public static Vehicle FindNear(Vector3 position, float range)

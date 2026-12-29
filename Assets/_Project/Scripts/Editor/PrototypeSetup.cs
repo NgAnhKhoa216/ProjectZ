@@ -361,7 +361,6 @@ namespace ProjectZ.Editor
 
             CreateZombies();
             AnimalBuilder.CreateAnimals(player, wood);
-            FigureBuilder.DressZombies();
             FigureBuilder.DressAnimals();
             FigureBuilder.ShapeWeapons();
 
@@ -406,8 +405,11 @@ namespace ProjectZ.Editor
             AddLoot(table, smgItem, 0.05f, 1, 1);
             StartWithPockets(player, cloth);
             WalkSlower(player);
+            TurnSlower(player);
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
+            TownBuilder.CreatePockets(ammo, shells, bandage, firstAid, food, water, cloth, scrap, shotgunItem, smgItem, disinfectant, pills);
+            FigureBuilder.DressZombies();
         }
 
         /// <summary>For medicine from before there were wounds. Does nothing the second time.</summary>
@@ -429,6 +431,17 @@ namespace ProjectZ.Editor
             version.intValue = 2;
             Property(serialized, "<MoveSpeed>k__BackingField").floatValue = 3.2f;
             Property(serialized, "<SprintMultiplier>k__BackingField").floatValue = 1.7f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Once, for a player from before version 3.</summary>
+        private static void TurnSlower(PlayerConfig player)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty version = Property(serialized, "balanceVersion");
+            if (version.intValue >= 3) return;
+            version.intValue = 3;
+            Property(serialized, "<TurnDegreesPerSecond>k__BackingField").floatValue = 400f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

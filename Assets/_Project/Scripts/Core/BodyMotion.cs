@@ -91,6 +91,9 @@ namespace ProjectZ.Core
         /// <summary>Both hands in a box.</summary>
         Search,
 
+        /// <summary>The same on the ground in front of the knees.</summary>
+        SearchLow,
+
         /// <summary>The right hand winds something around the left arm.</summary>
         Treat,
         Reach,
@@ -716,6 +719,15 @@ namespace ProjectZ.Core
                     pose.Set(Bone.Head, 12f);
                     PutHand(pose, true, 0.14f, 0.86f + rummage, 0.62f - rummage);
                     PutHand(pose, false, -0.14f, 0.86f - rummage, 0.62f + rummage);
+                    break;
+
+                case ArmPose.SearchLow:
+                    // One hand holds something open while the other digs.
+                    float dig = Wave(state.Time * 6f);
+                    pose.Set(Bone.Chest, 46f, dig * 5f);
+                    pose.Set(Bone.Head, 4f, dig * -6f);
+                    PutHand(pose, true, 0.1f + dig * 0.05f, 0.62f + Math.Max(0f, dig) * 0.09f, 0.66f + dig * 0.07f, 20f);
+                    PutHand(pose, false, -0.2f, 0.62f, 0.6f, 25f);
                     break;
 
                 case ArmPose.Treat:

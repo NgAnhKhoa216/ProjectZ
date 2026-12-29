@@ -16,7 +16,8 @@ namespace ProjectZ.Editor
         internal const string SpawnConfigPath = Root + "/Configs/TownSpawns.asset";
 
         // Of the scene that is being built.
-        private static Transform[] treeShapes;
+        private static readonly System.Collections.Generic.Dictionary<string, Transform> Shared =
+            new System.Collections.Generic.Dictionary<string, Transform>();
 
         /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
         [MenuItem("Project Z/Rebuild Town")]
@@ -48,7 +49,7 @@ namespace ProjectZ.Editor
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var layout = new TownLayout();
-            treeShapes = null;
+            Shared.Clear();
             CreateLighting();
             Transform town = CreateGround(layout);
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
@@ -156,9 +157,25 @@ namespace ProjectZ.Editor
             }
         }
 
-        private static void Fill(Place place, params (ItemConfig Item, float Chance, int Min, int Max)[] entries)
+        /// <summary>What dead zombies carry. Most have next to nothing.</summary>
+        internal static void CreatePockets(ItemConfig ammo, ItemConfig shells, ItemConfig bandage, ItemConfig firstAid,
+            ItemConfig food, ItemConfig water, ItemConfig cloth, ItemConfig scrap, ItemConfig shotgun, ItemConfig smg,
+            ItemConfig disinfectant, ItemConfig pills)
         {
-            var table = LoadOrCreate<LootTable>(LootTablePath(place), ("RestockSeconds", 600f));
+            Fill($"{Root}/Configs/ZombiePockets.asset", (cloth, 0.3f, 1, 2), (food, 0.05f, 1, 1), (water, 0.05f, 1, 1), (pills, 0.05f, 1, 1),
+                (ammo, 0.07f, 3, 8), (bandage, 0.05f, 1, 1), (scrap, 0.08f, 1, 1));
+            Fill($"{Root}/Configs/CopPockets.asset", (ammo, 0.9f, 8, 18), (shells, 0.35f, 2, 6), (shotgun, 0.12f, 1, 1), (smg, 0.08f, 1, 1),
+                (bandage, 0.25f, 1, 1), (cloth, 0.3f, 1, 2));
+            Fill($"{Root}/Configs/MedicPockets.asset", (bandage, 0.7f, 1, 2), (pills, 0.6f, 1, 2), (disinfectant, 0.5f, 1, 1),
+                (firstAid, 0.15f, 1, 1), (cloth, 0.3f, 1, 2));
+        }
+
+        private static void Fill(Place place, params (ItemConfig Item, float Chance, int Min, int Max)[] entries) =>
+            Fill(LootTablePath(place), entries);
+
+        private static void Fill(string path, params (ItemConfig Item, float Chance, int Min, int Max)[] entries)
+        {
+            var table = LoadOrCreate<LootTable>(path, ("RestockSeconds", 600f));
             if (table.Entries.Count > 0) return;
             foreach ((ItemConfig item, float chance, int min, int max) in entries)
             {
@@ -207,16 +224,22 @@ namespace ProjectZ.Editor
             int kind = number % kinds;
             Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
             look.localRotation = Quaternion.Euler(0f, number * 47 % 360, 0f);
-            if (treeShapes == null || treeShapes.Length != kinds) treeShapes = new Transform[kinds];
-            if (treeShapes[kind] != null)
+            // A little off the middle, because the place decides the shape.
+            ShowShared($"Tree {kind}", look, () => TownModel.OfBlock(
+                new Block(BlockKind.Tree, kind * 0.04f, 0f, block.Width, block.Depth, block.Height)));
+        }
+
+        /// <summary>Shows a shape that is used many times, but only stores it once.</summary>
+        private static void ShowShared(string name, Transform parent, Func<TownModel.Model> create)
+        {
+            if (!Shared.TryGetValue(name, out Transform first))
             {
-                foreach (Transform part in treeShapes[kind]) UnityEngine.Object.Instantiate(part.gameObject, look, false).name = part.name;
+                Show(parent, name, create(), false);
+                Shared.Add(name, parent);
                 return;
             }
 
-            // A little off the middle, because the place decides the shape.
-            Show(look, "Tree", TownModel.OfBlock(new Block(BlockKind.Tree, kind * 0.04f, 0f, block.Width, block.Depth, block.Height)), false);
-            treeShapes[kind] = look;
+            foreach (Transform part in first) UnityEngine.Object.Instantiate(part.gameObject, parent, false).name = part.name;
         }
 
         /// <summary>One that can be driven. It is not a part of the town, because it does not stay where it is.</summary>
@@ -401,9 +424,20 @@ namespace ProjectZ.Editor
                 new Vector3(width, height, depth));
             if (FurnitureModel.FacesNorth(layout, spot)) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
             Transform closed = Child(box, "Closed", Vector3.zero);
-            Show(closed, "Closed", FurnitureModel.OfLoot(place, width, height, depth, false), false);
             Transform opened = Child(box, "Opened", Vector3.zero);
-            Show(opened, "Opened", FurnitureModel.OfLoot(place, width, height, depth, true), false);
+            if (place == Place.MarketShelf)
+            {
+                // Every second one is turned, so that they do not look like copies.
+                if ((int)spot.Z % 2 == 0) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                ShowShared("Full Shelf", closed, () => FurnitureModel.OfLoot(place, width, height, depth, false));
+                ShowShared("Empty Shelf", opened, () => FurnitureModel.OfLoot(place, width, height, depth, true));
+            }
+            else
+            {
+                Show(closed, "Closed", FurnitureModel.OfLoot(place, width, height, depth, false), false);
+                Show(opened, "Opened", FurnitureModel.OfLoot(place, width, height, depth, true), false);
+            }
+
             opened.gameObject.SetActive(false);
 
             var container = box.gameObject.AddComponent<LootContainer>();

@@ -132,8 +132,7 @@ namespace ProjectZ.Editor
                     {
                         Look goods = i % 4 == 0 ? Look.CarRed : i % 4 == 1 ? Look.Goods : i % 4 == 2 ? Look.CarBlue : Look.Leaves;
                         float x = (i % 4 - 1.5f) * width * 0.21f, z = (i / 4 - 0.5f) * depth * 0.42f;
-                        if (i % 3 == 0) model.Of(goods).AddCylinder(x, floor + rim * 0.95f, z, width * 0.085f, height * 0.34f, 1, 8);
-                        else model.Of(goods).AddBox(x, floor + rim * 0.68f, z, width * 0.17f, height * (0.26f + i % 3 * 0.06f), depth * 0.3f);
+                        TownModel.AddGood(model, (i * 3 + 1) % 6, goods, i % 2 == 0 ? Look.Hydrant : Look.RoadLine, x, floor + rim * 0.7f, z, height * 0.4f);
                     }
 
                     break;

@@ -95,7 +95,8 @@ The release waits for these. The order is the wish of the project owner.
 
 | Round | Content | State |
 |---|---|---|
-| 1. Bugs and small things | Messages when somebody cannot sleep, no sleep with 4 zombies within 20 m, crates and cabinets instead of white boxes, 12 shelf parts to search in the supermarket, a bloody explosion with camera shake, falling down at 0 health, the goals of the story at the left side, zoom and drag on the map, 14 random starts | Written, not run in Unity |
+| 1. Bugs and small things | Messages when somebody cannot sleep, no sleep with 4 zombies within 20 m, crates and cabinets instead of white boxes, 12 shelf parts to search in the supermarket, a bloody explosion with camera shake, falling down at 0 health, the goals of the story at the left side, zoom and drag on the map, 14 random starts | Works in a first look, reported by the project owner |
+| 1b. After the first look | Kneeling to search anything low, dead zombies with things in their pockets, police and medic zombies, slower turning, goods with real shapes, radio parts hidden in random boxes, zombies that beat the windows of a car in before they reach the people | Written, not run in Unity |
 | 2. Fighting | A swing of its own for every melee weapon and a strong attack, scarier zombies with more animations, zombies that break windows and climb in, larger hordes | Not started |
 | 3. Vehicles | Trucks, motorbikes and more, with different fuel left, and weather that changes how they drive | Not started |
 | 4. Nature | New trees and grass, an axe to chop trees | Not started |
@@ -106,7 +107,7 @@ The release waits for these. The order is the wish of the project owner.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 199 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 200 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -164,6 +165,6 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 26. The shelves of the supermarket need Rebuild Town once more. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
+   version is 27. The goods in the supermarket need Rebuild Town once more. Look at the loading time and the frame rate. Start from the Menu scene, or there is no story.
 2. The next round of the second wish list.
 3. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.

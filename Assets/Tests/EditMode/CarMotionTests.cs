@@ -84,6 +84,20 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Beat_KeepsZombiesOutUntilTheWindowsBreak()
+        {
+            var car = new CarMotion(tuning, 1f, 1f);
+            const float strike = 34f;
+            int strikes = 0;
+            while (car.Beat(strike)) strikes++;
+            Assert.That(strikes, Is.EqualTo((int)Math.Ceiling(tuning.glassStrength / strike)));
+            Assert.That(car.IsGlassBroken, Is.True);
+            Assert.That(car.CanRun, Is.True);
+            Assert.That(car.Service(0f, 0.15f), Is.True);
+            Assert.That(car.Beat(strike), Is.True);
+        }
+
+        [Test]
         public void Tick_WildInput_IsLimited()
         {
             var car = new CarMotion(tuning, 1f, 1f);

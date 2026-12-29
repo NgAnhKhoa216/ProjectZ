@@ -29,6 +29,12 @@ namespace ProjectZ.Core
         /// <summary>Part of the health that each further metre per second costs.</summary>
         public float crashDamage = 0.022f;
         public float bounce = 0.2f;
+
+        /// <summary>Damage by zombies until the windows break.</summary>
+        public float glassStrength = 170f;
+
+        /// <summary>Part of the health of the engine for each point of it.</summary>
+        public float beatingDamage = 0.0012f;
     }
 
     /// <summary>Speed, tank and engine of a car. Where it goes and what it hits is up to the owner.</summary>
@@ -48,6 +54,9 @@ namespace ProjectZ.Core
         /// <summary>From 0 to 1.</summary>
         public float Fuel { get; private set; }
         public float Health { get; private set; }
+        /// <summary>What the windows have taken, from 0 to 1. Then they are broken.</summary>
+        public float GlassDamage { get; private set; }
+        public bool IsGlassBroken => GlassDamage >= 1f;
         public bool CanRun => Fuel > 0f && Health > 0f;
 
         /// <summary>Lets time pass. Returns the degrees that the car turns to the right.</summary>
@@ -93,10 +102,23 @@ namespace ProjectZ.Core
 
         public void Hurt(float share) => Health = Limit(Health - share, 0f, 1f);
 
-        /// <summary>Returns false when neither was of any use.</summary>
+        /// <summary>Zombies beat on it. Returns whether the windows still keep them out.</summary>
+        public bool Beat(float damage)
+        {
+            if (IsGlassBroken) return false;
+            Hurt(damage * tuning.beatingDamage);
+            GlassDamage = Limit(GlassDamage + damage / tuning.glassStrength, 0f, 1f);
+            // This one still hit the glass.
+            return true;
+        }
+
+        public void MirrorGlass(float damage) => GlassDamage = Limit(damage, 0f, 1f);
+
+        /// <summary>A repair also closes the windows. Returns false when neither was of any use.</summary>
         public bool Service(float fuel, float repair)
         {
-            bool isUseful = (fuel > 0f && Fuel < 0.98f) || (repair > 0f && Health < 0.98f);
+            bool isUseful = (fuel > 0f && Fuel < 0.98f) || (repair > 0f && (Health < 0.98f || GlassDamage > 0.3f));
+            if (repair > 0f) GlassDamage = 0f;
             Fuel = Limit(Fuel + fuel, 0f, 1f);
             Health = Limit(Health + repair, 0f, 1f);
             return isUseful;

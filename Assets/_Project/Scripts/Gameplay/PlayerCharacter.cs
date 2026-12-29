@@ -151,6 +151,7 @@ namespace ProjectZ.Gameplay
                 if (knockdown.IsDown) condition |= PlayerCondition.Down;
                 if (IsTreating) condition |= PlayerCondition.Treating;
                 if (isSleeping) condition |= PlayerCondition.Sleeping;
+                if (IsKneeling) condition |= PlayerCondition.Kneeling;
                 if (LimpLeft > visiblePain) condition |= PlayerCondition.LimpsLeft;
                 if (LimpRight > visiblePain) condition |= PlayerCondition.LimpsRight;
                 if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
@@ -165,6 +166,17 @@ namespace ProjectZ.Gameplay
         public string Verb => IsDown ? $"Help {DisplayName} up" : $"Treat {DisplayName}";
         public bool IsEmpty => false;
         public float Seconds => IsDown ? config.Knockdown.helpSeconds : config.TreatSeconds;
+
+        /// <summary>Searching something that is too low to do it upright.</summary>
+        public bool IsKneeling => Has(PlayerCondition.Kneeling, IsSearching && !IsTreating && IsLow(ReachableLoot));
+
+        private bool IsLow(IInteractable thing)
+        {
+            const float handHeight = 1.05f;
+            if (thing is Carcass || thing is PlayerCharacter friend && friend.IsDown) return true;
+            return thing is Component part && part.TryGetComponent(out Collider shape)
+                && shape.bounds.max.y < transform.position.y + handHeight;
+        }
 
         /// <summary>Using something on a wound. The progress is the one of a search.</summary>
         public bool IsTreating { get; private set; }

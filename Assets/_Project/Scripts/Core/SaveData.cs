@@ -26,6 +26,9 @@ namespace ProjectZ.Core
         public byte storyParts;
         public float storyLeft;
 
+        /// <summary>The boxes in which the parts of the radio are.</summary>
+        public List<PlaceSave> storyHiding = new List<PlaceSave>();
+
         /// <summary>The one who plays at the computer with the file. In co-op the host, with 0 health when dead.</summary>
         public PlayerSave player = new PlayerSave();
 
@@ -101,6 +104,7 @@ namespace ProjectZ.Core
         public float yaw;
         public float fuel;
         public float health;
+        public float glassDamage;
     }
 
     [Serializable]

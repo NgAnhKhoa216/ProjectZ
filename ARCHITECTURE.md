@@ -73,6 +73,7 @@ Grass and bushes are cut into 16 parts, and all trees share 8 shapes.
 
 Modes: `Story` in Core is the state of the radio rescue, and `StoryManager` in the scene shows it. Its stage is None in
 Endless Survival, which hides everything of it. The menu tells `GameSaver` the mode, which begins a story or loads one. The
+parts of the radio are hidden in random `LootContainer`s, which only the host and the saved game know. The
 flight of the helicopter only depends on the seconds that are left. `GameSession.IsOver` is also true after a rescue.
 
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot

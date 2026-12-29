@@ -59,7 +59,10 @@ namespace ProjectZ.Core.Lan
         NeedsBandage = 32,
         NeedsDisinfectant = 64,
         NeedsSplint = 128,
-        Sleeping = 256
+        Sleeping = 256,
+
+        /// <summary>Searching something on the ground.</summary>
+        Kneeling = 512
     }
 
     /// <summary>Short messages to one player.</summary>
@@ -149,7 +152,7 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>From 0 to 1.</summary>
         public float Fuel, Health;
-        public bool IsLightOn;
+        public bool IsLightOn, IsGlassBroken;
 
         /// <summary>Three bits for each seat: the index of the player and 1, or 0 when it is free.</summary>
         public ushort Riders;
@@ -286,6 +289,7 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Above the three bits for each seat.</summary>
         private const int CarLight = 1 << (CarSnapshot.Seats * 3);
+        private const int CarGlass = CarLight << 1;
 
         /// <summary>Shares a byte with the direction, which only needs the lower bits.</summary>
         private const byte OpenDoor = 128;
@@ -415,7 +419,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((sbyte)Math.Round(Math.Max(-15f, Math.Min(15f, car.Speed)) * CarSpeedSteps));
                 writer.Write(PackShare(car.Fuel));
                 writer.Write(PackShare(car.Health));
-                writer.Write((ushort)(car.Riders | (car.IsLightOn ? CarLight : 0)));
+                writer.Write((ushort)(car.Riders | (car.IsLightOn ? CarLight : 0) | (car.IsGlassBroken ? CarGlass : 0)));
             }
 
             int count = Math.Min(world.Zombies.Count, MaxZombies);
@@ -497,6 +501,7 @@ namespace ProjectZ.Core.Lan
                     };
                     ushort riders = reader.ReadUInt16();
                     car.IsLightOn = (riders & CarLight) != 0;
+                    car.IsGlassBroken = (riders & CarGlass) != 0;
                     car.Riders = (ushort)(riders & (CarLight - 1));
                     read.Cars.Add(car);
                 }

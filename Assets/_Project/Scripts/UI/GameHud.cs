@@ -464,18 +464,24 @@ namespace ProjectZ.UI
             goal.text = DescribeGoal(story);
             if (story.Stage != lastStage)
             {
-                string news = story.Stage == StoryStage.FindParts ? "The radio in the police station could call for help. Find its parts (M)"
+                string news = story.Stage == StoryStage.FindParts ? "The radio in the police station could call for help. Its parts must be somewhere in town. Search the boxes"
                     : story.Stage == StoryStage.HoldOut ? "Radio: \"We hear you! Get to the military base. And hurry, everything heard you.\""
                     : "Pilot: \"We are on the ground. Everybody in, now!\"";
                 ShowNotice(news, StoryNoticeSeconds);
             }
-            else if (story.FoundCount > lastParts)
+            else if (story.Parts != lastParts)
             {
-                ShowNotice(story.HasAllParts ? "That was the last part. Back to the radio!" : "One more part for the radio", NoticeSeconds);
+                string found = "";
+                for (int i = 0; i < Story.PartCount; i++)
+                {
+                    if (story.HasPart(i) && (lastParts & (1 << i)) == 0) found = session.Story.Parts[i].name;
+                }
+
+                ShowNotice(story.HasAllParts ? $"{found}! That was the last part. Back to the radio!" : $"Found a part of the radio: {found}", StoryNoticeSeconds);
             }
 
             lastStage = story.Stage;
-            lastParts = story.FoundCount;
+            lastParts = story.Parts;
         }
 
         private string DescribeGoal(Story story)
@@ -484,11 +490,10 @@ namespace ProjectZ.UI
             if (story.Stage == StoryStage.HoldOut) return $"Hold out at the military base\nHelicopter in {seconds / 60}:{seconds % 60:00}";
             if (story.Stage == StoryStage.Landed) return "The helicopter is here!\nEverybody has to stand next to it";
             if (story.HasAllParts) return "Repair the radio in the police station";
-            var lines = new List<string> { $"Find the parts of the radio   {story.FoundCount} / {Story.PartCount}" };
+            var lines = new List<string> { $"Search for the parts of the radio   {story.FoundCount} / {Story.PartCount}" };
             for (int i = 0; i < Story.PartCount; i++)
             {
-                StoryItem part = session.Story.Parts[i];
-                if (!story.HasPart(i)) lines.Add($"{char.ToUpper(part.DisplayName[0])}{part.DisplayName.Substring(1)}  -  {part.PlaceName}");
+                if (!story.HasPart(i)) lines.Add($"{session.Story.Parts[i].name}:  {session.Story.Parts[i].hint}");
             }
 
             return string.Join("\n", lines);
@@ -642,7 +647,7 @@ namespace ProjectZ.UI
                 string problem = car.Health <= 0f ? "The engine is broken. Use scrap to repair it.\n"
                     : car.Fuel <= 0f ? "The tank is empty. Use a fuel can.\n" : "";
                 string keys = car.Driver == player ? "W S  drive     A D  steer     Space  brake     F  light     E  get out" : "E  get out";
-                prompt.text = $"{problem}{Mathf.Abs(car.Speed) * 3.6f:0} km/h     Fuel {car.Fuel * 100f:0}%     Engine {car.Health * 100f:0}%\n{keys}";
+                prompt.text = $"{problem}{Mathf.Abs(car.Speed) * 3.6f:0} km/h     Fuel {car.Fuel * 100f:0}%     Engine {car.Health * 100f:0}%{(car.IsGlassBroken ? "     WINDOWS BROKEN" : "")}\n{keys}";
             }
 
             UiStyle.Show(prompt, !isDead && (isSearching || verb != null || car != null));

@@ -10,6 +10,9 @@ namespace ProjectZ.Gameplay
     [RequireComponent(typeof(NavMeshAgent), typeof(Collider))]
     public sealed class ZombieController : MonoBehaviour, IDamageable
     {
+        /// <summary>Time to search a body that has something.</summary>
+        private const float SecondsWithPockets = 45f;
+
         private const float RepathDistance = 0.25f;
         private const float ArriveDistance = 0.6f;
 
@@ -37,6 +40,9 @@ namespace ProjectZ.Gameplay
         private Structure blocker;
         private StructureManager structures;
         private Carcass carcass;
+
+        [Tooltip("What a dead one carries. One for each outfit, in the same order.")]
+        [SerializeField] private LootTable[] pockets = new LootTable[0];
         private Vector3 threat;
         private float fleeLeft;
 
@@ -337,11 +343,12 @@ namespace ProjectZ.Gameplay
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;
             if (isReplica) return;
-            if (carcass != null) carcass.Fill(config.Meat, config.MeatCount);
+            if (carcass != null && config.Meat != null) carcass.Fill(new[] { new ItemStack<ItemConfig>(config.Meat, config.MeatCount) });
+            if (carcass != null && pockets.Length > 0) carcass.Fill(pockets[Id % pockets.Length].Roll());
             session.AddKill(config.Experience, config.Kind == CreatureKind.Zombie);
             if (config.BurstRange > 0f) Burst();
             // shortcut: Destroy instead of a pool, add pooling when profiling shows spawn spikes.
-            Destroy(gameObject, config.CorpseSeconds);
+            Destroy(gameObject, HasMeat ? Mathf.Max(config.CorpseSeconds, SecondsWithPockets) : config.CorpseSeconds);
         }
 
         private void Burst()

@@ -20,7 +20,7 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float SprintNoiseRange { get; private set; } = 8f;
         [field: SerializeField, Min(0.1f)] public float SecondsBetweenSprintNoises { get; private set; } = 0.5f;
 
-        [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 900f;
+        [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 400f;
         [field: SerializeField, Min(0f)] public float InteractRange { get; private set; } = 2f;
 
         [field: Header("Walking slowly")]

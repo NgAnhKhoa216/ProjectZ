@@ -35,7 +35,7 @@ In a car:  W S drive, A D steer, Space brake, F light, E get in and out
 
 TWO MODES
 
-Story Mode         Find four parts of a radio, repair it in the police station, and
+Story Mode         Search boxes for four parts of a radio, repair it in the police station, and
                    hold out at the military base until the helicopter lands. All who
                    are alive have to stand next to it. The map (M) shows where to go.
 Endless Survival   There is no rescue. How many days can you survive?
@@ -55,6 +55,8 @@ GOOD TO KNOW
   campfire (B) and feed it with wood (E). Painkillers help against a fever. A
   heat wave makes thirsty, so stay in the shade of a house.
 - Rain and thunder cover your noise, and zombies see less in the fog.
+- Dead zombies can be searched (E). Police zombies often have ammo.
+- In a car you are safe until zombies have broken the windows. Scrap closes them.
 - Cars need fuel. Use a fuel can next to one or in it, and scrap repairs the
   engine. Zombies hear the engine from far away. All cars are on the map (M).
 - Eat and drink before the bars are empty.

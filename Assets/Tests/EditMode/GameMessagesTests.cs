@@ -17,7 +17,7 @@ namespace ProjectZ.Tests
             world.BrokenWindows[0] = 1UL << 33;
             for (int i = 0; i < GameMessages.MaxCars; i++)
             {
-                var car = new CarSnapshot { X = -92.4f, Z = 88.08f, Yaw = 271.5f, Speed = -4.5f, Fuel = 0.5f, Health = 1f, IsLightOn = true };
+                var car = new CarSnapshot { X = -92.4f, Z = 88.08f, Yaw = 271.5f, Speed = -4.5f, Fuel = 0.5f, Health = 1f, IsLightOn = true, IsGlassBroken = true };
                 car.SetRider(0, 3);
                 car.SetRider(3, 0);
                 world.Cars.Add(car);
@@ -61,7 +61,7 @@ namespace ProjectZ.Tests
             Assert.That(car.Yaw, Is.EqualTo(271.5f).Within(0.01f));
             Assert.That(car.Speed, Is.EqualTo(-4.5f));
             Assert.That(car.Fuel, Is.EqualTo(0.5f).Within(0.005f));
-            Assert.That(car.IsLightOn, Is.True);
+            Assert.That(car.IsLightOn && car.IsGlassBroken, Is.True);
             Assert.That(new[] { car.RiderIn(0), car.RiderIn(1), car.RiderIn(2), car.RiderIn(3) }, Is.EqualTo(new[] { 3, -1, -1, 0 }));
             Assert.That(read.Hordes, Is.EqualTo(2));
             Assert.That(read.HordeDirection, Is.EqualTo(7));

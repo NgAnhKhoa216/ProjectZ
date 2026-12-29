@@ -3,45 +3,6 @@ namespace ProjectZ.Editor
     /// <summary>The things of Story mode as shapes around their own middle on the ground.</summary>
     public static class StoryModel
     {
-        /// <summary>A car battery, an antenna, a circuit board and radio tubes.</summary>
-        public static TownModel.Model OfPart(int part)
-        {
-            var model = new TownModel.Model();
-            switch (part)
-            {
-                case 0:
-                    model.Of(Look.Rubber).AddBox(0f, 0f, 0f, 0.42f, 0.28f, 0.24f);
-                    model.Of(Look.CarBlue).AddBox(0f, 0.28f, 0f, 0.43f, 0.04f, 0.25f);
-                    model.Of(Look.Hydrant).AddCylinder(-0.13f, 0.35f, 0f, 0.035f, 0.07f, 1);
-                    model.Of(Look.Trim).AddCylinder(0.13f, 0.35f, 0f, 0.035f, 0.07f, 1);
-                    break;
-                case 1:
-                    model.Of(Look.DarkMetal).AddBox(0f, 0f, 0f, 0.34f, 0.08f, 0.34f, (0.08f, 0.08f));
-                    model.Of(Look.Trim).AddCylinder(0f, 0.75f, 0f, 0.022f, 1.35f, 1, 6);
-                    for (int i = 0; i < 4; i++) model.Of(Look.Trim).AddBox(0f, 0.65f + i * 0.2f, 0f, 0.62f - i * 0.12f, 0.025f, 0.025f);
-                    break;
-                case 2:
-                    model.Of(Look.ArmyGreen).AddBox(0f, 0.05f, 0f, 0.5f, 0.03f, 0.36f);
-                    for (int i = 0; i < 6; i++)
-                    {
-                        model.Of(i % 2 == 0 ? Look.Rubber : Look.Goods).AddBox(-0.16f + i % 3 * 0.16f, 0.08f, i / 3 * 0.16f - 0.08f, 0.09f, 0.04f, 0.09f);
-                    }
-
-                    break;
-                default:
-                    model.Of(Look.Cardboard).AddBox(0f, 0f, 0f, 0.44f, 0.14f, 0.3f);
-                    for (int i = 0; i < 3; i++)
-                    {
-                        model.Of(Look.Trim).AddCylinder(-0.13f + i * 0.13f, 0.22f, 0f, 0.045f, 0.18f, 1);
-                        model.Of(Look.Hydrant).AddCylinder(-0.13f + i * 0.13f, 0.15f, 0f, 0.05f, 0.04f, 1);
-                    }
-
-                    break;
-            }
-
-            return model;
-        }
-
         /// <summary>A big radio on a table. Its front looks south.</summary>
         public static TownModel.Model OfRadio()
         {

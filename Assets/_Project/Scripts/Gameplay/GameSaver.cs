@@ -131,7 +131,7 @@ namespace ProjectZ.Gameplay
             }
 
             file = OpenFile(!session.IsSolo, isStory);
-            if (isStory && session.Story != null && data == null) session.Story.Progress.Begin();
+            if (isStory && session.Story != null && data == null) session.Story.Begin();
             session.Leaving += SaveIfAlive;
             session.PlayerLeft += Remember;
             containers = ArenaNavMesh.World.GetComponentsInChildren<LootContainer>();
@@ -227,6 +227,7 @@ namespace ProjectZ.Gameplay
             }
 
             foreach (LootContainer container in containers) data.loot.Add(container.Describe(catalog));
+            if (session.Story != null) foreach (Vector3 place in session.Story.HidingPlaces) data.storyHiding.Add(ToSave(place));
             foreach (Vehicle car in Vehicle.All) data.cars.Add(car.Describe());
             foreach (Vector3 mark in session.MapMarks) data.marks.Add(ToSave(mark));
             foreach (WindowPane window in WindowPane.All)
@@ -251,7 +252,7 @@ namespace ProjectZ.Gameplay
             session.Mirror(data.day, data.hour, data.kills);
             if (session.Story != null && data.storyStage < StoryStage.Rescued)
             {
-                session.Story.Progress.Mirror(data.storyStage, data.storyParts, data.storyLeft);
+                session.Story.Restore(data.storyStage, data.storyParts, data.storyLeft, data.storyHiding.ConvertAll(ToVector));
             }
 
             if (data.weather <= WeatherKind.Heat) session.Weather.Restore(data.weather, data.weatherLeft);

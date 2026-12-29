@@ -135,7 +135,7 @@ namespace ProjectZ.Gameplay
                 Kick = kick,
                 Reload = Mathf.Clamp01(reloadTime / shownWeapon.ReloadSeconds),
                 ReloadStyle = shownWeapon.ReloadStyle,
-                IsCrouching = character.IsCrouching,
+                IsCrouching = character.IsCrouching || character.IsKneeling,
                 IsDown = character.IsDown,
                 Collapse = collapse,
                 IsSleeping = isSleeping,
@@ -155,7 +155,7 @@ namespace ProjectZ.Gameplay
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;
-            if (character.IsSearching) return ArmPose.Search;
+            if (character.IsSearching) return character.IsKneeling ? ArmPose.SearchLow : ArmPose.Search;
             if (drawLeft > 0f) return ArmPose.Relaxed;
 
             float speed = Mathf.Abs(figure.Speed);

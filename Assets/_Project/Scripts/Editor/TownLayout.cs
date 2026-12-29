@@ -379,13 +379,6 @@ namespace ProjectZ.Editor
             new Road(Ring, 0f, (Ring + Road.Half) * 2f, false), new Road(-Ring, 0f, (Ring + Road.Half) * 2f, false)
         };
 
-        /// <summary>Parts of the radio for Story mode, far away from each other.</summary>
-        public IReadOnlyList<(string Name, string PlaceName, Spot Spot)> StoryParts { get; } = new[]
-        {
-            ("car battery", "Garage", new Spot(103.5f, -23f)), ("antenna", "Factory", new Spot(114f, 47.5f)),
-            ("circuit board", "Hospital, upper floor", new Spot(49f, 106f, StoreyHeight)), ("radio tubes", "Church", new Spot(102f, 108.7f))
-        };
-
         /// <summary>At the back wall of the police station, where it is seen from the south.</summary>
         public Spot Radio { get; } = new Spot(-54.1f, 20.4f);
 

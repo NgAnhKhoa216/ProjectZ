@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
@@ -26,6 +27,7 @@ namespace ProjectZ.Gameplay
         private readonly List<ItemStack<ItemConfig>> contents = new List<ItemStack<ItemConfig>>();
         private float restockLeft;
         private bool isSearched;
+        private Action hidden;
 
         private bool isRestored;
         private bool? mirroredEmpty;
@@ -42,7 +44,16 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        public bool IsEmpty => mirroredEmpty ?? contents.Count == 0;
+        public bool IsEmpty => mirroredEmpty ?? contents.Count == 0 && hidden == null;
+
+        /// <summary>Hides something for Story mode in it. Only the host knows.</summary>
+        /// <param name="onFound">Called once, by whoever searches it.</param>
+        public void Hide(Action onFound)
+        {
+            hidden = onFound;
+            Paint();
+        }
+
 
         private void Start()
         {
@@ -61,6 +72,8 @@ namespace ProjectZ.Gameplay
         public bool Interact(PlayerCharacter player)
         {
             isSearched = true;
+            hidden?.Invoke();
+            hidden = null;
             for (int i = contents.Count - 1; i >= 0; i--)
             {
                 int left = player.Inventory.Add(contents[i].Item, contents[i].Count);
@@ -118,11 +131,7 @@ namespace ProjectZ.Gameplay
         private void Restock()
         {
             isSearched = false;
-            foreach (LootTable.Entry entry in table.Entries)
-            {
-                if (Random.value > entry.chance) continue;
-                contents.Add(new ItemStack<ItemConfig>(entry.item, Random.Range(entry.min, entry.max + 1)));
-            }
+            contents.AddRange(table.Roll());
 
             // Every roll can miss. Then it counts as emptied and tries again later.
             restockLeft = table.RestockSeconds;

@@ -1,17 +1,21 @@
+using System.Collections.Generic;
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
 {
-    /// <summary>The meat of a dead animal. Its trigger collider is only on while there is some.</summary>
+    /// <summary>The meat of a dead animal, or what a dead zombie has in its pockets. Its trigger collider is only on while there is something.</summary>
     [RequireComponent(typeof(Collider))]
     public sealed class Carcass : MonoBehaviour, IInteractable
     {
-        private Collider reach;
-        private ItemConfig item;
-        private int count;
+        [SerializeField] private string verb = "Take meat";
 
-        public string Verb => "Take meat";
-        public bool IsEmpty => count == 0;
+        private readonly List<ItemStack<ItemConfig>> contents = new List<ItemStack<ItemConfig>>();
+        private Collider reach;
+        private bool isShownFull;
+
+        public string Verb => verb;
+        public bool IsEmpty => contents.Count == 0 && !isShownFull;
         public float Seconds => 2f;
 
         private void Awake()
@@ -20,26 +24,31 @@ namespace ProjectZ.Gameplay
             reach.enabled = false;
         }
 
-        /// <summary>Called on the host when the animal dies.</summary>
-        public void Fill(ItemConfig meat, int amount)
+        /// <summary>Called on the host when it dies.</summary>
+        public void Fill(IEnumerable<ItemStack<ItemConfig>> items)
         {
-            item = meat;
-            SetCount(meat == null ? 0 : amount);
+            contents.AddRange(items);
+            reach.enabled = !IsEmpty;
         }
 
-        /// <summary>Copies whether the host's animal still has meat.</summary>
-        public void Mirror(bool hasMeat) => SetCount(hasMeat ? 1 : 0);
+        /// <summary>Copies whether there is still something for the host.</summary>
+        public void Mirror(bool isFull)
+        {
+            isShownFull = isFull;
+            reach.enabled = isFull;
+        }
 
         public bool Interact(PlayerCharacter player)
         {
-            SetCount(player.Inventory.Add(item, count));
-            return IsEmpty;
-        }
+            for (int i = contents.Count - 1; i >= 0; i--)
+            {
+                int left = player.Inventory.Add(contents[i].Item, contents[i].Count);
+                if (left == 0) contents.RemoveAt(i);
+                else contents[i] = new ItemStack<ItemConfig>(contents[i].Item, left);
+            }
 
-        private void SetCount(int amount)
-        {
-            count = amount;
-            reach.enabled = amount > 0;
+            reach.enabled = !IsEmpty;
+            return IsEmpty;
         }
     }
 }
