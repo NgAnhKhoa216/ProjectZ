@@ -299,6 +299,48 @@ def crash(seed_low):
     return s
 
 
+def crash_wood():
+    t = times(1.0)
+    s = band(noise(1.0), 50, 320) * decay(t, 0.11) * 2.6
+    # The trunk cracks a few times.
+    for start in (0.0, 0.05, 0.13, 0.24, 0.38):
+        late = np.maximum(t - start, 0)
+        s += band(noise(1.0), 500, 3200) * decay(late, 0.022, 0.001) * (t >= start) * rng.uniform(0.6, 1.5)
+    return s
+
+
+def crash_stone():
+    t = times(1.3)
+    s = band(noise(1.3), 35, 240) * decay(t, 0.14) * 3.2 + band(noise(1.3), 600, 4000) * decay(t, 0.06) * 0.8
+    for start in np.arange(0.12, 0.9, 0.06):
+        late = np.maximum(t - start, 0)
+        s += band(noise(1.3), 700, 5000) * decay(late, 0.02, 0.001) * (t >= start) * 0.35 * (1 - start)
+    return s
+
+
+def knock_bin():
+    t = times(1.5)
+    s = band(noise(1.5), 150, 1500) * decay(t, 0.05) * 1.4
+    # A hollow can that lands again and again, and cans and bottles.
+    for start, loud in ((0.0, 1.0), (0.38, 0.55), (0.62, 0.35), (0.8, 0.22)):
+        late = np.maximum(t - start, 0)
+        for f in (310, 547, 893, 1420):
+            s += np.sin(2 * np.pi * f * late) * decay(late, 0.11, 0.001) * (t >= start) * loud * 0.5
+    for start in rng.uniform(0.15, 1.2, 9):
+        late = np.maximum(t - start, 0)
+        s += np.sin(2 * np.pi * rng.uniform(1800, 5200) * late) * decay(late, 0.04, 0.001) * (t >= start) * 0.22
+    return s
+
+
+def knock_pole():
+    t = times(2.0)
+    s = band(noise(2.0), 100, 2500) * decay(t, 0.05) * 1.6
+    for f, last in ((187, 0.7), (421, 0.5), (766, 0.35), (1290, 0.2)):
+        s += np.sin(2 * np.pi * f * t) * decay(t, last) * 0.55
+    late = np.maximum(t - 0.95, 0)
+    return s + (band(noise(2.0), 120, 1800) * decay(late, 0.06, 0.001) + np.sin(2 * np.pi * 240 * late) * decay(late, 0.2, 0.001)) * (t >= 0.95) * 0.9
+
+
 def helicopter():
     t = loop_times()
     # Exactly 11 blades per second, so that the loop fits.
@@ -397,6 +439,11 @@ def main():
     save(folder, "Crash2", crash(330), 0.95)
     save(folder, "Helicopter", helicopter(), 0.9, LOOP_RATE)
     save(folder, "Radio", radio(), 0.6)
+    save(folder, "CrashWood1", crash_wood(), 0.95)
+    save(folder, "CrashWood2", crash_wood(), 0.95)
+    save(folder, "CrashStone", crash_stone(), 0.95)
+    save(folder, "KnockBin", knock_bin(), 0.9)
+    save(folder, "KnockPole", knock_pole(), 0.9)
 
 
 if __name__ == "__main__":

@@ -7,6 +7,14 @@ using UnityEngine.AI;
 
 namespace ProjectZ.Gameplay
 {
+    /// <summary>What a car drove against. The number is used in messages.</summary>
+    public enum CrashKind : byte
+    {
+        Metal,
+        Wood,
+        Stone
+    }
+
     /// <summary>
     /// A car for the driver and three others. In co-op only the host drives it, with the keys of whoever
     /// sits in front. Its solid body is on the layer of the characters, so that zombies look over it.
@@ -64,8 +72,8 @@ namespace ProjectZ.Gameplay
         /// <summary>In the order of their numbers.</summary>
         public static IReadOnlyList<Vehicle> All => Cars;
 
-        /// <summary>Raised with the place after driving against something hard.</summary>
-        public event Action<Vector3> Crashed;
+        /// <summary>Raised with the place after driving against something hard, and what that was.</summary>
+        public event Action<Vector3, CrashKind> Crashed;
 
         /// <summary>Raised with the place when a zombie hits it, and when the windows break.</summary>
         public event Action<Vector3> Beaten;
@@ -169,10 +177,10 @@ namespace ProjectZ.Gameplay
 
         public void Mirror(Vector3 position, float yaw, float speed, float fuel, float health, bool isLightOn, bool isGlassBroken)
         {
-            const float visibleDamage = 0.03f, beating = 0.007f;
+            // A crash is reported by itself.
+            const float crash = 0.03f, beating = 0.007f;
             float lost = motion.Health - health;
-            if (lost > visibleDamage) Crashed?.Invoke(position);
-            else if (lost > beating) Beaten?.Invoke(position);
+            if (lost > beating && lost < crash) Beaten?.Invoke(position);
             motion.MirrorGlass(isGlassBroken ? 1f : 0f);
             ShowGlass(true);
             shownPosition = position;
@@ -247,9 +255,32 @@ namespace ProjectZ.Gameplay
 
             float impact = motion.Crash();
             if (impact <= 0f) return;
-            Crashed?.Invoke(position);
+            Crashed?.Invoke(position, KindOf(obstacle));
             Structure structure = obstacle.GetComponentInParent<Structure>();
             if (structure != null) structure.GetComponentInParent<StructureManager>().Damage(structure, impact * smashDamage);
+        }
+
+        /// <summary>By the name that the town builder gave it.</summary>
+        private static CrashKind KindOf(Collider obstacle)
+        {
+            if (obstacle.GetComponentInParent<Vehicle>() != null || obstacle.name == "Car") return CrashKind.Metal;
+            bool isWood = obstacle.name == "Tree" || obstacle.name == "Fence" || obstacle.name == "Crate"
+                || obstacle.GetComponentInParent<Structure>() != null;
+            return isWood ? CrashKind.Wood : CrashKind.Stone;
+        }
+
+        /// <summary>Repeats a crash that the host reports.</summary>
+        public void ShowCrash(Vector3 place, CrashKind kind) => Crashed?.Invoke(place, kind);
+
+        /// <summary>A car in range with its engine on, or null.</summary>
+        public static Vehicle FindRunning(Vector3 position, float range)
+        {
+            foreach (Vehicle car in Cars)
+            {
+                if (car.IsRunning && car.DistanceTo(position) <= range) return car;
+            }
+
+            return null;
         }
 
         /// <summary>Something solid at a place, or null. Zombies and animals there are run over.</summary>

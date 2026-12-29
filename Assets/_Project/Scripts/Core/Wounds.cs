@@ -151,7 +151,8 @@ namespace ProjectZ.Core
         /// <summary>A strike or a bite.</summary>
         /// <param name="damage">Of the strike. More makes a bad wound more likely.</param>
         /// <param name="roll">Returns a random number from 0 to 1.</param>
-        public void Attack(float damage, Func<float> roll)
+        /// <param name="worn">Protection, below which there is nothing worse than a scratch.</param>
+        public void Attack(float damage, Func<float> roll, Gear worn = Gear.None)
         {
             float at = roll();
             int part = 0;
@@ -161,6 +162,7 @@ namespace ProjectZ.Core
             float bite = isStrong ? 0.22f : 0.08f;
             float cut = isStrong ? 0.4f : 0.22f;
             float how = roll();
+            if (Armor.Covers(worn, (BodyPart)part)) how = 1f;
             Add((BodyPart)part, how < bite ? WoundKind.Bite : how < bite + cut ? WoundKind.Cut : WoundKind.Scratch);
         }
 

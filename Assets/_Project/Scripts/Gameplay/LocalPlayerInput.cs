@@ -403,6 +403,15 @@ namespace ProjectZ.Gameplay
             const float farAway = 100f;
             float feet = character.transform.position.y;
             Ray ray = viewCamera.ScreenPointToRay(point.ReadValue<Vector2>());
+            // A crawling one lies below the plane of the shots, and is hard to point at.
+            const float crawlerRadius = 0.3f;
+            const int characters = 1 << 2;
+            if (Physics.SphereCast(ray, crawlerRadius, out RaycastHit low, farAway, characters, QueryTriggerInteraction.Ignore)
+                && low.collider.GetComponentInParent<ZombieController>() is ZombieController crawler && crawler.Limbs.IsCrawling)
+            {
+                return low.collider.bounds.center;
+            }
+
             if (Physics.Raycast(ray, out RaycastHit seen, farAway, Physics.AllLayers, QueryTriggerInteraction.Ignore))
             {
                 var creature = seen.collider.GetComponentInParent<ZombieController>();

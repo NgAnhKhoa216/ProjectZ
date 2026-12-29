@@ -199,6 +199,12 @@ namespace ProjectZ.Core
         /// <summary>How much a leg hurts, from 0 to 1.</summary>
         public float LimpLeft, LimpRight;
 
+        /// <summary>Wounds that somebody holds with a free hand.</summary>
+        public bool HurtsHead, HurtsChest, HurtsBelly, HurtsArmLeft, HurtsArmRight;
+
+        /// <summary>Progress of climbing from 0 to 1.</summary>
+        public float Climb;
+
         /// <summary>Seconds, for breathing and swaying.</summary>
         public float Time;
     }
@@ -215,7 +221,7 @@ namespace ProjectZ.Core
         /// <summary>Part of a strong attack until it lands.</summary>
         public const float StrongWindup = 0.6f;
         private const float RunFloat = 0.45f;
-        private const float LimpShare = 0.6f;
+        private const float LimpShare = 0.72f;
         private const float CrouchLean = 28f;
 
         /// <summary>With a gun the back stays upright.</summary>
@@ -274,9 +280,11 @@ namespace ProjectZ.Core
             float lean = state.IsUndead ? kind == 1 ? 27f : kind == 2 ? 5f : 13f : 2f + run * 9f;
             if (state.IsDown) lean = -24f;
             else if (state.IsCrouching) lean += HoldsGun(state.Arms) ? GunCrouchLean : CrouchLean;
+            bool isFree = IsHandFree(state);
+            if (isFree) lean += state.HurtsBelly ? 17f : state.HurtsChest ? 8f : 0f;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
             // Away from the leg that hurts, whenever it carries the body.
-            sway += (state.LimpRight - state.LimpLeft) * Math.Max(0f, beat * (state.LimpRight > state.LimpLeft ? 1f : -1f)) * 9f;
+            sway += (state.LimpRight - state.LimpLeft) * Math.Max(0f, beat * (state.LimpRight > state.LimpLeft ? 1f : -1f)) * 14f;
             float turn = beat * stride * 0.16f;
             // The hips turn a little to the side it walks to. The knees must not, or it looks like a dance.
             float hips = HipsTurn * Sin(state.Way) * Math.Min(1f, state.Speed / 3f) - turn;
@@ -284,6 +292,7 @@ namespace ProjectZ.Core
             pose.Set(Bone.Chest, lean + breath, turn, sway);
             pose.Set(Bone.Head, state.IsUndead ? -4f + breath * 3f : -lean * 0.8f, -turn, state.IsUndead ? 14f : 0f);
             PoseArms(pose, state, beat, breath, stride, lean);
+            if (isFree) HoldWound(pose, state, breath);
             if (state.IsUndead) Deform(pose, state, kind);
             // The arms were posed for a chest that looks ahead, so it undoes the turn of the hips.
             pose.Angles[(int)Bone.Chest * 3 + 1] -= hips;
@@ -347,21 +356,47 @@ namespace ProjectZ.Core
                 knee += isFront ? 90f : 100f;
             }
 
-            if (state.Arms == ArmPose.Climb)
+            // A leg that hurts stays behind, stiff and turned outward, and is dragged along.
+            float limp = upper == Bone.LegL ? state.LimpLeft : upper == Bone.LegR ? state.LimpRight : 0f;
+            if (!state.IsCrouching)
             {
-                swing = upper == Bone.LegL ? -95f : -20f;
-                knee = upper == Bone.LegL ? 100f : 35f;
+                swing += 9f * limp * Math.Min(1f, stride / 12f);
+                knee *= 1f - 0.6f * limp;
             }
 
-            if (state.Arms == ArmPose.Vault)
+            if (state.Arms == ArmPose.Climb || state.Arms == ArmPose.Vault)
             {
-                swing = upper == Bone.LegL ? -105f : -70f;
-                knee = upper == Bone.LegL ? 85f : 110f;
+                // One leg after the other comes up, and both stretch again for the ground.
+                bool isVault = state.Arms == ArmPose.Vault;
+                float up = Tuck(state.Climb - (isLeft ? 0f : 0.13f));
+                swing = up * (isVault ? isLeft ? -105f : -84f : isLeft ? -95f : -52f);
+                knee = 4f + up * (isVault ? isLeft ? 62f : 104f : isLeft ? 100f : 70f);
+                aside = up * (isVault ? isLeft ? -6f : 16f : 0f);
             }
 
-            pose.Set(upper, swing, 0f, aside);
+            pose.Set(upper, swing, (isLeft ? -24f : 24f) * limp, aside);
             pose.Set(lower, knee);
             return (thigh * Cos(swing) + shin * Cos(swing + knee)) * Cos(aside);
+        }
+
+        /// <summary>Nothing in the left hand, and nothing to do for it.</summary>
+        private static bool IsHandFree(in BodyState state) => !state.IsUndead && !state.IsDown && !state.HasTorch
+            && (state.Arms == ArmPose.Relaxed || state.Arms == ArmPose.PistolRest || state.Arms == ArmPose.BladeRest
+                || state.Arms == ArmPose.PistolRun || state.Arms == ArmPose.BladeRun);
+
+        /// <summary>The left hand presses on what hurts. An arm that hurts itself is held close to the body.</summary>
+        private static void HoldWound(BodyPose pose, in BodyState state, float breath)
+        {
+            float press = breath * 0.006f;
+            if (state.HurtsArmLeft) PutHand(pose, false, -0.03f, 1.1f + press, 0.21f, 8f);
+            else if (state.HurtsBelly) PutHand(pose, false, 0.02f, 1.04f + press, 0.2f, 34f);
+            else if (state.HurtsArmRight) PutHand(pose, false, 0.17f, 1.23f + press, 0.17f, 22f);
+            else if (state.HurtsChest) PutHand(pose, false, 0.05f, 1.27f + press, 0.2f, 30f);
+            else if (state.HurtsHead) PutHand(pose, false, -0.12f, 1.63f + press, 0.13f, 48f);
+            if (!state.HurtsHead) return;
+            int head = (int)Bone.Head * 3;
+            pose.Angles[head] += 12f + breath * 4f;
+            pose.Angles[head + 2] -= 11f;
         }
 
         private static bool HoldsGun(ArmPose arms) => arms > ArmPose.Relaxed && arms <= ArmPose.LongRest;
@@ -510,6 +545,9 @@ namespace ProjectZ.Core
             pose.Set(Bone.ArmL, beat * stride * 0.9f - lean * 0.5f - 14f, 0f, -30f);
             pose.Set(Bone.ForearmL, -52f - stride * 0.4f);
         }
+
+        /// <summary>From 0 up to 1 and back to 0 during a climb.</summary>
+        private static float Tuck(float share) => Smooth(share / 0.38f) * (1f - Smooth((share - 0.62f) / 0.3f));
 
         private static float Smooth(float share)
         {
@@ -960,19 +998,25 @@ namespace ProjectZ.Core
                     break;
 
                 case ArmPose.Vault:
-                    pose.Set(Bone.Chest, 36f);
-                    pose.Set(Bone.Head, -22f);
-                    pose.Set(Bone.ArmL, -52f, -6f, -8f);
-                    pose.Set(Bone.ForearmL, -8f);
-                    pose.Set(Bone.ArmR, -40f, 6f, 8f);
-                    pose.Set(Bone.ForearmR, -8f);
+                    // The hands reach for the edge, carry the weight, and stay behind as the body goes over.
+                    float over = Tuck(state.Climb + 0.06f), past = Smooth((state.Climb - 0.34f) / 0.36f);
+                    pose.Set(Bone.Chest, 40f * over, -10f * over, 8f * over);
+                    pose.Set(Bone.Head, -26f * over, 8f * over);
+                    pose.Set(Bone.ArmL, (-86f + 96f * past) * over, -6f, -10f - 16f * over);
+                    pose.Set(Bone.ForearmL, -10f - 14f * (1f - over));
+                    pose.Set(Bone.ArmR, (-78f + 70f * past) * over, 6f, 10f + 26f * past * over);
+                    pose.Set(Bone.ForearmR, -10f - 14f * (1f - over));
                     break;
 
                 case ArmPose.Climb:
-                    pose.Set(Bone.ArmL, -158f, 0f, -6f);
-                    pose.Set(Bone.ForearmL, -14f);
-                    pose.Set(Bone.ArmR, -150f, 0f, 6f);
-                    pose.Set(Bone.ForearmR, -24f);
+                    // Up to the edge first, then it pushes itself up.
+                    float grip = Smooth(state.Climb / 0.16f), push = Smooth((state.Climb - 0.2f) / 0.4f);
+                    pose.Set(Bone.Chest, 26f * Tuck(state.Climb));
+                    pose.Set(Bone.Head, -30f * grip * (1f - push));
+                    pose.Set(Bone.ArmL, -158f * grip * (1f - push) - 12f * push, 0f, -8f);
+                    pose.Set(Bone.ForearmL, -16f - 20f * push);
+                    pose.Set(Bone.ArmR, -150f * grip * (1f - push) - 8f * push, 0f, 8f);
+                    pose.Set(Bone.ForearmR, -24f - 12f * push);
                     break;
 
                 default:

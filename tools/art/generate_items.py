@@ -253,6 +253,20 @@ def make_items():
     for x in (-0.24, 0.24):
         m.box(x, 0.4, 0.29, 0.07, 0.6, 0.05, "#2a2523")
 
+    m = item("ArmorVest")
+    m.box(0, -0.1, 0, 1.0, 1.0, 0.42, "#2f3843", taper=-0.05)
+    m.box(0, 0.02, 0.23, 0.72, 0.56, 0.1, "#46525f")
+    for x in (-0.3, 0.3):
+        m.box(x, 0.55, 0, 0.22, 0.4, 0.34, "#3a4552")
+        m.box(x, -0.42, 0.25, 0.24, 0.26, 0.14, "#1d2228")
+    m.box(0, -0.42, 0.25, 0.24, 0.26, 0.14, "#1d2228")
+    m = item("ArmorHelmet")
+    m.box(0, 0, 0, 1.05, 0.34, 1.15, "#596350")
+    m.box(0, 0.34, 0, 1.02, 0.36, 1.1, "#677259", taper=0.4)
+    m.box(0, -0.04, 0.63, 0.86, 0.1, 0.2, "#454e3d")
+    for x in (-0.5, 0.5):
+        m.box(x, -0.34, -0.05, 0.12, 0.42, 0.5, "#454e3d")
+
     for name in ("Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Machete", "SpikedBat"):
         model = weapon(name)
         if name == "SpikedBat":

@@ -89,7 +89,21 @@ namespace ProjectZ.Editor
 
             Mesh mesh = SaveMesh("Player", BodyModel.Human(), out BodyModel model);
             Transform body = Child(player.transform, "Body", Vector3.zero);
-            Build(body, model, mesh, Outfit("Player1"));
+            Figure figure = Build(body, model, mesh, Outfit("Player1"));
+            // On the same bones, so that it moves with the body.
+            Object[] gear = BodyModel.GearNames.Select(name =>
+            {
+                Mesh shape = SaveMesh($"Gear{name}", BodyModel.Gear(name), out _);
+                var piece = Child(body, name, Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
+                var skin = (SkinnedMeshRenderer)figure.Skin;
+                piece.sharedMesh = shape;
+                piece.bones = skin.bones;
+                piece.rootBone = skin.rootBone;
+                piece.sharedMaterial = Outfit($"Gear{name}");
+                piece.localBounds = skin.localBounds;
+                piece.enabled = false;
+                return (Object)piece;
+            }).ToArray();
 
             MeshFilter weapon = CreateHeld(player.transform, "Weapon");
             MeshFilter torch = CreateHeld(player.transform, "Torch");
@@ -99,6 +113,7 @@ namespace ProjectZ.Editor
             Set(view, "character", player.GetComponent<PlayerCharacter>());
             Set(view, "weapon", weapon);
             Set(view, "torch", torch.transform);
+            Set(view, "gear", gear);
             Set(view, "flash", CreateFlash(player.transform));
             Set(view, "outfits", Enumerable.Range(1, 4).Select(number => (Object)Outfit($"Player{number}")).ToArray());
         }

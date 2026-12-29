@@ -62,6 +62,7 @@ namespace ProjectZ.Gameplay
             // Light things fly, and heavy ones only fall over.
             float share = Mathf.Lerp(0.95f, 0.35f, weight / 120f);
             body.AddForce(velocity * share + Vector3.up * (velocity.magnitude * share * 0.35f), ForceMode.VelocityChange);
+            if (name == "Bin") Trash.Throw(transform.position, velocity, GetComponentInChildren<Renderer>());
             Vector3 aside = Vector3.Cross(Vector3.up, velocity.normalized);
             body.AddTorque(aside * Mathf.Lerp(9f, 1.6f, weight / 120f) + UnityEngine.Random.insideUnitSphere * share * 3f, ForceMode.VelocityChange);
             Knocked?.Invoke(this, velocity);

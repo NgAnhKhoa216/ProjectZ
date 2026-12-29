@@ -6,6 +6,24 @@ namespace ProjectZ.Tests
 {
     public sealed class WoundsTests
     {
+        [Test]
+        public void Attack_OnAVest_LeavesOnlyAScratch()
+        {
+            // The first roll picks the chest, and the second one a bite.
+            float[] rolls = { 0.15f, 0f };
+            foreach (Gear worn in new[] { Gear.None, Gear.Vest })
+            {
+                int next = 0;
+                var wounds = new Wounds(new WoundTuning());
+                wounds.Attack(40f, () => rolls[next++], worn);
+                Assert.That(wounds[BodyPart.Chest].kind, Is.EqualTo(worn == Gear.None ? WoundKind.Bite : WoundKind.Scratch));
+            }
+
+            Assert.That(Armor.DamageFactor(Gear.Vest | Gear.Helmet), Is.LessThan(Armor.DamageFactor(Gear.Vest)));
+            Assert.That(Armor.DamageFactor(Gear.None), Is.EqualTo(1f));
+            Assert.That(Armor.Covers(Gear.Vest | Gear.Helmet, BodyPart.LeftLeg), Is.False);
+        }
+
         private readonly WoundTuning tuning = new WoundTuning();
 
         private Wounds Create() => new Wounds(tuning);

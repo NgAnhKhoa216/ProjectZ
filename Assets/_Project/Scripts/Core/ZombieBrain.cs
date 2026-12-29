@@ -147,6 +147,12 @@ namespace ProjectZ.Core
             if (State == ZombieState.Idle || State == ZombieState.Search) Enter(ZombieState.Chase);
         }
 
+        /// <summary>Forgets whoever it was after, because something frightens it more.</summary>
+        public void Calm()
+        {
+            if (State != ZombieState.Idle && State != ZombieState.Dead) Enter(ZombieState.Idle);
+        }
+
         /// <summary>A hard strike. It also stops an attack that has begun.</summary>
         public void Stagger(float seconds)
         {

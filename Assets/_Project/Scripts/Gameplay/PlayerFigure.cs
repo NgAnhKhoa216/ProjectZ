@@ -25,6 +25,9 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Transform torch;
         [SerializeField] private GameObject flash;
         [SerializeField] private Material[] outfits;
+
+        [Tooltip("The three bags from small to large, the vest and the helmet.")]
+        [SerializeField] private Renderer[] gear = new Renderer[0];
         [SerializeField, Min(0.01f)] private float swingSeconds = 0.26f;
         [SerializeField, Min(0.01f)] private float stabSeconds = 0.5f;
 
@@ -50,6 +53,7 @@ namespace ProjectZ.Gameplay
         private bool wasDown;
         private float collapse = 1f;
         private float deadFor;
+        private float climbed;
         private MeleeMove move;
 
         /// <summary>A bat is slower than a knife, and a strong attack is as long as its wind-up needs.</summary>
@@ -92,6 +96,7 @@ namespace ProjectZ.Gameplay
             bool isInCar = character.Car != null || character.Session.IsRescued;
             if (isInCar || wasInCar) figure.Skin.forceRenderingOff = isInCar;
             wasInCar = isInCar;
+            ShowGear();
             if (isInCar)
             {
                 weapon.gameObject.SetActive(false);
@@ -101,6 +106,7 @@ namespace ProjectZ.Gameplay
             }
 
             swingLeft = Mathf.Max(0f, swingLeft - Time.deltaTime);
+            climbed = character.IsClimbing ? climbed + Time.deltaTime / character.ClimbSeconds : 0f;
             kick = Mathf.Max(0f, kick - Time.deltaTime / KickSeconds);
             landLeft = wasAirborne && !character.IsAirborne ? LandSeconds : Mathf.Max(0f, landLeft - Time.deltaTime);
             wasAirborne = character.IsAirborne;
@@ -146,6 +152,12 @@ namespace ProjectZ.Gameplay
                 IsDown = character.IsDown,
                 Collapse = collapse,
                 IsSleeping = isSleeping,
+                HurtsHead = character.Hurts(BodyPart.Head),
+                HurtsChest = character.Hurts(BodyPart.Chest),
+                HurtsBelly = character.Hurts(BodyPart.Stomach),
+                HurtsArmLeft = character.Hurts(BodyPart.LeftArm),
+                HurtsArmRight = character.Hurts(BodyPart.RightArm),
+                Climb = climbed,
                 LimpLeft = character.LimpLeft,
                 LimpRight = character.LimpRight,
                 IsAirborne = character.IsAirborne && !character.IsClimbing,
@@ -154,6 +166,16 @@ namespace ProjectZ.Gameplay
                 Time = Time.time
             }, Time.deltaTime);
             HoldWeapon();
+        }
+
+        private void ShowGear()
+        {
+            for (int i = 0; i < gear.Length; i++)
+            {
+                gear[i].enabled = i < 3 ? character.BagLevel == i + 1 : (character.Worn & (i == 3 ? Gear.Vest : Gear.Helmet)) != 0;
+                // In a car, or below a floor that is hidden.
+                gear[i].forceRenderingOff = figure.Skin.forceRenderingOff;
+            }
         }
 
         private ArmPose PickArms()

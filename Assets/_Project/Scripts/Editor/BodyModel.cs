@@ -379,7 +379,13 @@ namespace ProjectZ.Editor
             ("InfectedWolf", "b8b09a 2c2e2a 4c5048 6b4a32 2a2018 66685a 141414 8a1a12"),
             ("Bear", "c9b48e 2c1f18 463225 6b4a32 1f1712 6b5038 120e0c 6a1f1a"),
             ("InfectedBear", "b8ab8c 23231c 3a3c30 6b4a32 1f1712 54543f 120e0c 8a1a12"),
-            ("Weapon", "b4b8ba 4a4e52 7a5636 6b4a32 2a2018 a8894c 232426 6a1f1a")
+            ("Weapon", "b4b8ba 4a4e52 7a5636 6b4a32 2a2018 a8894c 232426 6a1f1a"),
+            // Skin is not used. Hair is the blanket and Shoes the mat.
+            ("GearSmallBag", "c99c7a c9b276 6d5a3c 7f6a48 4d6a78 c9a14a 4e3f29 6a1f1a"),
+            ("GearBackpack", "c99c7a c9b276 4f6340 5f754d 4d6a78 c9a14a 2f3a27 6a1f1a"),
+            ("GearHikingPack", "c99c7a c9b276 a5482a b9572f 4d6a78 c9a14a 2a2523 6a1f1a"),
+            ("GearVest", "c99c7a c9b276 2b323b 38414c 4d6a78 c9a14a 1a1d21 6a1f1a"),
+            ("GearHelmet", "c99c7a c9b276 4a5240 3a4133 4d6a78 c9a14a 1f1f1c 6a1f1a")
         };
 
         public static int Count => All.Length;

@@ -86,6 +86,43 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void ClimbPath_GoesOverTheEdgeAndEndsOnTheGround()
+        {
+            const float top = 1.1f, floor = -0.2f;
+            Assert.That(ClimbPath.At(0f, 0f, top, floor), Is.EqualTo((0f, 0f)));
+            (float forward, float height) = ClimbPath.At(1f, 0f, top, floor);
+            Assert.That(forward, Is.EqualTo(1f));
+            Assert.That(height, Is.EqualTo(floor).Within(0.001f));
+            for (float t = 0f; t <= 1f; t += 0.01f)
+            {
+                // The fence is about halfway.
+                (forward, height) = ClimbPath.At(t, 0f, top, floor);
+                if (forward > 0.4f && forward < 0.6f) Assert.That(height, Is.GreaterThan(top * 0.95f), $"{t}");
+            }
+        }
+
+        [Test]
+        public void PoseHuman_ClimbingAndHurt_ChangesWithoutJumps()
+        {
+            var pose = new BodyPose();
+            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault })
+            {
+                float[] last = null;
+                for (float t = 0f; t <= 1f; t += 0.01f)
+                {
+                    BodyMotion.PoseHuman(pose, new BodyState { Arms = arms, Climb = t }, Thigh, Shin);
+                    if (last != null) Assert.That(pose.Angles.Zip(last, (a, b) => System.Math.Abs(a - b)).Max(), Is.LessThan(16f), $"{arms} {t}");
+                    last = pose.Angles.ToArray();
+                }
+            }
+
+            BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.BladeRest }, Thigh, Shin);
+            float free = pose.Angles[(int)Bone.ForearmL * 3];
+            BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.BladeRest, HurtsBelly = true }, Thigh, Shin);
+            Assert.That(pose.Angles[(int)Bone.ForearmL * 3], Is.LessThan(free - 30f), "the hand goes to the belly");
+        }
+
+        [Test]
         public void PoseHuman_EveryStrike_KeepsTheArmsWhole()
         {
             var pose = new BodyPose();

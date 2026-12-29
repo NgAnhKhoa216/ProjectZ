@@ -36,6 +36,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Weapon that using this item equips, or repairs when already owned.</summary>
         [field: SerializeField] public WeaponConfig Weapon { get; private set; }
 
+        /// <summary>Protection that using this item puts on.</summary>
+        [field: SerializeField] public Gear Wears { get; private set; }
+
+        /// <summary>Something large needs both hands and a quiet place. Everything else also works while walking.</summary>
+        public bool NeedsRest => TreatsWholeBody || HealthRestored > 50f;
+
         /// <summary>For a bag: the slots its owner has from then on. It is worn as soon as it is crafted.</summary>
         [field: SerializeField, Min(0)] public int BagSlots { get; private set; }
     }

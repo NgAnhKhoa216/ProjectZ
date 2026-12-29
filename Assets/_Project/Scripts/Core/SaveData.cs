@@ -95,6 +95,7 @@ namespace ProjectZ.Core
         /// <summary>0 in an older file.</summary>
         public float bodyTemperature;
         public float sickness;
+        public Gear worn;
     }
 
     [Serializable]

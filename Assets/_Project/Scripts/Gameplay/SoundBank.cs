@@ -88,6 +88,10 @@ namespace ProjectZ.Gameplay
 
         [Header("Cars")]
         public SoundSet crash = new SoundSet(1f, 60f);
+        public SoundSet crashWood = new SoundSet(1f, 55f);
+        public SoundSet crashStone = new SoundSet(1f, 55f);
+        public SoundSet knockBin = new SoundSet(0.9f, 45f);
+        public SoundSet knockPole = new SoundSet(0.95f, 55f);
 
         [Header("Loops")]
         public AudioClip rain;

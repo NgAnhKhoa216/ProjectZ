@@ -19,6 +19,8 @@ namespace ProjectZ.Gameplay
         private const float MinAirTime = 0.12f;
         private const float NearDeathShare = 0.3f;
 
+        private const float VisiblePain = 0.2f;
+
         private readonly Collider[] nearby = new Collider[16];
         private CharacterController controller;
         private Light flashlight;
@@ -30,6 +32,7 @@ namespace ProjectZ.Gameplay
         private Vector3 climbTo;
         private float climbSeconds;
         private float climbTime;
+        private float climbTop;
         private float fallen;
         private float airTime;
         private bool hasJumped;
@@ -46,6 +49,7 @@ namespace ProjectZ.Gameplay
         private BodyPart? treatPart;
         private float treatTime;
         private Knockdown knockdown;
+        private Gear worn;
 
         private bool isSprinting;
         private bool isSleeping;
@@ -91,6 +95,9 @@ namespace ProjectZ.Gameplay
         public bool IsCrouching { get; private set; }
         public bool IsLightOn => flashlight.enabled;
         public bool IsClimbing => climbSeconds > 0f || isShownClimbing;
+
+        /// <summary>How long the climb takes that is going on, or for a teammate about.</summary>
+        public float ClimbSeconds => climbSeconds > 0f ? climbSeconds : config.VaultSeconds;
 
         /// <summary>Jumping or falling. A small step down does not count.</summary>
         public bool IsAirborne { get; private set; }
@@ -140,20 +147,68 @@ namespace ProjectZ.Gameplay
         public float LimpLeft => shownCondition.HasValue ? Has(PlayerCondition.LimpsLeft, false) ? 0.7f : 0f : Wounds.Pain(BodyPart.LeftLeg);
         public float LimpRight => shownCondition.HasValue ? Has(PlayerCondition.LimpsRight, false) ? 0.7f : 0f : Wounds.Pain(BodyPart.RightLeg);
 
-        /// <summary>Everything about the wounds that teammates can see.</summary>
+        /// <summary>Whether a wound shows. Legs have their own numbers.</summary>
+        public bool Hurts(BodyPart part)
+        {
+            switch (part)
+            {
+                case BodyPart.Head: return Has(PlayerCondition.HurtsHead, HurtsMuch(part));
+                case BodyPart.Chest: return Has(PlayerCondition.HurtsChest, HurtsMuch(part));
+                case BodyPart.Stomach: return Has(PlayerCondition.HurtsBelly, HurtsMuch(part));
+                case BodyPart.LeftArm: return Has(PlayerCondition.HurtsArmLeft, HurtsMuch(part));
+                case BodyPart.RightArm: return Has(PlayerCondition.HurtsArmRight, HurtsMuch(part));
+                default: return false;
+            }
+        }
+
+        private bool HurtsMuch(BodyPart part) => Wounds.Pain(part) > VisiblePain;
+
+        /// <summary>Protection that this player has on.</summary>
+        public Gear Worn => shownCondition.HasValue
+            ? (Has(PlayerCondition.Vest, false) ? Gear.Vest : Gear.None) | (Has(PlayerCondition.Helmet, false) ? Gear.Helmet : Gear.None)
+            : worn;
+
+        /// <summary>0 for pockets, and then one more for each larger bag.</summary>
+        public int BagLevel
+        {
+            get
+            {
+                if (shownCondition.HasValue) return (Has(PlayerCondition.BagLow, false) ? 1 : 0) + (Has(PlayerCondition.BagHigh, false) ? 2 : 0);
+                int level = 0;
+                foreach (RecipeConfig recipe in Recipes)
+                {
+                    if (recipe.Result.BagSlots > 0 && recipe.Result.BagSlots <= Inventory.Slots.Count) level++;
+                }
+
+                return level;
+            }
+        }
+
+        /// <summary>Copies the protection of the player at this computer.</summary>
+        public void MirrorWorn(Gear gear) => worn = gear;
+
+        /// <summary>Everything about the wounds and the outfit that teammates can see.</summary>
         public PlayerCondition Condition
         {
             get
             {
                 if (shownCondition.HasValue) return shownCondition.Value;
-                const float visiblePain = 0.2f;
                 var condition = PlayerCondition.None;
                 if (knockdown.IsDown) condition |= PlayerCondition.Down;
                 if (IsTreating) condition |= PlayerCondition.Treating;
                 if (isSleeping) condition |= PlayerCondition.Sleeping;
                 if (IsKneeling) condition |= PlayerCondition.Kneeling;
-                if (LimpLeft > visiblePain) condition |= PlayerCondition.LimpsLeft;
-                if (LimpRight > visiblePain) condition |= PlayerCondition.LimpsRight;
+                if (Hurts(BodyPart.Head)) condition |= PlayerCondition.HurtsHead;
+                if (Hurts(BodyPart.Chest)) condition |= PlayerCondition.HurtsChest;
+                if (Hurts(BodyPart.Stomach)) condition |= PlayerCondition.HurtsBelly;
+                if (Hurts(BodyPart.LeftArm)) condition |= PlayerCondition.HurtsArmLeft;
+                if (Hurts(BodyPart.RightArm)) condition |= PlayerCondition.HurtsArmRight;
+                if ((BagLevel & 1) != 0) condition |= PlayerCondition.BagLow;
+                if ((BagLevel & 2) != 0) condition |= PlayerCondition.BagHigh;
+                if ((worn & Gear.Vest) != 0) condition |= PlayerCondition.Vest;
+                if ((worn & Gear.Helmet) != 0) condition |= PlayerCondition.Helmet;
+                if (LimpLeft > VisiblePain) condition |= PlayerCondition.LimpsLeft;
+                if (LimpRight > VisiblePain) condition |= PlayerCondition.LimpsRight;
                 if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
                 if (Wounds.FindWorst(Treatment.Bandage).HasValue) condition |= PlayerCondition.NeedsBandage;
                 if (Wounds.FindWorst(Treatment.Disinfect).HasValue) condition |= PlayerCondition.NeedsDisinfectant;
@@ -660,6 +715,7 @@ namespace ProjectZ.Gameplay
             save.wetness = Heat.Wetness;
             save.bodyTemperature = Heat.Temperature;
             save.sickness = Heat.Sickness;
+            save.worn = worn;
             save.isDown = knockdown.IsDown;
             save.downLeft = knockdown.SecondsLeft;
             save.downCount = knockdown.Count;
@@ -688,6 +744,7 @@ namespace ProjectZ.Gameplay
             for (int i = 0; i < Mathf.Min(save.wounds.Count, Core.Wounds.PartCount); i++) Wounds.Mirror((BodyPart)i, save.wounds[i]);
             Wounds.RelievePain(save.painRelief);
             Heat.Mirror(save.wetness, save.bodyTemperature, save.sickness);
+            worn = save.worn;
             knockdown.Mirror(save.isDown, save.downLeft, save.downCount);
             if (save.isDown) Weapons.BeginLastStand(weapon, save.lastRounds);
             Inventory.Grow(save.slots.Count);
@@ -773,7 +830,7 @@ namespace ProjectZ.Gameplay
             if (amount < 1f) return;
             WakeUp(false);
             if (searched != null) StopSearch();
-            StopTreatment();
+            if (treatItem != null && treatItem.NeedsRest) StopTreatment();
         }
 
         private void OnDied()
@@ -812,7 +869,8 @@ namespace ProjectZ.Gameplay
         {
             if (knockdown.SafeLeft > 0f || (Car != null && Car.TryAbsorb(amount))) return;
             bool wasDown = knockdown.IsDown;
-            if (Health.TakeDamage(amount) && !wasDown) Wounds.Attack(amount, Roll);
+            amount *= Armor.DamageFactor(worn);
+            if (Health.TakeDamage(amount) && !wasDown) Wounds.Attack(amount, Roll, worn);
         }
 
         private static float Roll() => UnityEngine.Random.value;
@@ -866,11 +924,12 @@ namespace ProjectZ.Gameplay
             IsWalkingSlowly = intent.Walk && !intent.Sprint && !IsCrouching;
             IsAiming = intent.Aim && Weapons.Current.Gun != null && !IsClimbing && !IsSearching;
             steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
-            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsDown && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
+            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsDown && !IsTreating && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
             isSprinting = sprinting;
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = IsDown ? config.Knockdown.crawlSpeed : WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
+            if (IsTreating) speed *= config.TreatSpeedFactor;
             fallen = 0f;
             if (vertical.IsGrounded && !IsClimbing && !IsDown && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)
@@ -935,12 +994,18 @@ namespace ProjectZ.Gameplay
             if (!Ledge.HasRoom(controller, transform.position, landing, way.normalized, way.magnitude)) return false;
 
             window.Smash();
+            StartVault(landing.y, Ledge.TryFindFloor(controller, landing, out Vector3 floor) ? floor : landing);
+            return true;
+        }
+
+        private void StartVault(float top, Vector3 landing)
+        {
             IsVaulting = true;
             climbFrom = transform.position;
             climbTo = landing;
+            climbTop = top;
             climbTime = 0f;
             climbSeconds = config.VaultSeconds;
-            return true;
         }
 
         private void TryStartClimb(Vector3 move)
@@ -948,19 +1013,27 @@ namespace ProjectZ.Gameplay
             Vector3 direction = move == Vector3.zero ? transform.forward : move.normalized;
             if (!Ledge.TryFind(controller, direction, config.MaxClimbHeight, out climbTo)) return;
             WindowPane.SmashAt(climbTo);
+            // Something thin, such as a fence, is not a place to stand on.
+            if (climbTo.y - transform.position.y <= config.MaxVaultHeight
+                && Ledge.TryFindFarSide(controller, climbTo, direction, out Vector3 far))
+            {
+                StartVault(climbTo.y, far);
+                return;
+            }
+
+            climbTop = climbTo.y;
             climbFrom = transform.position;
             climbTime = 0f;
             climbSeconds = Mathf.Max(config.MinClimbSeconds, (climbTo.y - climbFrom.y) * config.ClimbSecondsPerMetre);
         }
 
-        /// <summary>First up, then over the edge.</summary>
         private void Climb(float deltaTime)
         {
-            const float upShare = 0.65f;
             climbTime += deltaTime;
             float share = Mathf.Clamp01(climbTime / climbSeconds);
-            Vector3 position = Vector3.Lerp(climbFrom, climbTo, (share - upShare) / (1f - upShare));
-            position.y = Mathf.Lerp(climbFrom.y, climbTo.y, share / upShare);
+            (float forward, float height) = ClimbPath.At(share, climbFrom.y, climbTop, climbTo.y);
+            Vector3 position = Vector3.Lerp(climbFrom, climbTo, forward);
+            position.y = height;
             PutAt(position);
             if (share < 1f) return;
             climbSeconds = 0f;
@@ -1017,8 +1090,10 @@ namespace ProjectZ.Gameplay
                 | Hunger.Restore(item.HungerRestored)
                 | Thirst.Restore(item.ThirstRestored)
                 | (item.PainReliefSeconds > 0f && (Wounds.HasAny || Heat.IsSick))
-                | (item.Weapon != null && Weapons.Acquire(item.Weapon));
+                | (item.Weapon != null && Weapons.Acquire(item.Weapon))
+                | (worn & item.Wears) != item.Wears;
             if (!used) return;
+            worn |= item.Wears;
             if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
             Inventory.RemoveAt(index, 1);
             ItemUsed?.Invoke(item);
@@ -1051,11 +1126,15 @@ namespace ProjectZ.Gameplay
             treatTime = 0f;
         }
 
-        /// <summary>Like a search, moving, shooting or getting hurt stops it, and then nothing is used up.</summary>
+        /// <summary>
+        /// Shooting stops it, and then nothing is used up. Moving only slows down, except on the ground or with
+        /// something that needs rest. Getting hurt also stops only the latter.
+        /// </summary>
         private void TickTreatment(in PlayerIntent intent, float deltaTime)
         {
             if (treatItem == null) return;
-            if (intent.Fire || intent.Interact || intent.Jump || intent.Move != Vector3.zero)
+            bool mustRest = treatItem.NeedsRest || knockdown.IsDown;
+            if (intent.Fire || intent.Interact || intent.Jump || mustRest && intent.Move != Vector3.zero)
             {
                 StopTreatment();
                 return;

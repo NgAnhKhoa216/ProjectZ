@@ -13,6 +13,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Time to search a body that has something.</summary>
         private const float SecondsWithPockets = 45f;
 
+        /// <summary>Metres at which animals run from a car with its engine on.</summary>
+        private const float CarFear = 20f;
+
         private const float CrawlingEyes = 0.5f;
         private const float CrawlingSpeed = 0.5f;
         private const float RepathDistance = 0.25f;
@@ -20,8 +23,8 @@ namespace ProjectZ.Gameplay
         /// <summary>Far away a rough direction is enough, and a crowd has less to calculate.</summary>
         private const float RepathShare = 0.08f;
 
-        private const float ClimbSeconds = 1.2f;
-        private const float ClimbHeight = 1.05f;
+        public const float ClimbSeconds = 1.3f;
+        private const float ClimbHeight = 1.02f;
 
         /// <summary>After this the next one can follow through the same window.</summary>
         private const float SecondsInWindow = 0.8f;
@@ -61,6 +64,7 @@ namespace ProjectZ.Gameplay
         [SerializeField] private LootTable[] pockets = new LootTable[0];
         private Vector3 threat;
         private float fleeLeft;
+        private bool isProvoked;
 
         /// <summary>Raised when it screams, with the place and how far it carries.</summary>
         public event Action<Vector3, float> Screamed;
@@ -157,9 +161,16 @@ namespace ProjectZ.Gameplay
 
             blocker = FindBlocker();
             FindWindow();
-            if (config.Kind == CreatureKind.Prey)
+            // Any animal runs from a car, until somebody hurts it.
+            if (config.Kind != CreatureKind.Zombie && !isProvoked && Vehicle.FindRunning(transform.position, CarFear) is Vehicle car)
             {
-                if (visible && distance <= config.DetectRange) FleeFrom(target.transform.position);
+                Brain.Calm();
+                FleeFrom(car.transform.position);
+            }
+
+            if (config.Kind == CreatureKind.Prey || IsFleeing)
+            {
+                if (config.Kind == CreatureKind.Prey && visible && distance <= config.DetectRange) FleeFrom(target.transform.position);
                 MovePrey();
                 return;
             }
@@ -235,8 +246,10 @@ namespace ProjectZ.Gameplay
         private void ClimbOn()
         {
             climbed = Mathf.Min(1f, climbed + Time.deltaTime / ClimbSeconds);
-            Vector3 place = Vector3.Lerp(climbFrom, climbTo, Mathf.SmoothStep(0f, 1f, climbed));
-            transform.position = place + Vector3.up * (ClimbHeight * Mathf.Sin(climbed * Mathf.PI));
+            (float forward, float height) = ClimbPath.At(climbed, climbFrom.y, climbFrom.y + ClimbHeight, climbTo.y);
+            Vector3 place = Vector3.Lerp(climbFrom, climbTo, forward);
+            place.y = height;
+            transform.position = place;
             TurnTo(climbTo);
             Brain.Tick(Time.deltaTime, float.PositiveInfinity, false, false, false);
             if (Brain.State == ZombieState.Climbing) return;
@@ -280,6 +293,8 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            isProvoked = true;
+            fleeLeft = 0f;
             lastKnownTarget = target.transform.position;
             Brain.Alert();
         }
@@ -289,7 +304,17 @@ namespace ProjectZ.Gameplay
             LostParts now = Limbs.Lost & ~before;
             if (now == LostParts.None) return;
             // It looks around from down there.
-            if (Limbs.IsCrawling) eyes.localPosition = new Vector3(0f, CrawlingEyes, 0.6f);
+            if (Limbs.IsCrawling)
+            {
+                eyes.localPosition = new Vector3(0f, CrawlingEyes, 0.6f);
+                // Lies down as well, or shots would hit the air above it and miss the body.
+                var shape = GetComponent<CapsuleCollider>();
+                shape.direction = 2;
+                shape.height = 2f;
+                shape.radius = 0.35f;
+                shape.center = new Vector3(0f, 0.35f, 0f);
+            }
+
             LostPart?.Invoke(now);
         }
 

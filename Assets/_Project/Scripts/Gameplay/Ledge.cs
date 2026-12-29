@@ -12,7 +12,10 @@ namespace ProjectZ.Gameplay
         private const float Clearance = 0.06f;
 
         // From the body axis. Several, because a window sill is thinner than one step.
-        private static readonly float[] Distances = { 0.5f, 0.7f, 0.9f, 1.1f };
+        private static readonly float[] Distances = { 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1f, 1.1f, 1.2f };
+
+        // From the middle of a fence to where the feet land.
+        private static readonly float[] FarDistances = { 0.7f, 0.85f, 1f };
 
         /// <param name="body">The character. Its feet are at its position.</param>
         /// <param name="direction">Horizontal, with length 1.</param>
@@ -35,6 +38,36 @@ namespace ProjectZ.Gameplay
 
             landing = feet;
             return false;
+        }
+
+        /// <summary>The ground on the other side of something thin that was found with TryFind.</summary>
+        public static bool TryFindFarSide(CharacterController body, Vector3 edge, Vector3 direction, out Vector3 landing)
+        {
+            foreach (float distance in FarDistances)
+            {
+                Vector3 above = edge + direction * distance;
+                if (!TryFindFloor(body, above, out landing)) continue;
+                if (HasRoom(body, edge, above, direction, distance)) return true;
+            }
+
+            landing = edge;
+            return false;
+        }
+
+        /// <summary>The floor below a place, if there is room to stand and it is clearly lower.</summary>
+        public static bool TryFindFloor(CharacterController body, Vector3 above, out Vector3 floor)
+        {
+            // Not further down than the edge was up, or somebody would step out of the second storey.
+            const float maxDrop = 1.9f;
+            floor = above;
+            if (!Physics.Raycast(above + Vector3.up * Clearance, Vector3.down, out RaycastHit ground, maxDrop,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+            if (ground.normal.y < MaxSlope || above.y - ground.point.y < MinHeight) return false;
+            floor = ground.point + Vector3.up * 0.02f;
+            float radius = body.radius * 0.9f;
+            Vector3 low = floor + Vector3.up * (radius + Clearance);
+            return !Physics.CheckCapsule(low, low + Vector3.up * (body.height * body.transform.lossyScale.y - radius * 2f - Clearance),
+                radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
 
         /// <summary>Straight up and then over the edge, without hitting a wall or a ceiling.</summary>

@@ -138,7 +138,7 @@ namespace ProjectZ.Tests
         public void Owner_RoundTrip_KeepsSlotsAndWeapons()
         {
             var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
-                Points = 33, NoticeCount = 2, Wetness = 0.5f, BodyTemperature = 35.5f, Sickness = 0.25f, Notice = PlayerNotice.Danger, IsSleeping = true, CurrentWeapon = 1 };
+                Points = 33, NoticeCount = 2, Wetness = 0.5f, BodyTemperature = 35.5f, Sickness = 0.25f, Notice = PlayerNotice.Danger, IsSleeping = true, Worn = Gear.Helmet, CurrentWeapon = 1 };
             state.IsTreating = true;
             state.IsDown = true;
             state.DownLeft = 41.5f;
@@ -157,6 +157,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Wetness == 0.5f && read.BodyTemperature == 35.5f && read.Sickness == 0.25f, Is.True);
             Assert.That(read.Box, Is.EqualTo(state.Box));
             Assert.That(read.IsSleeping && read.Notice == PlayerNotice.Danger, Is.True);
+            Assert.That(read.Worn, Is.EqualTo(Gear.Helmet));
             Assert.That(read.IsDown && read.DownLeft == 41.5f && read.LastRounds == 9, Is.True);
             Assert.That(read.Weapons, Is.EqualTo(state.Weapons));
             Assert.That(read.CurrentWeapon, Is.EqualTo(1));

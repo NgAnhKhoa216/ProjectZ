@@ -48,7 +48,7 @@ namespace ProjectZ.Core.Lan
 
     /// <summary>What teammates see of somebody's wounds, and can help with.</summary>
     [Flags]
-    public enum PlayerCondition : ushort
+    public enum PlayerCondition : uint
     {
         None = 0,
         Down = 1,
@@ -62,7 +62,18 @@ namespace ProjectZ.Core.Lan
         Sleeping = 256,
 
         /// <summary>Searching something on the ground.</summary>
-        Kneeling = 512
+        Kneeling = 512,
+        HurtsHead = 1024,
+        HurtsChest = 2048,
+        HurtsBelly = 4096,
+        HurtsArmLeft = 8192,
+        HurtsArmRight = 16384,
+
+        /// <summary>Together the number of the bag, from 0 to 3.</summary>
+        BagLow = 32768,
+        BagHigh = 65536,
+        Vest = 131072,
+        Helmet = 262144
     }
 
     /// <summary>Short messages to one player.</summary>
@@ -215,6 +226,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>See BodyHeat.</summary>
         public float Wetness, BodyTemperature, Sickness;
         public bool IsSleeping;
+        public Gear Worn;
 
         /// <summary>What is in the storage box that this player has open, or null.</summary>
         public List<SlotState> Box;
@@ -268,7 +280,10 @@ namespace ProjectZ.Core.Lan
         Knock,
 
         /// <summary>A zombie beats on a window. Subject is its number.</summary>
-        Beat
+        Beat,
+
+        /// <summary>A car hit something hard. Player is its number, Subject the kind, and the line starts there.</summary>
+        Crash
     }
 
     /// <summary>Something a player did that others can see or hear.</summary>
@@ -423,7 +438,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((byte)((player.IsCrouching ? 1 : 0) | (player.IsLightOn ? 2 : 0)
                     | (player.IsClimbing ? 4 : 0) | (player.IsSearching ? 8 : 0) | (player.IsVaulting ? 16 : 0)
                     | (player.IsAirborne ? 32 : 0) | (player.IsAiming ? 64 : 0) | (player.IsReloading ? 128 : 0)));
-                writer.Write((ushort)player.Condition);
+                writer.Write((uint)player.Condition);
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
@@ -536,7 +551,7 @@ namespace ProjectZ.Core.Lan
                     player.IsAirborne = (does & 32) != 0;
                     player.IsAiming = (does & 64) != 0;
                     player.IsReloading = (does & 128) != 0;
-                    player.Condition = (PlayerCondition)reader.ReadUInt16();
+                    player.Condition = (PlayerCondition)reader.ReadUInt32();
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();
@@ -586,6 +601,7 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.BodyTemperature);
             writer.Write(state.Sickness);
             writer.Write(state.IsSleeping);
+            writer.Write((byte)state.Worn);
             writer.Write(state.Box != null);
             if (state.Box != null) WriteSlots(writer, state.Box);
             foreach (Wound wound in state.Wounds)
@@ -650,6 +666,7 @@ namespace ProjectZ.Core.Lan
                 read.BodyTemperature = ReadFinite(reader);
                 read.Sickness = ReadFinite(reader);
                 read.IsSleeping = reader.ReadBoolean();
+                read.Worn = (Gear)reader.ReadByte();
                 if (reader.ReadBoolean()) ReadSlots(reader, read.Box = new List<SlotState>());
                 for (int i = 0; i < read.Wounds.Length; i++)
                 {
@@ -788,7 +805,7 @@ namespace ProjectZ.Core.Lan
             {
                 read.Player = reader.ReadByte();
                 read.Kind = (ActionKind)reader.ReadByte();
-                if (read.Kind > ActionKind.Beat) throw new FormatException("Unknown action");
+                if (read.Kind > ActionKind.Crash) throw new FormatException("Unknown action");
                 read.Subject = reader.ReadByte();
                 read.FromX = ReadFinite(reader);
                 read.FromY = ReadFinite(reader);

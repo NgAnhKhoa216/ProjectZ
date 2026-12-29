@@ -66,7 +66,10 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0.1f)] public float MinClimbSeconds { get; private set; } = 0.3f;
         [field: SerializeField, Min(0f)] public float ClimbSecondsPerMetre { get; private set; } = 0.35f;
 
-        [field: SerializeField, Min(0.1f)] public float VaultSeconds { get; private set; } = 0.65f;
+        [field: SerializeField, Min(0.1f)] public float VaultSeconds { get; private set; } = 0.9f;
+
+        /// <summary>Up to here somebody goes over a fence in one move.</summary>
+        [field: SerializeField, Min(0f)] public float MaxVaultHeight { get; private set; } = 1.5f;
 
         [field: Header("Falling")]
         /// <summary>From the highest point of the jump. A window on the ground floor is harmless.</summary>
@@ -96,6 +99,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>To bandage, disinfect or splint something.</summary>
         [field: SerializeField, Min(0f)] public float TreatSeconds { get; private set; } = 2.2f;
+
+        /// <summary>A part of the walking speed while treating a wound.</summary>
+        [field: SerializeField, Range(0.1f, 1f)] public float TreatSpeedFactor { get; private set; } = 0.45f;
 
         /// <summary>How much further zombies notice somebody who bleeds.</summary>
         [field: SerializeField, Min(1f)] public float BleedingDetectFactor { get; private set; } = 1.25f;

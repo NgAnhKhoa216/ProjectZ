@@ -424,11 +424,25 @@ namespace ProjectZ.Editor
             StartWithPockets(player, cloth);
             WalkSlower(player);
             TurnSlower(player);
+            ClimbSlower(player);
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
             FightProperly(bat, Core.MeleeStyle.Bat, 7.5f, 1.5f);
             FightProperly(machete, Core.MeleeStyle.Blade, 5f, 1.1f);
             TownBuilder.CreatePockets(ammo, shells, bandage, firstAid, food, water, cloth, scrap, shotgunItem, smgItem, disinfectant, pills);
+            ItemConfig vest = Item("ArmorVest", ("DisplayName", "Body armor"), ("MaxStack", 1), ("Wears", (int)Core.Gear.Vest));
+            ItemConfig helmet = Item("ArmorHelmet", ("DisplayName", "Helmet"), ("MaxStack", 1), ("Wears", (int)Core.Gear.Helmet));
+            foreach ((string name, float vests, float helmets) in new[]
+            {
+                ("PoliceLoot", 0.22f, 0.12f), ("MilitaryLoot", 0.3f, 0.3f), ("CheckpointLoot", 0.2f, 0.2f), ("CampLoot", 0.1f, 0.15f),
+                ("CopPockets", 0.12f, 0.05f)
+            })
+            {
+                var place = AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset");
+                AddLoot(place, vest, vests, 1, 1);
+                AddLoot(place, helmet, helmets, 1, 1);
+            }
+
             FigureBuilder.DressZombies();
         }
 
@@ -462,6 +476,19 @@ namespace ProjectZ.Editor
             if (version.intValue >= 3) return;
             version.intValue = 3;
             Property(serialized, "<TurnDegreesPerSecond>k__BackingField").floatValue = 400f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Once, for a player from before version 4.</summary>
+        private static void ClimbSlower(PlayerConfig player)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty version = Property(serialized, "balanceVersion");
+            if (version.intValue >= 4) return;
+            version.intValue = 4;
+            Property(serialized, "<VaultSeconds>k__BackingField").floatValue = 0.9f;
+            Property(serialized, "<MinClimbSeconds>k__BackingField").floatValue = 0.5f;
+            Property(serialized, "<ClimbSecondsPerMetre>k__BackingField").floatValue = 0.55f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -1065,6 +1092,10 @@ namespace ProjectZ.Editor
             FillLoop("helicopter", "Helicopter");
             FillSet("radio", "Radio");
             FillSet("crash", "Crash1", "Crash2");
+            FillSet("crashWood", "CrashWood1", "CrashWood2");
+            FillSet("crashStone", "CrashStone");
+            FillSet("knockBin", "KnockBin");
+            FillSet("knockPole", "KnockPole");
             FillSet("vault", "Pickup");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");

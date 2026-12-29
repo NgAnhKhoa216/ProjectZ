@@ -121,7 +121,7 @@ namespace ProjectZ.Gameplay
                 engine.spatialBlend = 1f;
                 engine.maxDistance = EngineRange;
                 engines.Add((car, engine));
-                car.Crashed += place => Play(bank.crash, place);
+                car.Crashed += (place, kind) => Play((kind == CrashKind.Wood ? bank.crashWood : kind == CrashKind.Stone ? bank.crashStone : bank.crash).Or(bank.crash), place);
                 car.Beaten += place => Play(bank.structureHit, place);
                 car.GlassBroke += place => Play(bank.glass.Or(bank.structureBreak), place);
                 car.DoorUsed += () => Play(bank.doorClose, car.transform.position);
@@ -130,7 +130,8 @@ namespace ProjectZ.Gameplay
 
         private void OnDestroy() => LooseProp.Knocked -= OnKnocked;
 
-        private void OnKnocked(LooseProp prop, Vector3 velocity) => Play(bank.crash, prop.transform.position, null, 0.7f);
+        private void OnKnocked(LooseProp prop, Vector3 velocity) => 
+            Play((prop.name == "Bin" ? bank.knockBin : prop.name == "Grave" ? bank.crashStone : bank.knockPole).Or(bank.crash), prop.transform.position);
 
         private AudioSource CreateSource(string sourceName, float spatialBlend)
         {

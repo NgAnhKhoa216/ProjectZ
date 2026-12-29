@@ -213,6 +213,15 @@ namespace ProjectZ.Network
             room.PlayerLeft += OnPlayerLeft;
             room.Listen(InputName, OnInput);
             LooseProp.Knocked += SendKnock;
+            for (int i = 0; i < Vehicle.All.Count; i++)
+            {
+                byte number = (byte)i;
+                Vehicle.All[i].Crashed += (place, kind) => SendAction(new ActionMessage
+                {
+                    Player = number, Kind = ActionKind.Crash, Subject = (byte)kind, FromX = place.x, FromY = place.y, FromZ = place.z
+                });
+            }
+
             for (int i = 0; i < windows.Length; i++)
             {
                 byte number = (byte)i;
@@ -480,6 +489,7 @@ namespace ProjectZ.Network
                 DownLeft = character.DownSecondsLeft,
                 LastRounds = (byte)character.Weapons.LastRounds,
                 IsSleeping = character.IsSleeping,
+                Worn = character.Worn,
                 Wetness = character.Heat.Wetness,
                 BodyTemperature = character.Heat.Temperature,
                 Sickness = character.Heat.Sickness
@@ -755,6 +765,7 @@ namespace ProjectZ.Network
             character.Wounds.MirrorPainRelief(state.HasPainRelief);
             character.MirrorKnockdown(state.IsDown, state.DownLeft, state.LastRounds);
             character.MirrorSleep(state.IsSleeping);
+            character.MirrorWorn(state.Worn);
             character.Heat.Mirror(state.Wetness, state.BodyTemperature, state.Sickness);
             if (state.Box == null) character.MirrorBoxClosed();
             else for (int i = 0; i < state.Box.Count; i++)
@@ -790,6 +801,12 @@ namespace ProjectZ.Network
         private void OnAction(ulong sender, byte[] bytes)
         {
             if (!GameMessages.TryReadAction(bytes, out ActionMessage action)) return;
+            if (action.Kind == ActionKind.Crash)
+            {
+                if (action.Player < Vehicle.All.Count) Vehicle.All[action.Player].ShowCrash(new Vector3(action.FromX, action.FromY, action.FromZ), (CrashKind)action.Subject);
+                return;
+            }
+
             if (action.Kind == ActionKind.Beat)
             {
                 if (action.Subject < windows.Length) windows[action.Subject].ShowBeat();
