@@ -23,7 +23,6 @@ namespace ProjectZ.Editor
         /// <summary>Skin, clothes and wounds. In their palettes Detail is the colour of the eyes, teeth, helmets and badges.</summary>
         public static BodyModel Zombie(ZombieLook look)
         {
-            const float hip = 0.9f, thigh = 0.43f, elbow = 1.13f;
             bool isBrute = look == ZombieLook.Brute, isBloated = look == ZombieLook.Bloated;
             bool isThin = look == ZombieLook.Stalker || look == ZombieLook.Screamer;
             bool hasSkirt = look == ZombieLook.Woman, hasCoat = look == ZombieLook.Medic || look == ZombieLook.Suit;
