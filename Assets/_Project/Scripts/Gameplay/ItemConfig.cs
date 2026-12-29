@@ -23,6 +23,10 @@ namespace ProjectZ.Gameplay
         /// <summary>How long wounds hurt less.</summary>
         [field: SerializeField, Min(0f)] public float PainReliefSeconds { get; private set; }
 
+        /// <summary>Of a car, as a part of a full tank and of its health. Used next to it or in it.</summary>
+        [field: SerializeField, Range(0f, 1f)] public float FuelRestored { get; private set; }
+        [field: SerializeField, Range(0f, 1f)] public float CarRepair { get; private set; }
+
         /// <summary>Played when it goes into the bag. Empty plays the general sound.</summary>
         [field: SerializeField] public SoundSet PickupSound { get; private set; } = new SoundSet(0.7f, 10f);
 

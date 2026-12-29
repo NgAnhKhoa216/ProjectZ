@@ -282,6 +282,23 @@ def cough(pitch):
     return band(s, 120, 3500)
 
 
+def engine():
+    out = np.zeros(LOOP_SECONDS * LOOP_RATE)
+    for i, loud in enumerate([1.0, 0.75, 0.5, 0.42, 0.25, 0.2, 0.12], 1):
+        out += tone(31 * i) * loud
+    # Four strokes that are not quite alike.
+    out *= 0.72 + 0.28 * tone(15.5)
+    return norm(out) + norm(loop_noise(80, 700)) * 0.22 * (0.6 + 0.4 * tone(62))
+
+
+def crash(seed_low):
+    t = times(1.1)
+    s = band(noise(1.1), 60, 500) * decay(t, 0.09) * 2.2 + band(noise(1.1), 900, 7000) * decay(t, 0.16) * 0.9
+    for f in rng.uniform(seed_low, seed_low * 5, 9):
+        s += np.sin(2 * np.pi * f * t) * decay(t, rng.uniform(0.05, 0.3)) * 0.22
+    return s
+
+
 def save(folder, name, signal, peak, rate=RATE):
     if rate == RATE:
         # Ends at silence, or the cut would click.
@@ -351,6 +368,9 @@ def main():
     save(folder, "Thunder2", thunder(5.5, 0.4), 0.9)
     save(folder, "Cough1", cough(140), 0.7)
     save(folder, "Cough2", cough(125), 0.7)
+    save(folder, "Engine", engine(), 0.7, LOOP_RATE)
+    save(folder, "Crash1", crash(240), 0.95)
+    save(folder, "Crash2", crash(330), 0.95)
 
 
 if __name__ == "__main__":

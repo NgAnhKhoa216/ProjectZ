@@ -34,7 +34,8 @@ namespace ProjectZ.Tests
                 .Concat(town.Floors.Select(floor => TownModel.OfFloor(floor)))
                 .Concat(town.Panes.Select(pane => TownModel.OfPane(pane.Width)))
                 .Concat(town.Panes.Select(pane => TownModel.OfBrokenPane(pane.Width, 5)))
-                .Append(TownModel.OfStreets(town));
+                .Append(TownModel.OfStreets(town))
+                .Concat(Enumerable.Range(0, TownModel.NatureParts * TownModel.NatureParts).Select(part => TownModel.OfNature(town, part)));
             foreach (TownModel.Model model in models)
             {
                 foreach (KeyValuePair<Look, MeshShape> part in model)

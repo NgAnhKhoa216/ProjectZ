@@ -130,6 +130,9 @@ namespace ProjectZ.Gameplay
         /// <summary>The slots of the storage box that this player has open, or null.</summary>
         public IReadOnlyList<ItemStack<ItemConfig>> OpenBox => shownBox != null ? shownBox.Slots : storage != null ? storage.Items.Slots : null;
 
+        /// <summary>The car that this player sits in, or null.</summary>
+        public Vehicle Car { get; private set; }
+
         /// <summary>Seconds until it is over, while down.</summary>
         public float DownSecondsLeft => knockdown.SecondsLeft;
 
@@ -268,6 +271,12 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            if (Car != null)
+            {
+                Ride(intent, deltaTime);
+                return;
+            }
+
             if (knockdown.IsDown)
             {
                 SimulateDown(intent, deltaTime);
@@ -304,7 +313,8 @@ namespace ProjectZ.Gameplay
         /// </summary>
         public void PredictMovement(in PlayerIntent intent, float deltaTime)
         {
-            if (Health.IsDead || IsSleeping) return;
+            if (Car != null) ReachableLoot = null;
+            if (Health.IsDead || IsSleeping || Car != null) return;
             SetCrouching(intent.Crouch || IsDown);
             flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
@@ -334,6 +344,7 @@ namespace ProjectZ.Gameplay
         {
             if (knockdown.IsDown) return 0f;
             WakeUp(false);
+            LeaveCar();
             storage = null;
             knockdown.Begin();
             Weapons.BeginLastStand(weapon, config.Knockdown.rounds);
@@ -449,6 +460,57 @@ namespace ProjectZ.Gameplay
             controller.enabled = true;
         }
 
+        /// <summary>Only the car calls it, once there is a seat.</summary>
+        public void EnterCar(Vehicle car)
+        {
+            StopSearch();
+            StopTreatment();
+            SetCrouching(false);
+            IsAiming = false;
+            IsAirborne = false;
+            isSprinting = false;
+            storage = null;
+            ReachableLoot = null;
+            controller.enabled = false;
+            Car = car;
+        }
+
+        private void LeaveCar()
+        {
+            if (Car == null) return;
+            Vector3 exit = Car.FindExit(this);
+            Car.Leave(this);
+            Car = null;
+            Teleport(exit);
+            controller.enabled = true;
+        }
+
+        /// <summary>Copies from the host in which car this player sits, or null.</summary>
+        public void MirrorCar(Vehicle car)
+        {
+            if (Car == car) return;
+            if (car != null) EnterCar(car);
+            else controller.enabled = !Health.IsDead;
+            Car = car;
+        }
+
+        /// <summary>In a car there is only driving, eating and medicine.</summary>
+        private void Ride(in PlayerIntent intent, float deltaTime)
+        {
+            flashlight.enabled = false;
+            Stamina.Tick(deltaTime, false);
+            if (intent.Interact && Car.CanGetOut)
+            {
+                LeaveCar();
+                return;
+            }
+
+            // In a car these keys are for the car, and not for a direction in the world.
+            if (Car.Driver == this) Car.Drive(intent.Move.z, intent.Move.x, intent.Crouch, intent.Light);
+            TickTreatment(intent, deltaTime);
+            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
+        }
+
         public void ToggleStorage(Storage box) => storage = storage == box ? null : box;
 
         private void TickStorage(in PlayerIntent intent)
@@ -517,7 +579,7 @@ namespace ProjectZ.Gameplay
         public Vector3 Nudge(Vector3 offset)
         {
             Vector3 before = transform.position;
-            if (!Health.IsDead && !IsClimbing && !IsSleeping) controller.Move(offset);
+            if (!Health.IsDead && !IsClimbing && !IsSleeping && Car == null) controller.Move(offset);
             return transform.position - before;
         }
 
@@ -561,7 +623,7 @@ namespace ProjectZ.Gameplay
             var save = new PlayerSave
             {
                 name = DisplayName,
-                place = GameSaver.ToSave(isSleeping ? besideBed : transform.position),
+                place = GameSaver.ToSave(isSleeping ? besideBed : Car != null ? Car.FindExit(this) : transform.position),
                 health = Health.Current, maxHealth = Health.Max,
                 hunger = Hunger.Current, thirst = Thirst.Current,
                 level = Experience.Level, points = Experience.Points
@@ -696,6 +758,7 @@ namespace ProjectZ.Gameplay
         {
             StopSearch();
             StopTreatment();
+            LeaveCar();
             IsAiming = false;
             controller.enabled = false;
             transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
@@ -725,7 +788,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Somebody or something hit this player, which leaves a wound.</summary>
         public void TakeDamage(float amount)
         {
-            if (knockdown.SafeLeft > 0f) return;
+            if (knockdown.SafeLeft > 0f || (Car != null && Car.TryAbsorb(amount))) return;
             bool wasDown = knockdown.IsDown;
             if (Health.TakeDamage(amount) && !wasDown) Wounds.Attack(amount, Roll);
         }
@@ -756,7 +819,7 @@ namespace ProjectZ.Gameplay
             Temperature = Session.Weather.Temperature(Session.Clock.Hour),
             Rain = Session.Weather.Rain,
             Fire = Campfire.WarmthAt(transform.position),
-            IsIndoors = BuildingRoof.AreaAround(transform.position) > 0f,
+            IsIndoors = Car != null || BuildingRoof.AreaAround(transform.position) > 0f,
             IsRunning = isSprinting,
             IsAsleep = isSleeping
         };
@@ -909,6 +972,12 @@ namespace ProjectZ.Gameplay
             ItemConfig item = Inventory.Slots[index].Item;
             // On the ground only what stops the bleeding.
             if (knockdown.IsDown && (item.Treats & Treatment.Bandage) == 0) return;
+            if (item.FuelRestored > 0f || item.CarRepair > 0f)
+            {
+                UseOnCar(index, item);
+                return;
+            }
+
             if (item.Treats != Treatment.None)
             {
                 StartTreatment(item, part);
@@ -923,6 +992,19 @@ namespace ProjectZ.Gameplay
                 | (item.Weapon != null && Weapons.Acquire(item.Weapon));
             if (!used) return;
             if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
+            Inventory.RemoveAt(index, 1);
+            ItemUsed?.Invoke(item);
+        }
+
+        private void UseOnCar(int index, ItemConfig item)
+        {
+            Vehicle car = Car != null ? Car : Vehicle.FindNear(transform.position, config.InteractRange);
+            if (car == null || !car.Service(item))
+            {
+                Notice(car == null ? PlayerNotice.NoCar : PlayerNotice.CarIsFine);
+                return;
+            }
+
             Inventory.RemoveAt(index, 1);
             ItemUsed?.Invoke(item);
         }

@@ -44,6 +44,7 @@ namespace ProjectZ.Network
         private const float RestingError = 0.02f;
         private const float CorrectionShare = 0.2f;
         private const float HeightError = 0.3f;
+        private const float SecondsAfterCar = 0.25f;
         private const float SecondsOfWrongHeight = 0.4f;
 
         private readonly Dictionary<ushort, ZombieReplica> zombies = new Dictionary<ushort, ZombieReplica>();
@@ -67,6 +68,7 @@ namespace ProjectZ.Network
         private bool isHost;
         private bool isMoving;
         private float heightAgreedAt;
+        private float leftCarAt = float.NegativeInfinity;
         private float untilSend;
         private float untilOwner;
         private uint sequence;
@@ -344,12 +346,12 @@ namespace ProjectZ.Network
             };
             for (int i = 0; i < containers.Length; i++)
             {
-                if (containers[i].IsEmpty) world.EmptyLoot |= 1UL << i;
+                if (containers[i].IsEmpty) world.EmptyLoot[i / 64] |= 1UL << (i % 64);
             }
 
             for (int i = 0; i < windows.Length; i++)
             {
-                if (windows[i].IsBroken) world.BrokenWindows |= 1UL << i;
+                if (windows[i].IsBroken) world.BrokenWindows[i / 64] |= 1UL << (i % 64);
             }
 
             foreach (Member member in members)
@@ -378,6 +380,22 @@ namespace ProjectZ.Network
                     MaxHealth = character.Health.Max,
                     Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
                 });
+            }
+
+            foreach (Vehicle car in Vehicle.All)
+            {
+                var state = new CarSnapshot
+                {
+                    X = car.transform.position.x, Z = car.transform.position.z, Yaw = car.transform.eulerAngles.y,
+                    Speed = car.Speed, Fuel = car.Fuel, Health = car.Health, IsLightOn = car.IsLightOn
+                };
+                for (int seat = 0; seat < Vehicle.SeatCount; seat++)
+                {
+                    int rider = Array.FindIndex(members, member => member != null && member.Character == car.RiderIn(seat));
+                    if (car.RiderIn(seat) != null && rider >= 0) state.SetRider(seat, rider);
+                }
+
+                world.Cars.Add(state);
             }
 
             // The living first, so that only corpses are left out if there are ever too many.
@@ -463,6 +481,7 @@ namespace ProjectZ.Network
             structures.BecomeReplica();
             foreach (LootContainer container in containers) container.BecomeReplica();
             foreach (WindowPane window in WindowPane.All) window.BecomeReplica();
+            foreach (Vehicle car in Vehicle.All) car.BecomeReplica();
             local.Character.GetComponent<LocalPlayerInput>().IntentHandler = Predict;
             room.Listen(WorldName, OnWorld);
             room.Listen(OwnerName, OnOwner);
@@ -496,6 +515,8 @@ namespace ProjectZ.Network
             foreach (Member member in members)
             {
                 if (member == null || member == local) continue;
+                // The car carries them.
+                if (member.Character.Car != null) continue;
                 Transform body = member.Character.transform;
                 member.Character.MirrorPose(Follow(body.position, member.Position, share),
                     Quaternion.Slerp(body.rotation, member.Rotation, share), member.IsCrouching, member.IsLightOn,
@@ -525,10 +546,37 @@ namespace ProjectZ.Network
             session.Weather.Mirror(world.Weather, world.Strikes);
             // At once, as in a saved game that the host goes on with.
             if (isFirst) session.Weather.Restore(world.Weather, 0f);
-            for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot & (1UL << i)) != 0);
-            for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows & (1UL << i)) != 0, isFirst);
+            for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot[i / 64] & (1UL << (i % 64))) != 0);
+            for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows[i / 64] & (1UL << (i % 64))) != 0, isFirst);
+            ApplyCars(world.Cars);
             ApplyPlayers(world.Players);
             ApplyZombies(world.Zombies);
+        }
+
+        private void ApplyCars(List<CarSnapshot> cars)
+        {
+            var riding = new Vehicle[members.Length];
+            for (int i = 0; i < Mathf.Min(cars.Count, Vehicle.All.Count); i++)
+            {
+                Vehicle car = Vehicle.All[i];
+                CarSnapshot state = cars[i];
+                car.Mirror(new Vector3(state.X, 0f, state.Z), state.Yaw, state.Speed, state.Fuel, state.Health, state.IsLightOn);
+                for (int seat = 0; seat < Vehicle.SeatCount; seat++)
+                {
+                    int rider = state.RiderIn(seat);
+                    bool isKnown = rider >= 0 && rider < members.Length && members[rider] != null;
+                    car.MirrorSeat(seat, isKnown ? members[rider].Character : null);
+                    if (isKnown) riding[rider] = car;
+                }
+            }
+
+            for (int i = 0; i < members.Length; i++)
+            {
+                if (members[i] == null) continue;
+                bool isLeaving = members[i].Character.Car != null && riding[i] == null;
+                members[i].Character.MirrorCar(riding[i]);
+                if (isLeaving && members[i] == local) leftCarAt = Time.time;
+            }
         }
 
         private void ApplyPlayers(List<PlayerSnapshot> players)
@@ -550,7 +598,10 @@ namespace ProjectZ.Network
                 {
                     // Asleep the bed gives the direction, and not the mouse.
                     if (local.Character.IsSleeping) local.Character.transform.rotation = Quaternion.Euler(0f, player.Yaw, 0f);
-                    CorrectPrediction(player);
+                    // The car decides, and right after getting out there is nothing yet to compare with.
+                    bool hasJustLeft = Time.time - leftCarAt < SecondsAfterCar;
+                    if (hasJustLeft) local.Character.Teleport(member.Position);
+                    else if (local.Character.Car == null) CorrectPrediction(player);
                     continue;
                 }
 

@@ -22,6 +22,10 @@ namespace ProjectZ.Gameplay
         [SerializeField, Range(0.3f, 1f)] private float scopeView = 0.8f;
         [SerializeField, Min(0.01f)] private float zoomSeconds = 0.3f;
 
+        [Tooltip("Of the normal view, in a car at full speed, and how far ahead of it the view is.")]
+        [SerializeField, Range(1f, 2f)] private float carView = 1.55f;
+        [SerializeField, Min(0f)] private float carAheadSeconds = 0.45f;
+
         private Vector3 velocity;
         private float zoomVelocity;
         private Camera view;
@@ -48,8 +52,9 @@ namespace ProjectZ.Gameplay
             transform.position = Vector3.SmoothDamp(transform.position, Goal(), ref velocity, smoothSeconds);
 
             float wanted = halfHeight * GameSettings.View;
-            if (BuildingRoof.AreaAround(target.position) > 0f) wanted *= indoorView;
+            if (player.Car == null && BuildingRoof.AreaAround(target.position) > 0f) wanted *= indoorView;
             if (player.IsAiming && player.Weapons.Current.Config.HasScope) wanted *= scopeView;
+            if (player.Car != null) wanted *= Mathf.Lerp(1.15f, carView, player.Car.SpeedShare);
             view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, wanted, ref zoomVelocity, zoomSeconds);
         }
 
@@ -65,6 +70,8 @@ namespace ProjectZ.Gameplay
                 middle += Quaternion.Euler(0f, viewYaw, 0f) * new Vector3(pointer.x, 0f, pointer.y)
                     * player.Weapons.Current.Config.AimDistance;
             }
+            // What comes is more important than what was.
+            else if (player.Car != null) middle += player.Car.transform.forward * (player.Car.Speed * carAheadSeconds);
 
             return middle - Rotation * Vector3.forward * viewDistance;
         }

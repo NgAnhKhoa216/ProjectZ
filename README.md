@@ -27,6 +27,9 @@ loot box, pick something up or use a door, T for crafting (the mouse wheel or Ta
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 I opens the bag and your stats, H your body with its wounds, M the map, where a click sets or removes a mark, and Esc the pause menu with the settings.
 
+In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and
+scrap repairs the engine, both used from the bag next to the car or in it.
+
 E also opens and closes doors and climbs through broken windows. A weapon breaks the glass, and so does jumping through. Doors are quieter while crouching or walking
 slowly. Zombies cannot open them, but they break them down.
 

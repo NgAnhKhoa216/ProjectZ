@@ -17,7 +17,7 @@ namespace ProjectZ.Editor
         /// <summary>Small, normal or large. Larger ones take longer to search. Homes have few large ones.</summary>
         public static (float Width, float Height, float Depth) LootSize(Place place, Spot spot)
         {
-            bool isHome = place == Place.Home || place == Place.Apartment;
+            bool isHome = place == Place.Home || place == Place.Apartment || place == Place.Motel;
             float chance = MeshShape.Noise((int)(spot.X * 53f + spot.Z * 17f + spot.Y)) - (isHome ? 0.25f : 0f);
             if (chance < 0.25f) return (0.7f, 0.6f, 0.6f);
             return chance < 0.65f ? (1f, 0.8f, 0.75f) : (TownLayout.LootWidth, 1.6f, TownLayout.LootDepth);
@@ -119,7 +119,7 @@ namespace ProjectZ.Editor
                         model.Of(Look.DarkMetal).AddBox(0f, floor + height - lid - 0.07f, front - 0.02f, 0.1f, 0.12f, 0.04f);
                     }
 
-                    if (place == Place.Clinic) AddCross(model, floor + (height - lid) * 0.5f, front - 0.012f);
+                    if (place == Place.Clinic || place == Place.Hospital) AddCross(model, floor + (height - lid) * 0.5f, front - 0.012f);
                     break;
 
                 default:
@@ -255,17 +255,21 @@ namespace ProjectZ.Editor
             {
                 case Place.Home:
                 case Place.Apartment:
+                case Place.Motel:
                     return isLarge ? (Storage.Fridge, Look.Trim) : (Storage.Drawers, isSmall ? Look.Planks : Look.BarnRed);
                 case Place.Market:
                 case Place.GasStation:
+                case Place.Diner:
                     return isLarge ? (Storage.Fridge, Look.Trim) : isSmall ? (Storage.Carton, Look.Cardboard) : (Storage.Chest, Look.Trim);
                 case Place.Clinic:
+                case Place.Hospital:
                     return isLarge ? (Storage.Locker, Look.Trim) : (Storage.Chest, Look.Trim);
                 case Place.School:
                     return isLarge ? (Storage.Locker, Look.CarBlue) : isSmall ? (Storage.Carton, Look.Cardboard) : (Storage.Drawers, Look.Planks);
                 case Place.Police:
                 case Place.Checkpoint:
                 case Place.Camp:
+                case Place.Military:
                     return isLarge ? (Storage.Locker, Look.MetalSheet) : (Storage.Chest, Look.SidingGreen);
                 default:
                     return isSmall ? (Storage.Carton, Look.Cardboard) : (Storage.Chest, Look.Planks);

@@ -183,7 +183,8 @@ namespace ProjectZ.Gameplay
                 TypingToolGuard.Enable();
             }
 
-            if ((character.Health.IsDead || character.IsDown) && BuildMode.IsOpen) BuildMode.Close();
+            bool isInCar = character.Car != null;
+            if ((character.Health.IsDead || character.IsDown || isInCar) && BuildMode.IsOpen) BuildMode.Close();
             if (session.IsOver)
             {
                 if (session.IsPaused) session.SetPaused(false);
@@ -229,7 +230,7 @@ namespace ProjectZ.Gameplay
             wasBoxOpen = isBoxOpen;
 
             // Building shares its place and some keys with the panels.
-            if (build.WasPressedThisFrame() && !character.IsDown) BuildMode.Toggle();
+            if (build.WasPressedThisFrame() && !character.IsDown && !isInCar) BuildMode.Toggle();
             if (build.WasPressedThisFrame() && BuildMode.IsOpen) Panel = GamePanel.None;
             else if (Panel != GamePanel.None && BuildMode.IsOpen) BuildMode.Close();
             BuildOrder? order = BuildMode.IsOpen ? ReadBuildOrder() : null;
@@ -277,10 +278,12 @@ namespace ProjectZ.Gameplay
 
             var intent = new PlayerIntent
             {
-                Move = worldMove,
+                // A car has its own forward.
+                Move = isInCar ? new Vector3(stick.x, 0f, stick.y) : worldMove,
                 AimPoint = ReadAimPoint(),
                 Sprint = sprint.IsPressed(),
-                Crouch = isCrouching,
+                // Held down in a car, it is the handbrake.
+                Crouch = isInCar ? jump.IsPressed() : isCrouching,
                 Walk = isWalking,
                 Light = isLightOn,
                 Aim = aim.IsPressed() && isMouseFree,

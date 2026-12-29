@@ -52,13 +52,17 @@ namespace ProjectZ.Editor
     {
         private const float WallThickness = 0.3f;
         private const float DoorHeight = 2.3f;
-        private const float RoadHalf = 4f;
-        private const float SidewalkWidth = 1.8f;
+        private const float RoadHalf = Road.Half;
+        private const float SidewalkWidth = Road.SidewalkWidth;
+
+        /// <summary>Grass and bushes are cut into this many parts each way, so that only the near ones are drawn.</summary>
+        public const int NatureParts = 4;
 
         /// <summary>Rows of the texture with shop signs, from the top.</summary>
         public static readonly string[] SignNames =
         {
-            "MARKET", "CLINIC", "POLICE", "SCHOOL", "FUEL", "STORAGE", "APARTMENTS", "MOTEL"
+            "MARKET", "CLINIC", "POLICE", "SCHOOL", "FUEL", "STORAGE", "APARTMENTS", "MOTEL",
+            "HOSPITAL", "FACTORY", "GARAGE", "DINER"
         };
 
         // Thin layers on the ground, so that they do not flicker.
@@ -101,6 +105,10 @@ namespace ProjectZ.Editor
                 case BlockKind.Counter:
                 case BlockKind.Hay: return FurnitureModel.OfFurniture(block);
                 case BlockKind.Vent: Box(model.Of(Look.DarkMetal), block); break;
+                case BlockKind.Grave:
+                    Box(model.Of(Look.Concrete), block);
+                    model.Of(Look.Dirt).AddFlat(block.X, PatchY, block.Z - 1f, 0.9f, 1.8f);
+                    break;
                 case BlockKind.Hydrant:
                     model.Of(Look.Hydrant).AddCylinder(block.X, block.Height / 2f, block.Z, block.Width / 2f, block.Height, 1);
                     break;
@@ -182,7 +190,7 @@ namespace ProjectZ.Editor
             }
         }
 
-        /// <summary>Everything flat or small that nobody bumps into, for the whole town.</summary>
+        /// <summary>Roads, floors and signs of the whole town, which nobody bumps into.</summary>
         public static Model OfStreets(TownLayout layout)
         {
             var model = new Model();
@@ -190,8 +198,7 @@ namespace ProjectZ.Editor
             model.Of(Look.Grass).AddFlat(0f, 0f, 0f, half * 2f + 2f, half * 2f + 2f);
             AddRoads(model, half);
 
-            Block[] buildings = layout.Roofs.Concat(layout.WalkableRoofs).ToArray();
-            foreach (Block building in buildings)
+            foreach (Block building in layout.Roofs.Concat(layout.WalkableRoofs))
             {
                 bool isHome = building.IsGable && building.Look != Look.MetalSheet;
                 model.Of(isHome ? Look.FloorWood : Look.FloorTile)
@@ -205,7 +212,19 @@ namespace ProjectZ.Editor
             }
 
             foreach ((int name, float x, float z, bool facesSouth) in layout.SignBoards) AddSign(model, name, x, z, facesSouth);
-            AddNature(model, layout, buildings, half);
+            return model;
+        }
+
+        /// <summary>Grass, dirt and bushes of one part of the town.</summary>
+        /// <param name="layout">The town.</param>
+        /// <param name="part">From 0 to NatureParts * NatureParts - 1.</param>
+        public static Model OfNature(TownLayout layout, int part)
+        {
+            const float size = TownLayout.HalfSize * 2f / NatureParts;
+            var model = new Model();
+            float west = part % NatureParts * size - TownLayout.HalfSize;
+            float south = part / NatureParts * size - TownLayout.HalfSize;
+            AddNature(model, layout, layout.Roofs.Concat(layout.WalkableRoofs).ToArray(), west, south, size, part * 100000);
             return model;
         }
 
@@ -328,13 +347,25 @@ namespace ProjectZ.Editor
             float length = alongX ? block.Width : block.Depth;
             float width = alongX ? block.Depth : block.Width;
             float x = block.X, z = block.Z;
-            Look paint = new[] { Look.CarRed, Look.CarBlue, Look.CarWhite, Look.CarRust }[
+            Look paint = block.Look != Look.None ? block.Look : new[] { Look.CarRed, Look.CarBlue, Look.CarWhite, Look.CarRust }[
                 (int)(MeshShape.Noise(seed) * 3.99f)];
             Part(model.Of(paint), 0f, 0.32f, length, 0.5f, width, 0.05f, 0.06f);
             Part(model.Of(Look.Glass), -0.15f, 0.82f, length * 0.56f, 0.5f, width * 0.92f, 0.45f, 0.14f);
             Part(model.Of(paint), -0.15f, 1.32f, length * 0.56f - 0.88f, 0.06f, width * 0.92f - 0.26f, 0f, 0f);
             Part(model.Of(Look.DarkMetal), length / 2f, 0.32f, 0.12f, 0.16f, width * 0.96f, 0f, 0f);
             Part(model.Of(Look.DarkMetal), -length / 2f, 0.32f, 0.12f, 0.16f, width * 0.96f, 0f, 0f);
+            foreach (float side in new[] { -0.36f, 0.36f })
+            {
+                foreach (float end in new[] { -0.5f, 0.5f })
+                {
+                    float along = end * length, across = side * width;
+                    // White in front and red behind.
+                    MeshShape lamp = model.Of(end > 0f ? Look.Trim : Look.Hydrant);
+                    if (alongX) lamp.AddBox(x + along, 0.56f, z + across, 0.05f, 0.13f, 0.3f);
+                    else lamp.AddBox(x + across, 0.56f, z + along, 0.3f, 0.13f, 0.05f);
+                }
+            }
+
             foreach (float end in new[] { -0.31f, 0.31f })
             {
                 foreach (float side in new[] { -0.44f, 0.44f })
@@ -448,40 +479,72 @@ namespace ProjectZ.Editor
 
         private static void AddRoads(Model model, float half)
         {
-            MeshShape road = model.Of(Look.Asphalt);
-            road.AddFlat(0f, RoadY, 0f, RoadHalf * 2f, half * 2f);
-            float arm = half - RoadHalf;
+            foreach (Road road in TownLayout.Roads)
+            {
+                Strip(model.Of(Look.Asphalt), road, road.Along, 0f, road.Length, RoadHalf * 2f, RoadY);
+                float end = road.Length / 2f;
+                foreach ((float from, float to) in Pieces(road, 0f, -end, end, RoadHalf + 1f))
+                {
+                    if (to - from < 3f) continue;
+                    foreach (float line in new[] { -0.14f, 0.14f })
+                    {
+                        Strip(model.Of(Look.RoadLine), road, (from + to) / 2f, line, to - from, 0.12f, LineY);
+                    }
+                }
+
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    float offset = side * (RoadHalf + SidewalkWidth / 2f);
+                    // Those along x get the corners.
+                    float more = road.IsAlongX ? SidewalkWidth : 0f;
+                    foreach ((float from, float to) in Pieces(road, offset, -end - more, end + more, RoadHalf + SidewalkWidth - more))
+                    {
+                        if (to - from <= SidewalkWidth + 0.01f) continue;
+                        float middle = (from + to) / 2f;
+                        float x = road.IsAlongX ? middle : road.Across + offset, z = road.IsAlongX ? road.Across + offset : middle;
+                        model.Of(Look.Sidewalk).AddBox(x, 0f, z, road.IsAlongX ? to - from : SidewalkWidth, SidewalkY,
+                            road.IsAlongX ? SidewalkWidth : to - from);
+                    }
+                }
+            }
+
             foreach (float side in new[] { -1f, 1f })
             {
-                float middle = side * (RoadHalf + arm / 2f);
-                road.AddFlat(middle, RoadY, 0f, arm, RoadHalf * 2f);
-                foreach (float line in new[] { -0.14f, 0.14f })
-                {
-                    model.Of(Look.RoadLine).AddFlat(middle + side, LineY, line, arm - 2f, 0.12f);
-                    model.Of(Look.RoadLine).AddFlat(line, LineY, middle + side, 0.12f, arm - 2f);
-                }
-
                 model.Of(Look.Trim).AddFlat(side * (RoadHalf + 0.6f), LineY, -side * RoadHalf / 2f, 0.35f, RoadHalf - 0.6f);
                 model.Of(Look.Trim).AddFlat(side * RoadHalf / 2f, LineY, side * (RoadHalf + 0.6f), RoadHalf - 0.6f, 0.35f);
-
-                foreach (float other in new[] { -1f, 1f })
-                {
-                    float edge = other * (RoadHalf + SidewalkWidth / 2f);
-                    model.Of(Look.Sidewalk).AddBox(middle, 0f, edge, arm, SidewalkY, SidewalkWidth);
-                    float shorter = arm - SidewalkWidth;
-                    model.Of(Look.Sidewalk).AddBox(edge, 0f, side * (RoadHalf + SidewalkWidth + shorter / 2f),
-                        SidewalkWidth, SidewalkY, shorter);
-                }
             }
 
-            for (int i = 0; i < 70; i++)
+            for (int i = 0; i < 260; i++)
             {
-                float along = (MeshShape.Noise(i * 5) - 0.5f) * (half * 2f - 6f);
+                Road road = TownLayout.Roads[i % TownLayout.Roads.Count];
+                float along = (MeshShape.Noise(i * 5) - 0.5f) * (road.Length - 6f);
                 float across = (MeshShape.Noise(i * 5 + 1) - 0.5f) * 5f;
                 float radius = 0.5f + 1.1f * MeshShape.Noise(i * 5 + 2);
-                if (i % 2 == 0) model.Of(Look.AsphaltWorn).AddPatch(along, WornY, across, radius, i);
-                else model.Of(Look.AsphaltWorn).AddPatch(across, WornY, along, radius, i);
+                model.Of(Look.AsphaltWorn).AddPatch(road.IsAlongX ? along : road.Across + across, WornY,
+                    road.IsAlongX ? road.Across + across : along, radius, i);
             }
+        }
+
+        private static void Strip(MeshShape shape, Road road, float along, float aside, float length, float width, float y)
+        {
+            if (road.IsAlongX) shape.AddFlat(along, y, road.Across + aside, length, width);
+            else shape.AddFlat(road.Across + aside, y, along, width, length);
+        }
+
+        /// <summary>What is left of a strip along a road between all roads that cross it.</summary>
+        private static List<(float From, float To)> Pieces(Road road, float aside, float from, float to, float gap)
+        {
+            var pieces = new List<(float, float)>();
+            float place = road.Across + aside;
+            foreach (Road other in TownLayout.Roads.Where(other => other.IsAlongX != road.IsAlongX
+                && Math.Abs(place - other.Along) < other.Length / 2f).OrderBy(other => other.Across))
+            {
+                if (other.Across - gap > from) pieces.Add((from, other.Across - gap));
+                from = Math.Max(from, other.Across + gap);
+            }
+
+            if (to > from) pieces.Add((from, to));
+            return pieces;
         }
 
         /// <summary>A board in front of a wall that is seen from the south or the west, where the camera is.</summary>
@@ -514,28 +577,33 @@ namespace ProjectZ.Editor
             for (int i = 0; i < corners.Length; i++) signs.Uvs[first + i] = corners[i];
         }
 
-        private static void AddNature(Model model, TownLayout layout, Block[] buildings, float half)
+        private static void AddNature(Model model, TownLayout layout, Block[] buildings, float west, float south,
+            float size, int seed)
         {
-            for (int i = 0; i < 90; i++)
+            Block[] near = buildings.Concat(layout.Blocks).Where(block => block.Bottom < 1f
+                && Math.Abs(block.X - west - size / 2f) < (block.Width + size) / 2f + 3f
+                && Math.Abs(block.Z - south - size / 2f) < (block.Depth + size) / 2f + 3f).ToArray();
+            Block[] walls = buildings.Where(near.Contains).ToArray();
+            for (int i = 0; i < 20; i++)
             {
-                (float x, float z) = Place(i * 3 + 1000, half - 3f);
+                (float x, float z) = Place(i * 3 + 1000);
                 if (IsFree(x, z, 0.5f)) model.Of(Look.Dirt).AddPatch(x, PatchY, z, 1f + 2.4f * MeshShape.Noise(i + 77), i);
             }
 
-            for (int i = 0; i < 1500; i++)
+            for (int i = 0; i < 260; i++)
             {
-                (float x, float z) = Place(i * 3 + 5000, half - 1.5f);
+                (float x, float z) = Place(i * 3 + 5000);
                 if (!IsFree(x, z, 0.2f)) continue;
                 AddTuft(model.Of(i % 4 == 0 ? Look.LeavesDry : Look.Leaves), x, z, i);
             }
 
             // Bushes along the walls and anywhere else.
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 44; i++)
             {
-                (float x, float z) = Place(i * 3 + 20000, half - 2f);
-                if (i % 2 == 0)
+                (float x, float z) = Place(i * 3 + 20000);
+                if (i % 2 == 0 && walls.Length > 0)
                 {
-                    Block wall = buildings[i / 2 % buildings.Length];
+                    Block wall = walls[i / 2 % walls.Length];
                     float along = (MeshShape.Noise(i + 300) - 0.5f) * 0.9f;
                     bool onLongSide = i % 4 == 0;
                     float side = MeshShape.Noise(i + 400) < 0.5f ? -1f : 1f;
@@ -544,21 +612,21 @@ namespace ProjectZ.Editor
                 }
 
                 if (!IsFree(x, z, 0.35f) || layout.Doors.Any(door => Near(door.X, door.Z, x, z, 2.2f))) continue;
-                float size = 0.35f + 0.4f * MeshShape.Noise(i + 500);
-                model.Of(i % 5 == 0 ? Look.LeavesDry : Look.Leaves).AddBlob(x, size * 0.5f, z, size, size * 0.8f, i);
+                float bush = 0.35f + 0.4f * MeshShape.Noise(i + 500);
+                model.Of(i % 5 == 0 ? Look.LeavesDry : Look.Leaves).AddBlob(x, bush * 0.5f, z, bush, bush * 0.8f, i);
             }
 
             bool IsFree(float x, float z, float margin)
             {
-                float edge = RoadHalf + SidewalkWidth + margin;
-                if (Math.Abs(x) < edge || Math.Abs(z) < edge) return false;
-                return !buildings.Concat(layout.Blocks).Any(block =>
+                if (Math.Abs(x) > TownLayout.HalfSize - 1.5f || Math.Abs(z) > TownLayout.HalfSize - 1.5f) return false;
+                if (TownLayout.Roads.Any(road => road.Covers(x, z, margin))) return false;
+                return !near.Any(block =>
                     Math.Abs(x - block.X) < block.Width / 2f + margin && Math.Abs(z - block.Z) < block.Depth / 2f + margin);
             }
-        }
 
-        private static (float X, float Z) Place(int seed, float reach) =>
-            ((MeshShape.Noise(seed) * 2f - 1f) * reach, (MeshShape.Noise(seed + 1) * 2f - 1f) * reach);
+            (float X, float Z) Place(int number) =>
+                (west + MeshShape.Noise(seed + number) * size, south + MeshShape.Noise(seed + number + 1) * size);
+        }
 
         private static bool Near(float x, float z, float otherX, float otherZ, float distance) =>
             (x - otherX) * (x - otherX) + (z - otherZ) * (z - otherZ) < distance * distance;
@@ -580,9 +648,9 @@ namespace ProjectZ.Editor
         private static void AddLamp(Model model, in Block block)
         {
             float x = block.X, z = block.Z;
-            // The arm reaches over the nearer road.
-            bool isNorthSouth = Math.Abs(x) < Math.Abs(z);
-            float toX = isNorthSouth ? -Math.Sign(x) : 0f, toZ = isNorthSouth ? 0f : -Math.Sign(z);
+            // The arm reaches over the nearest road.
+            Road road = TownLayout.Roads.OrderBy(one => one.Covers(x, z, 0f) ? Math.Abs((one.IsAlongX ? z : x) - one.Across) : float.MaxValue).First();
+            float toX = road.IsAlongX ? 0f : Math.Sign(road.X - x), toZ = road.IsAlongX ? Math.Sign(road.Z - z) : 0f;
             MeshShape metal = model.Of(Look.DarkMetal);
             metal.AddCylinder(x, 2.3f, z, 0.07f, 4.6f, 1, 6);
             metal.AddBox(x + toX * 0.6f, 4.5f, z + toZ * 0.6f, 0.08f + Math.Abs(toX) * 1.2f, 0.08f,

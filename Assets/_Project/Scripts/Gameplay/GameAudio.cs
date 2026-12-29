@@ -21,6 +21,7 @@ namespace ProjectZ.Gameplay
         private const float SecondsBetweenTails = 0.25f;
         private const int HordeVoices = 9;
         private const float HordeDistance = 9f;
+        private const float EngineRange = 60f;
 
         /// <summary>Smaller losses, such as hunger, hurt all the time and make no sound.</summary>
         private const float AudibleDamage = 1f;
@@ -41,6 +42,7 @@ namespace ProjectZ.Gameplay
         private AudioSource ambienceNight;
         private AudioSource rain;
         private AudioSource fire;
+        private readonly List<(Vehicle Car, AudioSource Engine)> engines = new List<(Vehicle, AudioSource)>();
         private float muffled;
         private byte lastStrikes;
         private float danger;
@@ -94,6 +96,15 @@ namespace ProjectZ.Gameplay
             lastWeapon = localPlayer.Weapons.Current.Config;
             CountItems(lastItems);
             lastStrikes = session.Weather.Strikes;
+            foreach (Vehicle car in Vehicle.All)
+            {
+                AudioSource engine = CreateLoop("Engine", bank.engine);
+                engine.spatialBlend = 1f;
+                engine.maxDistance = EngineRange;
+                engines.Add((car, engine));
+                car.Crashed += place => Play(bank.crash, place);
+                car.DoorUsed += () => Play(bank.doorClose, car.transform.position);
+            }
         }
 
         private AudioSource CreateSource(string sourceName, float spatialBlend)
@@ -249,6 +260,12 @@ namespace ProjectZ.Gameplay
             {
                 // A teammate who left.
                 if (walker.Character == null) continue;
+                if (walker.Character.Car != null)
+                {
+                    walker.Position = walker.Character.transform.position;
+                    continue;
+                }
+
                 if (walker.Character.IsVaulting && !walker.WasVaulting) Play(bank.vault, walker.Position);
                 walker.WasVaulting = walker.Character.IsVaulting;
 
@@ -367,6 +384,14 @@ namespace ProjectZ.Gameplay
             muffled = Mathf.MoveTowards(muffled, isInside ? 1f : 0f, Time.deltaTime * 2f);
             rain.volume = bank.rainVolume * GameSettings.Effects * session.Weather.Rain * Mathf.Lerp(1f, bank.indoorRain, muffled);
             fire.volume = bank.fireVolume * GameSettings.Effects * Campfire.WarmthAt(localPlayer.transform.position);
+
+            foreach ((Vehicle car, AudioSource engine) in engines)
+            {
+                engine.transform.position = car.transform.position;
+                float wantedVolume = car.IsRunning ? bank.engineVolume * GameSettings.Effects * Mathf.Lerp(0.55f, 1f, car.SpeedShare) : 0f;
+                engine.volume = Mathf.MoveTowards(engine.volume, wantedVolume, Time.deltaTime * 2f);
+                engine.pitch = Mathf.Lerp(engine.pitch, 0.75f + car.SpeedShare * 1.1f, Time.deltaTime * 5f);
+            }
 
             int chasing = 0;
             foreach (ZombieController zombie in spawner.Spawned)

@@ -358,6 +358,15 @@ namespace ProjectZ.Editor
             AddRecipe(player, Recipe("RifleAmmoRecipe", rifleAmmo, 5, (scrap, 3)));
             AddRecipe(player, Recipe("FirstAidKitRecipe", firstAid, 1, (bandage, 2), (cloth, 2)));
 
+            ItemConfig fuel = Item("FuelCan", ("DisplayName", "Fuel can"), ("MaxStack", 2), ("FuelRestored", 0.45f));
+            if (scrap.CarRepair <= 0f)
+            {
+                // Once, for scrap from before there were cars.
+                var serialized = new SerializedObject(scrap);
+                Property(serialized, "<CarRepair>k__BackingField").floatValue = 0.15f;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
             CreateZombies();
             AnimalBuilder.CreateAnimals(player, wood);
             FigureBuilder.DressZombies();
@@ -386,6 +395,8 @@ namespace ProjectZ.Editor
             ItemConfig pills = Item("Painkillers",
                 ("DisplayName", "Painkillers"), ("MaxStack", 4), ("PainReliefSeconds", 90f));
             AddRecipe(player, Recipe("SplintRecipe", splint, 1, (wood, 2), (cloth, 1)));
+            TownBuilder.CreateFarLootTables(ammo, shells, rifleAmmo, bandage, firstAid, food, water, cloth, wood, scrap, shotgunItem,
+                smgItem, rifleItem, assaultItem, macheteItem, disinfectant, pills, splint, fuel);
             TownBuilder.AddMedicine(disinfectant, pills);
 
             LootTable table = LoadLootTable();
@@ -1014,6 +1025,8 @@ namespace ProjectZ.Editor
             FillSet("cough", "Cough1", "Cough2");
             FillLoop("rain", "Rain");
             FillLoop("fire", "Fire");
+            FillLoop("engine", "Engine");
+            FillSet("crash", "Crash1", "Crash2");
             FillSet("vault", "Pickup");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");

@@ -11,12 +11,17 @@ namespace ProjectZ.Tests
     public sealed class TownLayoutTests
     {
         private const float Cell = 0.25f;
+
         private const float BodyRadius = 0.5f;
         private const float LootReach = 1.5f;
         private const int Size = (int)(TownLayout.HalfSize * 2f / Cell) + 1;
 
         private static readonly TownLayout Town = new TownLayout();
         private const float HeadHeight = 2f;
+
+        // A place is blocked when it is closer to something than a body is wide. Drawn once per storey, because the
+        // town is too large to ask every block about every cell.
+        private static readonly bool[][,] Taken = Enumerable.Range(0, 3).Select(storey => Draw(storey * TownLayout.StoreyHeight)).ToArray();
 
         /// <summary>One grid per storey, starting with the ground.</summary>
         private static readonly bool[][,] Reachable =
@@ -205,6 +210,44 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Cars_StandFreeAndCanBeReached()
+        {
+            foreach (ParkedCar car in Town.Cars)
+            {
+                bool isAlongX = Math.Abs(Math.Sin(car.Yaw * Math.PI / 180.0)) > 0.5;
+                foreach (Block block in Town.Blocks.Where(block => block.Bottom < 1f))
+                {
+                    Assert.That(Inside(block.X - car.X, block.Z - car.Z, block.Width + (isAlongX ? 4.4f : 1.9f),
+                        block.Depth + (isAlongX ? 1.9f : 4.4f), 0.3f), Is.False, $"{block.Kind} at ({block.X}, {block.Z})");
+                }
+
+                Assert.That(IsReachable(car.X, car.Z, 0f), Is.True, $"({car.X}, {car.Z})");
+            }
+        }
+
+        [Test]
+        public void Roads_LeaveRoomForACarEverywhere()
+        {
+            foreach (Road road in TownLayout.Roads)
+            {
+                for (float along = -road.Length / 2f + 3f; along < road.Length / 2f - 3f; along += 0.5f)
+                {
+                    // The widest gap across the road at this place.
+                    float gap = 0f, widest = 0f;
+                    for (float across = -Road.Half; across <= Road.Half; across += 0.1f)
+                    {
+                        float x = road.IsAlongX ? along : road.Across + across;
+                        float z = road.IsAlongX ? road.Across + across : along;
+                        gap = IsBlocked(x, z, 0f, 0f, false) ? 0f : gap + 0.1f;
+                        widest = Math.Max(widest, gap);
+                    }
+
+                    Assert.That(widest, Is.GreaterThan(3f), $"road at {road.Across}, {along} along it");
+                }
+            }
+        }
+
+        [Test]
         public void Loot_FitsInANetworkSnapshot()
         {
             Assert.That(Town.Loot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
@@ -281,7 +324,7 @@ namespace ProjectZ.Tests
             void Visit(int i, int j)
             {
                 if (i < 0 || j < 0 || i >= Size || j >= Size || reached[i, j]) return;
-                if (IsBlocked(ToWorld(i), ToWorld(j), level, BodyRadius, true)) return;
+                if (Taken[(int)Math.Round(level / TownLayout.StoreyHeight)][i, j]) return;
                 if (level > 0f && !IsOnFloor(ToWorld(i), ToWorld(j), level)) return;
                 reached[i, j] = true;
                 open.Enqueue((i, j));
@@ -297,6 +340,36 @@ namespace ProjectZ.Tests
             bool HasFloor(float dx, float dz) => Town.Floors.Any(pieces => pieces.Any(piece =>
                 Math.Abs(piece.Bottom + piece.Height - level) < 0.01f &&
                 Inside(x + dx - piece.X, z + dz - piece.Z, piece.Width, piece.Depth, 0.001f)));
+        }
+
+        private static bool[,] Draw(float level)
+        {
+            var taken = new bool[Size, Size];
+            foreach (Block block in Town.Blocks)
+            {
+                // What is above the head or below the feet is not in the way.
+                if (block.Bottom >= level + HeadHeight || block.Bottom + block.Height <= level + 0.01f) continue;
+                Fill(block.X, block.Z, block.Width, block.Depth);
+            }
+
+            foreach ((Place _, Spot spot) in Town.Loot.Where(box => Math.Abs(box.Spot.Y - level) <= 0.01f))
+            {
+                Fill(spot.X, spot.Z, TownLayout.LootWidth, TownLayout.LootDepth);
+            }
+
+            return taken;
+
+            void Fill(float x, float z, float width, float depth)
+            {
+                float halfX = width / 2f + BodyRadius, halfZ = depth / 2f + BodyRadius;
+                for (int i = Math.Max(0, ToCell(x - halfX)); i <= Math.Min(Size - 1, ToCell(x + halfX)); i++)
+                {
+                    for (int j = Math.Max(0, ToCell(z - halfZ)); j <= Math.Min(Size - 1, ToCell(z + halfZ)); j++)
+                    {
+                        taken[i, j] |= Inside(ToWorld(i) - x, ToWorld(j) - z, width, depth, BodyRadius);
+                    }
+                }
+            }
         }
 
         private static bool IsBlocked(float x, float z, float level, float margin, bool includeLoot)

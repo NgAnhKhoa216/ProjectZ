@@ -32,6 +32,9 @@ namespace ProjectZ.Core
         public List<PlaceSave> brokenWindows = new List<PlaceSave>();
         public List<PlaceSave> marks = new List<PlaceSave>();
 
+        /// <summary>In the order of their numbers. Empty in a file from before the town had cars.</summary>
+        public List<CarSave> cars = new List<CarSave>();
+
         /// <summary>
         /// Finds a teammate by name and takes them out of the list, so that two with the same name get one
         /// each. Null for somebody new.
@@ -84,6 +87,15 @@ namespace ProjectZ.Core
         /// <summary>0 in an older file.</summary>
         public float bodyTemperature;
         public float sickness;
+    }
+
+    [Serializable]
+    public struct CarSave
+    {
+        public PlaceSave place;
+        public float yaw;
+        public float fuel;
+        public float health;
     }
 
     [Serializable]

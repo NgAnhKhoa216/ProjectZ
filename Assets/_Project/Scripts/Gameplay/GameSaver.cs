@@ -194,6 +194,7 @@ namespace ProjectZ.Gameplay
             }
 
             foreach (LootContainer container in containers) data.loot.Add(container.Describe(catalog));
+            foreach (Vehicle car in Vehicle.All) data.cars.Add(car.Describe());
             foreach (Vector3 mark in session.MapMarks) data.marks.Add(ToSave(mark));
             foreach (WindowPane window in WindowPane.All)
             {
@@ -217,7 +218,9 @@ namespace ProjectZ.Gameplay
             session.Mirror(data.day, data.hour, data.kills);
             if (data.weather <= WeatherKind.Heat) session.Weather.Restore(data.weather, data.weatherLeft);
             LoadPlayers(data, catalog);
-            structures.Restore(data.structures);
+            for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++) Vehicle.All[i].Restore(data.cars[i]);
+            // A file without cars is from the small town, and knows nothing of the doors outside of it.
+            structures.Restore(data.structures, data.cars.Count == 0 && Vehicle.All.Count > 0);
             spawner.KeepsAwayAtStart = true;
             foreach (PlaceSave mark in data.marks) session.MapMarks.Add(ToVector(mark));
             foreach (StackSave drop in data.drops)

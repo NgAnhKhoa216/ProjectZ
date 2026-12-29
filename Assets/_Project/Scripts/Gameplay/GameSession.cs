@@ -213,7 +213,7 @@ namespace ProjectZ.Gameplay
                 Vector3 offset = player.transform.position - position;
                 float height = offset.y;
                 offset.y = 0f;
-                float reach = Reach.Distance(offset.magnitude, height);
+                float reach = player.Car != null ? player.Car.DistanceTo(position) : Reach.Distance(offset.magnitude, height);
                 // Whoever stands draws zombies away from a friend on the ground.
                 float weight = player.IsDown ? reach * DownWeight : reach;
                 if (weight >= best) continue;

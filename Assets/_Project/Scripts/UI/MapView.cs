@@ -15,6 +15,7 @@ namespace ProjectZ.UI
         private static readonly Color Self = new Color(1f, 0.85f, 0.35f);
         private static readonly Color Mark = new Color(0.95f, 0.3f, 0.2f);
         private static readonly Color Teammate = new Color(0.4f, 0.7f, 1f);
+        private static readonly Color Car = new Color(0.92f, 0.92f, 0.88f);
 
         private const int MaxMarks = 8;
         private const float MarkSize = 12f;
@@ -28,6 +29,7 @@ namespace ProjectZ.UI
         private readonly float turn;
         private readonly VisualElement world = new VisualElement();
         private readonly VisualElement self;
+        private readonly VisualElement[] cars;
         private readonly List<Vector3> marks;
         private readonly List<VisualElement> markDots = new List<VisualElement>();
         private readonly Dictionary<PlayerCharacter, VisualElement> team =
@@ -65,6 +67,14 @@ namespace ProjectZ.UI
             Add(world);
             if (isWhole) foreach ((string name, Vector3 position) in map.Names) AddName(name, position);
 
+            // Below the players.
+            cars = Vehicle.All.Select(_ => CreateDot(Car, 9f)).ToArray();
+            foreach (VisualElement car in cars)
+            {
+                UiStyle.SetCorners(car, 1f);
+                UiStyle.SetBorder(car, 1f, Color.black);
+            }
+
             self = CreateDot(Self, 11f);
             var nose = new VisualElement();
             nose.style.position = Position.Absolute;
@@ -79,6 +89,7 @@ namespace ProjectZ.UI
         public void Refresh()
         {
             Vector3 position = player.transform.position;
+            for (int i = 0; i < cars.Length; i++) MoveDot(cars[i], Vehicle.All[i].transform.position);
             Vector2 center = ToMap(isWhole ? area.center : position);
             world.style.left = size / 2f - center.x;
             world.style.top = size / 2f - center.y;

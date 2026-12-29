@@ -30,6 +30,8 @@ B                Build                   I             Bag and stats
 M                Map, click for a mark   Esc           Pause and settings
 H                Your body and wounds
 
+In a car:  W S drive, A D steer, Space brake, F light, E get in and out
+
 
 GOOD TO KNOW
 
@@ -44,6 +46,8 @@ GOOD TO KNOW
   campfire (B) and feed it with wood (E). Painkillers help against a fever. A
   heat wave makes thirsty, so stay in the shade of a house.
 - Rain and thunder cover your noise, and zombies see less in the fog.
+- Cars need fuel. Use a fuel can next to one or in it, and scrap repairs the
+  engine. Zombies hear the engine from far away. All cars are on the map (M).
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
 - At 0 health you go down but are not dead yet. You have about a minute and 12

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace ProjectZ.Core.Lan
 {
@@ -69,7 +70,9 @@ namespace ProjectZ.Core.Lan
         Danger,
         StillBleeding,
         BedTaken,
-        NoWood
+        NoWood,
+        NoCar,
+        CarIsFine
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -118,13 +121,34 @@ namespace ProjectZ.Core.Lan
         public byte Strikes;
 
         /// <summary>One bit per loot box, set when it is empty.</summary>
-        public ulong EmptyLoot;
+        public readonly ulong[] EmptyLoot = new ulong[GameMessages.MaxLootBoxes / 64];
 
         /// <summary>One bit per window, set when its glass is broken.</summary>
-        public ulong BrokenWindows;
+        public readonly ulong[] BrokenWindows = new ulong[GameMessages.MaxWindows / 64];
 
         public readonly List<PlayerSnapshot> Players = new List<PlayerSnapshot>();
+        public readonly List<CarSnapshot> Cars = new List<CarSnapshot>();
         public readonly List<ZombieSnapshot> Zombies = new List<ZombieSnapshot>();
+    }
+
+    /// <summary>A car at one moment, with the players in it.</summary>
+    public struct CarSnapshot
+    {
+        public const int Seats = 4;
+
+        public float X, Z, Yaw, Speed;
+
+        /// <summary>From 0 to 1.</summary>
+        public float Fuel, Health;
+        public bool IsLightOn;
+
+        /// <summary>Three bits for each seat: the index of the player and 1, or 0 when it is free.</summary>
+        public ushort Riders;
+
+        /// <summary>The index of the player in a seat, or -1.</summary>
+        public int RiderIn(int seat) => ((Riders >> (seat * 3)) & 7) - 1;
+
+        public void SetRider(int seat, int player) => Riders |= (ushort)((player + 1) << (seat * 3));
     }
 
     public struct SlotState
@@ -242,10 +266,17 @@ namespace ProjectZ.Core.Lan
         public const int MaxDrops = 100;
 
         /// <summary>One bit each in WorldSnapshot.BrokenWindows.</summary>
-        public const int MaxWindows = 64;
+        public const int MaxWindows = 128;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
-        public const int MaxLootBoxes = 64;
+        public const int MaxLootBoxes = 128;
+
+        public const int MaxCars = 4;
+        private const float CarYawSteps = 100f;
+        private const float CarSpeedSteps = 8f;
+
+        /// <summary>Above the three bits for each seat.</summary>
+        private const int CarLight = 1 << (CarSnapshot.Seats * 3);
 
         /// <summary>Shares a byte with the direction, which only needs the lower bits.</summary>
         private const byte OpenDoor = 128;
@@ -338,8 +369,8 @@ namespace ProjectZ.Core.Lan
             writer.Write((ushort)world.Day);
             writer.Write(world.Hour);
             writer.Write(world.Kills);
-            writer.Write(world.EmptyLoot);
-            writer.Write(world.BrokenWindows);
+            foreach (ulong bits in world.EmptyLoot) writer.Write(bits);
+            foreach (ulong bits in world.BrokenWindows) writer.Write(bits);
             writer.Write(world.Hordes);
             writer.Write(world.HordeDirection);
             writer.Write((byte)world.Weather);
@@ -361,6 +392,18 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
+            }
+
+            writer.Write((byte)Math.Min(world.Cars.Count, MaxCars));
+            foreach (CarSnapshot car in world.Cars.Take(MaxCars))
+            {
+                writer.Write((short)Math.Round(car.X * CentimetresPerMetre));
+                writer.Write((short)Math.Round(car.Z * CentimetresPerMetre));
+                writer.Write((ushort)Math.Round((car.Yaw % 360f + 360f) % 360f * CarYawSteps));
+                writer.Write((sbyte)Math.Round(Math.Max(-15f, Math.Min(15f, car.Speed)) * CarSpeedSteps));
+                writer.Write(PackShare(car.Fuel));
+                writer.Write(PackShare(car.Health));
+                writer.Write((ushort)(car.Riders | (car.IsLightOn ? CarLight : 0)));
             }
 
             int count = Math.Min(world.Zombies.Count, MaxZombies);
@@ -388,8 +431,8 @@ namespace ProjectZ.Core.Lan
                 read.Day = Math.Max(1, (int)reader.ReadUInt16());
                 read.Hour = ReadFinite(reader);
                 read.Kills = reader.ReadInt32();
-                read.EmptyLoot = reader.ReadUInt64();
-                read.BrokenWindows = reader.ReadUInt64();
+                for (int i = 0; i < read.EmptyLoot.Length; i++) read.EmptyLoot[i] = reader.ReadUInt64();
+                for (int i = 0; i < read.BrokenWindows.Length; i++) read.BrokenWindows[i] = reader.ReadUInt64();
                 read.Hordes = reader.ReadByte();
                 read.HordeDirection = reader.ReadByte();
                 read.Weather = (WeatherKind)reader.ReadByte();
@@ -422,6 +465,24 @@ namespace ProjectZ.Core.Lan
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();
                     read.Players.Add(player);
+                }
+
+                int cars = ReadCount(reader, MaxCars);
+                for (int i = 0; i < cars; i++)
+                {
+                    var car = new CarSnapshot
+                    {
+                        X = reader.ReadInt16() / CentimetresPerMetre,
+                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        Yaw = reader.ReadUInt16() / CarYawSteps,
+                        Speed = reader.ReadSByte() / CarSpeedSteps,
+                        Fuel = reader.ReadByte() / 255f,
+                        Health = reader.ReadByte() / 255f
+                    };
+                    ushort riders = reader.ReadUInt16();
+                    car.IsLightOn = (riders & CarLight) != 0;
+                    car.Riders = (ushort)(riders & (CarLight - 1));
+                    read.Cars.Add(car);
                 }
 
                 int zombies = ReadCount(reader, MaxZombies);

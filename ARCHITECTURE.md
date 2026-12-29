@@ -63,6 +63,14 @@ lightnings, and blend rain, clouds and fog themselves. It also gives the factors
 `BodyHeat` in Core turns temperature, rain, roofs and fire into wetness, body temperature and illness. `WeatherView`
 draws rain and fog around the local player. A `Campfire` has no fuel of its own: its fuel is the health of the structure.
 
+Cars: `CarMotion` in Core has speed, fuel and health, and `Vehicle` moves the car and finds out what it hits. The host
+drives with the keys of whoever sits in front. For players in a car `PlayerIntent.Move` means steering and power, and
+`Crouch` the handbrake. `CarSnapshot` also says who sits where, and the car carries its riders on every computer. Zombies
+measure the distance to the outside of a car, and it absorbs their damage until its engine is broken.
+
+Town size: the zombies of a building only exist while a player is within 55 m, and wait again when everybody is far away.
+Grass and bushes are cut into 16 parts, and all trees share 8 shapes.
+
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
 files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the

@@ -18,6 +18,9 @@ namespace ProjectZ.Gameplay
 
         private const float HordeRadius = 5f;
 
+        /// <summary>Metres at which the zombies of a building appear. Further than anybody sees.</summary>
+        private const float ResidentDistance = 55f;
+
         /// <summary>Metres at which zombies hear breaking glass.</summary>
         private const float GlassNoise = 16f;
 
@@ -32,8 +35,11 @@ namespace ProjectZ.Gameplay
 
         private readonly List<ZombieController> animals = new List<ZombieController>();
 
-        // Those that waited in the buildings from the start. They stay, however far the players go.
-        private readonly HashSet<ZombieController> residents = new HashSet<ZombieController>();
+        // Those that wait in the buildings, with their places. They exist only while a player is not too far away,
+        // because the town is large.
+        private readonly Dictionary<ZombieController, Transform> residents = new Dictionary<ZombieController, Transform>();
+        private readonly List<Transform> waiting = new List<Transform>();
+        private float untilResidents;
         private readonly List<ZombieController> spawned = new List<ZombieController>();
         private float timer;
         private float untilHorde;
@@ -68,9 +74,22 @@ namespace ProjectZ.Gameplay
             foreach (Transform point in startPoints)
             {
                 session.FindNearestLivingPlayer(point.position, out float distance);
-                if (KeepsAwayAtStart && distance < config.MinPlayerDistance) continue;
-                ZombieController resident = Spawn(point);
-                if (resident != null) residents.Add(resident);
+                if (!KeepsAwayAtStart || distance >= config.MinPlayerDistance) waiting.Add(point);
+            }
+
+            WakeResidents();
+        }
+
+        private void WakeResidents()
+        {
+            for (int i = waiting.Count - 1; i >= 0 && alive.Count < MaxTotal; i--)
+            {
+                session.FindNearestLivingPlayer(waiting[i].position, out float distance);
+                if (distance > ResidentDistance) continue;
+                ZombieController resident = Spawn(waiting[i], true);
+                if (resident == null) continue;
+                residents.Add(resident, waiting[i]);
+                waiting.RemoveAt(i);
             }
         }
 
@@ -84,6 +103,12 @@ namespace ProjectZ.Gameplay
             int level = session.TeamLevel;
             bool isNight = session.Clock.IsNight;
             TickHorde(level);
+            untilResidents -= Time.deltaTime;
+            if (untilResidents <= 0f)
+            {
+                untilResidents = 1f;
+                WakeResidents();
+            }
 
             timer -= Time.deltaTime;
             if (timer > 0f) return;
@@ -92,7 +117,7 @@ namespace ProjectZ.Gameplay
 
             timer = config.SecondsBetweenSpawnsAt(level, isNight);
             Transform point = PickSpawnPoint();
-            if (point != null) Spawn(point);
+            if (point != null) Spawn(point, false);
         }
 
         /// <summary>From time to time a crowd sets out for the place where a player is right now.</summary>
@@ -145,15 +170,18 @@ namespace ProjectZ.Gameplay
         {
             for (int i = alive.Count - 1; i >= 0; i--)
             {
-                if (alive[i].Brain.State != ZombieState.Idle || residents.Contains(alive[i])) continue;
+                if (alive[i].Brain.State != ZombieState.Idle) continue;
                 session.FindNearestLivingPlayer(alive[i].transform.position, out float distance);
                 if (distance <= config.DespawnDistance) continue;
+                // It waits there again when somebody comes back.
+                if (residents.TryGetValue(alive[i], out Transform home)) waiting.Add(home);
+                residents.Remove(alive[i]);
                 Destroy(alive[i].gameObject);
                 alive.RemoveAt(i);
             }
         }
 
-        private ZombieController Spawn(Transform point)
+        private ZombieController Spawn(Transform point, bool isResident)
         {
             // Null when no type appears at this time.
             ZombieController prefab = config.PickPrefab(session.TeamLevel, session.Clock.IsNight);
@@ -161,6 +189,7 @@ namespace ProjectZ.Gameplay
 
             ZombieController zombie = Create(prefab, point.position, point.rotation, alive);
 
+            if (isResident) return zombie;
             // By day zombies wander in. At night they head for the players.
             PlayerCharacter target = session.FindNearestLivingPlayer(point.position, out _);
             if (session.Clock.IsNight && target != null) zombie.Hear(target.transform.position);

@@ -44,6 +44,7 @@ namespace ProjectZ.Gameplay
         private float landLeft;
         private float reloadTime;
         private bool wasAirborne;
+        private bool wasInCar;
         private bool isStab;
         private float SwingLength => isStab ? stabSeconds : swingSeconds;
         private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
@@ -77,6 +78,18 @@ namespace ProjectZ.Gameplay
 
         private void LateUpdate()
         {
+            // The windows of a car are dark.
+            bool isInCar = character.Car != null;
+            if (isInCar || wasInCar) figure.Skin.forceRenderingOff = isInCar;
+            wasInCar = isInCar;
+            if (isInCar)
+            {
+                weapon.gameObject.SetActive(false);
+                torch.gameObject.SetActive(false);
+                flash.SetActive(false);
+                return;
+            }
+
             swingLeft = Mathf.Max(0f, swingLeft - Time.deltaTime);
             kick = Mathf.Max(0f, kick - Time.deltaTime / KickSeconds);
             landLeft = wasAirborne && !character.IsAirborne ? LandSeconds : Mathf.Max(0f, landLeft - Time.deltaTime);

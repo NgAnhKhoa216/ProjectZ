@@ -15,6 +15,9 @@ namespace ProjectZ.Editor
         internal const string ScenePath = Root + "/Scenes/Town.unity";
         internal const string SpawnConfigPath = Root + "/Configs/TownSpawns.asset";
 
+        // Of the scene that is being built.
+        private static Transform[] treeShapes;
+
         /// <summary>For a changed layout. Everything added to the scene by hand is lost, so it asks first.</summary>
         [MenuItem("Project Z/Rebuild Town")]
         private static void Rebuild()
@@ -43,6 +46,7 @@ namespace ProjectZ.Editor
 
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var layout = new TownLayout();
+            treeShapes = null;
             CreateLighting();
             Transform town = CreateGround(layout);
             foreach (Block block in layout.Blocks) CreateBlock(town, block);
@@ -65,6 +69,7 @@ namespace ProjectZ.Editor
             foreach (Block roof in layout.WalkableRoofs) CreateRoof(town, roof, player.transform, true);
             foreach (Block[] floor in layout.Floors) CreateFloor(town, floor, player.transform);
 
+            for (int i = 0; i < layout.Cars.Count; i++) CreateCar(layout.Cars[i], i);
             CompleteOpenScene();
             AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
@@ -105,6 +110,31 @@ namespace ProjectZ.Editor
                 (ammo, 0.3f, 6, 12), (shells, 0.15f, 2, 4), (scrap, 0.3f, 1, 2));
         }
 
+        /// <summary>The districts outside the ring road, and fuel for the way there.</summary>
+        internal static void CreateFarLootTables(ItemConfig ammo, ItemConfig shells, ItemConfig rifleAmmo, ItemConfig bandage,
+            ItemConfig firstAid, ItemConfig food, ItemConfig water, ItemConfig cloth, ItemConfig wood, ItemConfig scrap,
+            ItemConfig shotgun, ItemConfig smg, ItemConfig rifle, ItemConfig assault, ItemConfig machete,
+            ItemConfig disinfectant, ItemConfig pills, ItemConfig splint, ItemConfig fuel)
+        {
+            Fill(Place.Hospital, (bandage, 0.8f, 1, 3), (firstAid, 0.4f, 1, 1), (disinfectant, 0.6f, 1, 2), (pills, 0.6f, 1, 2),
+                (splint, 0.4f, 1, 1), (cloth, 0.4f, 1, 3), (water, 0.25f, 1, 1));
+            Fill(Place.Church, (food, 0.5f, 1, 2), (water, 0.4f, 1, 2), (cloth, 0.7f, 2, 4), (wood, 0.5f, 1, 3), (bandage, 0.3f, 1, 1));
+            Fill(Place.Factory, (scrap, 0.9f, 3, 6), (wood, 0.5f, 2, 4), (fuel, 0.35f, 1, 1), (machete, 0.1f, 1, 1), (shells, 0.2f, 2, 6));
+            Fill(Place.Garage, (fuel, 0.7f, 1, 2), (scrap, 0.9f, 2, 5), (cloth, 0.3f, 1, 2));
+            Fill(Place.Motel, (food, 0.35f, 1, 1), (water, 0.45f, 1, 2), (cloth, 0.7f, 1, 3), (ammo, 0.35f, 6, 12), (pills, 0.2f, 1, 1),
+                (shotgun, 0.06f, 1, 1));
+            Fill(Place.Diner, (food, 0.8f, 1, 3), (water, 0.7f, 1, 3), (cloth, 0.2f, 1, 2));
+            Fill(Place.Military, (rifleAmmo, 0.9f, 15, 30), (ammo, 0.6f, 15, 30), (assault, 0.35f, 1, 1), (rifle, 0.2f, 1, 1),
+                (smg, 0.2f, 1, 1), (firstAid, 0.5f, 1, 1), (food, 0.3f, 1, 2), (fuel, 0.25f, 1, 1));
+            foreach ((Place place, float chance) in new[]
+            {
+                (Place.GasStation, 0.6f), (Place.Farm, 0.35f), (Place.Warehouse, 0.25f), (Place.Camp, 0.2f)
+            })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place)), fuel, chance, 1, 1);
+            }
+        }
+
         /// <summary>Also into tables that exist already.</summary>
         internal static void AddMedicine(ItemConfig disinfectant, ItemConfig pills)
         {
@@ -142,6 +172,11 @@ namespace ProjectZ.Editor
             const float size = TownLayout.HalfSize * 2f + 2f;
             CreateSolid(town, "Ground", Vector3.down * 0.5f, new Vector3(size, 1f, size));
             Show(town, "Streets", TownModel.OfStreets(layout));
+            for (int i = 0; i < TownModel.NatureParts * TownModel.NatureParts; i++)
+            {
+                Show(town, $"Nature {i}", TownModel.OfNature(layout, i));
+            }
+
             return town;
         }
 
@@ -149,8 +184,80 @@ namespace ProjectZ.Editor
         {
             Transform solid = CreateSolid(parent, block.Kind.ToString(), MiddleOf(block),
                 new Vector3(block.Width, block.Height, block.Depth));
+            if (block.Kind == BlockKind.Tree)
+            {
+                PlantTree(solid, block);
+                return;
+            }
+
             // Below the solid part, so that a hidden floor hides both.
             Show(solid, "Look", TownModel.OfBlock(block));
+        }
+
+        /// <summary>There are hundreds, so they share a few shapes. Each one is turned another way.</summary>
+        private static void PlantTree(Transform solid, Block block)
+        {
+            const int kinds = 8;
+            int number = Mathf.Abs((int)(block.X * 37f + block.Z * 91f));
+            int kind = number % kinds;
+            Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
+            look.localRotation = Quaternion.Euler(0f, number * 47 % 360, 0f);
+            if (treeShapes == null || treeShapes.Length != kinds) treeShapes = new Transform[kinds];
+            if (treeShapes[kind] != null)
+            {
+                foreach (Transform part in treeShapes[kind]) UnityEngine.Object.Instantiate(part.gameObject, look, false).name = part.name;
+                return;
+            }
+
+            // A little off the middle, because the place decides the shape.
+            Show(look, "Tree", TownModel.OfBlock(new Block(BlockKind.Tree, kind * 0.04f, 0f, block.Width, block.Depth, block.Height)), false);
+            treeShapes[kind] = look;
+        }
+
+        /// <summary>One that can be driven. It is not a part of the town, because it does not stay where it is.</summary>
+        private static void CreateCar(ParkedCar car, int number)
+        {
+            const float width = 1.9f, height = 1.5f, length = 4.4f;
+            var root = new GameObject("Car");
+            root.transform.SetPositionAndRotation(new Vector3(car.X, 0f, car.Z), Quaternion.Euler(0f, car.Yaw, 0f));
+            var reach = root.AddComponent<BoxCollider>();
+            reach.isTrigger = true;
+            reach.center = Vector3.up * height / 2f;
+            reach.size = new Vector3(width + 0.5f, height, length + 0.5f);
+            root.AddComponent<Rigidbody>().isKinematic = true;
+
+            Transform body = Child(root.transform, "Body", Vector3.zero);
+            body.gameObject.layer = CharacterLayer;
+            var solid = body.gameObject.AddComponent<BoxCollider>();
+            solid.center = Vector3.up * (height / 2f + 0.05f);
+            solid.size = new Vector3(width, height - 0.1f, length);
+            Look paint = new[] { Look.CarBlue, Look.CarWhite, Look.CarRed, Look.SidingGreen }[number % 4];
+            Show(body, "Car", TownModel.OfBlock(new Block(BlockKind.Car, 0f, 0f, width, length, height, 0f, paint)), false);
+
+            // Zombies walk around it while it stands.
+            var hole = root.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            hole.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+            hole.center = Vector3.up * height / 2f;
+            hole.size = new Vector3(width, height, length);
+            hole.carving = true;
+            hole.carveOnlyStationary = true;
+
+            var light = Child(root.transform, "Headlight", new Vector3(0f, 0.75f, length / 2f + 0.15f)).gameObject.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.transform.localRotation = Quaternion.Euler(5f, 0f, 0f);
+            light.spotAngle = 78f;
+            light.range = 30f;
+            light.intensity = 130f;
+            light.color = new Color(1f, 0.93f, 0.8f);
+            light.shadows = LightShadows.Soft;
+
+            var vehicle = root.AddComponent<Vehicle>();
+            Set(vehicle, "headlight", light);
+            var serialized = new SerializedObject(vehicle);
+            Property(serialized, "number").intValue = number;
+            Property(serialized, "startFuel").floatValue = car.Fuel;
+            Property(serialized, "startHealth").floatValue = car.Health;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Vector3 MiddleOf(Block block) =>

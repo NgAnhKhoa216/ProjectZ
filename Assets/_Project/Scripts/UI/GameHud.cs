@@ -25,7 +25,9 @@ namespace ProjectZ.UI
         private const float MiniMapSize = 170f;
         private const float MiniMapScale = 2.6f;
         private const float MapSize = 640f;
-        private const float MapScale = 3.15f;
+
+        /// <summary>The map is turned, so its corners reach further than its sides.</summary>
+        private const float Diagonal = 1.44f;
         private const float Edge = 18f;
 
         private static readonly Color HealthColor = new Color(0.62f, 0.16f, 0.13f);
@@ -217,6 +219,8 @@ namespace ProjectZ.UI
                 case PlayerNotice.NotTired: return "You can only sleep at night";
                 case PlayerNotice.Danger: return "Not now, something is after you";
                 case PlayerNotice.StillBleeding: return "Stop the bleeding first (H)";
+                case PlayerNotice.NoCar: return "That is for a car. Stand next to one";
+                case PlayerNotice.CarIsFine: return "This car does not need that now";
                 case PlayerNotice.NoWood: return "You have no wood";
                 case PlayerNotice.BedTaken: return "Somebody sleeps here already";
                 default: return player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full";
@@ -303,7 +307,8 @@ namespace ProjectZ.UI
             Place(mapCover, 0f, 0f, 0f, 0f);
             mapCover.style.alignItems = Align.Center;
             mapCover.style.justifyContent = Justify.Center;
-            mapCover.Add(map = new MapView(session, player, painter, session.MapMarks, MapSize, MapScale, true));
+            mapCover.Add(map = new MapView(session, player, painter, session.MapMarks, MapSize,
+                MapSize / (painter.Area.size.x * Diagonal), true));
             mapCover.Add(UiStyle.CreateText("Click to set a mark. Click a mark to remove it.", 15));
             root.Add(mapCover);
         }
@@ -574,7 +579,16 @@ namespace ProjectZ.UI
             if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
             else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
             else if (verb != null) prompt.text = $"E   {verb}";
-            UiStyle.Show(prompt, !isDead && (isSearching || verb != null));
+            Vehicle car = player.Car;
+            if (car != null && !isSearching)
+            {
+                string problem = car.Health <= 0f ? "The engine is broken. Use scrap to repair it.\n"
+                    : car.Fuel <= 0f ? "The tank is empty. Use a fuel can.\n" : "";
+                string keys = car.Driver == player ? "W S  drive     A D  steer     Space  brake     F  light     E  get out" : "E  get out";
+                prompt.text = $"{problem}{Mathf.Abs(car.Speed) * 3.6f:0} km/h     Fuel {car.Fuel * 100f:0}%     Engine {car.Health * 100f:0}%\n{keys}";
+            }
+
+            UiStyle.Show(prompt, !isDead && (isSearching || verb != null || car != null));
             UiStyle.Show(searchBar, !isDead && isSearching);
             searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
             UiStyle.Show(notice, !isDead && Time.time < noticeUntil);

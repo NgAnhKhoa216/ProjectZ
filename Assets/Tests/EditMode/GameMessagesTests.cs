@@ -10,9 +10,18 @@ namespace ProjectZ.Tests
     {
         private static WorldSnapshot CreateWorld(int zombies)
         {
-            var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, EmptyLoot = 1UL << 40, Hordes = 2,
-                BrokenWindows = 1UL << 33,
+            var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, Hordes = 2,
                 HordeDirection = 7, Weather = WeatherKind.Storm, Strikes = 200 };
+            world.EmptyLoot[1] = 1UL << 40;
+            world.BrokenWindows[0] = 1UL << 33;
+            for (int i = 0; i < GameMessages.MaxCars; i++)
+            {
+                var car = new CarSnapshot { X = -92.4f, Z = 88.08f, Yaw = 271.5f, Speed = -4.5f, Fuel = 0.5f, Health = 1f, IsLightOn = true };
+                car.SetRider(0, 3);
+                car.SetRider(3, 0);
+                world.Cars.Add(car);
+            }
+
             for (byte i = 0; i < LanProtocol.MaxPlayers; i++)
             {
                 world.Players.Add(new PlayerSnapshot
@@ -44,8 +53,15 @@ namespace ProjectZ.Tests
             Assert.That(read.Day, Is.EqualTo(3));
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
-            Assert.That(read.EmptyLoot, Is.EqualTo(1UL << 40));
-            Assert.That(read.BrokenWindows, Is.EqualTo(1UL << 33));
+            Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40 }));
+            Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL }));
+            CarSnapshot car = read.Cars[1];
+            Assert.That(car.X, Is.EqualTo(-92.4f).Within(0.006f));
+            Assert.That(car.Yaw, Is.EqualTo(271.5f).Within(0.01f));
+            Assert.That(car.Speed, Is.EqualTo(-4.5f));
+            Assert.That(car.Fuel, Is.EqualTo(0.5f).Within(0.005f));
+            Assert.That(car.IsLightOn, Is.True);
+            Assert.That(new[] { car.RiderIn(0), car.RiderIn(1), car.RiderIn(2), car.RiderIn(3) }, Is.EqualTo(new[] { 3, -1, -1, 0 }));
             Assert.That(read.Hordes, Is.EqualTo(2));
             Assert.That(read.HordeDirection, Is.EqualTo(7));
             Assert.That(read.Weather, Is.EqualTo(WeatherKind.Storm));

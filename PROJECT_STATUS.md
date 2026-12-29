@@ -85,15 +85,15 @@ The release waits for these. The order is the wish of the project owner.
 |---|---|---|
 | 1. Knocked down | At 0 health a last stand with 80 health, 60 seconds and 12 bullets, helping friends up, treating friends, getting up alone with a bandage or first aid kit | Works, reported by the project owner |
 | 2. Safe house | Beds of the town and built ones to sleep through the night, which heals, and built storage boxes with 16 slots that are saved | Works, reported by the project owner |
-| 3. Weather | Clear, cloudy, rain, thunderstorm, fog and heat wave with temperatures. Rain and thunder cover noise, fog shortens the sight of zombies. Players get wet, cold or too hot, cough and get a fever. A campfire that burns down | Written, not run in Unity |
-| 4. Bigger town | New districts and buildings, a car to drive | Not started |
+| 3. Weather | Clear, cloudy, rain, thunderstorm, fog and heat wave with temperatures. Rain and thunder cover noise, fog shortens the sight of zombies. Players get wet, cold or too hot, cough and get a fever. A campfire that burns down | Works, reported by the project owner |
+| 4. Bigger town | 260 x 260 m instead of 140 x 140 m: a ring road, hospital, suburb, church, factory, garage, motel, diner, second gas station, military base, cabin and woods. 4 cars for up to 4 players each, with fuel, damage, headlights and noise | Written, not run in Unity |
 | 5. Modes | Story mode with a goal, and Endless Survival | Not started, last on purpose |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 184 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 193 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -128,7 +128,9 @@ The release waits for these. The order is the wish of the project owner.
 - Zombies cannot climb through windows, so those need no barricade.
 - A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
-- 63 of 64 loot boxes are used. More need a larger field in the network snapshot.
+- 116 of 128 loot boxes, 60 of 128 windows and 58 of 128 structures (doors) are used by the town.
+- On a guest's computer a car follows the host about a tenth of a second late, because it is not predicted.
+- Nobody can shoot out of a car. A car cannot tip over, and it does not drive on anything but the ground.
 - Marks on the map are lost on a restart, but not in a saved game. Teammates do not see them.
 - Items cannot be moved between slots, and only whole stacks can be dropped. The oldest of more than 100 dropped
   stacks disappears.
@@ -146,6 +148,6 @@ The release waits for these. The order is the wish of the project owner.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype** and playtest the weather, alone and with two computers. New builds, because the
-   LAN version is 23. Look at the frame rate in a thunderstorm and in fog.
-2. Step 4 of the bigger plans: the bigger town and a car.
+1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town**, and playtest the new districts and the cars, alone
+   and with two computers. New builds, because the LAN version is 24. Look at the loading time and the frame rate.
+2. Step 5 of the bigger plans: Story mode and Endless Survival. The story needs decisions of the project owner first.
