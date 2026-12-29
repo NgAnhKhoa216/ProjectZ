@@ -17,6 +17,7 @@ namespace ProjectZ.Gameplay
         private const float EarHeight = 1.6f;
         private const float QuietVolume = 0.35f;
         private const float SecondsBetweenRummages = 0.7f;
+        private const float SecondsBetweenHeartbeats = 0.85f;
         private const float SecondsBetweenTails = 0.25f;
         private const int HordeVoices = 9;
         private const float HordeDistance = 9f;
@@ -44,6 +45,7 @@ namespace ProjectZ.Gameplay
         // The local player a moment ago, to notice what changed.
         private bool wasReloading;
         private float untilRummage;
+        private float untilHeartbeat;
         private WeaponConfig lastWeapon;
         private int lastLevel;
         private readonly Dictionary<ItemConfig, int> lastItems = new Dictionary<ItemConfig, int>();
@@ -300,6 +302,13 @@ namespace ProjectZ.Gameplay
             {
                 untilRummage = SecondsBetweenRummages;
                 Play(bank.search, position);
+            }
+
+            untilHeartbeat -= Time.deltaTime;
+            if (localPlayer.IsNearDeath && untilHeartbeat <= 0f)
+            {
+                untilHeartbeat = SecondsBetweenHeartbeats;
+                Play(bank.heartbeat, position);
             }
 
             WeaponConfig weapon = localPlayer.Weapons.Current.Config;

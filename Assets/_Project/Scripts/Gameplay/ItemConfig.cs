@@ -1,3 +1,4 @@
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -11,6 +12,15 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float HealthRestored { get; private set; }
         [field: SerializeField, Min(0f)] public float HungerRestored { get; private set; }
         [field: SerializeField, Min(0f)] public float ThirstRestored { get; private set; }
+
+        /// <summary>What it does to one wound. Such an item takes a moment to use.</summary>
+        [field: SerializeField] public Treatment Treats { get; private set; }
+
+        /// <summary>Whether it treats all wounds at once.</summary>
+        [field: SerializeField] public bool TreatsWholeBody { get; private set; }
+
+        /// <summary>How long wounds hurt less.</summary>
+        [field: SerializeField, Min(0f)] public float PainReliefSeconds { get; private set; }
 
         /// <summary>Played when it goes into the bag. Empty plays the general sound.</summary>
         [field: SerializeField] public SoundSet PickupSound { get; private set; } = new SoundSet(0.7f, 10f);

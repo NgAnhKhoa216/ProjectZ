@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -11,7 +12,8 @@ namespace ProjectZ.Gameplay
         None,
         Crafting,
         Bag,
-        Map
+        Map,
+        Health
     }
 
     /// <summary>Turns keyboard and mouse into a <see cref="PlayerIntent"/> for the local player.</summary>
@@ -42,9 +44,11 @@ namespace ProjectZ.Gameplay
         private InputAction menu;
         private InputAction bag;
         private InputAction map;
+        private InputAction health;
         private bool wasPaused;
         private int? requestedUse;
         private int? requestedDiscard;
+        private BodyPart? requestedPart;
         private InputAction sprint;
         private InputAction interact;
         private InputAction openCrafting;
@@ -104,6 +108,7 @@ namespace ProjectZ.Gameplay
             menu = Add("Menu", InputActionType.Button, "<Keyboard>/escape");
             bag = Add("Bag", InputActionType.Button, "<Keyboard>/i");
             map = Add("Map", InputActionType.Button, "<Keyboard>/m");
+            health = Add("Health", InputActionType.Button, "<Keyboard>/h");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
             openCrafting = Add("Crafting", InputActionType.Button, "<Keyboard>/t");
@@ -211,6 +216,7 @@ namespace ProjectZ.Gameplay
             if (openCrafting.WasPressedThisFrame()) Toggle(GamePanel.Crafting);
             if (bag.WasPressedThisFrame()) Toggle(GamePanel.Bag);
             if (map.WasPressedThisFrame()) Toggle(GamePanel.Map);
+            if (health.WasPressedThisFrame()) Toggle(GamePanel.Health);
 
             // Building shares its place and some keys with the panels.
             if (build.WasPressedThisFrame()) BuildMode.Toggle();
@@ -244,10 +250,13 @@ namespace ProjectZ.Gameplay
             bool discarding = discard.IsPressed();
             int? used = discarding ? requestedUse : number ?? requestedUse;
             int? discarded = discarding ? number ?? requestedDiscard : requestedDiscard;
+            BodyPart? treated = requestedPart;
             requestedUse = requestedDiscard = null;
+            requestedPart = null;
 
             // There the mouse is for the panel.
-            bool isMouseFree = !BuildMode.IsOpen && Panel != GamePanel.Bag && Panel != GamePanel.Map;
+            bool isMouseFree = !BuildMode.IsOpen && Panel != GamePanel.Bag && Panel != GamePanel.Map
+                && Panel != GamePanel.Health;
             bool isWheelFree = isMouseFree && !IsCraftingOpen;
 
             Vector2 stick = move.ReadValue<Vector2>();
@@ -268,6 +277,7 @@ namespace ProjectZ.Gameplay
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,
                 Interact = interact.WasPressedThisFrame(),
                 UseSlot = used,
+                TreatPart = treated,
                 DiscardSlot = discarded,
                 Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
                 Build = order,
@@ -292,6 +302,13 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Uses a slot in the next frame, as its number key would.</summary>
         public void RequestUse(int slot) => requestedUse = slot;
+
+        /// <summary>Uses a slot on a part of the body in the next frame.</summary>
+        public void RequestTreat(int slot, BodyPart part)
+        {
+            requestedUse = slot;
+            requestedPart = part;
+        }
 
         /// <summary>Throws the content of a slot away in the next frame.</summary>
         public void RequestDiscard(int slot) => requestedDiscard = slot;

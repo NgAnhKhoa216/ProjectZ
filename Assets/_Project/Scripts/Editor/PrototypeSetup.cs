@@ -376,7 +376,20 @@ namespace ProjectZ.Editor
             AddRecipe(player, Recipe("BackpackRecipe", backpack, 1, (cloth, 6), (scrap, 2)));
             AddRecipe(player, Recipe("HikingPackRecipe", bigPack, 1, (cloth, 10), (scrap, 4), (wood, 2)));
 
+            Heals(bandage, Core.Treatment.Bandage, false);
+            Heals(firstAid, Core.Treatment.Bandage | Core.Treatment.Disinfect | Core.Treatment.Splint, true);
+            ItemConfig disinfectant = Item("Disinfectant",
+                ("DisplayName", "Disinfectant"), ("MaxStack", 3), ("Treats", (int)Core.Treatment.Disinfect));
+            ItemConfig splint = Item("Splint",
+                ("DisplayName", "Splint"), ("MaxStack", 3), ("Treats", (int)Core.Treatment.Splint));
+            ItemConfig pills = Item("Painkillers",
+                ("DisplayName", "Painkillers"), ("MaxStack", 4), ("PainReliefSeconds", 90f));
+            AddRecipe(player, Recipe("SplintRecipe", splint, 1, (wood, 2), (cloth, 1)));
+            TownBuilder.AddMedicine(disinfectant, pills);
+
             LootTable table = LoadLootTable();
+            AddLoot(table, disinfectant, 0.15f, 1, 1);
+            AddLoot(table, pills, 0.15f, 1, 2);
             AddLoot(table, ammo, 0.8f, 12, 24);
             AddLoot(table, bandage, 0.25f, 1, 1);
             AddLoot(table, food, 0.25f, 1, 1);
@@ -391,6 +404,16 @@ namespace ProjectZ.Editor
             WalkSlower(player);
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
+        }
+
+        /// <summary>For medicine from before there were wounds. Does nothing the second time.</summary>
+        private static void Heals(ItemConfig item, Core.Treatment treatment, bool isForAll)
+        {
+            if (item.Treats != Core.Treatment.None) return;
+            var serialized = new SerializedObject(item);
+            Property(serialized, "<Treats>k__BackingField").intValue = (int)treatment;
+            Property(serialized, "<TreatsWholeBody>k__BackingField").boolValue = isForAll;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Once, for a player from before version 2. Later changes made by hand stay.</summary>
@@ -842,6 +865,7 @@ namespace ProjectZ.Editor
             FillSet("doorOpen", "Swing");
             FillSet("doorClose", "Hit2");
             FillSet("glass", "Glass");
+            FillSet("heartbeat", "Heartbeat");
             FillSet("vault", "Pickup");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");

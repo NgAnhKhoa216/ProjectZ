@@ -79,7 +79,7 @@ namespace ProjectZ.Tests
             {
                 Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Light = true, Fire = true,
                 Jump = true, Walk = true, Aim = true,
-                Interact = true, UseSlot = 7, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
+                Interact = true, UseSlot = 7, TreatPart = 5, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
                 Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurn = 3,
                 BuildTarget = 700
             };
@@ -103,6 +103,8 @@ namespace ProjectZ.Tests
         {
             var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
                 Points = 33, BagFullCount = 2, CurrentWeapon = 1 };
+            state.IsTreating = true;
+            state.Wounds[(int)BodyPart.RightLeg] = new Wound { kind = WoundKind.Bite, isBandaged = true, isDirty = true, infection = 1f };
             state.Slots.Add(new SlotState { Item = 3, Count = 48 });
             state.Slots.Add(new SlotState());
             state.Weapons.Add(new WeaponState { Weapon = 1, Left = 12 });
@@ -110,6 +112,8 @@ namespace ProjectZ.Tests
 
             Assert.That(GameMessages.TryReadOwner(GameMessages.WriteOwner(state), out OwnerState read), Is.True);
             Assert.That(read.Slots, Is.EqualTo(state.Slots));
+            Assert.That(read.Wounds, Is.EqualTo(state.Wounds));
+            Assert.That(read.IsTreating, Is.True);
             Assert.That(read.Weapons, Is.EqualTo(state.Weapons));
             Assert.That(read.CurrentWeapon, Is.EqualTo(1));
             Assert.That(read.Level, Is.EqualTo(4));

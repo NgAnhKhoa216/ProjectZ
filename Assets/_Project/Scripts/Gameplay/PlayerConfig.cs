@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -86,6 +87,15 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(1f)] public float MaxThirst { get; private set; } = 100f;
         [field: SerializeField, Min(1f)] public float SecondsToDehydrate { get; private set; } = 240f;
         [field: SerializeField, Min(0f)] public float DehydratedDamagePerSecond { get; private set; } = 2f;
+
+        [field: Header("Wounds")]
+        [field: SerializeField] public WoundTuning Wounds { get; private set; } = new WoundTuning();
+
+        /// <summary>To bandage, disinfect or splint something.</summary>
+        [field: SerializeField, Min(0f)] public float TreatSeconds { get; private set; } = 2.2f;
+
+        /// <summary>How much further zombies notice somebody who bleeds.</summary>
+        [field: SerializeField, Min(1f)] public float BleedingDetectFactor { get; private set; } = 1.25f;
 
         [field: Header("Inventory")]
         /// <summary>Pockets only. Bags are crafted.</summary>

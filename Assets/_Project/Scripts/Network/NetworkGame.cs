@@ -406,8 +406,11 @@ namespace ProjectZ.Network
                 Level = (ushort)character.Experience.Level,
                 Points = character.Experience.Points,
                 BagFullCount = member.BagFullCount,
-                SearchProgress = character.SearchProgress
+                SearchProgress = character.SearchProgress,
+                IsTreating = character.IsTreating,
+                HasPainRelief = character.Wounds.PainReliefLeft > 0f
             };
+            for (int i = 0; i < state.Wounds.Length; i++) state.Wounds[i] = character.Wounds.Parts[i];
             foreach (ItemStack<ItemConfig> slot in character.Inventory.Slots)
             {
                 state.Slots.Add(new SlotState { Item = session.Catalog.IdOf(slot.Item), Count = (ushort)slot.Count });
@@ -612,7 +615,9 @@ namespace ProjectZ.Network
 
             PlayerCharacter character = local.Character;
             character.Weapons.Mirror(weapons, state.CurrentWeapon);
-            character.MirrorSearch(state.SearchProgress);
+            character.MirrorSearch(state.SearchProgress, state.IsTreating);
+            for (int i = 0; i < state.Wounds.Length; i++) character.Wounds.Mirror((BodyPart)i, state.Wounds[i]);
+            character.Wounds.MirrorPainRelief(state.HasPainRelief);
             character.Stamina.Mirror(state.Stamina, state.IsExhausted);
             character.Hunger.Mirror(state.Hunger);
             character.Thirst.Mirror(state.Thirst);
@@ -689,6 +694,7 @@ namespace ProjectZ.Network
             Reload = intent.Reload,
             Interact = intent.Interact,
             UseSlot = (sbyte)(intent.UseSlot ?? InputMessage.None),
+            TreatPart = intent.TreatPart.HasValue ? (sbyte)intent.TreatPart.Value : InputMessage.None,
             DiscardSlot = (sbyte)(intent.DiscardSlot ?? InputMessage.None),
             Craft = (sbyte)(intent.Craft ?? InputMessage.None),
             SwitchWeapon = (sbyte)intent.SwitchWeapon,
@@ -714,6 +720,7 @@ namespace ProjectZ.Network
             Reload = input.Reload,
             Interact = input.Interact,
             UseSlot = ToNullable(input.UseSlot),
+            TreatPart = (BodyPart?)ToNullable(input.TreatPart),
             DiscardSlot = ToNullable(input.DiscardSlot),
             Craft = ToNullable(input.Craft),
             SwitchWeapon = input.SwitchWeapon,

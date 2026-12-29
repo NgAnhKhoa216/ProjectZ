@@ -69,6 +69,9 @@ namespace ProjectZ.UI
         private MapView miniMap;
         private MapView map;
         private SurvivorScreen survivor;
+        private HealthScreen healthScreen;
+        private VisualElement bodyPanel;
+        private BodyView body;
         private PauseMenu pause;
         private float untilRefresh;
         private float fpsTime;
@@ -89,6 +92,7 @@ namespace ProjectZ.UI
             root.Add(CreateTopLeft());
             root.Add(CreateClock());
             root.Add(CreateVitals());
+            root.Add(bodyPanel = CreateBody());
             root.Add(CreateWeapon());
             root.Add(slotRow = CreateSlotRow());
             root.Add(CreateMessages());
@@ -97,6 +101,7 @@ namespace ProjectZ.UI
             crafting.style.width = 330f;
             AddMaps(root);
             root.Add(survivor = new SurvivorScreen(session, player, input));
+            root.Add(healthScreen = new HealthScreen(player, input));
             root.Add(end = CreateEnd());
             root.Add(pause = new PauseMenu(session));
 
@@ -113,7 +118,8 @@ namespace ProjectZ.UI
         private void Update()
         {
             hurtLeft = Mathf.Max(0f, hurtLeft - Time.deltaTime);
-            hurt.style.opacity = hurtLeft / HurtFadeSeconds;
+            float dying = player.IsNearDeath ? 0.25f + 0.2f * Mathf.Sin(Time.time * 7.4f) : 0f;
+            hurt.style.opacity = Mathf.Max(dying, hurtLeft / HurtFadeSeconds);
 
             CountFrames();
             RefreshMaps();
@@ -130,6 +136,12 @@ namespace ProjectZ.UI
             bool isBagOpen = input.Panel == GamePanel.Bag && !player.Health.IsDead;
             UiStyle.Show(survivor, isBagOpen);
             if (isBagOpen) survivor.Refresh();
+            bool isHealthOpen = input.Panel == GamePanel.Health && !player.Health.IsDead;
+            UiStyle.Show(healthScreen, isHealthOpen);
+            if (isHealthOpen) healthScreen.Refresh();
+            // Only while something is wrong.
+            UiStyle.Show(bodyPanel, player.Wounds.HasAny && !isHealthOpen && !player.Health.IsDead);
+            body.Refresh(player.Wounds);
             pause.Refresh();
         }
 
@@ -201,6 +213,19 @@ namespace ProjectZ.UI
             panel.Add(stamina = new StatBar("Stamina", StaminaColor, 18f));
             panel.Add(hunger = new StatBar("Food", HungerColor, 18f));
             panel.Add(thirst = new StatBar("Water", ThirstColor, 18f));
+            return panel;
+        }
+
+        /// <summary>Next to the bars.</summary>
+        private VisualElement CreateBody()
+        {
+            VisualElement panel = UiStyle.CreatePanel(6f);
+            Place(panel, left: Edge + 208f, bottom: Edge);
+            panel.style.alignItems = Align.Center;
+            panel.Add(body = new BodyView(0.42f, null));
+            Label key = UiStyle.CreateText("H", 11);
+            key.style.color = UiStyle.Faint;
+            panel.Add(key);
             return panel;
         }
 
@@ -454,7 +479,7 @@ namespace ProjectZ.UI
             bool isDead = player.Health.IsDead;
             bool isSearching = player.SearchProgress > 0f;
             string verb = player.ReachableLoot?.Verb;
-            if (isSearching) prompt.text = "Searching...";
+            if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
             else if (verb != null) prompt.text = $"E   {verb}";
             UiStyle.Show(prompt, !isDead && (isSearching || verb != null));
             UiStyle.Show(searchBar, !isDead && isSearching);
