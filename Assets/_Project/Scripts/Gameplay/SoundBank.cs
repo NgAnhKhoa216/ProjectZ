@@ -59,6 +59,7 @@ namespace ProjectZ.Gameplay
         public SoundSet search = new SoundSet(0.5f, 10f);
         public SoundSet use = new SoundSet(0.6f, 10f);
         public SoundSet levelUp = new SoundSet(0.6f, 10f);
+        public SoundSet heartbeat = new SoundSet(0.8f, 10f) { pitchVariation = 0f };
 
         [Header("Zombies")]
         public SoundSet zombieGroan = new SoundSet(0.55f, 24f);

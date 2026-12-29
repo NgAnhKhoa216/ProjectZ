@@ -81,6 +81,9 @@ namespace ProjectZ.Core
 
         /// <summary>Both hands in a box.</summary>
         Search,
+
+        /// <summary>The right hand winds something around the left arm.</summary>
+        Treat,
         Reach,
         Raise,
         Slam,
@@ -150,6 +153,9 @@ namespace ProjectZ.Core
         public bool IsUndead;
         public bool IsDead;
 
+        /// <summary>How much a leg hurts, from 0 to 1.</summary>
+        public float LimpLeft, LimpRight;
+
         /// <summary>Seconds, for breathing and swaying.</summary>
         public float Time;
     }
@@ -162,6 +168,7 @@ namespace ProjectZ.Core
     {
         private const float MaxStride = 44f;
         private const float RunFloat = 0.45f;
+        private const float LimpShare = 0.6f;
         private const float CrouchLean = 28f;
 
         /// <summary>With a gun the back stays upright.</summary>
@@ -205,9 +212,10 @@ namespace ProjectZ.Core
         public static void PoseHuman(BodyPose pose, in BodyState state, float thigh, float shin)
         {
             float stride = StrideAngle(state.Speed);
-            float left = Step(pose, Bone.LegL, Bone.ShinL, state, stride, 0f, 1f, thigh, shin);
+            float left = Step(pose, Bone.LegL, Bone.ShinL, state, stride, 0f, 1f - LimpShare * state.LimpLeft, thigh, shin);
             // The dead drag one leg.
-            float right = Step(pose, Bone.LegR, Bone.ShinR, state, stride, (float)Math.PI, state.IsUndead ? 0.5f : 1f,
+            float right = Step(pose, Bone.LegR, Bone.ShinR, state, stride, (float)Math.PI, 
+                state.IsUndead ? 0.5f : 1f - LimpShare * state.LimpRight,
                 thigh, shin);
             float run = Math.Min(1f, Math.Abs(state.Speed) / 6f);
             // Faster than a walk both feet leave the ground, so the body does not sink with every long step.
@@ -218,6 +226,8 @@ namespace ProjectZ.Core
             float lean = state.IsUndead ? 13f : 2f + run * 9f;
             if (state.IsCrouching) lean += HoldsGun(state.Arms) ? GunCrouchLean : CrouchLean;
             float sway = state.IsUndead ? beat * 7f + breath * 2f : 0f;
+            // Away from the leg that hurts, whenever it carries the body.
+            sway += (state.LimpRight - state.LimpLeft) * Math.Max(0f, beat * (state.LimpRight > state.LimpLeft ? 1f : -1f)) * 9f;
             float turn = beat * stride * 0.16f;
             // The hips turn a little to the side it walks to. The knees must not, or it looks like a dance.
             float hips = HipsTurn * Sin(state.Way) * Math.Min(1f, state.Speed / 3f) - turn;
@@ -630,6 +640,14 @@ namespace ProjectZ.Core
                     pose.Set(Bone.Head, 12f);
                     PutHand(pose, true, 0.14f, 0.86f + rummage, 0.62f - rummage);
                     PutHand(pose, false, -0.14f, 0.86f - rummage, 0.62f + rummage);
+                    break;
+
+                case ArmPose.Treat:
+                    float round = state.Time * 6f;
+                    pose.Set(Bone.Chest, lean + 12f);
+                    pose.Set(Bone.Head, 22f, -10f);
+                    PutHand(pose, false, -0.08f, 1.12f, 0.36f, 45f);
+                    PutHand(pose, true, 0.02f + Wave(round) * 0.05f, 1.16f + (float)Math.Cos(round) * 0.07f, 0.34f, 50f);
                     break;
 
                 case ArmPose.Reach:

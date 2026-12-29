@@ -23,6 +23,9 @@ namespace ProjectZ.Core
         public float Current { get; private set; }
         public bool IsExhausted { get; private set; }
 
+        /// <summary>How fast it comes back, as a part of the normal speed.</summary>
+        public float RegenFactor { get; set; } = 1f;
+
         /// <summary>Copies the host's values.</summary>
         public void Mirror(float current, bool isExhausted)
         {
@@ -48,7 +51,7 @@ namespace ProjectZ.Core
                 return true;
             }
 
-            Current = Math.Min(Max, Current + regenPerSecond * deltaTime);
+            Current = Math.Min(Max, Current + regenPerSecond * RegenFactor * deltaTime);
             if (Current >= recoverThreshold) IsExhausted = false;
             return false;
         }

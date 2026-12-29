@@ -20,7 +20,12 @@ namespace ProjectZ.Core.Lan
             merged.Reload |= previous.Reload;
             merged.Jump |= previous.Jump;
             merged.Interact |= previous.Interact;
-            if (input.UseSlot == InputMessage.None) merged.UseSlot = previous.UseSlot;
+            if (input.UseSlot == InputMessage.None)
+            {
+                merged.UseSlot = previous.UseSlot;
+                merged.TreatPart = previous.TreatPart;
+            }
+
             if (input.DiscardSlot == InputMessage.None) merged.DiscardSlot = previous.DiscardSlot;
             if (input.Craft == InputMessage.None) merged.Craft = previous.Craft;
             if (input.SwitchWeapon == 0) merged.SwitchWeapon = previous.SwitchWeapon;
@@ -46,6 +51,7 @@ namespace ProjectZ.Core.Lan
             merged.Jump = false;
             merged.Interact = false;
             merged.UseSlot = InputMessage.None;
+            merged.TreatPart = InputMessage.None;
             merged.DiscardSlot = InputMessage.None;
             merged.Craft = InputMessage.None;
             merged.SwitchWeapon = 0;

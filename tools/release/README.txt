@@ -28,6 +28,7 @@ Q or wheel       Change weapon           1 to 8        Use an item
 T                Craft                   X + number    Drop an item
 B                Build                   I             Bag and stats
 M                Map, click for a mark   Esc           Pause and settings
+H                Your body and wounds
 
 
 GOOD TO KNOW
@@ -35,6 +36,8 @@ GOOD TO KNOW
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
 - A crouching hit on a zombie that has not noticed you does 4 times the damage.
 - Aim before you shoot. From the hip most shots miss, and a scope shows more.
+- Wounds bleed until you bandage them (H). Bites and deep cuts get infected
+  without disinfectant, and a broken leg needs a splint. Stand still for it.
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
 - Death is final. When everybody is dead, the saved game is gone.

@@ -24,6 +24,9 @@ namespace ProjectZ.Core.Lan
         public bool Sprint, Crouch, Light, Jump, Walk, Fire, Reload, Interact, Aim;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
 
+        /// <summary>The part of the body that UseSlot is for.</summary>
+        public sbyte TreatPart;
+
         public BuildAction Build;
 
         /// <summary>What to place, where, and turned by how many steps of 45 degrees.</summary>
@@ -34,7 +37,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>Which structure to repair or take down.</summary>
         public ushort BuildTarget;
 
-        public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None };
+        public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None, TreatPart = None };
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -116,6 +119,11 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>How far the search of a box is, from 0 to 1.</summary>
         public float SearchProgress;
+        public bool IsTreating;
+        public bool HasPainRelief;
+
+        /// <summary>One for each part of the body, without the seconds, which only the host needs.</summary>
+        public readonly Wound[] Wounds = new Wound[Core.Wounds.PartCount];
 
         public byte CurrentWeapon;
         public readonly List<SlotState> Slots = new List<SlotState>();
@@ -220,6 +228,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
                 writer.Write(input.SwitchWeapon);
+                writer.Write(input.TreatPart);
                 writer.Write((byte)input.Build);
                 writer.Write(input.BuildType);
                 writer.Write(input.BuildX);
@@ -254,6 +263,8 @@ namespace ProjectZ.Core.Lan
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
                 read.SwitchWeapon = reader.ReadSByte();
+                read.TreatPart = reader.ReadSByte();
+                if (read.TreatPart < InputMessage.None || read.TreatPart >= Wounds.PartCount) throw new FormatException("No such part");
                 read.Build = (BuildAction)reader.ReadByte();
                 if (read.Build > BuildAction.TakeDown) throw new FormatException("Unknown build action");
                 read.BuildType = reader.ReadByte();
@@ -381,6 +392,16 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.Points);
             writer.Write(state.BagFullCount);
             writer.Write(PackShare(state.SearchProgress));
+            writer.Write(state.IsTreating);
+            writer.Write(state.HasPainRelief);
+            foreach (Wound wound in state.Wounds)
+            {
+                writer.Write((byte)wound.kind);
+                writer.Write((byte)((wound.isBleeding ? 1 : 0) | (wound.isBandaged ? 2 : 0) | (wound.isDirty ? 4 : 0)
+                    | (wound.isDisinfected ? 8 : 0) | (wound.isSplinted ? 16 : 0)));
+                writer.Write(PackShare(wound.infection));
+            }
+
             writer.Write((byte)state.Slots.Count);
             foreach (SlotState slot in state.Slots)
             {
@@ -411,6 +432,21 @@ namespace ProjectZ.Core.Lan
                 read.Points = reader.ReadInt32();
                 read.BagFullCount = reader.ReadByte();
                 read.SearchProgress = reader.ReadByte() / 255f;
+                read.IsTreating = reader.ReadBoolean();
+                read.HasPainRelief = reader.ReadBoolean();
+                for (int i = 0; i < read.Wounds.Length; i++)
+                {
+                    var kind = (WoundKind)reader.ReadByte();
+                    if (kind > WoundKind.Fracture) throw new FormatException("Unknown wound");
+                    byte flags = reader.ReadByte();
+                    read.Wounds[i] = new Wound
+                    {
+                        kind = kind, isBleeding = (flags & 1) != 0, isBandaged = (flags & 2) != 0,
+                        isDirty = (flags & 4) != 0, isDisinfected = (flags & 8) != 0, isSplinted = (flags & 16) != 0,
+                        infection = reader.ReadByte() / 255f
+                    };
+                }
+
                 int slots = reader.ReadByte();
                 for (int i = 0; i < slots; i++)
                 {

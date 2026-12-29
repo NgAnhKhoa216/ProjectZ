@@ -69,6 +69,10 @@ namespace ProjectZ.Core
         public List<StackSave> slots = new List<StackSave>();
         public List<WeaponSave> weapons = new List<WeaponSave>();
         public int currentWeapon;
+
+        /// <summary>One for every part of the body, or none in an older file.</summary>
+        public List<Wound> wounds = new List<Wound>();
+        public float painRelief;
     }
 
     [Serializable]

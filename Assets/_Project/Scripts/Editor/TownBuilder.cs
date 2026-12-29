@@ -105,6 +105,22 @@ namespace ProjectZ.Editor
                 (ammo, 0.3f, 6, 12), (shells, 0.15f, 2, 4), (scrap, 0.3f, 1, 2));
         }
 
+        /// <summary>Also into tables that exist already.</summary>
+        internal static void AddMedicine(ItemConfig disinfectant, ItemConfig pills)
+        {
+            foreach ((Place place, float clean, float relief) in new[]
+            {
+                (Place.Clinic, 0.6f, 0.5f), (Place.Home, 0.1f, 0.12f), (Place.Apartment, 0.12f, 0.15f),
+                (Place.School, 0.25f, 0.1f), (Place.Market, 0.08f, 0.15f), (Place.Camp, 0.2f, 0.2f),
+                (Place.Police, 0.1f, 0.15f)
+            })
+            {
+                var table = AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place));
+                AddLoot(table, disinfectant, clean, 1, 1);
+                AddLoot(table, pills, relief, 1, 2);
+            }
+        }
+
         private static void Fill(Place place, params (ItemConfig Item, float Chance, int Min, int Max)[] entries)
         {
             var table = LoadOrCreate<LootTable>(LootTablePath(place), ("RestockSeconds", 600f));

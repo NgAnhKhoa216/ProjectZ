@@ -46,6 +46,10 @@ Loot and furniture: `FurnitureModel` holds their shapes, `TownLayout.AddFurnitur
 `LootContainer` switches between a closed and an opened shape. `Blood` watches damage like `GameAudio` does, so it needs
 no network message.
 
+Wounds: `Wounds` in Core holds one `Wound` for each part of the body, with all rules and no Unity types. The numbers are in
+`PlayerConfig`. Only the host lets time pass in it, and a guest gets the result with the owner state. `BodyShape` is the
+body of the health screen, for drawing and for clicks.
+
 Saves: `GameSaver` runs before everything else in the Town scene and gives the loaded `SaveData` to the player, loot
 boxes, structures and drops before their own `Start`. `SaveFile` writes to a second file first, and keeps a backup. The
 files are `save.json` and, for a co-op host, `coop.json` in Unity's folder for persistent data. Guests save nothing: the

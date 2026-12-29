@@ -16,6 +16,7 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Transform shotOrigin;
 
         private const float MinAirTime = 0.12f;
+        private const float NearDeathShare = 0.3f;
 
         private readonly Collider[] nearby = new Collider[16];
         private CharacterController controller;
@@ -39,6 +40,11 @@ namespace ProjectZ.Gameplay
         private IInteractable searched;
         private float searchTime;
 
+        // The item that is being used on a wound, or null. Without a part it only gives health.
+        private ItemConfig treatItem;
+        private BodyPart? treatPart;
+        private float treatTime;
+
         // Of a teammate, as the host reports it.
         private bool isShownClimbing;
         private bool isShownSearching;
@@ -58,6 +64,7 @@ namespace ProjectZ.Gameplay
         public Stamina Stamina { get; private set; }
         public Need Hunger { get; private set; }
         public Need Thirst { get; private set; }
+        public Wounds Wounds { get; private set; }
         public Inventory<ItemConfig> Inventory { get; private set; }
         public PlayerWeapons Weapons { get; private set; }
         public Experience Experience { get; private set; }
@@ -85,6 +92,9 @@ namespace ProjectZ.Gameplay
         /// <summary>How far the search of a box is, from 0 to 1.</summary>
         public float SearchProgress { get; private set; }
 
+        /// <summary>Using something on a wound. The progress is the one of a search.</summary>
+        public bool IsTreating { get; private set; }
+
         public bool IsSearching => SearchProgress > 0f || isShownSearching;
 
         /// <summary>What this player can build on. Set by the manager itself. Null in a scene without one.</summary>
@@ -97,14 +107,15 @@ namespace ProjectZ.Gameplay
         public string DisplayName { get; set; } = "";
 
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
-        public float DetectFactor => IsCrouching ? config.CrouchDetectFactor
-            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f;
+        public float DetectFactor => (IsCrouching ? config.CrouchDetectFactor
+            : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (Wounds.IsBleeding ? config.BleedingDetectFactor : 1f);
 
         public bool IsUnaware => false;
+        public bool IsNearDeath => !Health.IsDead && Health.Current < Health.Max * NearDeathShare;
 
         /// <summary>With the weapon in hand.</summary>
         public float WalkSpeed =>
-            config.MoveSpeed * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
+            config.MoveSpeed * Wounds.SpeedFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
 
         public float SprintSpeed => WalkSpeed * config.SprintMultiplier;
 
@@ -154,6 +165,7 @@ namespace ProjectZ.Gameplay
             Health.Damaged += OnDamaged;
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
                 config.StaminaRecoverThreshold);
+            Wounds = new Wounds(config.Wounds);
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
             Thirst = new Need(config.MaxThirst, config.SecondsToDehydrate);
             Inventory = new Inventory<ItemConfig>(config.InventorySlots, item => item.MaxStack);
@@ -176,13 +188,15 @@ namespace ProjectZ.Gameplay
             flashlight.enabled = intent.Light;
             Move(intent, deltaTime);
             // A guest only predicts the movement. The host decides that it hurt.
-            if (fallen > config.SafeFall) Health.TakeDamage((fallen - config.SafeFall) * config.FallDamagePerMetre);
+            float fallDamage = (fallen - config.SafeFall) * config.FallDamagePerMetre;
+            if (fallDamage > 0f && Health.TakeDamage(fallDamage)) Wounds.Fall(fallDamage, Roll);
             if (Health.IsDead) return;
 
             ReachableLoot = FindReachableLoot();
-            TickSearch(intent, deltaTime);
+            TickTreatment(intent, deltaTime);
+            if (treatItem == null) TickSearch(intent, deltaTime);
 
-            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value);
+            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
             if (intent.Build.HasValue && Structures != null) Structures.Execute(this, intent.Build.Value);
@@ -264,6 +278,8 @@ namespace ProjectZ.Gameplay
                 save.slots.Add(new StackSave { item = catalog.IdOf(slot.Item), count = slot.Count });
             }
 
+            save.wounds.AddRange(Wounds.Parts);
+            save.painRelief = Wounds.PainReliefLeft;
             foreach (OwnedWeapon owned in Weapons.Owned)
             {
                 if (owned == Weapons.Current) save.currentWeapon = save.weapons.Count;
@@ -285,6 +301,8 @@ namespace ProjectZ.Gameplay
             Thirst.Mirror(save.thirst);
             Experience.Mirror(save.level, save.points);
             Weapons.DamageMultiplier = 1f + DamageBonus;
+            for (int i = 0; i < Mathf.Min(save.wounds.Count, Core.Wounds.PartCount); i++) Wounds.Mirror((BodyPart)i, save.wounds[i]);
+            Wounds.RelievePain(save.painRelief);
             Inventory.Grow(save.slots.Count);
             for (int i = 0; i < save.slots.Count; i++)
             {
@@ -302,7 +320,11 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Copies how far the host is with searching a box.</summary>
-        public void MirrorSearch(float progress) => SearchProgress = progress;
+        public void MirrorSearch(float progress, bool isTreating)
+        {
+            SearchProgress = progress;
+            IsTreating = isTreating;
+        }
 
         /// <summary>Repeats the host's notice that something did not fit.</summary>
         public void MirrorBagFull() => BagFull?.Invoke();
@@ -358,12 +380,15 @@ namespace ProjectZ.Gameplay
         private void OnDamaged(float amount)
         {
             // Hunger hurts a little all the time.
-            if (amount >= 1f && searched != null) StopSearch();
+            if (amount < 1f) return;
+            if (searched != null) StopSearch();
+            StopTreatment();
         }
 
         private void OnDied()
         {
             StopSearch();
+            StopTreatment();
             IsAiming = false;
             controller.enabled = false;
             transform.rotation *= Quaternion.Euler(-90f, 0f, 0f);
@@ -390,12 +415,20 @@ namespace ProjectZ.Gameplay
         /// <summary>Lets everything within this many metres hear that somebody is here.</summary>
         public void MakeNoise(float range) => NoiseMade?.Invoke(transform.position, range);
 
-        public void TakeDamage(float amount) => Health.TakeDamage(amount);
+        /// <summary>Somebody or something hit this player, which leaves a wound.</summary>
+        public void TakeDamage(float amount)
+        {
+            if (Health.TakeDamage(amount)) Wounds.Attack(amount, Roll);
+        }
+
+        private static float Roll() => UnityEngine.Random.value;
 
         private void TickNeeds(float deltaTime)
         {
             Hunger.Tick(deltaTime);
             Thirst.Tick(deltaTime);
+            Stamina.RegenFactor = Wounds.StaminaFactor;
+            Health.TakeDamage(Wounds.Tick(deltaTime));
             if (Hunger.IsEmpty) Health.TakeDamage(config.StarvingDamagePerSecond * deltaTime);
             if (Thirst.IsEmpty) Health.TakeDamage(config.DehydratedDamagePerSecond * deltaTime);
         }
@@ -415,7 +448,7 @@ namespace ProjectZ.Gameplay
             IsWalkingSlowly = intent.Walk && !intent.Sprint && !IsCrouching;
             IsAiming = intent.Aim && Weapons.Current.Gun != null && !IsClimbing && !IsSearching;
             steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
-            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsCrouching && !IsAiming && move != Vector3.zero);
+            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
             float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
@@ -447,7 +480,8 @@ namespace ProjectZ.Gameplay
 
             IsAirborne = airTime >= MinAirTime;
             Weapons.SpreadFactor = Mathf.Lerp(1f, config.AimSpreadFactor, steadiness);
-            Weapons.ExtraSpread = (IsAirborne ? config.AirSpreadDegrees : 0f) + config.HipSpreadDegrees * (1f - steadiness);
+            Weapons.ExtraSpread = (IsAirborne ? config.AirSpreadDegrees : 0f) + config.HipSpreadDegrees * (1f - steadiness)
+                + Wounds.SpreadDegrees;
 
             sprintNoiseLeft -= deltaTime;
             if (sprinting && sprintNoiseLeft <= 0f)
@@ -539,19 +573,78 @@ namespace ProjectZ.Gameplay
             Physics.Linecast(ShotOrigin, loot.bounds.center, out RaycastHit hit, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore) && hit.collider != loot;
 
-        private void UseSlot(int index)
+        private void UseSlot(int index, BodyPart? part)
         {
-            if (!IsFilledSlot(index)) return;
+            if (!IsFilledSlot(index) || treatItem != null) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
+            if (item.Treats != Treatment.None)
+            {
+                StartTreatment(item, part);
+                return;
+            }
+
             // Single | on purpose: every effect must run. An item that would change nothing is kept.
             bool used = Health.Heal(item.HealthRestored)
                 | Hunger.Restore(item.HungerRestored)
                 | Thirst.Restore(item.ThirstRestored)
+                | (item.PainReliefSeconds > 0f && Wounds.HasAny)
                 | (item.Weapon != null && Weapons.Acquire(item.Weapon));
             if (!used) return;
+            if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
             Inventory.RemoveAt(index, 1);
             ItemUsed?.Invoke(item);
+        }
+
+        private void StartTreatment(ItemConfig item, BodyPart? part)
+        {
+            // The part can come from the network, or have healed since the click.
+            if (part.HasValue && ((int)part.Value >= Core.Wounds.PartCount || !Wounds.CanTreat(part.Value, item.Treats))) return;
+            part = part ?? Wounds.FindWorst(item.Treats);
+            bool givesHealth = item.HealthRestored > 0f && Health.Current < Health.Max;
+            if (!part.HasValue && !givesHealth) return;
+
+            StopSearch();
+            treatItem = item;
+            treatPart = part;
+            treatTime = 0f;
+        }
+
+        /// <summary>Like a search, moving, shooting or getting hurt stops it, and then nothing is used up.</summary>
+        private void TickTreatment(in PlayerIntent intent, float deltaTime)
+        {
+            if (treatItem == null) return;
+            if (intent.Fire || intent.Interact || intent.Jump || intent.Move != Vector3.zero)
+            {
+                StopTreatment();
+                return;
+            }
+
+            treatTime += deltaTime;
+            IsTreating = true;
+            SearchProgress = Mathf.Clamp01(treatTime / Mathf.Max(0.01f, config.TreatSeconds));
+            if (SearchProgress < 1f) return;
+
+            ItemConfig item = treatItem;
+            BodyPart? part = treatPart;
+            StopTreatment();
+            // It can have been dropped in the meantime.
+            if (Inventory.Take(item, 1) == 0) return;
+            Health.Heal(item.HealthRestored);
+            for (int i = 0; i < Core.Wounds.PartCount; i++)
+            {
+                if (item.TreatsWholeBody || (part.HasValue && i == (int)part.Value)) Wounds.Treat((BodyPart)i, item.Treats);
+            }
+
+            ItemUsed?.Invoke(item);
+        }
+
+        private void StopTreatment()
+        {
+            if (treatItem == null) return;
+            treatItem = null;
+            IsTreating = false;
+            SearchProgress = 0f;
         }
 
         private void DiscardSlot(int index)

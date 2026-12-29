@@ -74,14 +74,14 @@ Save compatibility comes with saves in Phase 7.
 | Round | Content | State |
 |---|---|---|
 | 1. Feel | Gun down until it is needed, aiming with the right button, a scope for the hunting rifle, reload animations, zoom with - and =, nearer view in buildings, slower walk, more light in buildings | Written, not run in Unity |
-| 2. Wounds | Injuries of legs, arms, chest and head with effects, and a body in the HUD | Not started |
+| 2. Wounds | Scratches, cuts, bites and fractures on 7 parts of the body, bleeding, infection, bandages that get dirty, disinfectant, splints, painkillers, a health screen (H), limping, a trail of blood, heartbeat near death | Written, not run in Unity |
 | 3. Pictures | A picture for every item | Not started |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 164 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 172 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -125,6 +125,7 @@ Save compatibility comes with saves in Phase 7.
   a plain letter or digit may not notice it during play. Works, reported by the project owner.
 - KDE's Shake Cursor draws a huge arrow over the game when the mouse moves fast. Turning it off in System Settings works.
   Whether keeping the mouse inside the window also stops it is not known yet.
+- Teammates in co-op do not see each other's limp or trail of blood, only the host does. Nobody can treat a teammate.
 - In a saved game zombies, animals, corpses and blood are not kept, and new ones come.
 - Only the host has the file of a co-op game. Friends are found by name, so two with the same name can get each
   other's things. Who was dead when it was saved starts over.
@@ -133,6 +134,6 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype** and playtest round 1. New builds on all computers, because the LAN version is 19.
-2. Rounds 2 and 3.
+1. Run **Project Z > Set Up Prototype** and playtest rounds 1 and 2. New builds on all computers, because the LAN version is 20.
+2. Round 3.
 3. Test a packed release on two computers. Antigravity has not reviewed `b158c00..HEAD` yet.

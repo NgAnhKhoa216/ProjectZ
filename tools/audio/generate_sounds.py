@@ -86,6 +86,18 @@ def tail_field():
     return band(noise(2.4), 60, 520) * decay(t, 0.55, 0.16) * roll
 
 
+def heartbeat():
+    """Two low thumps, the second one weaker."""
+    t = times(0.5)
+    out = np.zeros(len(t))
+    for start, level in ((0.0, 1.0), (0.17, 0.65)):
+        part = t[: len(t) - int(start * RATE)]
+        # The first moments of a sine that gets lower, with a few overtones for small speakers.
+        thump = np.sin(2 * np.pi * (46 * part + 14 * (1 - np.exp(-part * 18)) / 18)) + 0.35 * np.sin(2 * np.pi * 112 * part)
+        out[int(start * RATE):] += thump * decay(part, 0.05) * level
+    return out
+
+
 def glass():
     """A hard knock, and then many small pieces that ring and fall."""
     t = times(1.3)
@@ -295,6 +307,7 @@ def main():
     save(folder, "TailStreet", tail_street(), 0.8)
     save(folder, "TailField", tail_field(), 0.8)
     save(folder, "Glass", glass(), 0.85)
+    save(folder, "Heartbeat", heartbeat(), 0.9)
 
 
 if __name__ == "__main__":

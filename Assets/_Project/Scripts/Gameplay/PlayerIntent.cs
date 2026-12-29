@@ -1,3 +1,4 @@
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -30,6 +31,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Inventory slot to use, or null for none.</summary>
         public int? UseSlot { get; set; }
+
+        /// <summary>What to treat with that slot, or null for the worst wound.</summary>
+        public BodyPart? TreatPart { get; set; }
 
         /// <summary>Inventory slot to throw away, or null for none.</summary>
         public int? DiscardSlot { get; set; }

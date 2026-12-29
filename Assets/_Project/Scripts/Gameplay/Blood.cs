@@ -17,6 +17,7 @@ namespace ProjectZ.Gameplay
         private const float WoundHeight = 1.1f;
         private const int DropsPerHit = 26;
         private const int SpotsPerHit = 4;
+        private const float SecondsBetweenDrips = 1.3f;
 
         /// <summary>Who stands further away did not bite.</summary>
         private const float BiteRange = 4f;
@@ -42,6 +43,7 @@ namespace ProjectZ.Gameplay
         private readonly Renderer[] surfaces = new Renderer[StainCount];
         private ParticleSystem drops;
         private int nextStain;
+        private float untilDrip;
 
         private void Awake()
         {
@@ -55,6 +57,19 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             foreach (PlayerCharacter player in session.Players) Watch(player.Health, player.transform, FindBiter);
+        }
+
+        private void Update()
+        {
+            untilDrip -= Time.deltaTime;
+            if (untilDrip > 0f) return;
+            untilDrip = SecondsBetweenDrips;
+            foreach (PlayerCharacter player in session.Players)
+            {
+                if (player.Health.IsDead || !player.Wounds.IsBleeding) continue;
+                Vector3 aside = Random.insideUnitSphere * 0.25f;
+                AddStain(player.transform.position + Vector3.up * WoundHeight + aside, Vector3.down, Random.Range(0.05f, 0.12f));
+            }
         }
 
         // Stains have no collider, so a hidden floor does not find them.
