@@ -73,9 +73,9 @@ Save compatibility comes with saves in Phase 7.
 
 | Round | Content | State |
 |---|---|---|
-| 1. Feel | Gun down until it is needed, aiming with the right button, a scope for the hunting rifle, reload animations, zoom with - and =, nearer view in buildings, slower walk, more light in buildings | Written, not run in Unity |
-| 2. Wounds | Scratches, cuts, bites and fractures on 7 parts of the body, bleeding, infection, bandages that get dirty, disinfectant, splints, painkillers, a health screen (H), limping, a trail of blood, heartbeat near death | Written, not run in Unity |
-| 3. Pictures | A picture for every item | Not started |
+| 1. Feel | Gun down until it is needed, aiming with the right button, a scope for the hunting rifle, reload animations, zoom with - and =, nearer view in buildings, slower walk, more light in buildings | Works, reported by the project owner |
+| 2. Wounds | Scratches, cuts, bites and fractures on 7 parts of the body, bleeding, infection, bandages that get dirty, disinfectant, splints, painkillers, a health screen (H), limping, a trail of blood, heartbeat near death | Works, reported by the project owner |
+| 3. Pictures | A picture for all 24 items in the bar, the bag and the crafting list. With it: a gun rests across the knee while crouching and only comes up to aim or shoot | Written, not run in Unity |
 
 ## Test results
 
@@ -134,6 +134,6 @@ Save compatibility comes with saves in Phase 7.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype** and playtest rounds 1 and 2. New builds on all computers, because the LAN version is 20.
-2. Round 3.
+1. Run **Project Z > Set Up Prototype** and playtest round 3.
+2. Make version 0.9.1 or later with **Build Both**, because the LAN version is 20.
 3. Test a packed release on two computers. Antigravity has not reviewed `b158c00..HEAD` yet.

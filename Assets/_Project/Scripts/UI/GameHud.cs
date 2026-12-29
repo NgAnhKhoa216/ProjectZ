@@ -398,7 +398,7 @@ namespace ProjectZ.UI
                 if (!player.CanLearn(i)) continue;
                 RecipeConfig recipe = player.Recipes[i];
                 string amount = recipe.Result.BagSlots > 0 ? $"{recipe.Result.BagSlots} slots" : $"x{recipe.ResultCount}";
-                crafting.Add(CreateChoice($"{recipe.Result.DisplayName}  {amount}", recipe.Ingredients,
+                crafting.Add(CreateChoice($"{recipe.Result.DisplayName}  {amount}", recipe.Result.Picture, recipe.Ingredients,
                     i == input.SelectedRecipe, recipe.HasIngredients(player.Inventory)));
             }
 
@@ -420,7 +420,7 @@ namespace ProjectZ.UI
             for (int i = 0; i < player.Structures.Types.Count; i++)
             {
                 StructureConfig type = player.Structures.Types[i];
-                crafting.Add(CreateChoice(type.DisplayName, type.Cost, i == mode.Selected,
+                crafting.Add(CreateChoice(type.DisplayName, null, type.Cost, i == mode.Selected,
                     type.CanAfford(player.Inventory)));
             }
 
@@ -440,12 +440,12 @@ namespace ProjectZ.UI
             crafting.Add(keys);
         }
 
-        private VisualElement CreateChoice(string title, IReadOnlyList<RecipeConfig.Ingredient> ingredients,
+        private VisualElement CreateChoice(string title, Texture2D image, IReadOnlyList<RecipeConfig.Ingredient> ingredients,
             bool isSelected, bool isAffordable)
         {
             var row = new VisualElement();
-            row.style.marginTop = 6f;
-            row.style.paddingTop = row.style.paddingBottom = 5f;
+            row.style.marginTop = 4f;
+            row.style.paddingTop = row.style.paddingBottom = 3f;
             row.style.paddingLeft = row.style.paddingRight = 8f;
             UiStyle.SetCorners(row, 3f);
             if (isSelected) row.style.backgroundColor = UiStyle.Button;
@@ -455,8 +455,19 @@ namespace ProjectZ.UI
                 $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}"));
             Label cost = UiStyle.CreateText(parts, 13, TextAnchor.MiddleLeft);
             cost.style.color = UiStyle.Faint;
-            row.Add(result);
-            row.Add(cost);
+            var texts = new VisualElement();
+            texts.Add(result);
+            texts.Add(cost);
+            if (image != null)
+            {
+                row.style.flexDirection = FlexDirection.Row;
+                VisualElement picture = UiStyle.CreatePicture(34f);
+                picture.style.marginRight = 8f;
+                UiStyle.SetPicture(picture, image);
+                row.Add(picture);
+            }
+
+            row.Add(texts);
             row.style.opacity = isAffordable ? 1f : 0.5f;
             return row;
         }

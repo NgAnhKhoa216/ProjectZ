@@ -45,6 +45,7 @@ namespace ProjectZ.Editor
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null) CreateScene();
             CreateContent();
             UpdateCatalog();
+            AddPictures();
             CreateSounds();
             CreateStructures();
             AssetDatabase.SaveAssets();
@@ -932,6 +933,19 @@ namespace ProjectZ.Editor
             AppendMissing<ItemConfig>(Property(catalog, "items"));
             AppendMissing<WeaponConfig>(Property(catalog, "weapons"));
             catalog.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Links every item to the picture with its name. One chosen by hand stays.</summary>
+        private static void AddPictures()
+        {
+            foreach (string guid in AssetDatabase.FindAssets($"t:{nameof(ItemConfig)}", new[] { $"{Root}/Configs" }))
+            {
+                var item = AssetDatabase.LoadAssetAtPath<ItemConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (item.Picture != null) continue;
+                var picture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/Textures/Items/{item.name}.png");
+                if (picture == null) Debug.LogWarning($"No picture for {item.name}. tools/art/generate_items.py makes them.");
+                else Set(item, "<Picture>k__BackingField", picture);
+            }
         }
 
         private static void AppendMissing<T>(SerializedProperty list) where T : ScriptableObject

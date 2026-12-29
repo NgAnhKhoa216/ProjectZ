@@ -8,6 +8,7 @@ namespace ProjectZ.Gameplay
     public sealed class ItemConfig : ScriptableObject
     {
         [field: SerializeField] public string DisplayName { get; private set; } = "Item";
+        [field: SerializeField] public Texture2D Picture { get; private set; }
         [field: SerializeField, Min(1)] public int MaxStack { get; private set; } = 5;
         [field: SerializeField, Min(0f)] public float HealthRestored { get; private set; }
         [field: SerializeField, Min(0f)] public float HungerRestored { get; private set; }

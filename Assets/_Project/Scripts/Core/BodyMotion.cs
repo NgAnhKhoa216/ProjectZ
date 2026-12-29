@@ -59,6 +59,12 @@ namespace ProjectZ.Core
         /// <summary>A long gun pointing down across the body.</summary>
         LongLow,
 
+        /// <summary>Crouching, with the gun next to the leg and the other hand on the knee.</summary>
+        PistolCrouch,
+
+        /// <summary>Crouching, with a long gun across the knees and its muzzle at the ground.</summary>
+        LongCrouch,
+
         /// <summary>A long gun resting at the hip.</summary>
         LongRest,
 
@@ -331,7 +337,7 @@ namespace ProjectZ.Core
         private static void Kneel(BodyPose pose, in BodyState state, float thigh, float shin)
         {
             float share = 1f - Math.Min(1f, Math.Abs(state.Speed));
-            bool isOnKnee = HoldsGun(state.Arms);
+            bool isOnKnee = HoldsGun(state.Arms) && state.Arms != ArmPose.PistolCrouch && state.Arms != ArmPose.LongCrouch;
             float left = isOnKnee
                 ? PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -88f, 88f, 0f, -14f, thigh, shin)
                 : PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -84f, 78f, 0f, -26f, thigh, shin);
@@ -561,6 +567,17 @@ namespace ProjectZ.Core
                 case ArmPose.PistolRest:
                     HoldInRight(pose, 0.29f, 0.88f + bob, 0.1f + beat * stride * 0.004f, 72f, 0f, 20f);
                     FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
+                case ArmPose.PistolCrouch:
+                    HoldInRight(pose, 0.3f, 0.98f + bob, 0.24f, 62f, 6f, 30f);
+                    if (state.HasTorch) PutHand(pose, false, -0.15f, 1.31f, 0.36f);
+                    else PutHand(pose, false, -0.27f, 0.97f + bob, 0.34f, 25f);
+                    break;
+
+                case ArmPose.LongCrouch:
+                    pose.Set(Bone.Chest, lean + breath, 10f);
+                    HoldLongGun(pose, 0.2f, 1.14f + bob, 0.1f, 46f, -26f);
                     break;
 
                 case ArmPose.PistolReload:
