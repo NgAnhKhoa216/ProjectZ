@@ -56,9 +56,10 @@ def mix(source, speed, seconds, pitch, boom, low, echo):
 def main():
     for name, folder, speed, seconds, pitch, boom, low, echo, peak in GUNS:
         os.makedirs(os.path.join(AUDIO, name), exist_ok=True)
-        for i, source in enumerate(recordings(folder)[:3], 1):
+        sources = recordings(folder)
+        for i in range(1, 4):
             # Small differences, or a row of shots would sound like a machine.
-            signal = norm(mix(source, speed * (1 + 0.02 * (i - 2)), seconds, pitch, boom, low, echo))
+            signal = norm(mix(sources[i % len(sources)], speed * (1 + 0.035 * (i - 2)), seconds, pitch, boom, low, echo))
             signal[-600:] *= np.linspace(1, 0, 600)
             with wave.open(os.path.join(AUDIO, name, f"{name}_{i}.wav"), "wb") as f:
                 f.setnchannels(1)
