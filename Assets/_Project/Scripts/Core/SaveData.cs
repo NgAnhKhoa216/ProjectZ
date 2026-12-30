@@ -23,6 +23,8 @@ namespace ProjectZ.Core
         public float townSize;
         public WeatherKind weather;
         public float weatherLeft;
+        public float snow;
+        public Difficulty difficulty;
 
         /// <summary>None in Endless Survival.</summary>
         public StoryStage storyStage;

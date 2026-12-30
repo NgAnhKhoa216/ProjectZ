@@ -33,6 +33,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Health the trap itself loses per zombie it hurts.</summary>
         [field: SerializeField, Min(0f)] public float TrapWear { get; private set; } = 5f;
 
+        /// <summary>How long it holds a zombie. A trap that holds also catches players.</summary>
+        [field: SerializeField, Min(0f)] public float HoldSeconds { get; private set; }
+
         public IReadOnlyList<RecipeConfig.Ingredient> Cost => cost;
 
         public bool CanAfford(Inventory<ItemConfig> inventory)

@@ -42,6 +42,13 @@ namespace ProjectZ.Core
         /// <summary>What is left of the grip in the heaviest rain.</summary>
         public float wetGrip = 0.5f;
 
+        /// <summary>What is left of the speed in the deepest snow, and of the grip.</summary>
+        public float snowSpeed = 0.55f;
+        public float snowGrip = 0.45f;
+
+        /// <summary>How deep it digs itself in, compared with a normal car.</summary>
+        public float digging = 1f;
+
         /// <summary>Degrees per second in which the way follows the nose again on a dry road.</summary>
         public float slideRecovery = 160f;
 
@@ -65,23 +72,33 @@ namespace ProjectZ.Core
 
         /// <param name="rain">From 0 to 1.</param>
         /// <param name="temperature">In degrees Celsius.</param>
-        public RoadState(float rain, float temperature)
+        /// <param name="snow">What lies on the road, from 0 to 1.</param>
+        public RoadState(float rain, float temperature, float snow = 0f)
         {
             Rain = rain;
+            Snow = snow;
             IsHot = temperature >= HotDegrees;
             IsCold = temperature <= ColdDegrees;
         }
 
         public float Rain { get; }
+        public float Snow { get; }
         public bool IsHot { get; }
         public bool IsCold { get; }
         public bool IsWet => Rain > 0.25f;
+        public bool IsSnowy => Snow > 0.25f;
+
+        /// <summary>A car that stops here digs itself in.</summary>
+        public bool IsDeep => Snow > 0.72f;
     }
 
     /// <summary>Speed, tank and engine of a car. Where it goes and what it hits is up to the owner.</summary>
     public sealed class CarMotion
     {
         private readonly CarTuning tuning;
+
+        // Which way it was pushed out of the snow last.
+        private int rocked;
 
         public CarMotion(CarTuning tuning, float fuel, float health)
         {
@@ -91,6 +108,10 @@ namespace ProjectZ.Core
 
         /// <summary>Forward, or below 0 backward.</summary>
         public float Speed { get; private set; }
+
+        /// <summary>From 0 to 1, how deep the wheels are in the snow. Going to and fro gets them out.</summary>
+        public float Dug { get; private set; }
+        public bool IsStuck => Dug > 0.75f;
 
         /// <summary>From 0 to 1.</summary>
         public float Fuel { get; private set; }
@@ -122,12 +143,15 @@ namespace ProjectZ.Core
                 if (road.IsHot) Hurt(tuning.overheating * throttle * throttle * deltaTime);
             }
 
-            float grip = 1f + (tuning.wetGrip - 1f) * Limit(road.Rain, 0f, 1f);
+            float snow = Limit(road.Snow, 0f, 1f);
+            float grip = (1f + (tuning.wetGrip - 1f) * Limit(road.Rain, 0f, 1f)) * (1f + (tuning.snowGrip - 1f) * snow);
+            Dig(deltaTime, isRunning ? throttle : 0f, road);
             float power = tuning.weakestPower + (1f - tuning.weakestPower) * Math.Min(1f, Health / tuning.weakHealth);
+            float top = 1f + (tuning.snowSpeed - 1f) * snow, pull = IsStuck ? 0f : 1f - Dug;
             bool isBraking = handbrake || !hasDriver || throttle * Speed < -0.01f;
             if (isBraking) Speed = Approach(Speed, 0f, tuning.braking * grip * deltaTime);
-            else if (isRunning && throttle > 0f) Speed = Approach(Speed, tuning.maxSpeed * power * throttle, tuning.acceleration * power * grip * deltaTime);
-            else if (isRunning && throttle < 0f) Speed = Approach(Speed, tuning.reverseSpeed * throttle, tuning.acceleration * power * grip * deltaTime);
+            else if (isRunning && throttle > 0f) Speed = Approach(Speed, tuning.maxSpeed * power * top * pull * throttle, tuning.acceleration * power * grip * deltaTime);
+            else if (isRunning && throttle < 0f) Speed = Approach(Speed, tuning.reverseSpeed * top * pull * throttle, tuning.acceleration * power * grip * deltaTime);
             else Speed = Approach(Speed, 0f, tuning.rolling * deltaTime);
 
             // At high speed the wheels turn less, or it would spin around.
@@ -138,6 +162,23 @@ namespace ProjectZ.Core
             float hold = tuning.slideRecovery * grip * grip * (handbrake ? 0.35f : 1f);
             Slide = Math.Abs(Speed) < slowest ? 0f : Limit(Approach(Slide - turn, 0f, hold * deltaTime), -maxSlide, maxSlide);
             return turn;
+        }
+
+        /// <summary>Standing in deep snow, wheels that spin go down. Every change between forward and backward gets them up a bit.</summary>
+        private void Dig(float deltaTime, float throttle, in RoadState road)
+        {
+            const float slow = 1.2f, sink = 0.45f, perRock = 0.3f, rise = 0.5f;
+            if (!road.IsDeep || Math.Abs(Speed) > slow)
+            {
+                Dug = Approach(Dug, 0f, rise * deltaTime);
+                return;
+            }
+
+            int way = Math.Sign(throttle);
+            if (way == 0) return;
+            if (rocked != 0 && way != rocked && Dug > 0.1f) Dug = Math.Max(0f, Dug - perRock / tuning.digging);
+            rocked = way;
+            Dug = Math.Min(1f, Dug + sink * tuning.digging * deltaTime);
         }
 
         /// <summary>Against something solid. Returns the speed of the impact if it did harm, or else 0.</summary>

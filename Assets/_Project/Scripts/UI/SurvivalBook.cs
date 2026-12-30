@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace ProjectZ.UI
+{
+    /// <summary>The notebook of somebody who knew how to survive here. Every chapter is two pages of an open book.</summary>
+    internal sealed class SurvivalBook : VisualElement
+    {
+        private const float BookWidth = 1080f, BookHeight = 608f, PageWidth = 462f;
+
+        private static readonly Color Ink = new Color(0.16f, 0.12f, 0.09f);
+        private static readonly Color PaleInk = new Color(0.36f, 0.29f, 0.22f);
+        private static readonly Color Red = new Color(0.52f, 0.13f, 0.08f);
+
+        private readonly List<(string Name, Action<VisualElement> Left, Action<VisualElement> Right)> chapters;
+        private readonly List<Label> tabs = new List<Label>();
+        private readonly VisualElement left = CreatePage(52f);
+        private readonly VisualElement right = CreatePage(566f);
+        private readonly Label number;
+        private int open = -1;
+
+        /// <param name="onClose">Null when something else closes it.</param>
+        public SurvivalBook(Action onClose)
+        {
+            chapters = new List<(string, Action<VisualElement>, Action<VisualElement>)>
+            {
+                ("First day", WriteBeginning, WriteKeys), ("Your body", WriteBody, WriteNeeds), ("The dead", WriteDead, WriteWorseDead), ("Wild", WriteAnimals, WriteTraps),
+                ("Guns", WriteGuns, WriteBigGuns), ("Cars", WriteCars, WriteDriving), ("Weather", WriteWeather, WriteNight), ("Building", WriteBuilding, WriteTeam)
+            };
+            style.flexGrow = 1f;
+            style.alignItems = Align.Center;
+            style.justifyContent = Justify.Center;
+
+            var book = new VisualElement();
+            book.AddToClassList("z-book-paper");
+            book.style.width = BookWidth;
+            book.style.height = BookHeight;
+            book.style.flexShrink = 0f;
+            Add(book);
+            book.Add(left);
+            book.Add(right);
+
+            // Bookmarks along the upper edge.
+            VisualElement marks = UiStyle.CreateLine();
+            marks.style.position = Position.Absolute;
+            marks.style.left = 40f;
+            marks.style.top = -6f;
+            for (int i = 0; i < chapters.Count; i++)
+            {
+                int chapter = i;
+                Label tab = UiStyle.CreateHead(chapters[i].Name.ToUpperInvariant(), 15, TextAnchor.MiddleCenter);
+                tab.pickingMode = PickingMode.Position;
+                tab.AddToClassList("z-bookmark");
+                tab.style.width = 119f;
+                tab.style.height = 27f;
+                tab.style.marginRight = 6f;
+                tab.RegisterCallback<PointerDownEvent>(_ => Open(chapter));
+                tabs.Add(tab);
+                marks.Add(tab);
+            }
+
+            book.Add(marks);
+            VisualElement foot = UiStyle.CreateLine();
+            foot.style.position = Position.Absolute;
+            foot.style.left = foot.style.right = 52f;
+            foot.style.bottom = 26f;
+            foot.style.justifyContent = Justify.SpaceBetween;
+            foot.Add(CreateLink("<  Back", () => Open(open - 1)));
+            foot.Add(number = Write("", 13, PaleInk));
+            foot.Add(CreateLink("Next  >", () => Open(open + 1)));
+            book.Add(foot);
+            if (onClose != null)
+            {
+                Button close = UiStyle.CreateButton("Close the book", onClose, true);
+                close.style.marginTop = 14f;
+                close.style.width = 180f;
+                Add(close);
+            }
+
+            RegisterCallback<WheelEvent>(wheel => Open(open + (wheel.delta.y > 0f ? 1 : -1)));
+            Open(0);
+        }
+
+        public void Open(int chapter)
+        {
+            chapter = Mathf.Clamp(chapter, 0, chapters.Count - 1);
+            if (chapter == open) return;
+            open = chapter;
+            left.Clear();
+            right.Clear();
+            chapters[open].Left(left);
+            chapters[open].Right(right);
+            number.text = $"{open * 2 + 1} - {open * 2 + 2}";
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                tabs[i].style.backgroundColor = i == open ? Red : new Color(0.3f, 0.23f, 0.17f);
+                tabs[i].style.color = i == open ? new Color(0.97f, 0.92f, 0.8f) : new Color(0.78f, 0.7f, 0.56f);
+            }
+        }
+
+        // ---- The pages ----
+
+        private static void WriteBeginning(VisualElement page)
+        {
+            Head(page, "If you read this, you are still alive");
+            Text(page, "Good. Most people were not that lucky. This is all I know. It cost me three friends to learn it.");
+            Point(page, "You start with a knife.", "It never breaks, but it is short. Look for a gun: police, checkpoints, camps and dead cops have most of them.");
+            Point(page, "Do not fight everything.", "Crouch and walk around them. From behind, a knife kills most of them with one stab.");
+            Point(page, "Search everything.", "After every search your bag opens. Keep what you need and drop the rest with the right mouse button.");
+            Point(page, "Make a bag first.", "Pockets hold only four things. Three pieces of cloth make a small bag.");
+            Point(page, "STORY MODE", "Find the parts of the radio in the police station, call for help, and hold out until the helicopter lands.");
+            Point(page, "ENDLESS SURVIVAL", "Nobody comes for you. Count the days.");
+        }
+
+        private static void WriteKeys(VisualElement page)
+        {
+            Head(page, "What your hands do");
+            Keys(page, ("W A S D", "walk"), ("Shift", "run, which they hear"), ("Ctrl", "walk slowly and quietly"), ("C", "crouch"), ("Space", "jump, climb, go through a window"),
+                ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("R", "reload"), ("Q, wheel", "change the weapon"),
+                ("E", "search, open doors, get in a car"), ("F", "light"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("J", "this book"));
+        }
+
+        private static void WriteBody(VisualElement page)
+        {
+            Head(page, "Wounds");
+            Text(page, "Press H and look at the body. Every part can be hurt, and every wound needs something else.");
+            Point(page, "Bleeding", "Red. It kills you within minutes. Press a bandage on it, or anything made of cloth.");
+            Point(page, "Bites and dirty wounds", "They get infected. Clean them with disinfectant before the fever starts.");
+            Point(page, "Broken legs and arms", "Purple. From falls and bear traps. A splint holds the bone. Until then you limp and cannot run.");
+            Point(page, "Pain", "Painkillers let you run and aim again for a while. They heal nothing.");
+            Point(page, "On the ground", "When you go down you have one minute and a last pistol. A bandage gets you up, or a friend does.");
+        }
+
+        private static void WriteNeeds(VisualElement page)
+        {
+            Head(page, "Food, water and sleep");
+            Point(page, "One day is 40 minutes long.", "You need about two meals and three bottles of water for it.");
+            Point(page, "Hunger and thirst", "At zero they take your health. Without water you are out of breath much sooner.");
+            Point(page, "Meat", "Skin a dead animal with E. Cook it with wood: raw meat hardly fills you.");
+            Point(page, "Sleep", "Only at night, in a bed, and with no zombie near. It passes the night and heals you.");
+            Point(page, "Warmth", "Wet clothes and wind make you cold. First you shake, then you cough, and they hear that. Houses and campfires help.");
+            Point(page, "Armour", "Body armour and a helmet take a part of every bite. Wear them by using them in the bag.");
+        }
+
+        private static void WriteDead(VisualElement page)
+        {
+            Head(page, "The dead: the common ones");
+            Entry(page, "Walker", "WALKER", 122f, "Slow, and everywhere. One is nothing. Ten in a narrow street are the end. Its arms go up before it strikes: step back, then hit it.", ("Speed", 1), ("Strength", 3), ("Health", 2));
+            Entry(page, "Runner", "RUNNER", 122f, "Wears a red hood. It is faster than you walk, and nearly as fast as you run. Do not flee. Stop, aim, and shoot it early.", ("Speed", 4), ("Strength", 2), ("Health", 1));
+            Entry(page, "Screamer", "SCREAMER", 122f, "White as a ghost. When it sees you it screams, and everything within 30 metres comes. Kill it first, and quietly.", ("Speed", 2), ("Strength", 1), ("Health", 1));
+        }
+
+        private static void WriteWorseDead(VisualElement page)
+        {
+            Head(page, "The dead: run");
+            Entry(page, "Tank", "TANK", 122f, "A mountain of meat. Nothing pushes it back. Only shots in the head hurt it much. Keep walking and never stand in a corner.", ("Speed", 1), ("Strength", 5), ("Health", 5));
+            Entry(page, "Bloater", "BLOATER", 122f, "Full of gas. When it dies it bursts and hurts everything within 3 metres: you, your walls, and the other dead. Shoot it when it stands between them.", ("Speed", 1), ("Strength", 4), ("Health", 3));
+            Entry(page, "Stalker", "STALKER", 122f, "Comes only at night, and makes no sound at all. Look for two orange eyes. A light in your back is worth more than a gun.", ("Speed", 4), ("Strength", 3), ("Health", 2));
+        }
+
+        private static void WriteAnimals(VisualElement page)
+        {
+            Head(page, "Animals");
+            Entry(page, "Deer", "DEER", 116f, "Runs from every noise. Good meat. Sneak, or take a rifle.", ("Speed", 5), ("Strength", 1), ("Health", 2));
+            Entry(page, "Wolf", "WOLF", 116f, "Never alone. They live in the woods in the west and the north. Get into a house and close the door.", ("Speed", 4), ("Strength", 2), ("Health", 2));
+            Entry(page, "Bear", "BEAR", 116f, "Leave it alone and it leaves you alone. The sick ones, with open ribs, do not.", ("Speed", 3), ("Strength", 5), ("Health", 5));
+        }
+
+        private static void WriteTraps(VisualElement page)
+        {
+            Head(page, "What waits in the woods");
+            Entry(page, "BearTrap", "BEAR TRAP", 116f, "Hunters left them in the woods. One step breaks your leg, and the noise calls the dead. You can take it with you: press B, point at it, and press F.");
+            Point(page, "The radar", "In the south east, behind a fence. Soldiers held it to the end. Their boxes are still there.");
+            Point(page, "The camp", "Sharpened trunks in the south west, around a lookout. From up there a rifle reaches far.");
+            Point(page, "The bunker", "Under a hill in the north west. I went in once. There were beds with straps. I do not go there any more.");
+        }
+
+        private static void WriteGuns(VisualElement page)
+        {
+            Head(page, "Guns");
+            Text(page, "The stronger the gun, the further away they hear it. Every shot is a dinner bell.");
+            Entry(page, "Pistol", "PISTOL   9mm", 94f, "Good enough to begin with. Heard 22 m away.", ("Damage", 2), ("Range", 2), ("Noise", 1));
+            Entry(page, "Smg", "SMG   9mm", 94f, "Empties itself in three seconds. Short bursts. 28 m.", ("Damage", 1), ("Range", 2), ("Noise", 2));
+            Entry(page, "Shotgun", "SHOTGUN   shells", 94f, "One shot, one hole in the crowd. Only up close. 42 m.", ("Damage", 4), ("Range", 1), ("Noise", 3));
+            Entry(page, "Assault", "ASSAULT RIFLE   rifle rounds", 94f, "The best one for a horde. 46 m.", ("Damage", 3), ("Range", 3), ("Noise", 3));
+        }
+
+        private static void WriteBigGuns(VisualElement page)
+        {
+            Head(page, "Big guns, blades and a saw");
+            Entry(page, "Hunting", "HUNTING RIFLE   rifle rounds", 94f, "Goes through two of them. 58 m.", ("Damage", 4), ("Range", 4), ("Noise", 4));
+            Entry(page, "Sniper", "SNIPER RIFLE   rifle rounds", 94f, "Five shots, and the whole town knows where you are. 75 m.", ("Damage", 5), ("Range", 5), ("Noise", 5));
+            Entry(page, "Chainsaw", "CHAINSAW   fuel", 94f, "Hold the button. Also fells trees. A fuel can fills it. 45 m.", ("Damage", 5), ("Range", 1), ("Noise", 3));
+            Entry(page, "Machete", "KNIFE, MACHETE, BAT, AXE", 94f, "Silent. All but the knife break one day. The right button is a strong blow that throws them back.", ("Damage", 2), ("Range", 1), ("Noise", 0));
+            Text(page, "Aim with the right button. A steady hand hits the head four times as often.");
+        }
+
+        private static void WriteCars(VisualElement page)
+        {
+            Head(page, "What still drives");
+            Entry(page, "Sedan", "CAR", 88f, "Fast and light. Stuck in the first deep snow.", ("Speed", 4), ("Strength", 2), ("In snow", 1));
+            Entry(page, "Pickup", "PICKUP", 88f, "The best for every day.", ("Speed", 3), ("Strength", 3), ("In snow", 3));
+            Entry(page, "Van", "VAN", 88f, "Slow, but its windows hold for a while.", ("Speed", 2), ("Strength", 3), ("In snow", 1));
+            Entry(page, "Truck", "TRUCK", 88f, "Drives through a horde and hardly slows down. Drinks fuel, and everybody hears it.", ("Speed", 2), ("Strength", 5), ("In snow", 5));
+            Entry(page, "Motorbike", "MOTORBIKE", 88f, "The fastest way out. Hit something, and you fly.", ("Speed", 5), ("Strength", 1), ("In snow", 1));
+        }
+
+        private static void WriteDriving(VisualElement page)
+        {
+            Head(page, "Behind the wheel");
+            Keys(page, ("E", "get in and out"), ("W S", "forward, and brake or back"), ("A D", "steer"), ("Space", "handbrake"), ("F", "headlights"));
+            Point(page, "Fuel", "Some tanks are empty. Cans are in garages, fuel stations and factories. Use one from the bag next to the car.");
+            Point(page, "Repairs", "Scrap repairs the engine and closes the windows.");
+            Point(page, "They want in", "The dead beat on the glass. Once it is broken, the car protects nobody any more.");
+            Point(page, "Snow", "Keep moving. If you stop in deep snow the wheels dig themselves in. Then rock it: forward, back, forward, back.");
+            Point(page, "Hot and cold days", "Heat wears the engine down at full power. In the cold it takes seconds to start. Do not wait with the key until they are at the door.");
+        }
+
+        private static void WriteWeather(VisualElement page)
+        {
+            Head(page, "The sky");
+            Point(page, "Rain", "Makes you wet and cold, but covers your steps. The road gets slippery.");
+            Point(page, "Thunderstorm", "Right after the thunder nobody hears a shot. Count, then fire.");
+            Point(page, "Fog", "They see half as far. So do you.");
+            Point(page, "Heat wave", "You need twice the water. Stay in houses at noon.");
+            Point(page, "Snow", "The deeper it gets, the slower everybody is, also the dead. It lies for a while after the last flake.");
+            Point(page, "BLIZZARD", "Find a roof. You see nothing, you freeze, and no car but a truck gets far. The dead hear and see badly too, if you have no choice.");
+        }
+
+        private static void WriteNight(VisualElement page)
+        {
+            Head(page, "Night, and hordes");
+            Text(page, "The sun rises at 6 and sets at 20. At night there are many more of them, and they come for you.");
+            Point(page, "Before it gets dark", "Close the doors, build something behind them, and light no lamp at a window.");
+            Point(page, "Windows", "They beat the glass in and climb through. A wooden wall in front of a window stops them for a while.");
+            Point(page, "Hordes", "Sometimes a whole crowd sets out. You get a warning with the direction. Go the other way, or go up.");
+            Point(page, "The more you know, the worse it gets", "With your level come more and other dead: bloaters, screamers, runners, stalkers and tanks.");
+            Point(page, "Baby or Nightmare", "In Nightmare they are faster and stronger, come more than twice as often, and you get hungry sooner.");
+        }
+
+        private static void WriteBuilding(VisualElement page)
+        {
+            Head(page, "Things you can make");
+            Point(page, "Crafting (T)", "Bandages, bags, ammunition, an axe, a bat with nails, splints, cooked meat.");
+            Point(page, "Building (B)", "Turn it with the wheel and click. Click again on something damaged to repair it. F takes it down.");
+            Point(page, "Walls, doors and barricades", "They hold the dead up. They do not hold them forever.");
+            Point(page, "Spike trap", "Hurts everything that walks over it, until it is worn out.");
+            Point(page, "Bear trap", "Holds one of them for seven seconds. It breaks your leg as well.");
+            Point(page, "Campfire, bed and storage box", "Warmth, a night of sleep, and a place for what does not fit in the bag.");
+            Point(page, "Wood", "An axe or a chainsaw fells trees. Scrap lies in factories and warehouses.");
+        }
+
+        private static void WriteTeam(VisualElement page)
+        {
+            Head(page, "You are not the only one");
+            Point(page, "Together over LAN", "Up to four people. One makes a room, and the others join with its code. Everybody needs the same version.");
+            Point(page, "You wake up apart.", "Look at the map (M). Your friends have a blue arrow. Meet before it gets dark.");
+            Point(page, "A friend is down", "Stand next to them and hold on with E. You can also treat their wounds with what is in your bag.");
+            Point(page, "Cars", "Everybody else sits in the back. Only the first one drives.");
+            Point(page, "Sleep", "The night only passes when all of you lie in a bed.");
+            Text(page, "That is all. Close the book, and be quiet.");
+        }
+
+        // ---- How things look on paper ----
+
+        private static VisualElement CreatePage(float from)
+        {
+            var page = new VisualElement();
+            page.style.position = Position.Absolute;
+            page.style.left = from;
+            page.style.top = 34f;
+            page.style.bottom = 48f;
+            page.style.width = PageWidth;
+            page.style.overflow = Overflow.Hidden;
+            return page;
+        }
+
+        private static Label Write(string text, int size, Color color)
+        {
+            Label label = UiStyle.CreateText(text, size, TextAnchor.UpperLeft);
+            label.style.color = color;
+            return label;
+        }
+
+        private static void Head(VisualElement page, string text)
+        {
+            Label head = UiStyle.CreateHead(text.ToUpperInvariant(), 25);
+            head.style.color = Red;
+            head.style.paddingBottom = 3f;
+            head.style.marginBottom = 7f;
+            head.style.borderBottomWidth = 2f;
+            head.style.borderBottomColor = new Color(0.52f, 0.13f, 0.08f, 0.5f);
+            page.Add(head);
+        }
+
+        private static void Text(VisualElement page, string text)
+        {
+            Label label = Write(text, 14, PaleInk);
+            label.style.marginBottom = 6f;
+            page.Add(label);
+        }
+
+        private static void Point(VisualElement page, string title, string text)
+        {
+            Label head = UiStyle.CreateHead(title, 17);
+            head.style.color = Ink;
+            head.style.marginTop = 4f;
+            page.Add(head);
+            Label body = Write(text, 14, PaleInk);
+            body.style.marginBottom = 3f;
+            page.Add(body);
+        }
+
+        private static void Keys(VisualElement page, params (string Key, string Meaning)[] keys)
+        {
+            foreach ((string key, string meaning) in keys)
+            {
+                VisualElement line = UiStyle.CreateLine();
+                line.style.height = 29f;
+                Label cap = UiStyle.CreateHead(key, 15, TextAnchor.MiddleCenter);
+                cap.style.color = Ink;
+                cap.style.width = 106f;
+                cap.style.height = 23f;
+                cap.style.backgroundColor = new Color(1f, 0.97f, 0.88f, 0.4f);
+                UiStyle.SetBorder(cap, 1f, new Color(0.3f, 0.23f, 0.17f, 0.75f));
+                UiStyle.SetCorners(cap, 3f);
+                line.Add(cap);
+                Label text = Write(meaning, 14, Ink);
+                text.style.marginLeft = 12f;
+                line.Add(text);
+                page.Add(line);
+            }
+        }
+
+        /// <summary>A picture like a glued-in photo, with numbers from 0 to 5 as little boxes.</summary>
+        private static void Entry(VisualElement page, string picture, string title, float height, string text, params (string Name, int Value)[] values)
+        {
+            VisualElement line = UiStyle.CreateLine();
+            line.style.height = height;
+            line.style.marginTop = 6f;
+            line.style.alignItems = Align.FlexStart;
+            var photo = new VisualElement();
+            photo.AddToClassList("z-photo");
+            photo.AddToClassList($"z-book-{picture.ToLowerInvariant()}");
+            photo.style.width = height;
+            photo.style.height = height - 6f;
+            photo.style.flexShrink = 0f;
+            photo.style.backgroundColor = new Color(1f, 0.98f, 0.9f, 0.35f);
+            UiStyle.SetBorder(photo, 1f, new Color(0.3f, 0.23f, 0.17f, 0.45f));
+            line.Add(photo);
+            var side = new VisualElement();
+            side.style.marginLeft = 12f;
+            side.style.flexGrow = 1f;
+            side.style.flexShrink = 1f;
+            side.style.flexBasis = 0f;
+            Label head = UiStyle.CreateHead(title, 18);
+            head.style.color = Ink;
+            side.Add(head);
+            if (values.Length > 0)
+            {
+                VisualElement row = UiStyle.CreateLine();
+                row.style.marginTop = row.style.marginBottom = 2f;
+                foreach ((string name, int value) in values)
+                {
+                    Label what = Write(name, 12, PaleInk);
+                    what.style.marginRight = 5f;
+                    row.Add(what);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        var box = new VisualElement();
+                        box.style.width = box.style.height = 7f;
+                        box.style.marginRight = i == 4 ? 12f : 2f;
+                        box.style.backgroundColor = i < value ? Red : new Color(0.3f, 0.23f, 0.17f, 0.18f);
+                        row.Add(box);
+                    }
+                }
+
+                side.Add(row);
+            }
+
+            side.Add(Write(text, 14, PaleInk));
+            line.Add(side);
+            page.Add(line);
+        }
+
+        private static Label CreateLink(string text, Action onClick)
+        {
+            Label link = UiStyle.CreateHead(text, 16);
+            link.pickingMode = PickingMode.Position;
+            link.AddToClassList("z-book-link");
+            link.style.color = Ink;
+            link.RegisterCallback<PointerDownEvent>(_ => onClick());
+            return link;
+        }
+    }
+}

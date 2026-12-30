@@ -19,7 +19,7 @@ namespace ProjectZ.Core
             new VehicleSpec("pickup", 2f, 1.75f, 5.1f, 4, new CarTuning
             {
                 maxSpeed = 13f, acceleration = 5.2f, wheelBase = 3.1f, crashDamage = 0.017f, glassStrength = 190f, fullPowerSeconds = 280f,
-                wetGrip = 0.62f, victimDamage = 0.003f
+                wetGrip = 0.62f, victimDamage = 0.003f, digging = 0.6f, snowSpeed = 0.7f
             }) { Ram = 1.3f, EnginePitch = 0.88f },
             new VehicleSpec("van", 2.05f, 2.15f, 5.1f, 4, new CarTuning
             {
@@ -29,12 +29,12 @@ namespace ProjectZ.Core
             new VehicleSpec("truck", 2.4f, 2.9f, 7.2f, 2, new CarTuning
             {
                 maxSpeed = 10f, reverseSpeed = 3.5f, acceleration = 2.6f, braking = 8f, steerDegrees = 32f, wheelBase = 4.4f, crashDamage = 0.008f,
-                slideRecovery = 90f, glassStrength = 320f, fullPowerSeconds = 220f, idleSeconds = 1100f, wetGrip = 0.6f, victimDamage = 0.0012f
+                slideRecovery = 90f, glassStrength = 320f, fullPowerSeconds = 220f, idleSeconds = 1100f, wetGrip = 0.6f, victimDamage = 0.0012f, digging = 0.35f, snowSpeed = 0.75f
             }) { Ram = 2.4f, EnginePitch = 0.62f, Noise = 1.35f },
             new VehicleSpec("motorbike", 0.7f, 1.15f, 2.1f, 2, new CarTuning
             {
                 maxSpeed = 18f, reverseSpeed = 1.5f, acceleration = 8f, braking = 14f, steerDegrees = 30f, halfSteerSpeed = 14f, wheelBase = 1.6f,
-                harmlessSpeed = 3f, crashDamage = 0.05f, fullPowerSeconds = 620f, idleSeconds = 2600f, wetGrip = 0.34f, victimDamage = 0.03f
+                harmlessSpeed = 3f, crashDamage = 0.05f, fullPowerSeconds = 620f, idleSeconds = 2600f, wetGrip = 0.34f, victimDamage = 0.03f, digging = 0.8f, snowSpeed = 0.45f, snowGrip = 0.3f
             }) { Ram = 0.6f, EnginePitch = 1.7f, Noise = 1.15f, IsOpen = true }
         };
 

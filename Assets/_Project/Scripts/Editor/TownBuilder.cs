@@ -49,7 +49,6 @@ namespace ProjectZ.Editor
                 CompleteOpenScene();
                 AnimalBuilder.AddHomesToScene();
                 StoryBuilder.AddToScene();
-                AddStarts();
                 SaveOpenScene(ScenePath);
                 return;
             }
@@ -72,7 +71,6 @@ namespace ProjectZ.Editor
             AddDoors(layout.Doors);
             AnimalBuilder.AddHomesToScene();
             StoryBuilder.AddToScene();
-            AddStarts();
             SaveOpenScene(ScenePath);
             // The materials of the town.
             AssetDatabase.SaveAssets();
@@ -187,6 +185,19 @@ namespace ProjectZ.Editor
         private static void FillTown(TownView town)
         {
             Set(town, "materials", Enum.GetValues(typeof(Look)).Cast<Look>().Select(look => look == Look.None ? null : (UnityEngine.Object)MaterialOf(look)).ToArray());
+            Material soft = CreateMaterial("SnowSoft", new Color(0.93f, 0.95f, 0.99f)), hard = CreateMaterial("SnowHard", new Color(0.93f, 0.95f, 0.99f));
+            MakeTransparent(soft, 0f);
+            soft.SetFloat("_Cull", (float)CullMode.Back);
+            foreach (Material snow in new[] { soft, hard })
+            {
+                snow.SetFloat("_Smoothness", 0.12f);
+                EditorUtility.SetDirty(snow);
+            }
+
+            // Below rain and glass.
+            soft.renderQueue = (int)RenderQueue.Transparent - 50;
+            Set(town, "softSnow", soft);
+            Set(town, "hardSnow", hard);
             Set(town, "tables", Enum.GetValues(typeof(Place)).Cast<Place>().Select(place => (UnityEngine.Object)AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place))).ToArray());
         }
 
@@ -297,15 +308,6 @@ namespace ProjectZ.Editor
             material.SetOverrideTag("RenderType", "Transparent");
             material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             material.renderQueue = (int)RenderQueue.Transparent;
-        }
-
-        /// <summary>The places where a new game can begin, once.</summary>
-        private static void AddStarts()
-        {
-            var saver = GameObject.Find("Saves").GetComponent<GameSaver>();
-            if (saver.transform.childCount > 0) return;
-            Set(saver, "starts", ToPositions(new TownLayout().PlayerStarts)
-                .Select(place => (UnityEngine.Object)Child(saver.transform, "Start", place)).ToArray());
         }
 
         /// <summary>Marks where the structure manager puts doors when the game starts.</summary>

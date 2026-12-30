@@ -12,11 +12,12 @@ namespace ProjectZ.UI
     /// </summary>
     internal sealed class MapView : VisualElement
     {
-        public static readonly Color Goal = new Color(1f, 0.55f, 0.1f);
-        public static readonly Color Self = new Color(1f, 0.85f, 0.35f);
-        public static readonly Color Mark = new Color(0.95f, 0.3f, 0.2f);
-        public static readonly Color Teammate = new Color(0.4f, 0.7f, 1f);
-        public static readonly Color Car = new Color(0.92f, 0.92f, 0.88f);
+        public static readonly Color Goal = new Color(0.72f, 0.12f, 0.07f);
+        public static readonly Color Mark = new Color(0.72f, 0.12f, 0.07f);
+        public static readonly Color Car = new Color(0.16f, 0.14f, 0.12f);
+        public const string SelfClass = "z-map-arrow", FriendClass = "z-map-friend";
+
+        private const float ArrowSize = 20f;
 
         private const int MaxMarks = 8;
         private const float ZoomStep = 1.25f;
@@ -25,7 +26,7 @@ namespace ProjectZ.UI
         /// <summary>A press that moves further than this is not a click.</summary>
         private const float DragDistance = 6f;
         private const float MarkSize = 12f;
-        private const float NameWidth = 160f;
+        private const float NameWidth = 260f;
         private const float NameHeight = 58f;
 
         /// <summary>How near the large map is when it opens for the first time.</summary>
@@ -102,22 +103,14 @@ namespace ProjectZ.UI
             ShowNames();
 
             // Below the players.
-            cars = Vehicle.All.Select(_ => CreateDot(Car, 9f)).ToArray();
+            cars = Vehicle.All.Select(_ => CreateDot(Car, 7f)).ToArray();
             foreach (VisualElement car in cars)
             {
                 UiStyle.SetCorners(car, 1f);
-                UiStyle.SetBorder(car, 1f, Color.black);
+                UiStyle.SetBorder(car, 1f, new Color(0.86f, 0.82f, 0.7f));
             }
 
-            self = CreateDot(Self, 11f);
-            var nose = new VisualElement();
-            nose.style.position = Position.Absolute;
-            nose.style.left = 4f;
-            nose.style.top = -6f;
-            nose.style.width = 3f;
-            nose.style.height = 7f;
-            nose.style.backgroundColor = Self;
-            self.Add(nose);
+            self = CreateArrow(SelfClass);
         }
 
         public void Refresh()
@@ -151,9 +144,11 @@ namespace ProjectZ.UI
             foreach (PlayerCharacter other in session.Players)
             {
                 if (other == player) continue;
-                if (!team.TryGetValue(other, out VisualElement dot)) team.Add(other, dot = CreateDot(Teammate, 10f));
+                if (!team.TryGetValue(other, out VisualElement dot)) team.Add(other, dot = CreateArrow(FriendClass));
                 MoveDot(dot, other.transform.position);
-                dot.style.backgroundColor = other.IsDown ? Mark : Teammate;
+                dot.style.rotate = new Rotate(new Angle(other.transform.eulerAngles.y));
+                // Red all around for somebody who needs help.
+                UiStyle.SetBorder(dot, other.IsDown ? 2f : 0f, Mark);
             }
         }
 
@@ -265,9 +260,9 @@ namespace ProjectZ.UI
             {
                 if (count == goalDots.Count)
                 {
-                    VisualElement dot = CreateDot(Goal, MarkSize);
-                    UiStyle.SetBorder(dot, 2f, Color.black);
-                    UiStyle.SetCorners(dot, 2f);
+                    // A ring drawn by hand around the place.
+                    VisualElement dot = CreateDot(Color.clear, MarkSize * 1.6f);
+                    UiStyle.SetBorder(dot, 3f, Goal);
                     goalDots.Add(dot);
                 }
 
@@ -283,8 +278,8 @@ namespace ProjectZ.UI
         {
             while (markDots.Count < marks.Count)
             {
-                VisualElement dot = CreateDot(Mark, MarkSize);
-                UiStyle.SetBorder(dot, 2f, Color.white);
+                VisualElement dot = CreateDot(Mark, MarkSize * 0.75f);
+                UiStyle.SetBorder(dot, 1f, new Color(0.16f, 0.12f, 0.09f));
                 markDots.Add(dot);
             }
 
@@ -322,6 +317,13 @@ namespace ProjectZ.UI
             return dot;
         }
 
+        private VisualElement CreateArrow(string look)
+        {
+            VisualElement arrow = CreateDot(Color.clear, ArrowSize);
+            arrow.AddToClassList(look);
+            return arrow;
+        }
+
         private void AddName(MapName name)
         {
             // As wide as any name, so that its middle is known before there is a layout.
@@ -333,12 +335,12 @@ namespace ProjectZ.UI
             // Below a building, which would be hidden otherwise.
             place.style.justifyContent = name.Rank == 0 ? Justify.Center : Justify.FlexEnd;
             place.style.rotate = new Rotate(new Angle(-turn));
-            Label label = name.Rank == 0 ? UiStyle.CreateHead(name.Text, 21, TextAnchor.MiddleCenter) : UiStyle.CreateText(name.Text, name.Rank == 1 ? 13 : 11);
+            Label label = UiStyle.CreateHead(name.Rank == 0 ? string.Join(" ", name.Text.ToCharArray()) : name.Text.ToUpperInvariant(), name.Rank == 0 ? 25 : name.Rank == 1 ? 13 : 11, TextAnchor.MiddleCenter);
+            label.style.color = name.Rank == 0 ? new Color(0.36f, 0.1f, 0.06f) : new Color(0.13f, 0.1f, 0.08f);
             label.style.whiteSpace = WhiteSpace.NoWrap;
-            label.style.paddingLeft = label.style.paddingRight = 6f;
-            label.style.paddingTop = label.style.paddingBottom = 1f;
-            label.style.backgroundColor = new Color(0.03f, 0.04f, 0.04f, name.Rank == 0 ? 0.5f : 0.72f);
-            UiStyle.SetCorners(label, 2f);
+            label.style.paddingLeft = label.style.paddingRight = 3f;
+            // Ink on paper, with a little paper behind it.
+            label.style.backgroundColor = new Color(0.75f, 0.7f, 0.57f, name.Rank == 0 ? 0f : 0.62f);
             place.Add(label);
             world.Add(place);
             names.Add((place, name));

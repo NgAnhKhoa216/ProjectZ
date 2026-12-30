@@ -27,6 +27,13 @@ namespace ProjectZ.Gameplay
         public Weather Weather { get; private set; }
         public ContentCatalog Catalog => catalog;
 
+        /// <summary>Set by whoever starts the game.</summary>
+        public Difficulty Difficulty { get; set; }
+        public DifficultyRules Rules => DifficultyRules.Of(Difficulty);
+
+        /// <summary>How the players came here, plus 1, in the first moments of a new game. Otherwise 0.</summary>
+        public byte Arrival { get; set; }
+
         /// <summary>True on a guest's computer, where the host's game is only shown.</summary>
         public bool IsReplica { get; private set; }
 

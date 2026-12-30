@@ -28,7 +28,7 @@ Q or wheel       Change weapon           1 to 8        Use an item
 T                Craft                   X + number    Drop an item
 B                Build                   I             Bag and stats
 M                Map: wheel, drag, click  Esc           Pause and settings
-H                Your body and wounds
+H                Your body and wounds    J             Survival book: read it first
 
 In a car:  W S drive, A D steer, Space brake, F light, E get in and out
 
@@ -40,9 +40,17 @@ Story Mode         Search boxes for four parts of a radio, repair it in the poli
                    are alive have to stand next to it. The map (M) shows where to go.
 Endless Survival   There is no rescue. How many days can you survive?
 
+Every new game is Baby or Nightmare. In Nightmare zombies are faster, stronger and
+come more than twice as often.
+
 
 GOOD TO KNOW
 
+- You start with a knife only. Search police cars, camps and dead cops for a gun.
+- With friends you wake up apart from each other. The blue arrows on the map (M) are them.
+- Bear traps lie in the woods. One breaks your leg. Look at the ground.
+- Deep snow slows everybody, and cars get stuck: drive forward and back in turns.
+  Find a house before a blizzard.
 - The map is large. Take a car, and look at it with M: a lake in the west, a harbour in
   the east, forest in the north and farms in the south.
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
@@ -80,8 +88,8 @@ GOOD TO KNOW
   engine. Zombies hear the engine from far away. All cars are on the map (M).
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.
-- At 0 health you go down but are not dead yet. You have about a minute and 12
-  bullets. A friend can help you up (E), or use a bandage or a first aid kit.
+- At 0 health you go down but are not dead yet. You have about a minute and 6
+  bullets, or 12 if you own a gun. A friend can help you up (E), or use a bandage or a first aid kit.
 - Death is final. When everybody is dead, the saved game is gone.
 
 

@@ -25,7 +25,7 @@ namespace ProjectZ.Tests
         private static WorldSnapshot CreateWorld()
         {
             var world = new WorldSnapshot { Tick = 9, Day = 3, Hour = 21.5f, Kills = 12, Hordes = 2,
-                HordeDirection = 7, Weather = WeatherKind.Storm, Strikes = 200,
+                HordeDirection = 7, Weather = WeatherKind.Storm, Snow = 0.6f, Difficulty = Difficulty.Nightmare, Arrival = 2, Strikes = 200,
                 Story = StoryStage.HoldOut, StoryParts = 15, StoryLeft = 121.5f };
             world.EmptyLoot[1] = 1UL << 40;
             world.BrokenWindows[0] = 1UL << 33;
@@ -86,6 +86,9 @@ namespace ProjectZ.Tests
             Assert.That(read.Hordes, Is.EqualTo(2));
             Assert.That(read.HordeDirection, Is.EqualTo(7));
             Assert.That(read.Weather, Is.EqualTo(WeatherKind.Storm));
+            Assert.That(read.Snow, Is.EqualTo(0.6f).Within(0.01f));
+            Assert.That(read.Difficulty, Is.EqualTo(Difficulty.Nightmare));
+            Assert.That(read.Arrival, Is.EqualTo(2));
             Assert.That(read.Strikes, Is.EqualTo(200));
             Assert.That((read.Story, read.StoryParts, read.StoryLeft), Is.EqualTo((StoryStage.HoldOut, (byte)15, 121.5f)));
             Assert.That(read.Players[1].IsLightOn, Is.True);

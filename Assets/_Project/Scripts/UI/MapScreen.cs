@@ -21,11 +21,11 @@ namespace ProjectZ.UI
             line.style.marginTop = line.style.marginBottom = 10f;
             line.style.backgroundColor = UiStyle.Line;
             legend.Add(line);
-            legend.Add(CreateEntry("You", MapView.Self, 12f, 6f));
-            legend.Add(CreateEntry("Friends", MapView.Teammate, 12f, 6f));
-            legend.Add(CreateEntry("Vehicles", MapView.Car, 10f, 1f));
-            legend.Add(CreateEntry("Your marks", MapView.Mark, 12f, 6f));
-            legend.Add(CreateEntry("Where to go", MapView.Goal, 12f, 2f));
+            legend.Add(CreateEntry("You", Color.clear, 18f, 0f, MapView.SelfClass));
+            legend.Add(CreateEntry("Friends", Color.clear, 18f, 0f, MapView.FriendClass));
+            legend.Add(CreateEntry("Vehicles", MapView.Car, 9f, 1f));
+            legend.Add(CreateEntry("Your marks", MapView.Mark, 10f, 5f));
+            legend.Add(CreateEntry("Where to go", Color.clear, 15f, 8f, null, MapView.Goal));
             var space = new VisualElement();
             space.style.flexGrow = 1f;
             legend.Add(space);
@@ -41,7 +41,7 @@ namespace ProjectZ.UI
 
         public void Refresh() => map.Refresh();
 
-        private static VisualElement CreateEntry(string title, Color color, float size, float corners)
+        private static VisualElement CreateEntry(string title, Color color, float size, float corners, string look = null, Color? ring = null)
         {
             VisualElement line = UiStyle.CreateLine();
             line.style.height = 25f;
@@ -51,6 +51,10 @@ namespace ProjectZ.UI
             sample.style.marginLeft = sample.style.marginRight = (18f - size) / 2f;
             sample.style.backgroundColor = color;
             UiStyle.SetCorners(sample, corners);
+            if (look != null) sample.AddToClassList(look);
+            if (ring.HasValue) UiStyle.SetBorder(sample, 3f, ring.Value);
+            // Dark on dark otherwise.
+            else if (look == null) UiStyle.SetBorder(sample, 1f, new Color(0.78f, 0.73f, 0.6f, 0.8f));
             line.Add(sample);
             Label text = UiStyle.CreateText(title, 14, TextAnchor.MiddleLeft);
             text.style.marginLeft = 10f;

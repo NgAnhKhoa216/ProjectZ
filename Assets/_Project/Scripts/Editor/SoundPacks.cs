@@ -27,6 +27,7 @@ namespace ProjectZ.Editor
             ("Scrap", "Metal", null),
             ("SpikedBatItem", "Wood", "Wood"),
             ("ShotgunItem", "Gun", "RackShotgun"),
+            ("PistolItem", "Gun", "Magazine"),
             ("SmgItem", "Gun", "Magazine"),
             ("RifleAmmo", "Ammo", null),
             ("FirstAidKit", "Cloth", "Bandage"),

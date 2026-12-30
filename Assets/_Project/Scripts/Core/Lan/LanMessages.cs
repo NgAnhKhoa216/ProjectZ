@@ -9,7 +9,7 @@ namespace ProjectZ.Core.Lan
     public static class LanProtocol
     {
         /// <summary>Raise it whenever a message changes, so different versions refuse each other clearly.</summary>
-        public const ushort Version = 34;
+        public const ushort Version = 35;
 
         public const int MaxPlayers = 4;
         public const ushort GamePort = 7777;

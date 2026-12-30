@@ -22,39 +22,42 @@ namespace ProjectZ.UI
     }
 
     /// <summary>
-    /// Draws the town from its plan like a printed map: quiet land, light roads, and buildings in the colour of
-    /// what can be found there.
+    /// Draws the town from its plan like an old field map: ink on paper, lines of the same height, a grid, and buildings
+    /// in the faded colour of what can be found there.
     /// </summary>
     internal static class TownMap
     {
-        /// <summary>Of the paper around the land.</summary>
-        public static readonly Color32 Outside = new Color32(17, 21, 22, 255);
+        /// <summary>Of the table below the paper.</summary>
+        public static readonly Color32 Outside = new Color32(26, 23, 20, 255);
 
-        private static readonly Color32 Water = new Color32(37, 62, 75, 255);
-        private static readonly Color32 Shore = new Color32(78, 112, 124, 255);
-        private static readonly Color32 Sand = new Color32(121, 112, 86, 255);
-        private static readonly Color32 Forest = new Color32(41, 56, 42, 255);
-        private static readonly Color32 Meadow = new Color32(58, 70, 50, 255);
-        private static readonly Color32 Land = new Color32(66, 73, 60, 255);
-        private static readonly Color32 Field = new Color32(98, 88, 54, 255);
-        private static readonly Color32 Furrow = new Color32(82, 74, 47, 255);
-        private static readonly Color32 Tree = new Color32(35, 48, 37, 255);
-        private static readonly Color32 RoadEdge = new Color32(35, 37, 36, 255);
-        private static readonly Color32 Road = new Color32(158, 152, 136, 255);
-        private static readonly Color32 CountryRoad = new Color32(122, 110, 86, 255);
-        private static readonly Color32 Outline = new Color32(19, 21, 21, 255);
-        private static readonly Color32 Steel = new Color32(94, 104, 112, 255);
+        private static readonly Color32 Wild = new Color32(158, 148, 121, 255);
+        private static readonly Color32 Water = new Color32(126, 142, 141, 255);
+        private static readonly Color32 Shore = new Color32(74, 88, 90, 255);
+        private static readonly Color32 Sand = new Color32(196, 182, 146, 255);
+        private static readonly Color32 Forest = new Color32(150, 151, 115, 255);
+        private static readonly Color32 Meadow = new Color32(177, 170, 134, 255);
+        private static readonly Color32 Land = new Color32(191, 180, 150, 255);
+        private static readonly Color32 Field = new Color32(186, 170, 124, 255);
+        private static readonly Color32 Furrow = new Color32(168, 150, 106, 255);
+        private static readonly Color32 Tree = new Color32(117, 121, 88, 255);
+        private static readonly Color32 Height = new Color32(152, 128, 92, 255);
+        private static readonly Color32 Grid = new Color32(120, 108, 88, 255);
+        private static readonly Color32 RoadEdge = new Color32(78, 67, 55, 255);
+        private static readonly Color32 Road = new Color32(218, 209, 184, 255);
+        private static readonly Color32 CountryRoad = new Color32(201, 184, 146, 255);
+        private static readonly Color32 Outline = new Color32(36, 30, 25, 255);
+        private static readonly Color32 Steel = new Color32(92, 88, 82, 255);
 
         /// <summary>What the colours of the buildings mean, in the order of the legend.</summary>
         public static readonly (string Title, Color32 Color, Place[] Places)[] Kinds =
         {
-            ("Homes", new Color32(172, 150, 122, 255), new[] { Place.Home, Place.Apartment, Place.Motel }),
-            ("Food", new Color32(214, 140, 62, 255), new[] { Place.Market, Place.MarketShelf, Place.Diner }),
-            ("Medicine", new Color32(200, 84, 80, 255), new[] { Place.Clinic, Place.Hospital }),
-            ("Weapons", new Color32(92, 130, 186, 255), new[] { Place.Police, Place.Military, Place.Checkpoint, Place.Camp }),
-            ("Fuel and cars", new Color32(214, 188, 84, 255), new[] { Place.GasStation, Place.Garage }),
-            ("Work and storage", new Color32(134, 142, 146, 255), new[] { Place.Factory, Place.Warehouse, Place.Farm }),
-            ("School and church", new Color32(150, 116, 168, 255), new[] { Place.School, Place.Church })
+            ("Homes", new Color32(104, 92, 78, 255), new[] { Place.Home, Place.Apartment, Place.Motel }),
+            ("Food", new Color32(160, 98, 40, 255), new[] { Place.Market, Place.MarketShelf, Place.Diner }),
+            ("Medicine", new Color32(146, 46, 38, 255), new[] { Place.Clinic, Place.Hospital }),
+            ("Weapons", new Color32(58, 74, 98, 255), new[] { Place.Police, Place.Military, Place.Checkpoint, Place.Camp }),
+            ("Fuel and cars", new Color32(150, 124, 44, 255), new[] { Place.GasStation, Place.Garage }),
+            ("Work and storage", new Color32(84, 86, 84, 255), new[] { Place.Factory, Place.Warehouse, Place.Farm }),
+            ("School and church", new Color32(92, 70, 98, 255), new[] { Place.School, Place.Church })
         };
 
         private static readonly (string Name, float X, float Z)[] Areas =
@@ -71,6 +74,7 @@ namespace ProjectZ.UI
             int width = (int)(TownLand.HalfWidth * 2f) * scale, height = (int)(TownLand.HalfDepth * 2f) * scale;
             var pixels = new Color32[width * height];
             PaintLand();
+            PaintHeights();
             // All edges first, so that crossings are open.
             foreach (Road road in TownLayout.Roads) PaintRoad(road, 1.2f, RoadEdge);
             foreach (Road road in TownLayout.Roads.OrderByDescending(road => road.IsCountry)) PaintRoad(road, 0f, road.IsCountry ? CountryRoad : Road);
@@ -81,10 +85,11 @@ namespace ProjectZ.UI
                 else if (block.Kind == BlockKind.Fence) Box(block.X, block.Z, Mathf.Max(0.7f, block.Width), Mathf.Max(0.7f, block.Depth), RoadEdge);
             }
 
-            foreach (Block tree in town.Wild) if (tree.Kind == BlockKind.Tree) Dot(tree.X, tree.Z, 1.9f, new Color32(24, 31, 29, 255));
+            foreach (Block tree in town.Wild) if (tree.Kind == BlockKind.Tree) Dot(tree.X, tree.Z, 1.9f, new Color32(138, 134, 104, 255));
             foreach (Block roof in town.Roofs.Concat(town.WalkableRoofs)) PaintBuilding(roof);
             foreach ((string name, float x, float z) in Areas) names.Add(new MapName(name, new Vector3(x, 0f, z), 0));
-            FadeEdges();
+            PaintGrid();
+            Age();
             return pixels;
 
             void PaintLand()
@@ -110,7 +115,7 @@ namespace ProjectZ.UI
                     {
                         char letter = letters[row * columns + column];
                         Color32 color = letter == '~' ? Water : letter == 's' ? Sand : letter == 'f' ? Forest : letter == 'm' ? Meadow
-                            : letter == 't' ? Land : letter == 'w' ? row / 2 % 3 == 0 ? Furrow : Field : Outside;
+                            : letter == 't' ? Land : letter == 'w' ? row / 2 % 3 == 0 ? Furrow : Field : Wild;
                         // A light line where water meets land.
                         if (letter == '~' && (IsShore(column + 2, row) || IsShore(column - 2, row) || IsShore(column, row + 2) || IsShore(column, row - 2))) color = Shore;
                         for (int i = 0; i < scale; i++) for (int j = 0; j < scale; j++) pixels[(row * scale + i) * width + column * scale + j] = color;
@@ -131,11 +136,8 @@ namespace ProjectZ.UI
             {
                 (Place Place, Spot Spot) box = town.Loot.FirstOrDefault(one => Mathf.Abs(one.Spot.X - roof.X) < roof.Width / 2f && Mathf.Abs(one.Spot.Z - roof.Z) < roof.Depth / 2f);
                 (string _, Color32 color, Place[] places) = Kinds.First(kind => kind.Places.Contains(box.Place));
-                Box(roof.X + 0.9f, roof.Z - 0.9f, roof.Width + 1f, roof.Depth + 1f, new Color32(20, 23, 21, 255));
                 Box(roof.X, roof.Z, roof.Width, roof.Depth, Outline);
-                Box(roof.X, roof.Z, roof.Width - 1.4f, roof.Depth - 1.4f, color);
-                // The part of the roof that lies in the shade.
-                if (roof.IsGable) Box(roof.X, roof.Z - roof.Depth / 4f + 0.35f, roof.Width - 1.4f, roof.Depth / 2f - 0.7f, Darker(color));
+                Box(roof.X, roof.Z, roof.Width - 1.1f, roof.Depth - 1.1f, color);
                 names.Add(new MapName(NameOf(box.Place), new Vector3(roof.X, 0f, roof.Z), places.Contains(Place.Home) ? 2 : 1));
             }
 
@@ -163,27 +165,68 @@ namespace ProjectZ.UI
 
             int Row(float z) => Mathf.Clamp(Mathf.RoundToInt((z + TownLand.HalfDepth) * scale), 0, height);
 
-            // The sea goes on, but the map does not. Without this it would end in a hard line.
-            void FadeEdges()
+            // The land is flat, but a map without hills looks empty. They are only drawn.
+            void PaintHeights()
             {
-                int reach = 22 * scale;
+                const float steps = 9f;
+                int[] below = new int[width];
+                for (int row = 0; row < height; row++)
+                {
+                    int before = 0;
+                    for (int column = 0; column < width; column++)
+                    {
+                        float x = column / (float)scale, z = row / (float)scale;
+                        int level = (int)((Noise(x * 0.012f + 9f, z * 0.012f) * 0.75f + Noise(x * 0.035f, z * 0.035f + 5f) * 0.25f) * steps);
+                        bool isEdge = column > 0 && row > 0 && (level != before || level != below[column]);
+                        before = below[column] = level;
+                        if (!isEdge) continue;
+                        Color32 color = pixels[row * width + column];
+                        if (color.b < 135 || color.b > 145) pixels[row * width + column] = Blend(color, Height, 0.55f);
+                    }
+                }
+            }
+
+            void PaintGrid()
+            {
+                const int metres = 50;
                 for (int row = 0; row < height; row++)
                 {
                     for (int column = 0; column < width; column++)
                     {
-                        int near = Mathf.Min(Mathf.Min(row, height - 1 - row), Mathf.Min(column, width - 1 - column));
-                        if (near >= reach) continue;
-                        float share = near / (float)reach;
-                        Color32 color = pixels[row * width + column];
-                        pixels[row * width + column] = new Color32(Mix(Outside.r, color.r, share), Mix(Outside.g, color.g, share), Mix(Outside.b, color.b, share), 255);
+                        if (row % (metres * scale) != 0 && column % (metres * scale) != 0) continue;
+                        pixels[row * width + column] = Blend(pixels[row * width + column], Grid, 0.5f);
                     }
                 }
             }
+
+            // Uneven paper, darker at the edges and in the folds.
+            void Age()
+            {
+                const float folds = 4f;
+                for (int row = 0; row < height; row++)
+                {
+                    for (int column = 0; column < width; column++)
+                    {
+                        float x = column / (float)scale, z = row / (float)scale;
+                        float share = 0.9f + 0.16f * Noise(x * 0.03f + 50f, z * 0.03f) + 0.05f * (MeshShape.Noise(row * 7919 + column) - 0.5f);
+                        float toFold = Mathf.Min(Fold(column / (float)width), Fold(row / (float)height));
+                        share *= 1f - 0.16f * Mathf.Clamp01(1f - toFold / 0.004f);
+                        int near = Mathf.Min(Mathf.Min(row, height - 1 - row), Mathf.Min(column, width - 1 - column));
+                        share *= 0.72f + 0.28f * Mathf.Clamp01(near / (26f * scale));
+                        Color32 color = pixels[row * width + column];
+                        pixels[row * width + column] = new Color32(Shade(color.r, share), Shade(color.g, share), Shade(color.b, share), 255);
+                    }
+                }
+
+                float Fold(float at) => Mathf.Abs(at * folds - Mathf.Round(at * folds)) / folds + (at < 0.1f || at > 0.9f ? 1f : 0f);
+            }
         }
 
-        private static byte Mix(byte from, byte to, float share) => (byte)(from + (to - from) * share);
+        private static byte Shade(byte value, float share) => (byte)Mathf.Min(255f, value * share);
 
-        private static Color32 Darker(Color32 color) => new Color32((byte)(color.r * 0.8f), (byte)(color.g * 0.8f), (byte)(color.b * 0.8f), 255);
+        private static Color32 Blend(Color32 from, Color32 to, float share) => new Color32(Mix(from.r, to.r, share), Mix(from.g, to.g, share), Mix(from.b, to.b, share), 255);
+
+        private static byte Mix(byte from, byte to, float share) => (byte)(from + (to - from) * share);
 
         /// <summary>Soft random numbers from 0 to 1.</summary>
         private static float Noise(float x, float y)

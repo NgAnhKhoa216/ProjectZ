@@ -3,6 +3,7 @@ using System.Linq;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
 using ProjectZ.Gameplay;
+using ProjectZ.TownPlan;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -101,6 +102,8 @@ namespace ProjectZ.UI
         private VisualElement bodyPanel;
         private BodyView body;
         private PauseMenu pause;
+        private ArrivalView arrival;
+        private ArrivalKind arrivalKind;
         private float untilRefresh;
         private float fpsTime;
         private int fpsFrames;
@@ -131,6 +134,8 @@ namespace ProjectZ.UI
             AddScreens();
             root.Add(messages = CreateMessages());
             root.Add(end = CreateEnd());
+            root.Add(arrival = new ArrivalView(session.IsSolo));
+            UiStyle.Show(arrival, false);
             root.Add(pause = new PauseMenu(session));
 
             player.Noticed += notice => ShowNotice(TextOf(notice), NoticeSeconds);
@@ -153,6 +158,7 @@ namespace ProjectZ.UI
             sleepCover.style.opacity = sleepShown;
             CountFrames();
             RefreshMaps();
+            RefreshArrival();
             untilRefresh -= Time.unscaledDeltaTime;
             if (untilRefresh > 0f) return;
             untilRefresh = SecondsBetweenRefreshes;
@@ -166,7 +172,9 @@ namespace ProjectZ.UI
             RefreshMessages();
             RefreshCar();
             GamePanel open = player.Health.IsDead ? GamePanel.None : input.Panel;
-            UiStyle.Show(play, open == GamePanel.None && !player.Health.IsDead && !session.IsRescued);
+            UiStyle.Show(play, open == GamePanel.None && input.ArrivalLeft <= 0f && !player.Health.IsDead && !session.IsRescued);
+            // What the story says comes later.
+            messages.style.opacity = input.ArrivalLeft > 0f ? 0f : 1f;
             messages.style.bottom = open == GamePanel.None ? MessageBottom : Edge + 30f;
             frame.Refresh(open);
             if (open == GamePanel.Bag) survivor.Refresh();
@@ -178,6 +186,15 @@ namespace ProjectZ.UI
             UiStyle.Show(bodyPanel, player.Wounds.HasAny && !player.Health.IsDead);
             body.Refresh(player.Wounds);
             pause.Refresh();
+        }
+
+        private void RefreshArrival()
+        {
+            // The host forgets it before everybody has seen the end.
+            if (session.Arrival > 0 && session.Arrival <= 3) arrivalKind = (ArrivalKind)(session.Arrival - 1);
+            bool isShown = input.ArrivalLeft > 0f;
+            UiStyle.Show(arrival, isShown);
+            if (isShown) arrival.Show(arrivalKind, LocalPlayerInput.ArrivalSeconds - input.ArrivalLeft, input.ArrivalLeft, LocalPlayerInput.WakeSeconds);
         }
 
         private void CountFrames()
@@ -241,6 +258,7 @@ namespace ProjectZ.UI
                 case PlayerNotice.TooColdToSleep: return "You are freezing. Get warm before you sleep";
                 case PlayerNotice.NoCar: return "That is for a car or a chainsaw. Stand next to a car, or take the saw";
                 case PlayerNotice.CarIsFine: return "This car does not need that now";
+                case PlayerNotice.BearTrap: return "A bear trap! Look at your leg (H)";
                 case PlayerNotice.NoWood: return "You have no wood";
                 case PlayerNotice.BedTaken: return "Somebody sleeps here already";
                 default: return player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full";
@@ -395,6 +413,7 @@ namespace ProjectZ.UI
             frame.AddScreen(GamePanel.Map, mapScreen = new MapScreen(map), ("Wheel", "zoom"), ("Drag", "move"), ("Click", "set or remove a mark"));
             frame.AddScreen(GamePanel.Storage, storageScreen = new StorageScreen(player, input, session.Catalog),
                 ("Click", "move to the other side"), ("E", "close"));
+            frame.AddScreen(GamePanel.Book, new SurvivalBook(null), ("Wheel", "turn the page"), ("J", "close"));
         }
 
         private void RefreshMaps()
@@ -468,7 +487,7 @@ namespace ProjectZ.UI
             vitals.Refresh();
             experience.SetPlain($"Level {player.Experience.Level}", player.Experience.Points,
                 player.Experience.PointsToNextLevel);
-            kills.text = $"{session.Kills} zombies killed";
+            kills.text = $"{session.Kills} zombies killed     {session.Difficulty}";
 
             int minutes = Mathf.FloorToInt(session.Clock.Hour * 60f);
             clock.text = $"{minutes / 60:00}:{minutes % 60:00}";
@@ -679,7 +698,7 @@ namespace ProjectZ.UI
         private void ShowNotice(string text, float seconds)
         {
             notice.text = text;
-            noticeUntil = Time.time + seconds;
+            noticeUntil = Time.time + seconds + input.ArrivalLeft;
         }
 
         /// <summary>As seen on the screen, because the camera looks at the town from a corner.</summary>
@@ -742,6 +761,8 @@ namespace ProjectZ.UI
                 : used.Fuel <= 0f ? "The tank is empty. Use a fuel can"
                 : used.IsStarting ? (used.Road.IsCold ? "The engine is cold and does not start yet..." : "Starting...")
                 : used.IsGlassBroken && !used.IsOpen ? "The windows are broken"
+                : used.IsStuck ? "Stuck in the snow! Go to and fro: W, S, W, S"
+                : used.Road.IsSnowy ? "There is snow on the road. Keep moving, or you get stuck"
                 : used.Road.IsHot ? "It is hot. Full power wears the engine down"
                 : used.Road.IsWet ? "The road is wet and slippery" : "";
             carProblem.text = problem;

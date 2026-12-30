@@ -23,12 +23,15 @@
     border-width: 1px;
     border-radius: 1px;
     border-color: rgba(255, 255, 255, 0.1);
+    transition-property: padding-left, color, background-color, border-color;
+    transition-duration: 0.12s;
 }
 
 .z-button.unity-button:hover {
     color: rgb(255, 255, 255);
     background-color: rgba(255, 255, 255, 0.11);
     border-color: rgba(232, 150, 62, 0.7);
+    padding-left: 22px;
 }
 
 .z-button.unity-button:active {
@@ -62,12 +65,16 @@
     border-width: 0 0 0 3px;
     border-radius: 0;
     border-color: rgba(255, 255, 255, 0.12);
+    transition-property: padding-left, color, background-color, border-color, border-left-width;
+    transition-duration: 0.14s;
 }
 
 .z-item.unity-button:hover {
     color: rgb(255, 255, 255);
     background-color: rgba(232, 150, 62, 0.16);
     border-color: rgb(232, 150, 62);
+    border-left-width: 7px;
+    padding-left: 30px;
 }
 
 .z-item.unity-button:active {
@@ -142,4 +149,190 @@
 
 .z-fog {
     background-image: url("../Textures/Menu/Fog.png");
+}
+
+/* A page of the menu, and where it comes from. */
+.z-page {
+    margin-left: 70px;
+    transition-property: opacity, margin-left;
+    transition-duration: 0.22s;
+}
+
+.z-page--away {
+    opacity: 0;
+    margin-left: 20px;
+}
+
+/* Baby or Nightmare. */
+.z-choice.unity-button {
+    -unity-font: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    -unity-font-definition: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    height: 42px;
+    width: 183px;
+    margin: 6px 6px 0 0;
+    font-size: 21px;
+    color: rgb(150, 147, 140);
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-radius: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    transition-property: color, background-color, border-color;
+    transition-duration: 0.15s;
+}
+
+.z-choice.unity-button:hover {
+    color: rgb(255, 255, 255);
+    border-color: rgba(255, 255, 255, 0.4);
+}
+
+.z-choice--picked.unity-button {
+    color: rgb(255, 255, 255);
+    background-color: rgba(120, 160, 90, 0.35);
+    border-color: rgb(140, 190, 105);
+}
+
+.z-choice--picked.z-choice--nightmare.unity-button {
+    background-color: rgba(170, 34, 24, 0.5);
+    border-color: rgb(225, 70, 50);
+}
+
+/* The survival book. */
+.z-book-paper {
+    background-image: url("../Textures/Book/Paper.jpg");
+    background-size: 100% 100%;
+}
+
+.z-bookmark {
+    border-radius: 3px 3px 0 0;
+    transition-property: background-color, color;
+    transition-duration: 0.12s;
+}
+
+.z-bookmark:hover, .z-book-link:hover {
+    opacity: 0.75;
+}
+
+.z-arrival {
+    background-size: cover;
+    background-position: center;
+}
+
+.z-photo {
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.z-arrival-plane {
+    background-image: url("../Textures/Menu/ArrivalPlane.jpg");
+}
+
+.z-arrival-ship {
+    background-image: url("../Textures/Menu/ArrivalShip.jpg");
+}
+
+.z-arrival-bunker {
+    background-image: url("../Textures/Menu/ArrivalBunker.jpg");
+}
+
+.z-map-arrow {
+    background-image: url("../Textures/Book/Arrow.png");
+    background-size: 100% 100%;
+}
+
+.z-map-friend {
+    background-image: url("../Textures/Book/ArrowFriend.png");
+    background-size: 100% 100%;
+}
+
+.z-book-walker {
+    background-image: url("../Textures/Book/Walker.png");
+}
+
+.z-book-runner {
+    background-image: url("../Textures/Book/Runner.png");
+}
+
+.z-book-screamer {
+    background-image: url("../Textures/Book/Screamer.png");
+}
+
+.z-book-tank {
+    background-image: url("../Textures/Book/Tank.png");
+}
+
+.z-book-bloater {
+    background-image: url("../Textures/Book/Bloater.png");
+}
+
+.z-book-stalker {
+    background-image: url("../Textures/Book/Stalker.png");
+}
+
+.z-book-wolf {
+    background-image: url("../Textures/Book/Wolf.png");
+}
+
+.z-book-bear {
+    background-image: url("../Textures/Book/Bear.png");
+}
+
+.z-book-deer {
+    background-image: url("../Textures/Book/Deer.png");
+}
+
+.z-book-sedan {
+    background-image: url("../Textures/Book/Sedan.png");
+}
+
+.z-book-pickup {
+    background-image: url("../Textures/Book/Pickup.png");
+}
+
+.z-book-van {
+    background-image: url("../Textures/Book/Van.png");
+}
+
+.z-book-truck {
+    background-image: url("../Textures/Book/Truck.png");
+}
+
+.z-book-motorbike {
+    background-image: url("../Textures/Book/Motorbike.png");
+}
+
+.z-book-beartrap {
+    background-image: url("../Textures/Book/BearTrap.png");
+}
+
+.z-book-pistol {
+    background-image: url("../Textures/Items/PistolItem.png");
+}
+
+.z-book-smg {
+    background-image: url("../Textures/Items/SmgItem.png");
+}
+
+.z-book-shotgun {
+    background-image: url("../Textures/Items/ShotgunItem.png");
+}
+
+.z-book-assault {
+    background-image: url("../Textures/Items/AssaultRifleItem.png");
+}
+
+.z-book-hunting {
+    background-image: url("../Textures/Items/HuntingRifleItem.png");
+}
+
+.z-book-sniper {
+    background-image: url("../Textures/Items/SniperRifleItem.png");
+}
+
+.z-book-chainsaw {
+    background-image: url("../Textures/Items/ChainsawItem.png");
+}
+
+.z-book-machete {
+    background-image: url("../Textures/Items/MacheteItem.png");
 }

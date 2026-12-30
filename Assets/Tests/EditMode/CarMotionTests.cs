@@ -19,6 +19,50 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void DeepSnow_TheCarIsStuckUntilItGoesToAndFro()
+        {
+            var snow = new RoadState(0f, -5f, 1f);
+            var car = new CarMotion(tuning, 1f, 1f);
+            for (int i = 0; i < 400; i++) car.Tick(0.01f, true, 0f, 0f, false, snow);
+            Assert.That(car.IsStuck, Is.False, "Standing still does not dig");
+            car.Mirror(0f, 1f, 1f);
+            // Wheels that spin against something.
+            for (int i = 0; i < 300; i++)
+            {
+                car.Tick(0.01f, true, 1f, 0f, false, snow);
+                if (!car.IsStuck) car.Mirror(0f, 1f, 1f);
+            }
+
+            Assert.That(car.IsStuck, Is.True);
+            for (int i = 0; i < 300; i++) car.Tick(0.01f, true, 1f, 0f, false, snow);
+            Assert.That(car.IsStuck && Math.Abs(car.Speed) < 0.1f, Is.True);
+
+            bool isFree = false;
+            for (int i = 0; i < 400 && !isFree; i++)
+            {
+                car.Tick(0.01f, true, i / 25 % 2 == 0 ? -1f : 1f, 0f, false, snow);
+                isFree = !car.IsStuck && Math.Abs(car.Speed) > 0.3f;
+            }
+
+            Assert.That(isFree, Is.True);
+        }
+
+        [Test]
+        public void DeepSnow_IsSlowerAndATruckManagesBetter()
+        {
+            var snow = new RoadState(0f, -5f, 1f);
+            Assert.That(TopSpeed(VehicleKind.Sedan) / VehicleSpec.Of(VehicleKind.Sedan).Tuning.maxSpeed, Is.InRange(0.4f, 0.7f));
+            Assert.That(VehicleSpec.Of(VehicleKind.Truck).Tuning.digging, Is.LessThan(VehicleSpec.Of(VehicleKind.Sedan).Tuning.digging));
+
+            float TopSpeed(VehicleKind kind)
+            {
+                var car = new CarMotion(VehicleSpec.Of(kind).Tuning, 1f, 1f);
+                for (int i = 0; i < 3000; i++) car.Tick(0.01f, true, 1f, 0f, false, snow);
+                return car.Speed;
+            }
+        }
+
+        [Test]
         public void Tick_FullPower_ReachesTheTopSpeedAndStopsWithTheBrake()
         {
             var car = new CarMotion(tuning, 1f, 1f);

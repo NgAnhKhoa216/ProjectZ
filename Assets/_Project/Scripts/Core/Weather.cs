@@ -10,19 +10,21 @@ namespace ProjectZ.Core
         Rain,
         Storm,
         Fog,
-        Heat
+        Heat,
+        Snow,
+        Blizzard
     }
 
     /// <summary>Tunable numbers of the weather. Temperatures are in degrees Celsius.</summary>
     [Serializable]
     public sealed class WeatherTuning
     {
-        /// <summary>Real seconds that one kind of weather lasts. A day has 300.</summary>
-        public float minSeconds = 50f;
-        public float maxSeconds = 110f;
+        /// <summary>Real seconds that one kind of weather lasts. A day has 2400.</summary>
+        public float minSeconds = 200f;
+        public float maxSeconds = 420f;
 
         /// <summary>From one kind of weather to the next.</summary>
-        public float changeSeconds = 12f;
+        public float changeSeconds = 25f;
 
         /// <summary>In clear weather, at 3 and at 15 o'clock.</summary>
         public float coldestHour = 5f;
@@ -31,6 +33,19 @@ namespace ProjectZ.Core
         public float stormOffset = -7f;
         public float fogOffset = -4f;
         public float heatOffset = 16f;
+        public float snowOffset = -10f;
+        public float blizzardOffset = -15f;
+
+        /// <summary>Until the ground is white, and until all of it has melted.</summary>
+        public float secondsToCover = 150f;
+        public float secondsToMelt = 320f;
+
+        /// <summary>The snow is this deep after a normal snowfall. Only a blizzard makes more.</summary>
+        public float snowfallCover = 0.6f;
+
+        /// <summary>A part of the normal speed on foot in the deepest snow, and against the wind of a blizzard.</summary>
+        public float walkInSnow = 0.6f;
+        public float walkInBlizzard = 0.75f;
 
         public float minSecondsBetweenStrikes = 7f;
         public float maxSecondsBetweenStrikes = 20f;
@@ -42,6 +57,8 @@ namespace ProjectZ.Core
         /// <summary>How far zombies see in fog and in heavy rain, compared with normal.</summary>
         public float sightInFog = 0.5f;
         public float sightInRain = 0.8f;
+        public float sightInBlizzard = 0.45f;
+        public float hearingInBlizzard = 0.4f;
     }
 
     /// <summary>
@@ -59,11 +76,13 @@ namespace ProjectZ.Core
         private static readonly WeatherKind[][] Next =
         {
             new[] { WeatherKind.Cloudy, WeatherKind.Cloudy, WeatherKind.Fog, WeatherKind.Heat, WeatherKind.Heat },
-            new[] { WeatherKind.Clear, WeatherKind.Rain, WeatherKind.Rain, WeatherKind.Storm, WeatherKind.Fog, WeatherKind.Heat },
+            new[] { WeatherKind.Clear, WeatherKind.Rain, WeatherKind.Rain, WeatherKind.Storm, WeatherKind.Fog, WeatherKind.Heat, WeatherKind.Snow, WeatherKind.Snow },
             new[] { WeatherKind.Cloudy, WeatherKind.Storm, WeatherKind.Clear },
             new[] { WeatherKind.Rain, WeatherKind.Cloudy },
             new[] { WeatherKind.Clear, WeatherKind.Cloudy },
-            new[] { WeatherKind.Clear, WeatherKind.Storm }
+            new[] { WeatherKind.Clear, WeatherKind.Storm },
+            new[] { WeatherKind.Snow, WeatherKind.Blizzard, WeatherKind.Blizzard, WeatherKind.Cloudy, WeatherKind.Clear },
+            new[] { WeatherKind.Snow, WeatherKind.Snow, WeatherKind.Cloudy }
         };
 
         private readonly WeatherTuning tuning;
@@ -85,6 +104,18 @@ namespace ProjectZ.Core
         public float Clouds { get; private set; }
         public float Fog { get; private set; }
 
+        /// <summary>What falls now. 1 is a blizzard.</summary>
+        public float Snowfall { get; private set; }
+
+        /// <summary>What lies on the ground.</summary>
+        public float SnowCover { get; private set; }
+
+        /// <summary>How fast anybody gets on, compared with a dry day.</summary>
+        public float WalkFactor => Mix(1f, tuning.walkInSnow, SnowCover) * Mix(1f, tuning.walkInBlizzard, Wind);
+
+        /// <summary>From 0 to 1, only in a blizzard.</summary>
+        public float Wind => Math.Max(0f, Snowfall - 0.5f) * 2f;
+
         /// <summary>Goes up with every lightning.</summary>
         public byte Strikes { get; private set; }
 
@@ -95,16 +126,18 @@ namespace ProjectZ.Core
         private bool IsThundering => sinceStrike >= ThunderDelay && sinceStrike < ThunderDelay + ThunderSeconds;
 
         /// <summary>How far zombies hear, compared with normal.</summary>
-        public float HearingFactor => Math.Min(Mix(1f, tuning.hearingInRain, Rain), IsThundering ? tuning.hearingInThunder : 1f);
+        public float HearingFactor => Math.Min(Math.Min(Mix(1f, tuning.hearingInRain, Rain), Mix(1f, tuning.hearingInBlizzard, Wind)), IsThundering ? tuning.hearingInThunder : 1f);
 
         /// <summary>How far zombies see, compared with normal.</summary>
-        public float SightFactor => Mix(1f, tuning.sightInFog, Fog) * Mix(1f, tuning.sightInRain, Rain);
+        public float SightFactor => Mix(1f, tuning.sightInFog, Fog) * Mix(1f, tuning.sightInRain, Rain) * Mix(1f, tuning.sightInBlizzard, Wind);
 
         /// <summary>Outdoors, in degrees Celsius.</summary>
         public float Temperature(float hour)
         {
             double share = 0.5 + 0.5 * Math.Cos((hour - 15f) / 24f * 2.0 * Math.PI);
-            return Mix(tuning.coldestHour, tuning.warmestHour, (float)share) + offset;
+            float degrees = Mix(tuning.coldestHour, tuning.warmestHour, (float)share) + offset;
+            // It would be rain otherwise.
+            return Snowfall > 0.2f ? Math.Min(degrees, 0f) : degrees;
         }
 
         /// <summary>Lets time pass.</summary>
@@ -125,7 +158,10 @@ namespace ProjectZ.Core
             float step = passed / tuning.changeSeconds;
             Rain = Approach(Rain, Kind == WeatherKind.Storm ? 1f : Kind == WeatherKind.Rain ? 0.55f : 0f, step);
             Fog = Approach(Fog, Kind == WeatherKind.Fog ? 1f : 0f, step);
-            Clouds = Approach(Clouds, Kind == WeatherKind.Clear || Kind == WeatherKind.Heat ? 0f : Kind == WeatherKind.Storm ? 1f : 0.75f, step);
+            Snowfall = Approach(Snowfall, Kind == WeatherKind.Blizzard ? 1f : Kind == WeatherKind.Snow ? 0.5f : 0f, step);
+            if (Snowfall > 0.2f) SnowCover = Math.Max(SnowCover, Approach(SnowCover, Wind > 0.3f ? 1f : tuning.snowfallCover, passed / tuning.secondsToCover * (1f + Wind)));
+            else SnowCover = Approach(SnowCover, 0f, passed / tuning.secondsToMelt * (1f + 2f * Rain));
+            Clouds = Approach(Clouds, Kind == WeatherKind.Clear || Kind == WeatherKind.Heat ? 0f : Kind == WeatherKind.Storm || Kind == WeatherKind.Blizzard ? 1f : 0.75f, step);
             // 10 degrees in the time that everything else needs.
             offset = Approach(offset, OffsetOf(Kind), step * 10f);
 
@@ -138,20 +174,22 @@ namespace ProjectZ.Core
         }
 
         /// <summary>Copies the host's weather. Rain and clouds follow by themselves.</summary>
-        public void Mirror(WeatherKind kind, byte strikes)
+        public void Mirror(WeatherKind kind, byte strikes, float snowCover)
         {
             Kind = kind;
+            SnowCover = Math.Max(0f, Math.Min(1f, snowCover));
             if (strikes == Strikes) return;
             Strike();
             Strikes = strikes;
         }
 
         /// <summary>Goes on as in a saved game, without a change that takes time.</summary>
-        public void Restore(WeatherKind kind, float secondsLeft)
+        public void Restore(WeatherKind kind, float secondsLeft, float snowCover)
         {
             Kind = kind;
             SecondsLeft = secondsLeft;
             Tick(tuning.changeSeconds * 3f, 1f, 12f, null);
+            SnowCover = Math.Max(0f, Math.Min(1f, snowCover));
         }
 
         private void Strike()
@@ -180,6 +218,8 @@ namespace ProjectZ.Core
                 case WeatherKind.Storm: return tuning.stormOffset;
                 case WeatherKind.Fog: return tuning.fogOffset;
                 case WeatherKind.Heat: return tuning.heatOffset;
+                case WeatherKind.Snow: return tuning.snowOffset;
+                case WeatherKind.Blizzard: return tuning.blizzardOffset;
                 default: return 0f;
             }
         }

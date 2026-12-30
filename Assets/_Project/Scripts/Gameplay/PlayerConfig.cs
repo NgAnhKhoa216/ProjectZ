@@ -10,17 +10,17 @@ namespace ProjectZ.Gameplay
     public sealed class PlayerConfig : ScriptableObject
     {
         [field: SerializeField, Min(1f)] public float MaxHealth { get; private set; } = 100f;
-        [field: SerializeField, Min(0f)] public float MoveSpeed { get; private set; } = 3.2f;
-        [field: SerializeField, Min(1f)] public float SprintMultiplier { get; private set; } = 1.7f;
+        [field: SerializeField, Min(0f)] public float MoveSpeed { get; private set; } = 2.1f;
+        [field: SerializeField, Min(1f)] public float SprintMultiplier { get; private set; } = 1.75f;
 
         /// <summary>A blade is lighter than a gun.</summary>
-        [field: SerializeField, Min(1f)] public float MeleeSpeedMultiplier { get; private set; } = 1.12f;
+        [field: SerializeField, Min(1f)] public float MeleeSpeedMultiplier { get; private set; } = 1.06f;
 
         /// <summary>How far zombies hear sprinting. Walking is silent.</summary>
         [field: SerializeField, Min(0f)] public float SprintNoiseRange { get; private set; } = 8f;
         [field: SerializeField, Min(0.1f)] public float SecondsBetweenSprintNoises { get; private set; } = 0.5f;
 
-        [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 400f;
+        [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 270f;
         [field: SerializeField, Min(0f)] public float InteractRange { get; private set; } = 2f;
 
         [field: Header("Walking slowly")]
@@ -88,10 +88,10 @@ namespace ProjectZ.Gameplay
 
         [field: Header("Needs")]
         [field: SerializeField, Min(1f)] public float MaxHunger { get; private set; } = 100f;
-        [field: SerializeField, Min(1f)] public float SecondsToStarve { get; private set; } = 360f;
+        [field: SerializeField, Min(1f)] public float SecondsToStarve { get; private set; } = 1500f;
         [field: SerializeField, Min(0f)] public float StarvingDamagePerSecond { get; private set; } = 1f;
         [field: SerializeField, Min(1f)] public float MaxThirst { get; private set; } = 100f;
-        [field: SerializeField, Min(1f)] public float SecondsToDehydrate { get; private set; } = 240f;
+        [field: SerializeField, Min(1f)] public float SecondsToDehydrate { get; private set; } = 1000f;
         [field: SerializeField, Min(0f)] public float DehydratedDamagePerSecond { get; private set; } = 2f;
 
         [field: Header("Wounds")]
@@ -129,9 +129,8 @@ namespace ProjectZ.Gameplay
         [field: Header("Inventory")]
         /// <summary>Pockets only. Bags are crafted.</summary>
         [field: SerializeField, Range(1, 8)] public int InventorySlots { get; private set; } = 4;
-        [field: SerializeField, Min(0)] public int StartingRounds { get; private set; } = 24;
 
-        /// <summary>Carried next to the pistol. Use one that never breaks, so running dry is survivable.</summary>
+        /// <summary>All that a new game begins with. Use one that never breaks.</summary>
         [field: SerializeField] public WeaponConfig StartingMelee { get; private set; }
 
         [SerializeField] private RecipeConfig[] recipes = Array.Empty<RecipeConfig>();

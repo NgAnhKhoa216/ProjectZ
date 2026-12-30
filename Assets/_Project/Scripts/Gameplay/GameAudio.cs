@@ -46,6 +46,8 @@ namespace ProjectZ.Gameplay
         private AudioSource ambienceDay;
         private AudioSource ambienceNight;
         private AudioSource rain;
+        private AudioSource wind;
+        private bool hasArrived;
         private AudioSource fire;
         private readonly List<(Vehicle Car, AudioSource Engine)> engines = new List<(Vehicle, AudioSource)>();
         private float muffled;
@@ -86,6 +88,7 @@ namespace ProjectZ.Gameplay
             ambienceDay = CreateLoop("Ambience Day", bank.ambienceDay);
             ambienceNight = CreateLoop("Ambience Night", bank.ambienceNight);
             rain = CreateLoop("Rain", bank.rain);
+            wind = CreateLoop("Wind", bank.wind);
             fire = CreateLoop("Fire", bank.fire);
             rotors = CreateLoop("Helicopter", bank.helicopter);
             rotors.spatialBlend = 0.7f;
@@ -403,6 +406,13 @@ namespace ProjectZ.Gameplay
         {
             Vector3 position = localPlayer.transform.position;
 
+            if (!hasArrived && session.Arrival != 0)
+            {
+                hasArrived = true;
+                // A crash, or a heart in the bunker.
+                Play(session.Arrival < 3 ? bank.crash : bank.heartbeat, position);
+            }
+
             bool isReloading = localPlayer.Weapons.Current.Gun?.IsReloading ?? false;
             if (isReloading && !wasReloading)
             {
@@ -492,6 +502,8 @@ namespace ProjectZ.Gameplay
             bool isInside = BuildingRoof.AreaAround(localPlayer.transform.position) > 0f;
             muffled = Mathf.MoveTowards(muffled, isInside ? 1f : 0f, Time.deltaTime * 2f);
             rain.volume = bank.rainVolume * GameSettings.Effects * session.Weather.Rain * Mathf.Lerp(1f, bank.indoorRain, muffled);
+            // A quiet snowfall also has a breath of it.
+            wind.volume = bank.rainVolume * GameSettings.Effects * Mathf.Max(session.Weather.Wind, session.Weather.Snowfall * 0.25f) * Mathf.Lerp(1f, bank.indoorRain, muffled);
             fire.volume = bank.fireVolume * GameSettings.Effects * Campfire.WarmthAt(localPlayer.transform.position);
 
             if (session.Story != null) FollowStory(session.Story);

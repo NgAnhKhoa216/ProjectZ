@@ -173,13 +173,15 @@ namespace ProjectZ.Gameplay
             wasDown = character.IsDown;
             // The character of a sleeper stays upright, because only its direction goes over the network.
             bool isSleeping = character.IsSleeping && !isDead;
+            // At the start of a game: on the back, then on the knees, then up.
+            float waking = Mathf.SmoothStep(0f, 1f, (character.Waking - 0.45f) / 0.35f);
             // The character lies at once. The body takes its time to tip over.
             float lying = Mathf.Clamp01(deadFor / DieSeconds);
             lying *= lying;
             transform.localPosition = isDead ? Vector3.forward * (BodyThickness * lying)
-                : isSleeping ? Vector3.up * BodyThickness : Vector3.zero;
+                : isSleeping ? Vector3.up * BodyThickness : Vector3.up * (BodyThickness * waking);
             transform.localRotation = isSleeping ? Quaternion.Euler(-90f, 0f, 0f)
-                : isDead ? Quaternion.Euler(90f * (1f - lying), 0f, 0f) : Quaternion.identity;
+                : isDead ? Quaternion.Euler(90f * (1f - lying), 0f, 0f) : Quaternion.Euler(-90f * waking, 0f, 0f);
 
             figure.Show(new BodyState
             {
@@ -192,10 +194,10 @@ namespace ProjectZ.Gameplay
                 Reload = Reloaded,
                 Cycle = Mathf.InverseLerp(CycleStart, shownWeapon.SecondsBetweenShots * CycleEnd, shotAge) % 1f,
                 ReloadStyle = shownWeapon.ReloadStyle,
-                IsCrouching = character.IsCrouching || character.IsKneeling,
+                IsCrouching = character.IsCrouching || character.IsKneeling || character.Waking > 0.15f && character.Waking < 0.8f,
                 IsDown = character.IsDown,
                 Collapse = collapse,
-                IsSleeping = isSleeping,
+                IsSleeping = isSleeping || character.Waking >= 0.8f,
                 HurtsHead = character.Hurts(BodyPart.Head),
                 HurtsChest = character.Hurts(BodyPart.Chest),
                 HurtsBelly = character.Hurts(BodyPart.Stomach),
@@ -229,7 +231,7 @@ namespace ProjectZ.Gameplay
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;
             if (character.IsSearching) return character.IsKneeling ? ArmPose.SearchLow : ArmPose.Search;
-            if (drawLeft > 0f) return ArmPose.Relaxed;
+            if (drawLeft > 0f || character.Waking > 0f) return ArmPose.Relaxed;
 
             float speed = Mathf.Abs(figure.Speed);
             bool isSprinting = speed > character.WalkSpeed * 1.2f;
@@ -254,7 +256,7 @@ namespace ProjectZ.Gameplay
 
         private void HoldWeapon()
         {
-            bool isBusy = character.IsClimbing || character.IsSearching || character.IsSleeping || character.Health.IsDead;
+            bool isBusy = character.IsClimbing || character.IsSearching || character.IsSleeping || character.Health.IsDead || character.Waking > 0.2f;
             bool isVisible = drawLeft <= 0f && !isBusy;
             weapon.gameObject.SetActive(isVisible);
             // A long gun has its light on the barrel, also while it is off.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
@@ -19,6 +20,18 @@ namespace ProjectZ.UI
 
         [SerializeField] private RoomSession session;
         [SerializeField] private string gameScene = "Town";
+        [SerializeField] private AudioClip hoverSound;
+        [SerializeField] private AudioClip clickSound;
+
+        /// <summary>The music comes slowly, and these must not wait for it.</summary>
+        private AudioSource sounds;
+        private VisualElement hovered;
+        private VisualElement shownPage;
+        private VisualElement bookPage;
+        private Difficulty difficulty;
+
+        /// <summary>One line of buttons for each place where a game can begin.</summary>
+        private readonly List<(Button Baby, Button Nightmare, Label Text)> choices = new List<(Button, Button, Label)>();
 
         private MenuBackdrop backdrop;
         private AudioSource music;
@@ -70,6 +83,19 @@ namespace ProjectZ.UI
             settingsPage.Add(new SettingsPage(() => ShowSettings(false)));
             root.Add(lanPage = CreateLanPage());
             root.Add(lobbyPage = CreateLobbyPage());
+            root.Add(bookPage = new SurvivalBook(() => ShowMode(null)));
+            UiStyle.Fill(bookPage);
+            bookPage.style.backgroundColor = UiStyle.Cover;
+            Choose(Difficulty.Baby);
+
+            sounds = gameObject.AddComponent<AudioSource>();
+            sounds.playOnAwake = false;
+            root.RegisterCallback<PointerOverEvent>(over => Hover(ButtonAt(over.target)));
+            // Before the button itself, because a click can take it away.
+            root.RegisterCallback<PointerDownEvent>(down =>
+            {
+                if (ButtonAt(down.target) != null) PlaySound(clickSound, 0.9f);
+            }, TrickleDown.TrickleDown);
 
             music = GetComponent<AudioSource>();
             music.volume = 0f;
@@ -85,6 +111,63 @@ namespace ProjectZ.UI
             backdrop.Advance(Time.unscaledDeltaTime);
             // Comes slowly, and follows the settings.
             music.volume = Mathf.MoveTowards(music.volume, MusicVolume * GameSettings.Music, Time.unscaledDeltaTime / MusicFadeSeconds);
+        }
+
+        /// <summary>The button, tab or link below the pointer, or null.</summary>
+        private static VisualElement ButtonAt(IEventHandler target)
+        {
+            for (var element = target as VisualElement; element != null; element = element.parent)
+            {
+                if (element is Button || element is Toggle || element.ClassListContains("z-bookmark") || element.ClassListContains("z-book-link")) return element.enabledInHierarchy ? element : null;
+            }
+
+            return null;
+        }
+
+        private void Hover(VisualElement button)
+        {
+            if (button == hovered) return;
+            hovered = button;
+            if (button != null) PlaySound(hoverSound, 0.5f);
+        }
+
+        private void PlaySound(AudioClip clip, float volume)
+        {
+            if (clip != null) sounds.PlayOneShot(clip, volume * GameSettings.Effects);
+        }
+
+        private void Choose(Difficulty wanted)
+        {
+            difficulty = wanted;
+            foreach ((Button baby, Button nightmare, Label text) in choices)
+            {
+                baby.EnableInClassList("z-choice--picked", wanted == Difficulty.Baby);
+                nightmare.EnableInClassList("z-choice--picked", wanted == Difficulty.Nightmare);
+                text.text = wanted == Difficulty.Baby ? "Fewer and weaker zombies, small hordes. A good way to learn."
+                    : "Faster and stronger, and they come more than twice as often. You get hungry sooner.";
+            }
+        }
+
+        private VisualElement CreateChoice()
+        {
+            var box = new VisualElement();
+            box.style.marginTop = 12f;
+            box.Add(UiStyle.CreateFaint("DIFFICULTY OF A NEW GAME", 12));
+            VisualElement line = UiStyle.CreateLine();
+            var baby = new Button(() => Choose(Difficulty.Baby)) { text = "BABY" };
+            var nightmare = new Button(() => Choose(Difficulty.Nightmare)) { text = "NIGHTMARE" };
+            baby.AddToClassList("z-choice");
+            nightmare.AddToClassList("z-choice");
+            nightmare.AddToClassList("z-choice--nightmare");
+            line.Add(baby);
+            line.Add(nightmare);
+            box.Add(line);
+            Label text = Text("", 13);
+            text.style.color = UiStyle.Faint;
+            text.style.height = 34f;
+            box.Add(text);
+            choices.Add((baby, nightmare, text));
+            return box;
         }
 
         private void OnDestroy() => session.Changed -= Refresh;
@@ -103,6 +186,7 @@ namespace ProjectZ.UI
             page.Add(CreateItem("STORY MODE", () => ShowMode(storyPage)));
             page.Add(CreateItem("ENDLESS SURVIVAL", () => ShowMode(endlessPage)));
             page.Add(CreateItem("LAN CO-OP", () => ShowLan(true)));
+            page.Add(CreateItem("SURVIVAL BOOK", () => ShowMode(bookPage)));
             page.Add(CreateItem("SETTINGS", () => ShowSettings(true)));
             page.Add(CreateItem("EXIT GAME", UiStyle.ExitGame));
             Label version = UiStyle.CreateFaint($"Version {Application.version}     LAN {LanProtocol.Version}", 13);
@@ -119,12 +203,13 @@ namespace ProjectZ.UI
             SaveData saved = GameSaver.Read(false, withStory, out string problem);
             if (saved != null)
             {
-                page.Add(UiStyle.CreateButton($"Continue   (Day {saved.day}, level {saved.player.level})",
-                    () => GameSaver.Play(gameScene, saved, withStory), true));
+                page.Add(UiStyle.CreateButton($"Continue   (Day {saved.day}, level {saved.player.level}, {saved.difficulty})",
+                    () => GameSaver.Play(gameScene, saved, withStory, saved.difficulty), true));
             }
 
+            page.Add(CreateChoice());
             page.Add(CreateStartButton("New Game", saved != null || problem.Length > 0,
-                () => GameSaver.Play(gameScene, null, withStory)));
+                () => GameSaver.Play(gameScene, null, withStory, difficulty)));
             AddProblem(page, problem);
             page.Add(UiStyle.CreateButton("Back", () => ShowMode(null)));
             return page;
@@ -148,7 +233,7 @@ namespace ProjectZ.UI
             SaveData saved = GameSaver.Read(true, withStory, out string problem);
             if (saved != null)
             {
-                form.Add(UiStyle.CreateButton($"Continue Saved Room   (Day {saved.day})", () => CreateRoom(saved), true));
+                form.Add(UiStyle.CreateButton($"Continue Saved Room   (Day {saved.day}, {saved.difficulty})", () => CreateRoom(saved), true));
             }
 
             form.Add(CreateStartButton("Create Room", saved != null || problem.Length > 0, () => CreateRoom(null)));
@@ -203,6 +288,7 @@ namespace ProjectZ.UI
             lanForm.Add(storyForm = CreateHostForm(true));
             lanForm.Add(endlessForm = CreateHostForm(false));
             ChooseRoomMode(true);
+            lanForm.Add(CreateChoice());
 
             codeField = UiStyle.CreateField("Room code", "", RoomCode.Length);
             lanForm.Add(Spaced(codeField));
@@ -242,13 +328,7 @@ namespace ProjectZ.UI
         {
             bool inRoom = session.State == RoomState.InRoom;
             bool isBusy = session.State == RoomState.Searching || session.State == RoomState.Connecting;
-            bool isFront = !inRoom && !isLanOpen && !isSettingsOpen;
-            UiStyle.Show(mainPage, isFront && modePage == null);
-            UiStyle.Show(storyPage, isFront && modePage == storyPage);
-            UiStyle.Show(endlessPage, isFront && modePage == endlessPage);
-            UiStyle.Show(settingsPage, !inRoom && !isLanOpen && isSettingsOpen);
-            UiStyle.Show(lanPage, !inRoom && isLanOpen);
-            UiStyle.Show(lobbyPage, inRoom);
+            ShowPage(inRoom ? lobbyPage : isLanOpen ? lanPage : isSettingsOpen ? settingsPage : modePage ?? mainPage);
 
             UiStyle.Show(lanForm, !isBusy);
             UiStyle.Show(cancelButton, isBusy);
@@ -263,11 +343,22 @@ namespace ProjectZ.UI
             if (inRoom) RefreshLobby();
         }
 
+        /// <summary>The new page slides in from the left.</summary>
+        private void ShowPage(VisualElement page)
+        {
+            if (page == shownPage) return;
+            shownPage = page;
+            foreach (VisualElement one in new[] { mainPage, storyPage, endlessPage, settingsPage, lanPage, lobbyPage, bookPage }) UiStyle.Show(one, one == page);
+            page.AddToClassList("z-page--away");
+            // Once it has been drawn there, or it would not move.
+            page.schedule.Execute(() => page.RemoveFromClassList("z-page--away")).StartingIn(20);
+        }
+
         private void RefreshLobby()
         {
             codeLabel.text = session.Code == null ? "Joined by address" : $"Room {session.Code}";
             addressLabel.text = session.IsHost
-                ? $"{(isRoomStory ? "Story Mode" : "Endless Survival")}\nAddress: {string.Join(" or ", LanAddresses.Own())}   Port: {LanProtocol.GamePort}{DescribeSave()}"
+                ? $"{(isRoomStory ? "Story Mode" : "Endless Survival")}, {(roomSave == null ? difficulty : roomSave.difficulty)}\nAddress: {string.Join(" or ", LanAddresses.Own())}   Port: {LanProtocol.GamePort}{DescribeSave()}"
                 : "";
             lobbyMessage.text = session.Message;
             readyButton.text = IsLocalReady() ? "Not Ready" : "Ready";
@@ -301,7 +392,7 @@ namespace ProjectZ.UI
 
         private void StartRoom()
         {
-            GameSaver.PrepareRoom(roomSave, isRoomStory);
+            GameSaver.PrepareRoom(roomSave, isRoomStory, difficulty);
             session.StartGame();
         }
 
@@ -336,7 +427,7 @@ namespace ProjectZ.UI
             var page = new VisualElement();
             page.style.width = 440f;
             page.style.flexGrow = 1f;
-            page.style.marginLeft = 70f;
+            page.AddToClassList("z-page");
             page.style.paddingLeft = page.style.paddingRight = 34f;
             page.style.justifyContent = Justify.Center;
             page.style.backgroundColor = new Color(0.02f, 0.024f, 0.024f, 0.86f);

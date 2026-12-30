@@ -74,7 +74,7 @@ namespace ProjectZ.UI
             ShowStats();
             ShowGear();
             while (slots.Count < player.Inventory.Slots.Count) AddSlot();
-            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i]);
+            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i], input.IsNew(i));
 
             int used = player.Inventory.Slots.Count(slot => !slot.IsEmpty);
             bagState.text = $"{player.BagName}     {used} / {slots.Count}";

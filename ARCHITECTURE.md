@@ -71,6 +71,18 @@ lightnings, and blend rain, clouds and fog themselves. It also gives the factors
 `BodyHeat` in Core turns temperature, rain, roofs and fire into wetness, body temperature and illness. `WeatherView`
 draws rain and fog around the local player. A `Campfire` has no fuel of its own: its fuel is the health of the structure.
 
+Snow: `Weather.SnowCover` grows while it snows and melts afterwards. The host sends it, and `WalkFactor` and `RoadState` make
+it slow. `TownView` lays a white copy of the ground, roofs and trees a little above them and grows it with the cover.
+
+Difficulty: `DifficultyRules` in Core has the factors for zombies, hordes and needs, and `GameSession.Rules` the ones of this
+game. Nobody else asks which difficulty it is. It is part of the saved game and of `WorldSnapshot`.
+
+Arrival: `TownLandmarks` in Core places the wrecks and the bunker, each with four places to wake up. `GameSaver` picks one for a
+new game, and `GameSession.Arrival` is set for its first 40 seconds, so that guests hear of it as well. Every computer tells the
+story by itself (`LocalPlayerInput.ArrivalLeft`, `ArrivalView`), and nobody is hurt before the first step.
+
+Turning: `Turning` in Core turns a character towards the pointer, but not when the pointer is almost on the character.
+
 Cars: `CarMotion` in Core has speed, fuel and health, and `Vehicle` moves the car and finds out what it hits. The host
 drives with the keys of whoever sits in front. For players in a car `PlayerIntent.Move` means steering and power, and
 `Crouch` the handbrake. `CarSnapshot` also says who sits where, and the car carries its riders on every computer. Zombies

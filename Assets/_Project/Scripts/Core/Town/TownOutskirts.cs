@@ -164,12 +164,6 @@ namespace ProjectZ.TownPlan
             new Spot(0f, -150f), new Spot(0f, -205f), new Spot(-130f, South), new Spot(-60f, South), new Spot(60f, South), new Spot(130f, South), new Spot(-90f, -145f), new Spot(90f, -145f)
         };
 
-        private static readonly Spot[] FarStarts =
-        {
-            new Spot(West, 34f), new Spot(West, -60f), new Spot(-175f, 0f), new Spot(East, 88f), new Spot(East, -100f), new Spot(172f, 0f), new Spot(-80f, North),
-            new Spot(56f, North), new Spot(-40f, South), new Spot(90f, South)
-        };
-
         private static readonly (Species, Spot, int)[] FarAnimals =
         {
             (Species.Deer, new Spot(-60f, 160f), 3), (Species.Wolf, new Spot(-130f, 160f), 3), (Species.Bear, new Spot(130f, 185f), 1), (Species.Deer, new Spot(110f, 150f), 2),

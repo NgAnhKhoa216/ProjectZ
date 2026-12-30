@@ -14,7 +14,8 @@ namespace ProjectZ.Gameplay
         Bag,
         Map,
         Health,
-        Storage
+        Storage,
+        Book
     }
 
     /// <summary>Turns keyboard and mouse into a <see cref="PlayerIntent"/> for the local player.</summary>
@@ -23,6 +24,9 @@ namespace ProjectZ.Gameplay
     {
         /// <summary>Slots that a number key uses.</summary>
         public const int NumberKeys = 8;
+
+        /// <summary>The story of how somebody came here, and then the part in which they get up.</summary>
+        public const float ArrivalSeconds = 18f, WakeSeconds = 4.5f;
 
         private const float TapSeconds = 0.35f;
         private const float ZoomPerSecond = 0.6f;
@@ -46,6 +50,8 @@ namespace ProjectZ.Gameplay
         private InputAction bag;
         private InputAction map;
         private InputAction health;
+        private InputAction book;
+        private bool hasArrived;
         private bool wasPaused;
         private int? requestedUse;
         private int? requestedDiscard;
@@ -53,6 +59,8 @@ namespace ProjectZ.Gameplay
         private int? requestedStore;
         private int? requestedTake;
         private bool wasBoxOpen;
+        private float lastSearch;
+        private int[] countsBefore = Array.Empty<int>();
         private InputAction sprint;
         private InputAction interact;
         private InputAction openCrafting;
@@ -78,7 +86,13 @@ namespace ProjectZ.Gameplay
 
         public GamePanel Panel { get; private set; }
 
+        /// <summary>Whether a slot of the bag got something in the last search.</summary>
+        public bool IsNew(int slot) => slot < character.Inventory.Slots.Count && character.Inventory.Slots[slot].Count > (slot < countsBefore.Length ? countsBefore[slot] : 0);
+
         public int SelectedRecipe { get; private set; }
+
+        /// <summary>Seconds until a new player can move.</summary>
+        public float ArrivalLeft { get; private set; }
 
         public BuildMode BuildMode { get; private set; }
 
@@ -114,6 +128,7 @@ namespace ProjectZ.Gameplay
             bag = Add("Bag", InputActionType.Button, "<Keyboard>/i");
             map = Add("Map", InputActionType.Button, "<Keyboard>/m");
             health = Add("Health", InputActionType.Button, "<Keyboard>/h");
+            book = Add("Book", InputActionType.Button, "<Keyboard>/j");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
             openCrafting = Add("Crafting", InputActionType.Button, "<Keyboard>/t");
@@ -195,6 +210,7 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            if (IsArriving()) return;
             if (menu.WasPressedThisFrame())
             {
                 bool isAnythingOpen = Panel != GamePanel.None || BuildMode.IsOpen;
@@ -223,12 +239,14 @@ namespace ProjectZ.Gameplay
             if (bag.WasPressedThisFrame()) Toggle(GamePanel.Bag);
             if (map.WasPressedThisFrame()) Toggle(GamePanel.Map);
             if (health.WasPressedThisFrame()) Toggle(GamePanel.Health);
+            if (book.WasPressedThisFrame()) Toggle(GamePanel.Book);
 
             // The host opens and closes the box, and this follows.
             bool isBoxOpen = character.OpenBox != null;
             if (isBoxOpen && !wasBoxOpen) Panel = GamePanel.Storage;
             else if (!isBoxOpen && Panel == GamePanel.Storage) Panel = GamePanel.None;
             wasBoxOpen = isBoxOpen;
+            FollowSearch();
 
             // Building shares its place and some keys with the panels.
             if (build.WasPressedThisFrame() && !character.IsDown && !isInCar) BuildMode.Toggle();
@@ -303,6 +321,44 @@ namespace ProjectZ.Gameplay
                 SwitchWeapon = isMouseFree ? ReadSwitchWeapon() : 0
             };
             Send(intent);
+        }
+
+        /// <summary>At the start of a new game the character lies there, and only the story can be skipped.</summary>
+        private bool IsArriving()
+        {
+            if (!hasArrived && session.Arrival != 0)
+            {
+                hasArrived = true;
+                ArrivalLeft = ArrivalSeconds;
+            }
+
+            if (ArrivalLeft <= 0f) return false;
+            ArrivalLeft = Mathf.Max(0f, ArrivalLeft - Time.deltaTime);
+            bool isSkipped = jump.WasPressedThisFrame() || interact.WasPressedThisFrame() || menu.WasPressedThisFrame() || fire.WasPressedThisFrame();
+            if (isSkipped) ArrivalLeft = Mathf.Min(ArrivalLeft, WakeSeconds);
+            character.Waking = Mathf.Clamp01(ArrivalLeft / WakeSeconds);
+            StandStill();
+            return true;
+        }
+
+        /// <summary>After a search the bag opens, to throw away what is not worth its place.</summary>
+        private void FollowSearch()
+        {
+            // The end itself is never seen: the progress goes back to 0 at once. On a guest's computer it comes in steps.
+            const float nearlyDone = 0.8f;
+            bool isSearching = character.SearchProgress > 0f && !character.IsTreating;
+            if (isSearching && lastSearch <= 0f) Remember();
+            else if (Panel == GamePanel.None && !isSearching && lastSearch >= nearlyDone && !(character.ReachableLoot is PlayerCharacter)) Panel = GamePanel.Bag;
+            lastSearch = isSearching ? character.SearchProgress : 0f;
+            // Later it is not new any more.
+            if (!isSearching && Panel != GamePanel.Bag) Remember();
+
+            void Remember()
+            {
+                IReadOnlyList<ItemStack<ItemConfig>> slots = character.Inventory.Slots;
+                if (countsBefore.Length != slots.Count) countsBefore = new int[slots.Count];
+                for (int i = 0; i < slots.Count; i++) countsBefore[i] = slots[i].Count;
+            }
         }
 
         /// <summary>Moves in the list, over bags that are too small or still too large.</summary>

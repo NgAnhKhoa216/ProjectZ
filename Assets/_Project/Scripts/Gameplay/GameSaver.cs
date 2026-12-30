@@ -28,15 +28,17 @@ namespace ProjectZ.Gameplay
 
         /// <summary>What was chosen in the menu. Endless Survival otherwise.</summary>
         private static bool isStory;
+        private static Difficulty difficulty;
+
+        /// <summary>Seconds in which guests that load slower than the host still see how everybody came here.</summary>
+        private const float ArrivalSeconds = 40f;
+
 
         [SerializeField] private GameSession session;
         [SerializeField] private PlayerCharacter player;
         [SerializeField] private ZombieSpawner spawner;
         [SerializeField] private StructureManager structures;
         [SerializeField] private DroppedItems drops;
-
-        [Tooltip("A new game begins at one of these.")]
-        [SerializeField] private Transform[] starts = Array.Empty<Transform>();
 
         private readonly List<PlayerSave> absent = new List<PlayerSave>();
         private SaveFile file;
@@ -52,10 +54,12 @@ namespace ProjectZ.Gameplay
         /// <param name="scene">For a new game.</param>
         /// <param name="saved">Null for a new game.</param>
         /// <param name="withStory">Whether it is Story mode.</param>
-        public static void Play(string scene, SaveData saved, bool withStory)
+        /// <param name="wanted">For a new game.</param>
+        public static void Play(string scene, SaveData saved, bool withStory, Difficulty wanted)
         {
             isFromMenu = true;
             isStory = withStory;
+            difficulty = wanted;
             toLoad = saved;
             SceneManager.LoadScene(saved == null ? scene : saved.scene);
         }
@@ -63,9 +67,11 @@ namespace ProjectZ.Gameplay
         /// <summary>Call right before a room starts its game.</summary>
         /// <param name="saved">Null for a new game.</param>
         /// <param name="withStory">Whether it is Story mode.</param>
-        public static void PrepareRoom(SaveData saved, bool withStory)
+        /// <param name="wanted">For a new game.</param>
+        public static void PrepareRoom(SaveData saved, bool withStory, Difficulty wanted)
         {
             toLoad = saved;
+            difficulty = wanted;
             isStory = withStory;
         }
 
@@ -121,6 +127,9 @@ namespace ProjectZ.Gameplay
             SaveData data = toLoad;
             toLoad = null;
             Status = "";
+            // A restart after a saved game keeps its difficulty.
+            if (data != null) difficulty = data.difficulty <= Difficulty.Nightmare ? data.difficulty : Difficulty.Nightmare;
+            session.Difficulty = difficulty;
             if (data == null && !session.IsReplica) StartSomewhere();
             // Only the host knows everything.
             if (session.IsReplica || (session.IsSolo && !isFromMenu))
@@ -139,15 +148,28 @@ namespace ProjectZ.Gameplay
             if (data != null) Load(data);
         }
 
-        /// <summary>Moves everybody to one of the places for a new game, side by side as they are.</summary>
+        /// <summary>Everybody came here in the same way, but woke up at another place.</summary>
         private void StartSomewhere()
         {
-            if (starts.Length == 0) return;
-            Vector3 shift = starts[UnityEngine.Random.Range(0, starts.Length)].position - player.transform.position;
-            // The local player of a room stands a step aside. Nobody notices that.
-            shift.y = 0f;
-            foreach (PlayerCharacter one in session.Players) one.Teleport(one.transform.position + shift);
+            // The small arena has none.
+            if (ArenaNavMesh.World.GetComponent<TownView>() == null) return;
+            IReadOnlyList<Arrival> arrivals = TownView.Layout.Arrivals;
+            Arrival arrival = arrivals[UnityEngine.Random.Range(0, arrivals.Count)];
+            for (int i = 0; i < session.Players.Count; i++)
+            {
+                Spot spot = arrival.Spots[i % arrival.Spots.Length];
+                session.Players[i].Teleport(new Vector3(spot.X, session.Players[i].transform.position.y, spot.Z));
+            }
+
+            session.Arrival = (byte)(arrival.Kind + 1);
+            StartCoroutine(EndArrival());
             spawner.KeepsAwayAtStart = true;
+        }
+
+        private System.Collections.IEnumerator EndArrival()
+        {
+            yield return new WaitForSeconds(ArrivalSeconds);
+            session.Arrival = 0;
         }
 
         private void Update()
@@ -216,6 +238,8 @@ namespace ProjectZ.Gameplay
                 kills = session.Kills,
                 weather = session.Weather.Kind,
                 weatherLeft = session.Weather.SecondsLeft,
+                snow = session.Weather.SnowCover,
+                difficulty = session.Difficulty,
                 storyStage = session.Story == null ? StoryStage.None : session.Story.Progress.Stage,
                 storyParts = session.Story == null ? (byte)0 : session.Story.Progress.Parts,
                 storyLeft = session.Story == null ? 0f : session.Story.Progress.SecondsLeft,
@@ -262,7 +286,7 @@ namespace ProjectZ.Gameplay
                 session.Story.Restore(data.storyStage, data.storyParts, data.storyLeft, data.storyHiding.ConvertAll(ToVector));
             }
 
-            if (data.weather <= WeatherKind.Heat) session.Weather.Restore(data.weather, data.weatherLeft);
+            if (data.weather <= WeatherKind.Blizzard) session.Weather.Restore(data.weather, data.weatherLeft, data.snow);
             LoadPlayers(data, catalog);
             for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++) Vehicle.All[i].Restore(data.cars[i]);
             // A file without a size is from before the map grew. Without cars it is even older.

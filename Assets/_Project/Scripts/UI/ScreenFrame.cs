@@ -14,7 +14,7 @@ namespace ProjectZ.UI
 
         private static readonly (GamePanel Panel, string Title, string Key)[] Tabs =
         {
-            (GamePanel.Bag, "INVENTORY", "I"), (GamePanel.Health, "HEALTH", "H"), (GamePanel.Crafting, "CRAFTING", "T"), (GamePanel.Map, "MAP", "M")
+            (GamePanel.Bag, "INVENTORY", "I"), (GamePanel.Health, "HEALTH", "H"), (GamePanel.Crafting, "CRAFTING", "T"), (GamePanel.Map, "MAP", "M"), (GamePanel.Book, "BOOK", "J")
         };
 
         private readonly GameSession session;

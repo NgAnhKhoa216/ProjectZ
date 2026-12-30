@@ -86,11 +86,16 @@ namespace ProjectZ.UI
             kind.style.width = KindWidth;
         }
 
-        public void Set(in ItemStack<ItemConfig> stack)
+        /// <param name="stack">What is in it.</param>
+        /// <param name="isNew">Whether it was just found.</param>
+        public void Set(in ItemStack<ItemConfig> stack, bool isNew = false)
         {
+            isNew &= !stack.IsEmpty;
+            style.backgroundColor = isNew ? UiStyle.Selected : new StyleColor(StyleKeyword.Null);
             count.text = stack.IsEmpty || stack.Item.MaxStack == 1 ? "" : $"x {stack.Count}";
             itemName.text = stack.IsEmpty ? "" : stack.Item.DisplayName;
-            kind.text = stack.IsEmpty ? "" : DescribeKind(stack.Item);
+            kind.text = stack.IsEmpty ? "" : isNew ? "NEW" : DescribeKind(stack.Item);
+            kind.style.color = isNew ? UiStyle.Accent : UiStyle.Faint;
             UiStyle.SetPicture(picture, stack.IsEmpty ? null : stack.Item.Picture);
         }
 

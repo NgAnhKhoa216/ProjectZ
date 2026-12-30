@@ -14,7 +14,7 @@ namespace ProjectZ.Core
         public float bodyPerDegree = 0.25f;
 
         /// <summary>How long the body takes for most of the way.</summary>
-        public float bodySeconds = 45f;
+        public float bodySeconds = 110f;
 
         /// <summary>What a house does: this much of the difference to a pleasant temperature.</summary>
         public float houseTemperature = 18f;
@@ -38,12 +38,12 @@ namespace ProjectZ.Core
         public float heatStroke = 39f;
 
         /// <summary>From healthy to a high fever while cold. Freezing is twice as fast.</summary>
-        public float secondsToFever = 130f;
-        public float secondsToRecover = 200f;
+        public float secondsToFever = 300f;
+        public float secondsToRecover = 420f;
 
-        public float freezingDamage = 0.5f;
-        public float heatStrokeDamage = 0.6f;
-        public float feverDamage = 0.2f;
+        public float freezingDamage = 0.35f;
+        public float heatStrokeDamage = 0.4f;
+        public float feverDamage = 0.1f;
 
         public float hotThirst = 1.8f;
         public float feverThirst = 1.4f;
@@ -60,7 +60,7 @@ namespace ProjectZ.Core
         /// <summary>Outdoors.</summary>
         public float Temperature;
 
-        /// <summary>From 0 to 1, also when a roof keeps it off.</summary>
+        /// <summary>From 0 to 1, also when a roof keeps it off. Snow counts a little.</summary>
         public float Rain;
 
         /// <summary>From 0 to 1, closest to a fire.</summary>

@@ -62,6 +62,9 @@ namespace ProjectZ.Editor
             music.loop = true;
             // MenuScreen lets it come slowly.
             music.volume = 0f;
+            var screen = menu.GetComponent<MenuScreen>();
+            Set(screen, "hoverSound", LoadSound("UiHover"));
+            Set(screen, "clickSound", LoadSound("UiClick"));
         }
 
         internal static PanelSettings LoadOrCreatePanel()

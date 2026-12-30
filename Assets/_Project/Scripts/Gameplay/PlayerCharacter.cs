@@ -127,6 +127,11 @@ namespace ProjectZ.Gameplay
         /// <summary>On the ground with a last pistol, and dead unless somebody helps.</summary>
         public bool IsDown => Has(PlayerCondition.Down, knockdown.IsDown);
 
+        private bool hasActed;
+
+        /// <summary>From 1, on the ground at the start of a new game, to 0, on the feet. Only shown at this computer.</summary>
+        public float Waking { get; set; }
+
         public bool IsSleeping => Has(PlayerCondition.Sleeping, isSleeping);
 
         /// <summary>Who decides about sleep. Set by the manager itself. Null in a scene without one.</summary>
@@ -258,7 +263,7 @@ namespace ProjectZ.Gameplay
 
         /// <summary>With the weapon in hand.</summary>
         public float WalkSpeed =>
-            config.MoveSpeed * Wounds.SpeedFactor * Heat.SpeedFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
+            config.MoveSpeed * Wounds.SpeedFactor * Heat.SpeedFactor * Session.Weather.WalkFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
 
         public float SprintSpeed => WalkSpeed * config.SprintMultiplier;
 
@@ -315,10 +320,8 @@ namespace ProjectZ.Gameplay
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
             Thirst = new Need(config.MaxThirst, config.SecondsToDehydrate);
             Inventory = new Inventory<ItemConfig>(config.InventorySlots, item => item.MaxStack);
-            if (weapon.Ammo != null) Inventory.Add(weapon.Ammo, config.StartingRounds);
-
-            Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, weapon, Stamina.TrySpend);
-            if (config.StartingMelee != null) Weapons.Acquire(config.StartingMelee, equip: false);
+            // Only a knife. Every gun has to be found.
+            Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, config.StartingMelee != null ? config.StartingMelee : weapon, Stamina.TrySpend);
             Weapons.ShotHeard += range => NoiseMade?.Invoke(transform.position, range);
             Weapons.TreeHit += Chop;
             Experience = new Experience(config.FirstLevelCost, config.LevelCostGrowth);
@@ -334,6 +337,7 @@ namespace ProjectZ.Gameplay
             // More than is left, because on the ground nothing rescues any more.
             else if (isOver) Health.TakeDamage(Health.Current + 1f);
             if (Health.IsDead) return;
+            hasActed |= intent.Move != Vector3.zero || intent.Fire || intent.Interact;
             if (isSleeping)
             {
                 Sleep(intent, deltaTime);
@@ -417,7 +421,10 @@ namespace ProjectZ.Gameplay
             LeaveCar();
             storage = null;
             knockdown.Begin();
-            Weapons.BeginLastStand(weapon, config.Knockdown.rounds);
+            // Whoever has no gun yet only finds a few bullets for the last one.
+            bool hasGun = false;
+            foreach (OwnedWeapon own in Weapons.Owned) hasGun |= own.Gun != null;
+            Weapons.BeginLastStand(weapon, hasGun ? config.Knockdown.rounds : config.Knockdown.rounds / 2);
             StopSearch();
             StopTreatment();
             return config.Knockdown.health;
@@ -894,17 +901,28 @@ namespace ProjectZ.Gameplay
         /// <summary>Somebody or something hit this player, which leaves a wound.</summary>
         public void TakeDamage(float amount)
         {
+            // Nobody is bitten while the story of the arrival is told.
+            if (Session.Arrival != 0 && !hasActed) return;
             if (knockdown.SafeLeft > 0f || (Car != null && Car.TryAbsorb(amount))) return;
             bool wasDown = knockdown.IsDown;
             amount *= Armor.DamageFactor(worn);
             if (Health.TakeDamage(amount) && !wasDown) Wounds.Attack(amount, Roll, worn);
         }
 
+        /// <summary>Its jaws close around a leg. The noise carries far.</summary>
+        public void StepIntoTrap(float damage)
+        {
+            const float noise = 18f;
+            MakeNoise(noise);
+            Notice(PlayerNotice.BearTrap);
+            if (Health.TakeDamage(damage)) Wounds.Fall(damage, Roll);
+        }
+
         private static float Roll() => UnityEngine.Random.value;
 
         private void TickNeeds(float deltaTime)
         {
-            float needs = deltaTime * (isSleeping ? config.SleepNeedsFactor : 1f);
+            float needs = deltaTime * (isSleeping ? config.SleepNeedsFactor : 1f) * Session.Rules.Needs;
             bool hasMedicine = Wounds.PainReliefLeft > 0f;
             Health.TakeDamage(Heat.Tick(deltaTime, FeelSurroundings(), hasMedicine));
             Hunger.Tick(needs * Heat.HungerFactor);
@@ -924,7 +942,8 @@ namespace ProjectZ.Gameplay
         private Surroundings FeelSurroundings() => new Surroundings
         {
             Temperature = Session.Weather.Temperature(Session.Clock.Hour),
-            Rain = Session.Weather.Rain,
+            // Snow makes less wet than rain.
+            Rain = Mathf.Max(Session.Weather.Rain, Session.Weather.Snowfall * 0.35f),
             Fire = Campfire.WarmthAt(transform.position),
             IsIndoors = Car != null && !Car.IsOpen || BuildingRoof.AreaAround(transform.position) > 0f,
             IsRunning = isSprinting,
@@ -998,11 +1017,8 @@ namespace ProjectZ.Gameplay
 
             Vector3 aim = intent.AimPoint - transform.position;
             aim.y = 0f;
-            if (aim.sqrMagnitude > 0.01f)
-            {
-                transform.rotation = Quaternion.RotateTowards(
-                    transform.rotation, Quaternion.LookRotation(aim), config.TurnDegreesPerSecond * deltaTime);
-            }
+            transform.rotation = Quaternion.Euler(0f, Turning.Next(transform.eulerAngles.y, aim.x, aim.z, move.x, move.z,
+                config.TurnDegreesPerSecond, deltaTime), 0f);
         }
 
         /// <summary>

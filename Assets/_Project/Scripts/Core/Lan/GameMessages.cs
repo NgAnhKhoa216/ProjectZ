@@ -90,7 +90,8 @@ namespace ProjectZ.Core.Lan
         TooManyZombies,
         TooHungry,
         TooThirsty,
-        TooColdToSleep
+        TooColdToSleep,
+        BearTrap
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -148,6 +149,13 @@ namespace ProjectZ.Core.Lan
         /// <summary>Goes up with every horde, which comes from this direction in steps of 45 degrees.</summary>
         public byte Hordes, HordeDirection;
         public WeatherKind Weather;
+
+        /// <summary>What lies on the ground, from 0 to 1.</summary>
+        public float Snow;
+        public Difficulty Difficulty;
+
+        /// <summary>How everybody came here, in the first moments of a new game. 0 afterwards.</summary>
+        public byte Arrival;
 
         /// <summary>See Story.</summary>
         public StoryStage Story;
@@ -432,6 +440,9 @@ namespace ProjectZ.Core.Lan
             writer.Write(world.Hordes);
             writer.Write(world.HordeDirection);
             writer.Write((byte)world.Weather);
+            writer.Write(PackShare(world.Snow));
+            writer.Write((byte)world.Difficulty);
+            writer.Write(world.Arrival);
             writer.Write(world.Strikes);
             writer.Write((byte)world.Story);
             writer.Write(world.StoryParts);
@@ -535,7 +546,11 @@ namespace ProjectZ.Core.Lan
                 read.Hordes = reader.ReadByte();
                 read.HordeDirection = reader.ReadByte();
                 read.Weather = (WeatherKind)reader.ReadByte();
-                if (read.Weather > WeatherKind.Heat) throw new FormatException("Unknown weather");
+                if (read.Weather > WeatherKind.Blizzard) throw new FormatException("Unknown weather");
+                read.Snow = reader.ReadByte() / 255f;
+                read.Difficulty = (Difficulty)reader.ReadByte();
+                if (read.Difficulty > Difficulty.Nightmare) throw new FormatException("Unknown difficulty");
+                read.Arrival = reader.ReadByte();
                 read.Strikes = reader.ReadByte();
                 read.Story = (StoryStage)reader.ReadByte();
                 if (read.Story > StoryStage.Rescued) throw new FormatException("Unknown part of the story");

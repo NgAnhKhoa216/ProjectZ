@@ -107,6 +107,8 @@ namespace ProjectZ.Gameplay
 
         /// <summary>The weather around the driver, or a mild day without one.</summary>
         public RoadState Road => road;
+        /// <summary>The wheels are deep in the snow. Guests only see that it hardly moves.</summary>
+        public bool IsStuck => isReplica ? road.IsDeep && Mathf.Abs(motion.Speed) < 0.3f : motion.IsStuck;
         public bool CanGetOut => Mathf.Abs(motion.Speed) < ExitSpeed;
 
         public string Verb => Driver == null ? $"Drive the {spec.Name}" : $"Get {(IsOpen ? "on" : "in")} the {spec.Name}";
@@ -188,7 +190,7 @@ namespace ProjectZ.Gameplay
         }
 
         private static RoadState WeatherAt(PlayerCharacter driver) =>
-            new RoadState(driver.Session.Weather.Rain, driver.Session.Weather.Temperature(driver.Session.Clock.Hour));
+            new RoadState(driver.Session.Weather.Rain, driver.Session.Weather.Temperature(driver.Session.Clock.Hour), driver.Session.Weather.SnowCover);
 
         /// <summary>Frees the seat of a player. Only the player calls it.</summary>
         public void Leave(PlayerCharacter player)

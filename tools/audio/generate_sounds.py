@@ -212,6 +212,28 @@ def loop_noise(low, high):
     return band(rng.standard_normal(LOOP_SECONDS * LOOP_RATE), low, high, LOOP_RATE)
 
 
+def blizzard():
+    """Gusts that howl: a narrow band of noise that goes up and down, over a deep rush."""
+    gust = 0.55 + 0.45 * np.sin(2 * np.pi * 2 * np.arange(LOOP_SECONDS * LOOP_RATE) / (LOOP_SECONDS * LOOP_RATE)) * tone(5 / LOOP_SECONDS)
+    high = 0.5 + 0.5 * tone(3 / LOOP_SECONDS)
+    howl = norm(loop_noise(420, 560)) * high + norm(loop_noise(300, 390)) * (1 - high)
+    return norm(norm(loop_noise(90, 700)) * 0.8 * gust + howl * 0.7 * gust ** 2 + norm(loop_noise(1500, 5000)) * 0.12 * gust)
+
+
+def ui_hover():
+    t = times(0.07)
+    return band(noise(0.07), 1800, 6000) * decay(t, 0.006) + np.sin(2 * np.pi * 1250 * t) * decay(t, 0.012) * 0.35
+
+
+def ui_click():
+    """Like the safety of a gun: two short clicks and a low body."""
+    t = times(0.22)
+    s = band(noise(0.22), 500, 3500) * decay(t, 0.012) * 1.2 + np.sin(2 * np.pi * 185 * t) * decay(t, 0.05)
+    later = int(0.055 * RATE)
+    s[later:] += (band(noise(0.22), 900, 5000) * decay(t, 0.01))[:-later] * 0.8
+    return s
+
+
 def norm(signal):
     return signal / np.max(np.abs(signal))
 
@@ -534,6 +556,9 @@ def main():
         save(folder, f"Chop{i}", chop(), 0.9)
     save(folder, "TreeFall", tree_fall(), 0.95)
     save(folder, "TailFar", tail_far(), 0.9)
+    save(folder, "UiHover", ui_hover(), 0.35)
+    save(folder, "UiClick", ui_click(), 0.6)
+    save(folder, "Wind", blizzard(), 0.6, LOOP_RATE)
     save(folder, "MusicMenu", menu_music(), 0.8, LOOP_RATE)
 
 

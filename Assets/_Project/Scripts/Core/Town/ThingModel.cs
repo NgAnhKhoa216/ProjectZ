@@ -532,6 +532,159 @@ namespace ProjectZ.TownPlan
 
                     break;
 
+                case BlockKind.PlaneBody:
+                    // Lies on its belly, broken off at the back.
+                    model.Of(Look.Trim).AddCylinder(0f, h / 2f, d * 0.04f, h / 2f, d * 0.8f, 2, 14);
+                    model.Of(Look.Rubber).AddCylinder(0f, h / 2f, back - d * 0.055f, h * 0.44f, 0.05f, 2, 14);
+                    // The nose, in rings that get smaller.
+                    for (int i = 0; i < 4; i++) model.Of(i == 1 ? Look.Rubber : Look.Trim).AddCylinder(0f, h * (0.48f - i * 0.03f), front + d * 0.14f - i * 0.42f, h * (0.46f - i * 0.075f), 0.44f, 2, 14);
+                    foreach (float s in Two)
+                    {
+                        P(Look.CarBlue, s * (w / 2f - 0.005f), h * 0.36f, d * 0.04f, 0.04f, 0.2f, d * 0.78f);
+                        for (int i = 0; i < 8; i++) P(Look.Rubber, s * (w / 2f - 0.02f), h * 0.55f, front + d * 0.2f + i * d * 0.085f, 0.06f, 0.3f, 0.24f);
+                    }
+
+                    // A door that somebody kicked out.
+                    P(Look.Rubber, -w / 2f + 0.03f, 0.35f, front + d * 0.3f, 0.1f, 1.9f, 0.95f);
+                    for (int i = 0; i < 6; i++) P(Look.MetalSheet, (i - 2.5f) * w * 0.17f, h * (0.12f + 0.75f * MeshShape.Noise(seed + i)), back - 0.35f, 0.35f, 0.3f, 0.5f + 0.5f * MeshShape.Noise(seed + i + 9));
+                    model.Of(Look.Dirt).AddPatch(0f, 0.03f, back, w * 0.95f, seed);
+                    break;
+
+                case BlockKind.PlaneWing:
+                    P(Look.Trim, 0f, 0.15f, 0f, w, 0.3f, d, (w * 0.1f, 0.1f));
+                    P(Look.MetalSheet, w * 0.42f, 0.17f, 0f, 0.3f, 0.2f, d * 0.92f);
+                    P(Look.CarBlue, 0f, 0.16f, front + 0.25f, w * 0.8f, 0.31f, 0.4f, (w * 0.08f, 0f));
+                    model.Of(Look.DarkMetal).AddCylinder(-w * 0.1f, h * 0.55f, d * 0.12f, 0.5f, 1.7f, 0, 12);
+                    model.Of(Look.Rubber).AddCylinder(-w * 0.1f - 0.86f, h * 0.55f, d * 0.12f, 0.4f, 0.06f, 0, 12);
+                    break;
+
+                case BlockKind.PlaneTail:
+                    for (int i = 0; i < 4; i++) model.Of(Look.Trim).AddCylinder(0f, 0.95f + i * 0.08f, front + d * (0.14f + i * 0.2f), 0.95f - i * 0.17f, d * 0.21f, 2, 12);
+                    model.Of(Look.Rubber).AddCylinder(0f, 0.95f, front + 0.02f, 0.86f, 0.05f, 2, 12);
+                    P(Look.CarBlue, 0f, 1.3f, back - d * 0.24f, 0.16f, h - 1.3f, d * 0.42f, (0.02f, d * 0.1f));
+                    P(Look.Trim, 0f, 1.35f, back - d * 0.2f, w, 0.12f, d * 0.26f, (0.1f, 0.06f));
+                    break;
+
+                case BlockKind.PlaneSeats:
+                    foreach (float s in Two)
+                    {
+                        P(Look.CarBlue, s * w * 0.25f, 0.34f, -0.04f, w * 0.44f, 0.14f, d - 0.12f);
+                        P(Look.CarBlue, s * w * 0.25f, 0.48f, back - 0.09f, w * 0.44f, h - 0.48f, 0.15f);
+                        P(Look.Trim, s * w * 0.25f, h - 0.22f, back - 0.175f, w * 0.3f, 0.2f, 0.03f);
+                        P(Look.DarkMetal, s * w * 0.25f, 0f, 0f, 0.06f, 0.34f, d * 0.6f);
+                    }
+
+                    break;
+
+                case BlockKind.Shipwreck:
+                    // The bow is on the sand, and the stern in the water.
+                    P(Look.CarRust, 0f, 0f, d * 0.1f, w, h * 0.56f, d * 0.74f, (-0.35f, 0f));
+                    P(Look.CarRust, 0f, 0f, front + d * 0.16f, w * 0.82f, h * 0.56f, d * 0.14f, (-0.3f, -0.25f));
+                    P(Look.CarRust, 0f, 0.1f, front + d * 0.05f, w * 0.42f, h * 0.55f, d * 0.1f, (-0.2f, -0.3f));
+                    P(Look.BarnRed, 0f, 0f, d * 0.1f, w * 0.96f, 0.5f, d * 0.76f, (-0.12f, 0f));
+                    P(Look.Planks, 0f, h * 0.56f, d * 0.08f, w + 0.4f, 0.06f, d * 0.72f);
+                    P(Look.SidingWhite, 0f, h * 0.58f, d * 0.26f, w * 0.6f, h * 0.3f, d * 0.24f);
+                    P(Look.Glass, 0f, h * 0.7f, d * 0.139f, w * 0.52f, h * 0.12f, 0.04f);
+                    P(Look.SidingWhite, 0f, h * 0.88f, d * 0.26f, w * 0.66f, 0.1f, d * 0.27f);
+                    model.Of(Look.CarRed).AddCylinder(0f, h * 0.88f + 0.9f, d * 0.31f, 0.55f, 1.7f, 1, 12);
+                    model.Of(Look.DarkMetal).AddCylinder(0f, h + 0.9f, -d * 0.12f, 0.09f, h * 0.9f, 1, 7);
+                    P(Look.DarkMetal, 0f, h * 1.02f, -d * 0.2f, 0.1f, 0.1f, d * 0.16f);
+                    // Holes in the side, and what fell out of them.
+                    foreach (float s in Two) P(Look.Rubber, s * (w / 2f + 0.06f), 0.5f, s * d * 0.09f, 0.12f, 1.1f, 2.2f, (0f, 0.4f));
+                    for (int i = 0; i < 5; i++) P(Look.DarkMetal, (i % 2 - 0.5f) * (w + 0.3f), h * 0.58f, (i - 2f) * d * 0.13f, 0.06f, 0.75f, 0.06f);
+                    break;
+
+                case BlockKind.Mound:
+                    // The slope goes on beyond the solid part, down to the ground.
+                    const float foot = 1.6f;
+                    MeshShape earth = model.Of(Look.Grass);
+                    earth.AddFace((0f, 1f, -1f), (-w / 2f - foot, 0f, front - foot), (w / 2f + foot, 0f, front - foot), (w / 2f, h, back - 0.3f), (-w / 2f, h, back - 0.3f));
+                    earth.AddFace((0f, 1f, 0f), (-w / 2f, h, back - 0.3f), (w / 2f, h, back - 0.3f), (w / 2f, h, back + 0.35f), (-w / 2f, h, back + 0.35f));
+                    foreach (float s in Two) earth.AddFace((s, 0.5f, 0f), (s * (w / 2f + foot), 0f, front - foot), (s * w / 2f, h, back - 0.3f), (s * w / 2f, h, back + 0.35f), (s * (w / 2f + 0.2f), 0f, back + 0.35f));
+                    break;
+
+                case BlockKind.RadarTower:
+                    const int floors = 5;
+                    float body2 = h * 0.78f, storey = body2 / floors;
+                    foreach (float s in Two)
+                    {
+                        foreach (float t in Two)
+                        {
+                            for (int i = 0; i < floors; i++)
+                            {
+                                float low = w / 2f * (1f - i * 0.11f);
+                                P(Look.MetalSheet, s * (low - 0.13f), i * storey, t * (low - 0.13f), 0.14f, storey + 0.05f, 0.14f);
+                            }
+                        }
+                    }
+
+                    for (int i = 1; i <= floors; i++)
+                    {
+                        float half = w / 2f * (1f - (i - 1) * 0.11f) - 0.13f;
+                        foreach (float s in Two)
+                        {
+                            P(Look.MetalSheet, 0f, i * storey - 0.1f, s * half, half * 2f, 0.09f, 0.09f);
+                            P(Look.MetalSheet, s * half, i * storey - 0.1f, 0f, 0.09f, 0.09f, half * 2f);
+                            Brace(s * half, (i - 1) * storey, i * storey, half, i % 2 == 0);
+                        }
+                    }
+
+                    P(Look.DarkMetal, 0f, body2, 0f, w * 0.75f, 0.12f, d * 0.75f);
+                    P(Look.DarkMetal, 0f, body2 + 0.12f, 0f, 0.5f, 0.8f, 0.5f);
+                    // The dish, bent in three parts, and what it catches.
+                    P(Look.SidingWhite, 0f, body2 + 0.7f, -0.35f, 1.9f, h * 0.17f, 0.12f);
+                    foreach (float s in Two) P(Look.SidingWhite, s * 1.45f, body2 + 0.7f, -0.6f, 1.1f, h * 0.17f, 0.12f);
+                    P(Look.DarkMetal, 0f, body2 + 0.9f, -1.1f, 0.12f, 0.12f, 1.5f);
+                    P(Look.CarRed, 0f, body2 + 0.85f, -1.85f, 0.26f, 0.26f, 0.26f);
+                    P(Look.CarRed, 0f, h - 0.15f, 0f, 0.14f, 0.3f, 0.14f);
+                    P(Look.Concrete, 0f, 0f, 0f, w + 0.4f, 0.18f, d + 0.4f);
+                    break;
+
+                case BlockKind.Palisade:
+                    int trunks = Math.Max(2, (int)Math.Round(w / 0.34f));
+                    for (int i = 0; i < trunks; i++)
+                    {
+                        float tall = h * (0.82f + 0.2f * MeshShape.Noise(seed + i)), at = -w / 2f + (i + 0.5f) * w / trunks, aside2 = (MeshShape.Noise(seed + i + 200) - 0.5f) * 0.12f;
+                        Look bark = i % 5 == 2 ? Look.Bark : Look.DeadWood;
+                        model.Of(bark).AddCylinder(at, tall * 0.42f, aside2, 0.17f, tall * 0.84f, 1, 6);
+                        model.Of(Look.Planks).AddCone(at, tall * 0.84f, aside2, 0.17f, 0.01f, tall * 0.16f, 6);
+                    }
+
+                    foreach (float y in new[] { 0.6f, 1.6f }) P(Look.Bark, 0f, y, back + 0.03f, w, 0.13f, 0.09f);
+                    break;
+
+                case BlockKind.Sandbags:
+                    int rows = Math.Max(1, (int)Math.Round(h / 0.24f));
+                    for (int row = 0; row < rows; row++)
+                    {
+                        int bags = Math.Max(2, (int)(w / 0.6f)) - row % 2;
+                        float deep = d * (1f - row * 0.1f);
+                        for (int i = 0; i < bags; i++) P(i % 3 == row % 3 ? Look.Cardboard : Look.Sand, (i - (bags - 1) / 2f) * w / Math.Max(2, (int)(w / 0.6f)), row * h / rows, 0f, w / Math.Max(2, (int)(w / 0.6f)) - 0.03f, h / rows - 0.01f, deep, (0.05f, 0.06f));
+                    }
+
+                    break;
+
+                case BlockKind.Grill:
+                    model.Of(Look.CarRed).AddCone(0f, 0.55f, 0f, 0.14f, w * 0.48f, 0.24f, 10);
+                    model.Of(Look.DarkMetal).AddCylinder(0f, 0.8f, 0f, w * 0.46f, 0.03f, 1, 10);
+                    for (int i = 0; i < 3; i++) P(Look.DarkMetal, (float)Math.Sin(i * 2.09) * w * 0.3f, 0f, (float)Math.Cos(i * 2.09) * w * 0.3f, 0.04f, 0.6f, 0.04f);
+                    foreach (float s in Two) P(Look.MetalSheet, s * 0.1f, 0.82f, 0f, 0.12f, 0.04f, 0.16f);
+                    break;
+
+                case BlockKind.CookPot:
+                    for (int i = 0; i < 8; i++) P(Look.Stone, (float)Math.Sin(i * 0.785) * w * 0.42f, 0f, (float)Math.Cos(i * 0.785) * w * 0.42f, 0.27f, 0.2f, 0.24f);
+                    for (int i = 0; i < 3; i++) P(Look.Bark, (i - 1) * 0.16f, 0.02f, 0f, 0.1f, 0.12f, 0.6f);
+                    foreach (float s in Two) P(Look.Bark, s * w * 0.56f, 0f, 0f, 0.07f, h, 0.07f);
+                    P(Look.DarkMetal, 0f, h - 0.08f, 0f, w * 1.3f, 0.04f, 0.04f);
+                    P(Look.DarkMetal, 0f, 0.78f, 0f, 0.02f, h - 0.86f, 0.02f);
+                    model.Of(Look.DarkMetal).AddCylinder(0f, 0.58f, 0f, 0.24f, 0.38f, 1, 12);
+                    model.Of(Look.BarnRed).AddCylinder(0f, 0.765f, 0f, 0.2f, 0.02f, 1, 12);
+                    break;
+
+                case BlockKind.Post:
+                    P(Look.Bark, 0f, 0f, 0f, w, h, d);
+                    break;
+
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
             }
 
@@ -539,6 +692,18 @@ namespace ProjectZ.TownPlan
 
             void P(Look look, float x, float y, float z, float wide, float high, float deep, (float, float) taper = default) =>
                 model.Of(look).AddBox(x, y, z, wide, high, deep, taper);
+
+            // A thin bar from one corner to the other, seen from both sides of the tower.
+            void Brace(float at, float from, float to, float half, bool isMirrored)
+            {
+                float a = isMirrored ? -half : half;
+                const float thin = 0.05f;
+                foreach (float s in Two)
+                {
+                    model.Of(Look.MetalSheet).AddFace((0f, 0f, s), (a - thin, from, at + s * 0.03f), (a + thin, from, at + s * 0.03f), (-a + thin, to, at + s * 0.03f), (-a - thin, to, at + s * 0.03f));
+                    model.Of(Look.MetalSheet).AddFace((s, 0f, 0f), (at + s * 0.03f, from, a - thin), (at + s * 0.03f, from, a + thin), (at + s * 0.03f, to, -a + thin), (at + s * 0.03f, to, -a - thin));
+                }
+            }
 
             void Case(Look look, int rows)
             {

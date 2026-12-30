@@ -165,6 +165,47 @@ namespace ProjectZ.TownPlan
             return model;
         }
 
+        /// <summary>Everything that snow lies on: the ground outside, a little higher, so that it does not flicker.</summary>
+        public static MeshShape SnowOnGround(Model streets)
+        {
+            var snow = new MeshShape();
+            foreach (Look look in new[] { Look.Grass, Look.Dirt, Look.Asphalt, Look.AsphaltWorn, Look.Sidewalk, Look.Sand })
+            {
+                // Below the floors of the houses, which stay clean.
+                if (streets.TryGetValue(look, out MeshShape shape)) AddSnow(snow, shape, 0.004f);
+            }
+
+            return snow;
+        }
+
+        /// <summary>A layer on all sides of a roof or tree that look up.</summary>
+        public static MeshShape SnowOnTop(Model model)
+        {
+            var snow = new MeshShape();
+            foreach (MeshShape shape in model.Values) AddSnow(snow, shape, 0.03f);
+            return snow;
+        }
+
+        private static void AddSnow(MeshShape snow, MeshShape shape, float lift)
+        {
+            const float flattest = 0.35f;
+            for (int i = 0; i < shape.Triangles.Count; i += 3)
+            {
+                int a = shape.Triangles[i] * 3, b = shape.Triangles[i + 1] * 3, c = shape.Triangles[i + 2] * 3;
+                List<float> at = shape.Positions;
+                float ux = at[b] - at[a], uy = at[b + 1] - at[a + 1], uz = at[b + 2] - at[a + 2];
+                float vx = at[c] - at[a], vy = at[c + 1] - at[a + 1], vz = at[c + 2] - at[a + 2];
+                float x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+                if (y <= flattest * Math.Sqrt(x * x + y * y + z * z)) continue;
+                foreach (int corner in new[] { a, b, c })
+                {
+                    snow.Triangles.Add(snow.Positions.Count / 3);
+                    snow.Positions.AddRange(new[] { at[corner], at[corner + 1] + lift, at[corner + 2] });
+                    snow.Uvs.AddRange(new[] { at[corner], at[corner + 2] });
+                }
+            }
+        }
+
         private static void AddTo(Model model, Model other)
         {
             foreach (KeyValuePair<Look, MeshShape> part in other)
@@ -260,6 +301,8 @@ namespace ProjectZ.TownPlan
 
             foreach (Block building in layout.Roofs.Concat(layout.WalkableRoofs))
             {
+                // Below a deck there is only earth.
+                if (building.Look == Look.Planks) continue;
                 bool isHome = building.IsGable && building.Look != Look.MetalSheet;
                 model.Of(isHome ? Look.FloorWood : Look.FloorTile)
                     .AddFlat(building.X, FloorY, building.Z, building.Width - 0.02f, building.Depth - 0.02f);

@@ -22,6 +22,8 @@ namespace ProjectZ.Gameplay
         private const int CharacterLayer = 2;
         private const float BorderHeight = 12f;
 
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+
         private static TownLayout layout;
 
         [Tooltip("One for each Look, in the order of the enum.")]
@@ -33,8 +35,17 @@ namespace ProjectZ.Gameplay
         [Tooltip("Roofs and floors hide for this one.")]
         [SerializeField] private Transform viewer;
 
+        [Tooltip("Snow on the ground and on roofs, which comes slowly, and snow on trees.")]
+        [SerializeField] private Material softSnow;
+        [SerializeField] private Material hardSnow;
+
+        private readonly List<Renderer> soft = new List<Renderer>();
+        private readonly List<Renderer> hard = new List<Renderer>();
+        private float shownSnow = -1f;
+
         // Shapes that are used many times.
         private readonly Dictionary<string, (Mesh Mesh, Material[] Materials)> shared = new Dictionary<string, (Mesh, Material[])>();
+        private readonly Dictionary<string, Mesh> treeSnow = new Dictionary<string, Mesh>();
         private readonly List<Mesh> made = new List<Mesh>();
 
         /// <summary>The plan, which is the same on every computer.</summary>
@@ -43,6 +54,8 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             var watch = Stopwatch.StartNew();
+            // Its own copy, because its colour changes.
+            softSnow = new Material(softSnow);
             Build();
             Debug.Log($"The town was built in {watch.ElapsedMilliseconds} ms.");
         }
@@ -51,7 +64,35 @@ namespace ProjectZ.Gameplay
         private void OnDestroy()
         {
             foreach (Mesh mesh in made) Destroy(mesh);
+            Destroy(softSnow);
         }
+
+        /// <summary>Makes the town white.</summary>
+        /// <param name="cover">From 0 to 1.</param>
+        public void ShowSnow(float cover)
+        {
+            const float onTrees = 0.3f;
+            if (Mathf.Abs(cover - shownSnow) < 0.004f && cover > 0f == shownSnow > 0f) return;
+            // Turned on and off only now and then, because there are many.
+            if (cover > 0f != shownSnow > 0f || shownSnow < 0f) foreach (Renderer part in soft) part.enabled = cover > 0f;
+            if (cover > onTrees != shownSnow > onTrees || shownSnow < 0f) foreach (Renderer part in hard) part.enabled = cover > onTrees;
+            shownSnow = cover;
+            Color color = softSnow.GetColor(BaseColor);
+            color.a = Mathf.Clamp01(cover * 1.25f) * 0.96f;
+            softSnow.SetColor(BaseColor, color);
+        }
+
+        private void AddSnow(Transform parent, Mesh mesh, bool isHard)
+        {
+            Transform layer = Child(parent, "Snow", Vector3.zero);
+            Put(layer, mesh, new[] { isHard ? hardSnow : softSnow });
+            var look = layer.GetComponent<MeshRenderer>();
+            look.shadowCastingMode = ShadowCastingMode.Off;
+            look.enabled = false;
+            (isHard ? hard : soft).Add(look);
+        }
+
+        private Mesh MeshOf(MeshShape shape) => Join(new TownModel.Model { { Look.Trim, shape } }, Vector3.zero).Item1;
 
         private void Build()
         {
@@ -61,10 +102,15 @@ namespace ProjectZ.Gameplay
                 CreateSolid(town, "Ground", new Vector3(x, -0.5f, z), new Vector3(width, 1f, depth));
             }
 
-            Show(Child(town, "Streets", Vector3.zero), TownModel.OfStreets(Layout), Vector3.zero);
+            TownModel.Model streets = TownModel.OfStreets(Layout);
+            Show(Child(town, "Streets", Vector3.zero), streets, Vector3.zero);
+            AddSnow(town, MeshOf(TownModel.SnowOnGround(streets)), false);
             for (int i = 0; i < TownModel.NatureColumns * TownModel.NatureRows; i++)
             {
-                Show(Child(town, "Nature", Vector3.zero), TownModel.OfNature(Layout, i), Vector3.zero);
+                TownModel.Model nature = TownModel.OfNature(Layout, i);
+                Show(Child(town, "Nature", Vector3.zero), nature, Vector3.zero);
+                MeshShape patches = TownModel.SnowOnGround(nature);
+                if (patches.Triangles.Count > 0) AddSnow(town, MeshOf(patches), false);
             }
 
             foreach (Block block in Layout.Blocks) CreateBlock(town, block);
@@ -156,6 +202,10 @@ namespace ProjectZ.Gameplay
 
             if (!shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape)) shared.Add(key, shape = Join(create(), Vector3.zero));
             Put(look, shape.Mesh, shape.Materials);
+            // Furniture is inside.
+            if (block.Kind != BlockKind.Tree && block.Kind < BlockKind.Container) return;
+            if (!treeSnow.TryGetValue(key, out Mesh snow)) treeSnow.Add(key, snow = MeshOf(TownModel.SnowOnTop(create())));
+            AddSnow(look, snow, true);
         }
 
         /// <param name="target">Gets the shape.</param>
@@ -271,7 +321,10 @@ namespace ProjectZ.Gameplay
         private void CreateRoof(Transform parent, Block roof, bool isSolid)
         {
             Transform root = Child(parent, "Roof", Vector3.zero);
-            Show(root, TownModel.OfRoof(roof), Vector3.zero);
+            TownModel.Model model = TownModel.OfRoof(roof);
+            Show(root, model, Vector3.zero);
+            // Before the roof looks for its parts, so that it hides with them.
+            AddSnow(root, MeshOf(TownModel.SnowOnTop(model)), false);
             // One without stairs is not solid, so that nothing below it, such as a crate, gets a low ceiling.
             if (isSolid)
             {

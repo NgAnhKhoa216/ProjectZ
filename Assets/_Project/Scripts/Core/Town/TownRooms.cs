@@ -380,7 +380,8 @@ namespace ProjectZ.TownPlan
         private void FurnishEverything()
         {
             int planned = rooms.Count;
-            foreach (Block roof in roofs.Take(firstNewRoof).Concat(walkableRoofs))
+            // A deck is no room.
+            foreach (Block roof in roofs.Take(firstNewRoof).Concat(walkableRoofs.Where(one => one.Look != Look.Planks)))
             {
                 float inside = WallThickness;
                 (Place Place, Spot Spot) box = loot.FirstOrDefault(one => Math.Abs(one.Spot.X - roof.X) < roof.Width / 2f && Math.Abs(one.Spot.Z - roof.Z) < roof.Depth / 2f);

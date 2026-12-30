@@ -13,7 +13,7 @@ namespace ProjectZ.Gameplay
         [SerializeField] private ZombieSpawner spawner;
 
         [Tooltip("How much faster time goes while everybody sleeps.")]
-        [SerializeField, Min(1f)] private float sleepSpeed = 10f;
+        [SerializeField, Min(1f)] private float sleepSpeed = 70f;
 
         [Tooltip("Metres within which a zombie that has noticed somebody keeps them awake.")]
         [SerializeField, Min(0f)] private float dangerRange = 14f;

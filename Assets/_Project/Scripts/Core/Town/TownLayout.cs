@@ -87,7 +87,23 @@ namespace ProjectZ.TownPlan
         Tent,
         PicnicTable,
         HayRoll,
-        Rock
+        Rock,
+
+        // Only add at the end of the things.
+        PlaneBody,
+        PlaneWing,
+        PlaneTail,
+        PlaneSeats,
+        Shipwreck,
+        Mound,
+        RadarTower,
+        Palisade,
+        Sandbags,
+        Grill,
+        CookPot,
+
+        /// <summary>A plain piece of timber of any size.</summary>
+        Post
     }
 
     public enum Place
@@ -383,6 +399,7 @@ namespace ProjectZ.TownPlan
             AddFurniture();
             firstNewRoof = roofs.Count;
             AddOutskirts();
+            AddLandmarks();
             FurnishEverything();
             // Last, because they keep away from everything else.
             AddStreetThings();
@@ -505,16 +522,6 @@ namespace ProjectZ.TownPlan
             new Spot(118f, -60f), new Spot(76f, -92f), new Spot(12f, -90f), new Spot(0f, -124f), new Spot(-46f, -88f),
             new Spot(-46f, -118f), new Spot(-84f, -84f), new Spot(-84f, -8f), new Spot(-122f, 0f), new Spot(-84f, 60f),
             new Spot(77f, 40f), new Spot(-77f, 20f), new Spot(40f, 77f), new Spot(-40f, -77f)
-        };
-
-        /// <summary>One of these is where a new game begins, with room for four.</summary>
-        public IReadOnlyList<Spot> PlayerStarts { get; } = OldStarts.Concat(FarStarts).ToArray();
-
-        private static Spot[] OldStarts => new[]
-        {
-            new Spot(0f, 0f), new Spot(0f, 52f), new Spot(0f, -52f), new Spot(-48f, 0f), new Spot(77f, 46f), new Spot(-77f, 34f),
-            new Spot(46f, 77f), new Spot(-52f, -77f), new Spot(0f, 112f), new Spot(106f, 0f), new Spot(0f, -106f), new Spot(-106f, 0f),
-            new Spot(77f, -62f), new Spot(-62f, 77f)
         };
 
         /// <summary>Where a zombie already waits when the game starts.</summary>
@@ -1179,7 +1186,8 @@ namespace ProjectZ.TownPlan
             foreach (Block block in blocks)
             {
                 // Furniture stands below a roof, where nothing grows anyway.
-                if (block.Bottom > 1f || block.Kind >= BlockKind.Bed && block.Kind < BlockKind.Container) continue;
+                bool isIndoors = block.Kind >= BlockKind.Bed && block.Kind < BlockKind.Container && block.Kind != BlockKind.Barrels && block.Kind != BlockKind.Pallet;
+                if (block.Bottom > 1f || isIndoors) continue;
                 for (int column = SquareOf(block.X - block.Width / 2f - reach); column <= SquareOf(block.X + block.Width / 2f + reach); column++)
                 {
                     for (int row = SquareOf(block.Z - block.Depth / 2f - reach); row <= SquareOf(block.Z + block.Depth / 2f + reach); row++) ListAt(blocksAt, column, row).Add(block);
@@ -1218,7 +1226,8 @@ namespace ProjectZ.TownPlan
             {
                 const float room = 1.6f;
                 foreach (Road road in Roads) if (road.Covers(x, z, 1f)) return false;
-                foreach (Spot start in PlayerStarts) if (IsNear(start.X, start.Z, 5f)) return false;
+                foreach (Arrival arrival in Arrivals) foreach (Spot start in arrival.Spots) if (IsNear(start.X, start.Z, 5f)) return false;
+                foreach (Spot trap in BearTraps) if (IsNear(trap.X, trap.Z, 2f)) return false;
                 foreach (Spot box in StartingZombies) if (IsNear(box.X, box.Z, 2f)) return false;
                 if (IsNear(Landing.X, Landing.Z, 9f)) return false;
                 foreach ((float otherX, float otherZ) in ListAt(treesAt, SquareOf(x), SquareOf(z))) if (IsNear(otherX, otherZ, spacing)) return false;
@@ -1439,6 +1448,12 @@ namespace ProjectZ.TownPlan
                 RoofTop));
             blocks.Add(new Block(BlockKind.Vent, roof.X + roof.Width * 0.12f, roof.Z - roof.Depth * 0.2f, 0.4f, 0.4f, 0.6f,
                 RoofTop));
+            AddSteps(x, z, directionX, directionZ);
+        }
+
+        /// <summary>Up to a walkable roof, with a landing at the end.</summary>
+        private void AddSteps(float x, float z, float directionX, float directionZ)
+        {
             flights.Add(new Flight(x, z, directionX, directionZ));
             const float stepLength = Flight.Length / StepCount;
             for (int i = 1; i < StepCount; i++) AddStep(i * stepLength, stepLength, RoofTop * i / StepCount);

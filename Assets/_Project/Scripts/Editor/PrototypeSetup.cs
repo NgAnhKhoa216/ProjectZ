@@ -22,7 +22,7 @@ namespace ProjectZ.Editor
         public const string ScenePath = Root + "/Scenes/Prototype.unity";
 
         internal const string Root = "Assets/_Project";
-        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door", "Bed", "StorageBox", "Campfire" };
+        private static readonly string[] StructureFiles = { "Barricade", "WoodWall", "SpikeTrap", "Door", "Bed", "StorageBox", "Campfire", "BearTrap" };
 
         internal const string SoundBankPath = Root + "/Configs/Sounds.asset";
         /// <summary>Raise it when Rebalance gets new numbers.</summary>
@@ -364,6 +364,7 @@ namespace ProjectZ.Editor
             MakeLouder(smg, 22f, 28f);
             MakeLouder(assault, 30f, 46f);
             MakeLouder(rifle, 35f, 58f);
+            ItemConfig pistolItem = Item("PistolItem", ("DisplayName", "Pistol"), ("MaxStack", 1), ("Weapon", pistol));
             ItemConfig axeItem = Item("AxeItem", ("DisplayName", "Axe"), ("MaxStack", 1), ("Weapon", axe));
             ItemConfig rifleItem = Item("HuntingRifleItem",
                 ("DisplayName", "Hunting rifle"), ("MaxStack", 1), ("Weapon", rifle));
@@ -444,6 +445,8 @@ namespace ProjectZ.Editor
             WalkSlower(player);
             TurnSlower(player);
             ClimbSlower(player);
+            LiveSlower(player);
+            PassTimeSlower();
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
             HoldProperly(sniper, Core.ReloadStyle.Bolt, true);
@@ -476,6 +479,16 @@ namespace ProjectZ.Editor
                 var place = AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset");
                 AddLoot(place, vest, vests, 1, 1);
                 AddLoot(place, helmet, helmets, 1, 1);
+            }
+
+            // Everybody begins with a knife, so there have to be some.
+            foreach ((string name, float chance) in new[]
+            {
+                ("HomeLoot", 0.07f), ("ApartmentLoot", 0.1f), ("MotelLoot", 0.1f), ("PoliceLoot", 0.4f), ("CheckpointLoot", 0.35f), ("CampLoot", 0.2f), ("GasStationLoot", 0.1f),
+                ("MilitaryLoot", 0.25f), ("WarehouseLoot", 0.07f), ("CopPockets", 0.3f), ("PrototypeLoot", 0.25f)
+            })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), pistolItem, chance, 1, 1);
             }
 
             FigureBuilder.DressZombies();
@@ -525,6 +538,45 @@ namespace ProjectZ.Editor
             Property(serialized, "<MinClimbSeconds>k__BackingField").floatValue = 0.5f;
             Property(serialized, "<ClimbSecondsPerMetre>k__BackingField").floatValue = 0.55f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Once, for a player from before version 5: on foot at the speed of a person, and needs for a day that is longer.</summary>
+        private static void LiveSlower(PlayerConfig player)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty version = Property(serialized, "balanceVersion");
+            if (version.intValue >= 5) return;
+            version.intValue = 5;
+            foreach ((string name, float value) in new[]
+            {
+                ("MoveSpeed", 2.1f), ("SprintMultiplier", 1.75f), ("MeleeSpeedMultiplier", 1.06f), ("TurnDegreesPerSecond", 270f), ("SecondsToStarve", 1500f), ("SecondsToDehydrate", 1000f)
+            }) Property(serialized, $"<{name}>k__BackingField").floatValue = value;
+            var body = new Core.BodyHeatTuning();
+            SerializedProperty heat = Property(serialized, "<BodyHeat>k__BackingField");
+            foreach ((string name, float value) in new[]
+            {
+                ("bodySeconds", body.bodySeconds), ("secondsToFever", body.secondsToFever), ("secondsToRecover", body.secondsToRecover),
+                ("freezingDamage", body.freezingDamage), ("heatStrokeDamage", body.heatStrokeDamage), ("feverDamage", body.feverDamage)
+            }) heat.FindPropertyRelative(name).floatValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>A day of 40 minutes instead of 5. A number changed by hand stays.</summary>
+        private static void PassTimeSlower()
+        {
+            var day = new SerializedObject(LoadOrCreate<DayConfig>($"{Root}/Configs/PrototypeDay.asset"));
+            SerializedProperty seconds = Property(day, "secondsPerDay");
+            if (Mathf.Approximately(seconds.floatValue, 300f)) seconds.floatValue = 2400f;
+            var tuning = new Core.WeatherTuning();
+            SerializedProperty weather = Property(day, "<Weather>k__BackingField");
+            if (weather.FindPropertyRelative("minSeconds").floatValue <= 50f)
+            {
+                weather.FindPropertyRelative("minSeconds").floatValue = tuning.minSeconds;
+                weather.FindPropertyRelative("maxSeconds").floatValue = tuning.maxSeconds;
+                weather.FindPropertyRelative("changeSeconds").floatValue = tuning.changeSeconds;
+            }
+
+            day.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>For melee weapons that are not a knife. Does nothing the second time.</summary>
@@ -779,8 +831,13 @@ namespace ProjectZ.Editor
                 }
             }
 
-            if (GameObject.Find("Rest") != null) return;
-            var rest = new GameObject("Rest").AddComponent<RestManager>();
+            GameObject existing = GameObject.Find("Rest");
+            var rest = existing != null ? existing.GetComponent<RestManager>() : new GameObject("Rest").AddComponent<RestManager>();
+            // A night of a longer day.
+            var speed = new SerializedObject(rest);
+            Property(speed, "sleepSpeed").floatValue = 70f;
+            speed.ApplyModifiedPropertiesWithoutUndo();
+            if (existing != null) return;
             Set(rest, "session", FindInScene<GameSession>("Game Session"));
             Set(rest, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
         }
@@ -897,6 +954,10 @@ namespace ProjectZ.Editor
             Create("Campfire", new Vector3(1f, 0.6f, 1f), true, new[] { (wood, 3) },
                 ("DisplayName", "Campfire"), ("MaxHealth", 240f), ("RepairShare", 0.35f));
 
+            // It snaps shut once. Zombies cannot get out for a while, and people hurt their legs.
+            Create("BearTrap", new Vector3(0.9f, 0.3f, 0.9f), true, new[] { (scrap, 4) },
+                ("DisplayName", "Bear trap"), ("MaxHealth", 10f), ("RepairShare", 1f), ("IsTrap", true), ("TrapDamage", 70f), ("TrapWear", 10f), ("HoldSeconds", 7f));
+
             void Create(string file, Vector3 size, bool isTrap, (ItemConfig Item, int Count)[] cost,
                 params (string Name, object Value)[] values)
             {
@@ -917,6 +978,27 @@ namespace ProjectZ.Editor
 
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
+        }
+
+        /// <summary>Two open bows with teeth around a plate.</summary>
+        private static void SetJaws(GameObject root)
+        {
+            Material steel = CreateMaterial("Jaws", new Color(0.24f, 0.2f, 0.17f)), plate = CreateMaterial("JawsPlate", new Color(0.36f, 0.33f, 0.3f));
+            Shape(PrimitiveType.Cylinder, root.transform, "Plate", Vector3.up * 0.05f, new Vector3(0.26f, 0.02f, 0.26f), plate, false);
+            Shape(PrimitiveType.Cube, root.transform, "Spring", Vector3.up * 0.03f, new Vector3(1.05f, 0.04f, 0.09f), steel, false);
+            const int teeth = 14;
+            for (int i = 0; i < teeth; i++)
+            {
+                Quaternion turn = Quaternion.Euler(0f, i * 360f / teeth, 0f);
+                GameObject bow = Shape(PrimitiveType.Cube, root.transform, "Bow", turn * new Vector3(0f, 0.05f, 0.38f), new Vector3(0.18f, 0.05f, 0.04f), steel, false);
+                bow.transform.localRotation = turn;
+                GameObject tooth = Shape(PrimitiveType.Cube, root.transform, "Tooth", turn * new Vector3(0f, 0.11f, 0.36f), new Vector3(0.035f, 0.12f, 0.03f), plate, false);
+                tooth.transform.localRotation = turn * Quaternion.Euler(-25f, 0f, 0f);
+            }
+
+            var look = new SerializedObject(root.GetComponent<Structure>());
+            Property(look, "hasOwnColors").boolValue = true;
+            look.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Structure CreateStructurePrefab(string name, Vector3 size, bool isTrap, Material material)
@@ -942,6 +1024,10 @@ namespace ProjectZ.Editor
             else if (name == "Bed" || name == "StorageBox")
             {
                 Furnish(root, name == "Bed", size);
+            }
+            else if (name == "BearTrap")
+            {
+                SetJaws(root);
             }
             else if (isTrap)
             {
@@ -1131,6 +1217,7 @@ namespace ProjectZ.Editor
             FillSet("thunder", "Thunder1", "Thunder2");
             FillSet("cough", "Cough1", "Cough2");
             FillLoop("rain", "Rain");
+            FillLoop("wind", "Wind");
             FillLoop("fire", "Fire");
             FillLoop("engine", "Engine");
             FillLoop("helicopter", "Helicopter");

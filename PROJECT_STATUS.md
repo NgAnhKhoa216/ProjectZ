@@ -106,12 +106,13 @@ The release waits for these. The order is the wish of the project owner.
 | 6. New look of all screens | Nearly black panels with thin lines and orange marks, after the reference picture of the project owner, and an own font. Tabs for inventory, health, crafting and map, an item list with kinds, equipment around the figure, crafting by mouse. Slim health bars, clock above the map, labels for what is wrong, a dashboard in cars, a goal list, and a main menu with a picture of the town. Shooting is no longer possible while the crafting screen is open | Written, not run in Unity. Every screen was drawn from its real code with a stand-in for UI Toolkit |
 | 7. Before the release | Every gun has its own shot and its own echo: the stronger, the deeper, longer and further. Zombies hear strong guns from further away. New: sniper rifle and chainsaw with a fuel tank. The map is drawn like a printed one, with a legend, area names and colours for what a building holds. The menu has its own music and 5 moving scenes with fog and walking zombies. Fix: no HUD in the editor, because one element was made while Unity still loaded the scene | Written, not run in Unity |
 | 8. Reloading | Every gun has its own reload sound, in step with the hands. Magazines, shells and cartridges are seen in the hand, a pump or bolt moves after a shot, and a fuel can fills the chainsaw. Shots, reloads and the chainsaw are CC0 recordings, see `ASSET_LICENSES.md`. Own sounds go to `Audio/MyGuns` | Written, not run in Unity |
+| 9. Arrival and winter | A new game begins with a story: a plane crash, a shipwreck or a bunker. Friends wake up apart from each other. Everybody has only a knife. Two difficulties, Baby and Nightmare, in every mode. Snow and blizzards that slow people, zombies and cars, and cars that dig themselves in. A survival book (J, and in the menu). The map is an old field map with arrows. New places: bunker, radar, palisade camp with a lookout, wrecks, and 16 bear traps in the woods. Slower walking, a day of 40 minutes, the bag opens after a search, sounds and movement in the menu. Fix: the character turned round and round when the pointer was on it | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 229 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 239 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -177,11 +178,17 @@ The release waits for these. The order is the wish of the project owner.
 - The rooms are furnished by rules, not by hand. Some large halls look empty in a corner.
 - Nobody can swim. The water, the rocks and the wild forest are the end of the map.
 
+- In an old saved game there are no bear traps in the woods, the difficulty is Baby, and the arrival is not told.
+- The arrival is told over a picture. Only getting up is played by the character itself, and guests see the others standing.
+- The land is flat. The lines of height on the map are only drawn.
+- Snow lies on the ground, roofs and trees, but not on tents, palisades, stones and furniture outside.
+- The survival book is written by hand in `SurvivalBook.cs`. Whoever changes a rule or a number has to change it there too.
+
 ## Next tasks
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 34. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 35. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

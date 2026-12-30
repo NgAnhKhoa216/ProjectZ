@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
+using ProjectZ.TownPlan;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -91,6 +92,13 @@ namespace ProjectZ.Gameplay
                 if (saved != null && !isOutside) continue;
                 byte turn = (byte)(Mathf.RoundToInt(point.eulerAngles.y / DegreesPerTurn) % Turns);
                 Create(++lastId, (byte)type, point.position.x, point.position.z, turn);
+            }
+
+            // Hunters left theirs in the woods, before all this.
+            int trap = Array.FindIndex(types, config => config.HoldSeconds > 0f);
+            if (saved == null && trap >= 0 && doorPoints.Length > 0)
+            {
+                foreach (Spot spot in TownView.Layout.BearTraps) Create(++lastId, (byte)trap, spot.X, spot.Z, (byte)(lastId % Turns));
             }
 
             Version++;
@@ -392,7 +400,15 @@ namespace ProjectZ.Gameplay
             {
                 var zombie = found[i].GetComponentInParent<ZombieController>();
                 // Straight to its health: a trap does not tell the zombie where the players are.
-                if (zombie != null && zombie.Health.TakeDamage(trap.Config.TrapDamage)) hurt++;
+                if (zombie != null && zombie.Health.TakeDamage(trap.Config.TrapDamage))
+                {
+                    hurt++;
+                    if (trap.Config.HoldSeconds > 0f) zombie.Stagger(Vector3.zero, trap.Config.HoldSeconds);
+                }
+
+                if (trap.Config.HoldSeconds <= 0f || !found[i].TryGetComponent(out PlayerCharacter player) || player.Health.IsDead) continue;
+                player.StepIntoTrap(trap.Config.TrapDamage * 0.5f);
+                hurt++;
             }
 
             if (hurt > 0) Damage(trap, trap.Config.TrapWear * hurt);

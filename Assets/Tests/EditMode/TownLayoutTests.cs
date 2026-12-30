@@ -257,19 +257,38 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void PlayerStarts_HaveRoomForFour()
+        public void Arrivals_WakeEverybodyInTheOpenAndNotTooFarApart()
         {
-            foreach (Spot start in Town.PlayerStarts)
+            Assert.That(Town.Arrivals.Select(arrival => arrival.Kind).Distinct().Count(), Is.EqualTo(3));
+            foreach (Arrival arrival in Town.Arrivals)
             {
-                foreach (float x in new[] { -2f, 0f, 2f })
+                Assert.That(arrival.Spots.Length, Is.EqualTo(LanProtocol.MaxPlayers));
+                foreach (Spot spot in arrival.Spots)
                 {
-                    foreach (float z in new[] { -2f, 0f, 2f })
+                    foreach (float x in new[] { -1.5f, 0f, 1.5f })
                     {
-                        Assert.That(IsReachable(start.X + x, start.Z + z, 0f), Is.True, $"({start.X + x}, {start.Z + z})");
-                        Assert.That(Town.Cars.All(car => Math.Abs(car.X - start.X - x) > 2.8f || Math.Abs(car.Z - start.Z - z) > 2.8f), Is.True,
-                            $"car at ({start.X}, {start.Z})");
+                        foreach (float z in new[] { -1.5f, 0f, 1.5f }) Assert.That(IsReachable(spot.X + x, spot.Z + z, 0f), Is.True, $"{arrival.Kind} ({spot.X + x}, {spot.Z + z})");
                     }
+
+                    foreach (Spot other in arrival.Spots.Where(other => !other.Equals(spot)))
+                    {
+                        Assert.That(Math.Sqrt(Math.Pow(other.X - spot.X, 2) + Math.Pow(other.Z - spot.Z, 2)), Is.InRange(15.0, 80.0), $"{arrival.Kind} ({spot.X}, {spot.Z})");
+                    }
+
+                    Assert.That(Town.BearTraps.Min(trap => Math.Sqrt(Math.Pow(trap.X - spot.X, 2) + Math.Pow(trap.Z - spot.Z, 2))), Is.GreaterThan(8.0), $"{arrival.Kind} ({spot.X}, {spot.Z})");
+                    Assert.That(Town.AnimalHomes.Where(home => home.Species != Species.Deer).Min(home => Math.Sqrt(Math.Pow(home.Spot.X - spot.X, 2) + Math.Pow(home.Spot.Z - spot.Z, 2))),
+                        Is.GreaterThan(25.0), $"{arrival.Kind} ({spot.X}, {spot.Z})");
                 }
+            }
+        }
+
+        [Test]
+        public void BearTraps_LieWhereSomebodyCanStepIntoThem()
+        {
+            foreach (Spot trap in Town.BearTraps)
+            {
+                Assert.That(IsReachable(trap.X, trap.Z, 0f), Is.True, $"({trap.X}, {trap.Z})");
+                Assert.That(TownLayout.Roads.Any(road => road.Covers(trap.X, trap.Z, 1f)), Is.False, $"({trap.X}, {trap.Z})");
             }
         }
 

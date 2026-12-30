@@ -121,9 +121,9 @@ namespace ProjectZ.Gameplay
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             RemoveFarIdleZombies();
-            if (alive.Count >= MaxTotal || CountNearPlayers() >= config.MaxAliveAt(level, isNight)) return;
+            if (alive.Count >= MaxTotal || CountNearPlayers() >= config.MaxAliveAt(level, isNight) * session.Rules.SpawnRate) return;
 
-            timer = config.SecondsBetweenSpawnsAt(level, isNight);
+            timer = config.SecondsBetweenSpawnsAt(level, isNight) / session.Rules.SpawnRate;
             Transform point = PickSpawnPoint();
             if (point != null) Spawn(point, false);
         }
@@ -159,7 +159,7 @@ namespace ProjectZ.Gameplay
         public void SendHorde(int level)
         {
             Transform origin = PickSpawnPoint();
-            int size = Mathf.Min(config.HordeSizeAt(level), MaxTotal - alive.Count);
+            int size = Mathf.Min(Mathf.RoundToInt(config.HordeSizeAt(level) * session.Rules.HordeSize), MaxTotal - alive.Count);
             if (origin == null || size <= 0 || config.CommonPrefab == null) return;
 
             PlayerCharacter target = session.FindNearestLivingPlayer(origin.position, out _);

@@ -25,7 +25,7 @@ namespace ProjectZ.Gameplay
             };
         }
 
-        [SerializeField, Min(1f)] private float secondsPerDay = 300f;
+        [SerializeField, Min(1f)] private float secondsPerDay = 2400f;
         [SerializeField, Range(0f, 23.9f)] private float startHour = 9f;
         [SerializeField, Range(0f, 12f)] private float sunrise = 6f;
         [SerializeField, Range(12.1f, 24f)] private float sunset = 20f;

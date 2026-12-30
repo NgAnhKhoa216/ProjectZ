@@ -119,6 +119,9 @@ namespace ProjectZ.Gameplay
             session = owner;
             Id = id;
             Type = type;
+            if (config.Kind != CreatureKind.Zombie) return;
+            float health = config.MaxHealth * session.Rules.ZombieHealth;
+            Health.Mirror(health, health);
         }
 
         /// <summary>From now on it does not think or walk. It only shows what the host reports.</summary>
@@ -142,7 +145,7 @@ namespace ProjectZ.Gameplay
                 health = 0f;
             }
 
-            Health.Mirror(health * config.MaxHealth, config.MaxHealth);
+            Health.Mirror(health * Health.Max, Health.Max);
             Brain.Mirror(state);
         }
 
@@ -200,8 +203,8 @@ namespace ProjectZ.Gameplay
             // It does not turn any more once it has raised its arms.
             bool isOpen = visible && (isAhead || Brain.State != ZombieState.Windup);
             ZombieHit hit = Brain.Tick(Time.deltaTime, distance, isOpen, HasArrived, isBlocked);
-            if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage * Limbs.Strength);
-            else if (hit == ZombieHit.Obstacle && blocker != null) structures.Damage(blocker, config.AttackDamage);
+            if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage * Limbs.Strength * session.Rules.ZombieDamage);
+            else if (hit == ZombieHit.Obstacle && blocker != null) structures.Damage(blocker, config.AttackDamage * session.Rules.ZombieDamage);
             else if (hit == ZombieHit.Obstacle) pane.Beat();
             if (glass == null && pane != null && blocker == null && TryClimb()) return;
             Move();
@@ -371,7 +374,7 @@ namespace ProjectZ.Gameplay
             int ways = CanClimb && Brain.State != ZombieState.Idle ? NavMesh.AllAreas : NavMesh.AllAreas & ~(1 << ArenaNavMesh.WindowArea);
             if (agent.areaMask != ways) agent.areaMask = ways;
             agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f)
-                * (Limbs.IsCrawling ? CrawlingSpeed : 1f);
+                * (Limbs.IsCrawling ? CrawlingSpeed : 1f) * session.Rules.ZombieSpeed * session.Weather.WalkFactor;
 
             switch (Brain.State)
             {
@@ -404,7 +407,7 @@ namespace ProjectZ.Gameplay
         {
             fleeLeft -= Time.deltaTime;
             agent.areaMask = NavMesh.AllAreas & ~(1 << ArenaNavMesh.WindowArea);
-            agent.speed = config.MoveSpeed * (IsFleeing ? 1f : config.WanderSpeedFactor);
+            agent.speed = config.MoveSpeed * (IsFleeing ? 1f : config.WanderSpeedFactor) * session.Weather.WalkFactor;
             agent.isStopped = blocker != null;
             if (!IsFleeing) Wander();
             else if (HasArrived || blocker != null) RunAway();
@@ -476,7 +479,7 @@ namespace ProjectZ.Gameplay
             {
                 Vector3 offset = target.transform.position - transform.position;
                 offset.y = 0f;
-                if (offset.magnitude > config.DetectRange * target.DetectFactor) return false;
+                if (offset.magnitude > config.DetectRange * target.DetectFactor * session.Rules.ZombieSenses) return false;
                 if (Vector3.Angle(transform.forward, offset) > config.ViewDegrees * 0.5f) return false;
             }
 
@@ -518,6 +521,7 @@ namespace ProjectZ.Gameplay
 
         private void Burst()
         {
+            float damage = config.BurstDamage * session.Rules.ZombieDamage;
             // A new array, because another bloater in range bursts while this loop runs.
             Collider[] reached = Physics.OverlapSphere(transform.position, config.BurstRange, Physics.AllLayers,
                 QueryTriggerInteraction.Ignore);
@@ -527,14 +531,14 @@ namespace ProjectZ.Gameplay
                 if (other == null || !other.enabled) continue;
                 if (other.TryGetComponent(out Structure structure))
                 {
-                    structure.GetComponentInParent<StructureManager>().Damage(structure, config.BurstDamage);
+                    structure.GetComponentInParent<StructureManager>().Damage(structure, damage);
                     continue;
                 }
 
                 var target = other.GetComponentInParent<IDamageable>();
                 if (target == null || Physics.Linecast(eyes.position, other.bounds.center,
                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
-                target.TakeDamage(config.BurstDamage);
+                target.TakeDamage(damage);
             }
         }
 

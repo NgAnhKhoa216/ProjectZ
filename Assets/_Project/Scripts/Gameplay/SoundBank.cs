@@ -104,6 +104,7 @@ namespace ProjectZ.Gameplay
 
         [Header("Loops")]
         public AudioClip rain;
+        public AudioClip wind;
         public AudioClip fire;
         public AudioClip engine;
         public AudioClip helicopter;

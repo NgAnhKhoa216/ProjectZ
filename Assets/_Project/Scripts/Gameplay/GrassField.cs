@@ -17,6 +17,9 @@ namespace ProjectZ.Gameplay
         private const int Bush = 4;
         private const float ViewDistance = 46f;
 
+        /// <summary>Snow this deep covers everything but the bushes.</summary>
+        private const float BuriedBelow = 0.45f;
+
         [Tooltip("Short grass, tall grass, fern, flowers and bush.")]
         [SerializeField] private Mesh[] shapes;
         [SerializeField] private Material[] materials;
@@ -28,6 +31,9 @@ namespace ProjectZ.Gameplay
         private byte[] free;
         private readonly int size = (int)(TownLand.HalfWidth * 2f);
         private readonly int rows = (int)(TownLand.HalfDepth * 2f);
+
+        /// <summary>From 0 to 1.</summary>
+        public float SnowCover { get; set; }
 
         private void Awake() => free = TownView.Layout.FindGrass();
 
@@ -56,7 +62,7 @@ namespace ProjectZ.Gameplay
             if (!chunks.TryGetValue(chunk, out List<Matrix4x4>[] plants)) chunks.Add(chunk, plants = Grow(chunk));
             for (int kind = 0; kind < shapes.Length; kind++)
             {
-                if (plants[kind].Count == 0) continue;
+                if (plants[kind].Count == 0 || kind != Bush && SnowCover > BuriedBelow) continue;
                 Graphics.DrawMeshInstanced(shapes[kind], 0, materials[kind], plants[kind], null,
                     kind == Bush ? ShadowCastingMode.On : ShadowCastingMode.Off, true);
             }

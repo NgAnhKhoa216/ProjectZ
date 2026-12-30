@@ -33,6 +33,11 @@ namespace ProjectZ.Gameplay
         private MaterialPropertyBlock block;
         private ParticleSystem rain;
         private ParticleSystemRenderer rainLook;
+        private ParticleSystem snow;
+        private ParticleSystemRenderer snowLook;
+        private float flakesDue;
+        private TownView town;
+        private GrassField grass;
         private ParticleSystem water;
         private ParticleSystemRenderer waterLook;
         private readonly List<(Vector3 Place, float Until)> fountains = new List<(Vector3, float)>();
@@ -45,8 +50,18 @@ namespace ProjectZ.Gameplay
             block = new MaterialPropertyBlock();
             rain = CreateDrops("Rain", 0f, out rainLook);
             water = CreateDrops("Water", 1f, out waterLook);
+            snow = CreateDrops("Snow", 0f, out snowLook);
+            snowLook.renderMode = ParticleSystemRenderMode.Billboard;
             fogTexture = PaintFog();
             for (int i = 0; i < layers.Length; i++) layers[i] = CreateLayer();
+        }
+
+        // The small arena has neither.
+        private void Start()
+        {
+            town = ArenaNavMesh.World.GetComponent<TownView>();
+            GameObject field = GameObject.Find("Grass");
+            if (field != null) grass = field.GetComponent<GrassField>();
         }
 
         private void OnEnable() => LooseProp.Knocked += OnKnocked;
@@ -87,6 +102,9 @@ namespace ProjectZ.Gameplay
             bool isInside = BuildingRoof.AreaAround(player) > 0f;
             indoors = Mathf.MoveTowards(indoors, isInside ? 1f : 0f, Time.deltaTime * 1.5f);
             DropRain(player, ambient);
+            DropSnow(player, ambient);
+            if (town != null) town.ShowSnow(session.Weather.SnowCover);
+            if (grass != null) grass.SnowCover = session.Weather.SnowCover;
             Spray();
             ShowFog(player, ambient);
         }
@@ -125,10 +143,39 @@ namespace ProjectZ.Gameplay
             waterLook.SetPropertyBlock(block);
         }
 
+        /// <summary>Flakes that sink slowly, or fly past in a blizzard.</summary>
+        private void DropSnow(Vector3 player, Color ambient)
+        {
+            const float height = 8f, mostPerSecond = 1500f;
+            float falling = session.Weather.Snowfall, wind = session.Weather.Wind;
+            Vector3 way = Vector3.Lerp(new Vector3(0.5f, -1.7f, 0.2f), new Vector3(9f, -4.2f, 3.5f), wind);
+            float seconds = height / -way.y, radius = viewCamera.orthographicSize * 2.1f;
+            // As many as there is room for while they are in the air.
+            float perSecond = Mathf.Min(mostPerSecond, 4600f / seconds) * falling;
+            flakesDue = falling <= 0f ? 0f : Mathf.Min(flakesDue + perSecond * Time.deltaTime, 90f);
+            for (; flakesDue >= 1f; flakesDue--)
+            {
+                Vector2 aside = Random.insideUnitCircle * radius;
+                var ground = new Vector3(player.x + aside.x, 0f, player.z + aside.y);
+                if (!BuildingRoof.IsOpenToSky(ground, out ground.y)) continue;
+                float life = (height - ground.y) / -way.y;
+                if (life <= 0f) continue;
+                Vector3 own = way + new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(-0.3f, 0.3f), Random.Range(-0.4f, 0.4f));
+                snow.Emit(new ParticleSystem.EmitParams { position = ground - own * life, velocity = own, startSize = Random.Range(0.035f, 0.085f), startLifetime = life }, 1);
+            }
+
+            Color color = ambient * 1.7f + new Color(0.2f, 0.21f, 0.23f);
+            color.a = 0.9f;
+            block.Clear();
+            block.SetColor(BaseColor, color);
+            snowLook.SetPropertyBlock(block);
+        }
+
         private void ShowFog(Vector3 player, Color ambient)
         {
-            float density = session.Weather.Fog * fogDensity * Mathf.Lerp(1f, 0.35f, indoors);
-            Color color = ambient * 1.35f + new Color(0.03f, 0.032f, 0.036f);
+            // In a blizzard nobody sees far either.
+            float density = Mathf.Max(session.Weather.Fog, session.Weather.Wind) * fogDensity * Mathf.Lerp(1f, 0.35f, indoors);
+            Color color = ambient * 1.35f + new Color(0.03f, 0.032f, 0.036f) * (1f + 3f * session.Weather.Wind);
             color.a = density;
             Vector3 toCamera = -viewCamera.transform.forward;
             for (int i = 0; i < layers.Length; i++)

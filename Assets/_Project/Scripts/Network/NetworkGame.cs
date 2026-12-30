@@ -376,7 +376,8 @@ namespace ProjectZ.Network
             {
                 Tick = ++tick, Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills,
                 Hordes = session.Hordes, HordeDirection = session.HordeDirection,
-                Weather = session.Weather.Kind, Strikes = session.Weather.Strikes
+                Weather = session.Weather.Kind, Strikes = session.Weather.Strikes, Snow = session.Weather.SnowCover,
+                Difficulty = session.Difficulty, Arrival = session.Arrival
             };
             if (session.Story != null)
             {
@@ -606,10 +607,12 @@ namespace ProjectZ.Network
             tick = world.Tick;
             session.Mirror(world.Day, world.Hour, world.Kills);
             session.MirrorHorde(world.Hordes, world.HordeDirection);
-            session.Weather.Mirror(world.Weather, world.Strikes);
+            session.Weather.Mirror(world.Weather, world.Strikes, world.Snow);
+            session.Difficulty = world.Difficulty;
+            session.Arrival = world.Arrival;
             if (session.Story != null) session.Story.Progress.Mirror(world.Story, world.StoryParts, world.StoryLeft);
             // At once, as in a saved game that the host goes on with.
-            if (isFirst) session.Weather.Restore(world.Weather, 0f);
+            if (isFirst) session.Weather.Restore(world.Weather, 0f, world.Snow);
             for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot[i / 64] & (1UL << (i % 64))) != 0);
             for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows[i / 64] & (1UL << (i % 64))) != 0, isFirst);
             for (int i = 0; i < Mathf.Min(ChopTree.All.Count, GameMessages.MaxTrees); i++)
