@@ -42,6 +42,7 @@ namespace ProjectZ.Gameplay
         private readonly List<Renderer> soft = new List<Renderer>();
         private readonly List<Renderer> hard = new List<Renderer>();
         private float shownSnow = -1f;
+        private bool hasSnow;
 
         // Shapes that are used many times.
         private readonly Dictionary<string, (Mesh Mesh, Material[] Materials)> shared = new Dictionary<string, (Mesh, Material[])>();
@@ -54,8 +55,12 @@ namespace ProjectZ.Gameplay
         private void Awake()
         {
             var watch = Stopwatch.StartNew();
+            // A scene from before an update has neither the new tables nor the snow. The town still stands without them.
+            hasSnow = softSnow != null && hardSnow != null;
+            bool isComplete = hasSnow && System.Enum.GetValues(typeof(Place)).Cast<Place>().All(place => TableOf(place) != null);
+            if (!isComplete) Debug.LogError("The Town scene is older than the game, so some loot or the snow is missing. Run Project Z > Set Up Prototype.", this);
             // Its own copy, because its colour changes.
-            softSnow = new Material(softSnow);
+            if (hasSnow) softSnow = new Material(softSnow);
             Build();
             Debug.Log($"The town was built in {watch.ElapsedMilliseconds} ms.");
         }
@@ -64,14 +69,17 @@ namespace ProjectZ.Gameplay
         private void OnDestroy()
         {
             foreach (Mesh mesh in made) Destroy(mesh);
-            Destroy(softSnow);
+            if (hasSnow) Destroy(softSnow);
         }
+
+        private LootTable TableOf(Place place) => (int)place < tables.Length ? tables[(int)place] : null;
 
         /// <summary>Makes the town white.</summary>
         /// <param name="cover">From 0 to 1.</param>
         public void ShowSnow(float cover)
         {
             const float onTrees = 0.3f;
+            if (!hasSnow) return;
             if (Mathf.Abs(cover - shownSnow) < 0.004f && cover > 0f == shownSnow > 0f) return;
             // Turned on and off only now and then, because there are many.
             if (cover > 0f != shownSnow > 0f || shownSnow < 0f) foreach (Renderer part in soft) part.enabled = cover > 0f;
@@ -84,6 +92,7 @@ namespace ProjectZ.Gameplay
 
         private void AddSnow(Transform parent, Mesh mesh, bool isHard)
         {
+            if (!hasSnow) return;
             Transform layer = Child(parent, "Snow", Vector3.zero);
             Put(layer, mesh, new[] { isHard ? hardSnow : softSnow });
             var look = layer.GetComponent<MeshRenderer>();
@@ -187,6 +196,8 @@ namespace ProjectZ.Gameplay
 
         private void MakeSearchable(Transform solid, Block block, Place holds)
         {
+            LootTable table = TableOf(holds);
+            if (table == null) return;
             GameObject opened = null;
             if (ThingModel.Knows(block.Kind))
             {
@@ -208,7 +219,7 @@ namespace ProjectZ.Gameplay
                 }
             }
 
-            solid.gameObject.AddComponent<LootContainer>().Setup(tables[(int)holds], null, opened, $"Search the {ThingModel.NameOf(block.Kind)}");
+            solid.gameObject.AddComponent<LootContainer>().Setup(table, null, opened, $"Search the {ThingModel.NameOf(block.Kind)}");
         }
 
         /// <summary>Trees and furniture share a few shapes, which are turned.</summary>
@@ -318,7 +329,8 @@ namespace ProjectZ.Gameplay
             if (isTurned) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
             Transform closed = ShowBox(false), opened = ShowBox(true);
             opened.gameObject.SetActive(false);
-            box.gameObject.AddComponent<LootContainer>().Setup(tables[(int)place], closed.gameObject, opened.gameObject);
+            LootTable table = TableOf(place);
+            if (table != null) box.gameObject.AddComponent<LootContainer>().Setup(table, closed.gameObject, opened.gameObject);
 
             Transform ShowBox(bool isOpen)
             {
