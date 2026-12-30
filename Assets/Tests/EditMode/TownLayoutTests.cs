@@ -48,6 +48,39 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Furniture_ThatCanBeSearchedCanBeReached()
+        {
+            string[] blocked = Town.Searches.Select(one => Town.Blocks[one.Block]).Where(block => !CanReachLoot(new Spot(block.X, block.Z, block.Bottom)))
+                .Select(block => $"{block.Kind} ({block.X}, {block.Bottom}, {block.Z})").ToArray();
+            Assert.That(blocked, Is.Empty);
+        }
+
+        [Test]
+        public void Houses_HaveManyPlacesToSearch()
+        {
+            var counts = new List<int>();
+            foreach (Block roof in Town.Roofs.Where(one => Town.Loot.Any(box => box.Place == Place.Home && Inside(box.Spot.X - one.X, box.Spot.Z - one.Z, one.Width, one.Depth, 0f))))
+            {
+                counts.Add(Town.Loot.Count(box => Inside(box.Spot.X - roof.X, box.Spot.Z - roof.Z, roof.Width, roof.Depth, 0f))
+                    + Town.Searches.Select(one => Town.Blocks[one.Block]).Count(block => Inside(block.X - roof.X, block.Z - roof.Z, roof.Width, roof.Depth, 0f)));
+            }
+
+            TestContext.Out.WriteLine($"{Town.Loot.Count} boxes, {Town.Searches.Count} pieces of furniture, {Town.WallThings.Count} things on walls, {Town.Details.Count} on floors. Homes: {string.Join(" ", counts.OrderBy(one => one))}");
+            Assert.That(counts.Min(), Is.GreaterThanOrEqualTo(4));
+        }
+
+        [Test]
+        public void WallThings_HangOnAWall()
+        {
+            foreach ((int wall, Block thing) in Town.WallThings)
+            {
+                Block behind = Town.Blocks[wall];
+                Assert.That(behind.Kind, Is.EqualTo(BlockKind.Wall));
+                Assert.That(Inside(thing.X - behind.X, thing.Z - behind.Z, behind.Width, behind.Depth, 0.2f), Is.True, $"{thing.Kind} ({thing.X}, {thing.Z})");
+            }
+        }
+
+        [Test]
         public void Loot_DoesNotOverlapAnything()
         {
             foreach ((Place place, Spot spot) in Town.Loot)
@@ -130,8 +163,9 @@ namespace ProjectZ.Tests
         public void Loot_HasDifferentPlacesOnTheMap()
         {
             // Both computers sort the boxes by place to agree on their numbers.
-            IEnumerable<(float, float)> spots = Town.Loot.Select(box => (box.Spot.X, box.Spot.Z));
-            Assert.That(spots.Distinct().Count(), Is.EqualTo(Town.Loot.Count));
+            IEnumerable<(float, float, float)> spots = Town.Loot.Select(box => (box.Spot.X, box.Spot.Z, box.Spot.Y))
+                .Concat(Town.Searches.Select(one => Town.Blocks[one.Block]).Select(block => (block.X, block.Z, block.Bottom)));
+            Assert.That(spots.Distinct().Count(), Is.EqualTo(Town.Loot.Count + Town.Searches.Count));
         }
 
         [Test]
@@ -400,10 +434,72 @@ namespace ProjectZ.Tests
             }
         }
 
+        /// <summary>Two colours in the same plane flicker, because neither is in front.</summary>
+        [Test]
+        public void Things_HaveNoFacesThatFlicker()
+        {
+            var found = new HashSet<string>();
+            foreach (Block block in Town.Blocks.Concat(Town.WallThings.Select(one => one.Block)).Concat(Town.Details).Where(one => ThingModel.Knows(one.Kind)))
+            {
+                bool isTurned = block.Turn % 2 == 1;
+                float width = isTurned ? block.Depth : block.Width, depth = isTurned ? block.Width : block.Depth;
+                if (!found.Add($"{block.Kind} {width:0.00} {depth:0.00} {block.Height:0.00}")) continue;
+                for (int variant = 0; variant < ThingModel.Variants; variant++)
+                {
+                    string flicker = FindFlicker(ThingModel.Of(block.Kind, width, depth, block.Height, variant));
+                    if (flicker != null) TestContext.Out.WriteLine($"{block.Kind} {width} x {depth} x {block.Height}, {variant}: {flicker}");
+                    if (flicker != null) found.Add("! " + block.Kind);
+                }
+            }
+
+            Assert.That(found.Where(one => one.StartsWith("!")), Is.Empty);
+        }
+
+        private static string FindFlicker(TownModel.Model model)
+        {
+            const float together = 0.0025f, minArea = 0.0015f;
+            var faces = new List<(Look Look, int Axis, bool IsPositive, float At, float A0, float A1, float B0, float B1)>();
+            foreach (KeyValuePair<Look, MeshShape> part in model)
+            {
+                List<float> all = part.Value.Positions;
+                foreach (IGrouping<int, int> face in Enumerable.Range(0, part.Value.Triangles.Count / 3).GroupBy(i => part.Value.Triangles[i * 3]))
+                {
+                    // Boxes only: two triangles.
+                    if (face.Count() != 2) continue;
+                    int[] corners = face.SelectMany(i => part.Value.Triangles.Skip(i * 3).Take(3)).Distinct().ToArray();
+                    for (int axis = 0; axis < 3; axis++)
+                    {
+                        if (corners.Max(c => all[c * 3 + axis]) - corners.Min(c => all[c * 3 + axis]) > 0.0001f) continue;
+                        int a = (axis + 1) % 3, b = (axis + 2) % 3;
+                        float ua = all[corners[1] * 3 + a] - all[corners[0] * 3 + a], ub = all[corners[1] * 3 + b] - all[corners[0] * 3 + b];
+                        float va = all[corners[2] * 3 + a] - all[corners[0] * 3 + a], vb = all[corners[2] * 3 + b] - all[corners[0] * 3 + b];
+                        faces.Add((part.Key, axis, ua * vb - ub * va > 0f, all[corners[0] * 3 + axis], corners.Min(c => all[c * 3 + a]), corners.Max(c => all[c * 3 + a]),
+                            corners.Min(c => all[c * 3 + b]), corners.Max(c => all[c * 3 + b])));
+                    }
+                }
+            }
+
+            for (int i = 0; i < faces.Count; i++)
+            {
+                // Nobody looks up from below.
+                if (faces[i].Axis == 1 && !faces[i].IsPositive) continue;
+                for (int j = 0; j < i; j++)
+                {
+                    var one = faces[i];
+                    var other = faces[j];
+                    if (one.Look == other.Look || one.Axis != other.Axis || one.IsPositive != other.IsPositive || Math.Abs(one.At - other.At) > together) continue;
+                    float a = Math.Min(one.A1, other.A1) - Math.Max(one.A0, other.A0), b = Math.Min(one.B1, other.B1) - Math.Max(one.B0, other.B0);
+                    if (a > 0f && b > 0f && a * b > minArea) return $"{one.Look} and {other.Look}, axis {one.Axis} at {one.At:0.000}, {a:0.00} x {b:0.00}";
+                }
+            }
+
+            return null;
+        }
+
         [Test]
         public void Loot_FitsInANetworkSnapshot()
         {
-            Assert.That(Town.Loot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
+            Assert.That(Town.Loot.Count + Town.Searches.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
         }
 
         [Test]
@@ -411,7 +507,7 @@ namespace ProjectZ.Tests
         {
             foreach (Place place in Enum.GetValues(typeof(Place)))
             {
-                Assert.That(Town.Loot.Any(entry => entry.Place == place), Is.True, place.ToString());
+                Assert.That(Town.Loot.Any(entry => entry.Place == place) || Town.Searches.Any(entry => entry.Holds == place), Is.True, place.ToString());
             }
         }
 
@@ -441,7 +537,8 @@ namespace ProjectZ.Tests
         private static bool HasClearLine(float x, float z, Spot target)
         {
             const int steps = 30;
-            Block[] near = Town.Blocks.Where(block => Inside(target.X - block.X, target.Z - block.Z, block.Width, block.Depth, 2f)
+            // Furniture to search is not in its own way.
+            Block[] near = Town.Blocks.Where(block => (block.X != target.X || block.Z != target.Z) && Inside(target.X - block.X, target.Z - block.Z, block.Width, block.Depth, 2f)
                 && block.Bottom < target.Y + HeadHeight && block.Bottom + block.Height > target.Y + 0.01f).ToArray();
             for (int i = 0; i <= steps; i++)
             {

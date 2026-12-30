@@ -367,19 +367,26 @@ namespace ProjectZ.TownPlan
             }
         }
 
+        internal const float BoardedWidth = 1.3f;
+
+        /// <summary>Where they are along an outer wall of some length, from its middle.</summary>
+        internal static IEnumerable<float> BoardedWindows(float length)
+        {
+            const float spacing = 4.4f;
+            int count = (int)(length / spacing);
+            for (int i = 0; i < count; i++) yield return (i - (count - 1) / 2f) * length / count;
+        }
+
         /// <summary>Closed windows that break up long walls. The boards say that nobody gets through.</summary>
         private static void AddBoardedWindows(Model model, in Block block, bool alongX, float length)
         {
-            const float spacing = 4.4f;
-            const float width = 1.3f;
+            const float width = BoardedWidth;
             const float height = 1.25f;
             const float thick = WallThickness + 0.06f;
             float x = block.X, z = block.Z;
             float bottom = block.Bottom + 1.05f;
-            int count = (int)(length / spacing);
-            for (int i = 0; i < count; i++)
+            foreach (float middle in BoardedWindows(length))
             {
-                float middle = (i - (count - 1) / 2f) * length / count;
                 int seed = (int)(x * 11f + z * 5f + middle * 3f);
                 Piece(Look.Glass, middle, bottom, width, height, thick);
                 Piece(Look.Trim, middle - width / 2f, bottom, 0.1f, height, thick + 0.04f);

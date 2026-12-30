@@ -330,7 +330,7 @@ namespace ProjectZ.Core.Lan
         public const int MaxTrees = 2048;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
-        public const int MaxLootBoxes = 320;
+        public const int MaxLootBoxes = 1536;
 
         public const int MaxCars = 24;
         private const float CarYawSteps = 100f;

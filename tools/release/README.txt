@@ -48,6 +48,8 @@ GOOD TO KNOW
 
 - You start with a knife only. Search police cars, camps and dead cops for a gun.
 - With friends you wake up apart from each other. The blue arrows on the map (M) are them.
+- Search the furniture as well: fridges, wardrobes, drawers, desks, lockers. An open door
+  or drawer means that it is empty.
 - Bear traps lie in the woods. One breaks your leg. Look at the ground.
 - Deep snow slows everybody, and cars get stuck: drive forward and back in turns.
   Find a house before a blizzard.

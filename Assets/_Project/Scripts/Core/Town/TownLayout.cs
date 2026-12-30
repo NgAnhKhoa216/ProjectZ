@@ -103,7 +103,28 @@ namespace ProjectZ.TownPlan
         CookPot,
 
         /// <summary>A plain piece of timber of any size.</summary>
-        Post
+        Post,
+
+        // More for the rooms.
+        FloorLamp,
+        CoatRack,
+        Basket,
+        CounterRow,
+        BlanketChest,
+        WasteBin,
+
+        // On the walls, see WallThings.
+        Picture,
+        Poster,
+        WallClock,
+        WallShelf,
+        NoticeBoard,
+        Radiator,
+
+        // On the floor, where nobody bumps into them.
+        Clothes,
+        Bottles,
+        Books
     }
 
     public enum Place
@@ -126,7 +147,15 @@ namespace ProjectZ.TownPlan
         Motel,
         Diner,
         Military,
-        MarketShelf
+        MarketShelf,
+
+        // From here on not places, but what furniture holds.
+        Fridge,
+        Closet,
+        Medicine,
+        Drawers,
+        Tools,
+        Lockers
     }
 
     public enum Species
@@ -1186,7 +1215,7 @@ namespace ProjectZ.TownPlan
             foreach (Block block in blocks)
             {
                 // Furniture stands below a roof, where nothing grows anyway.
-                bool isIndoors = block.Kind >= BlockKind.Bed && block.Kind < BlockKind.Container && block.Kind != BlockKind.Barrels && block.Kind != BlockKind.Pallet;
+                bool isIndoors = block.Kind >= BlockKind.Bed && (block.Kind < BlockKind.Container || block.Kind > BlockKind.Post) && block.Kind != BlockKind.Barrels && block.Kind != BlockKind.Pallet;
                 if (block.Bottom > 1f || isIndoors) continue;
                 for (int column = SquareOf(block.X - block.Width / 2f - reach); column <= SquareOf(block.X + block.Width / 2f + reach); column++)
                 {

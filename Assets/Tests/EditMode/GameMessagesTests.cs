@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -64,6 +65,17 @@ namespace ProjectZ.Tests
 
         private static System.Array VehicleKinds => System.Enum.GetValues(typeof(VehicleKind));
 
+        /// <summary>It is sent without being cut into pieces, so it has to fit into one packet.</summary>
+        [Test]
+        public void World_FitsIntoOnePacket()
+        {
+            const int packet = 1200, players = 4;
+            var world = new WorldSnapshot();
+            for (int i = 0; i < players; i++) world.Players.Add(new PlayerSnapshot());
+            for (int i = 0; i < GameMessages.MaxCars; i++) world.Cars.Add(new CarSnapshot());
+            Assert.That(GameMessages.WriteWorld(world).Length, Is.LessThan(packet));
+        }
+
         [Test]
         public void World_RoundTrip_KeepsValuesToTheCentimetre()
         {
@@ -73,7 +85,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Day, Is.EqualTo(3));
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
-            Assert.That(read.EmptyLoot, Is.EqualTo(new[] { 0UL, 1UL << 40, 0UL, 0UL, 0UL }));
+            Assert.That(read.EmptyLoot.Select((bits, i) => bits == (i == 1 ? 1UL << 40 : 0UL)), Is.All.True);
             Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL, 0UL, 0UL, 0UL }));
             Assert.That(read.FelledTrees[15], Is.EqualTo(1UL << 63));
             CarSnapshot car = read.Cars[1];

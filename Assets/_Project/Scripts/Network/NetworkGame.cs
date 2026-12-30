@@ -119,7 +119,7 @@ namespace ProjectZ.Network
             drops = Find<DroppedItems>(scene).SingleOrDefault();
             // The same order on every computer: by position, because the boxes have no other identity.
             containers = Find<LootContainer>(scene)
-                .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ToArray();
+                .OrderBy(box => box.transform.position.x).ThenBy(box => box.transform.position.z).ThenBy(box => box.transform.position.y).ToArray();
             windows = Find<WindowPane>(scene).OrderBy(window => window.transform.position.x)
                 .ThenBy(window => window.transform.position.z).ThenBy(window => window.transform.position.y).ToArray();
             if (windows.Length > GameMessages.MaxWindows)

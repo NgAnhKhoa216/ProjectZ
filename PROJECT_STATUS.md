@@ -107,12 +107,13 @@ The release waits for these. The order is the wish of the project owner.
 | 7. Before the release | Every gun has its own shot and its own echo: the stronger, the deeper, longer and further. Zombies hear strong guns from further away. New: sniper rifle and chainsaw with a fuel tank. The map is drawn like a printed one, with a legend, area names and colours for what a building holds. The menu has its own music and 5 moving scenes with fog and walking zombies. Fix: no HUD in the editor, because one element was made while Unity still loaded the scene | Written, not run in Unity |
 | 8. Reloading | Every gun has its own reload sound, in step with the hands. Magazines, shells and cartridges are seen in the hand, a pump or bolt moves after a shot, and a fuel can fills the chainsaw. Shots, reloads and the chainsaw are CC0 recordings, see `ASSET_LICENSES.md`. Own sounds go to `Audio/MyGuns` | Written, not run in Unity |
 | 9. Arrival and winter | A new game begins with a story: a plane crash, a shipwreck or a bunker. Friends wake up apart from each other. Everybody has only a knife. Two difficulties, Baby and Nightmare, in every mode. Snow and blizzards that slow people, zombies and cars, and cars that dig themselves in. A survival book (J, and in the menu). The map is an old field map with arrows. New places: bunker, radar, palisade camp with a lookout, wrecks, and 16 bear traps in the woods. Slower walking, a day of 40 minutes, the bag opens after a search, sounds and movement in the menu. Fix: the character turned round and round when the pointer was on it | Written, not run in Unity |
+| 10. Rooms | 1036 pieces of furniture can be searched: fridges, wardrobes, drawers, desks, lockers, shelves and more, each with fitting things. A home has 4 to 31 places instead of 1 to 3, and an open door or drawer shows an empty one. New furniture, pictures, shelves, clocks and posters on walls, clothes, bottles and books on floors. Light in the shade comes more from above, so things have edges there. Fix: the top of cupboards and wardrobes flickered, and a test now looks for this in all furniture | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 239 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 244 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -153,7 +154,7 @@ The release waits for these. The order is the wish of the project owner.
 - Whether a laptop keeps up with 120 zombies is not measured yet. Project Z > Speed Test now uses 110.
 - A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
-- 263 of 320 loot boxes, 315 of 320 windows, 22 of 24 vehicles and 127 of 384 structures (doors) are used by the town.
+- 1310 of 1536 places to search, 315 of 320 windows, 22 of 24 vehicles and 127 of 384 structures (doors) are used by the town.
 - Animals exist only within 100 m of a player. Hurt ones are healthy again when somebody comes back.
 - On a guest's computer a car follows the host about a tenth of a second late, because it is not predicted.
 - The helicopter is not solid. In Story mode a guest sees the mode only once the game starts.
@@ -188,7 +189,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 35. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 36. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

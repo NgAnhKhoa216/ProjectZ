@@ -113,7 +113,15 @@ namespace ProjectZ.Gameplay
                 if (patches.Triangles.Count > 0) AddSnow(town, MeshOf(patches), false);
             }
 
-            foreach (Block block in Layout.Blocks) CreateBlock(town, block);
+            Transform[] solids = Layout.Blocks.Select(block => CreateBlock(town, block)).ToArray();
+            foreach ((Place holds, int block) in Layout.Searches) MakeSearchable(solids[block], Layout.Blocks[block], holds);
+            foreach ((int wall, Block thing) in Layout.WallThings)
+            {
+                Transform look = Child(solids[wall], thing.Kind.ToString(), new Vector3(thing.X, thing.Bottom, thing.Z) - solids[wall].localPosition);
+                ShowShared(look, thing);
+                look.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+
             foreach (Flight flight in Layout.Flights.Concat(Layout.InnerFlights)) CreateSlope(town, flight);
             foreach ((Place place, Spot spot) in Layout.Loot) CreateLootBox(town, place, spot);
             foreach (Pane pane in Layout.Panes) CreatePane(town, pane);
@@ -154,7 +162,7 @@ namespace ProjectZ.Gameplay
 
         private static Vector3 MiddleOf(Block block) => new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z);
 
-        private void CreateBlock(Transform parent, Block block)
+        private Transform CreateBlock(Transform parent, Block block)
         {
             Vector3 middle = MiddleOf(block);
             Transform solid = CreateSolid(parent, block.Kind.ToString(), middle, new Vector3(block.Width, block.Height, block.Depth));
@@ -162,18 +170,45 @@ namespace ProjectZ.Gameplay
             {
                 Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
                 ShowShared(look, block);
-                if (block.Kind != BlockKind.DoubleBed && block.Kind != BlockKind.SingleBed && block.Kind != BlockKind.HospitalBed) return;
+                if (block.Kind != BlockKind.DoubleBed && block.Kind != BlockKind.SingleBed && block.Kind != BlockKind.HospitalBed) return solid;
                 // A sleeper lies along the bed itself, from the head to the feet, which look into the room.
                 Quaternion turned = look.localRotation;
                 solid.localRotation = turned * Quaternion.Euler(0f, 180f, 0f);
                 look.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 if (block.Turn % 2 == 1) solid.GetComponent<BoxCollider>().size = new Vector3(block.Depth, block.Height, block.Width);
                 solid.gameObject.AddComponent<Bed>();
-                return;
+                return solid;
             }
 
             Show(solid, TownModel.OfBlock(block), middle);
             if (block.Kind == BlockKind.Bed) solid.gameObject.AddComponent<Bed>();
+            return solid;
+        }
+
+        private void MakeSearchable(Transform solid, Block block, Place holds)
+        {
+            GameObject opened = null;
+            if (ThingModel.Knows(block.Kind))
+            {
+                bool isTurned = block.Turn % 2 == 1;
+                float width = isTurned ? block.Depth : block.Width, depth = isTurned ? block.Width : block.Depth;
+                string key = $"Opened {block.Kind} {width:0.00} {block.Height:0.0} {depth:0.00}";
+                if (!shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape))
+                {
+                    shared.Add(key, shape = Join(ThingModel.OfOpened(block.Kind, width, depth, block.Height), Vector3.zero));
+                }
+
+                if (shape.Materials.Length > 0)
+                {
+                    Transform look = Child(solid, "Opened", Vector3.down * block.Height / 2f);
+                    look.localRotation = Quaternion.Euler(0f, block.Turn * 90f, 0f);
+                    Put(look, shape.Mesh, shape.Materials);
+                    opened = look.gameObject;
+                    opened.SetActive(false);
+                }
+            }
+
+            solid.gameObject.AddComponent<LootContainer>().Setup(tables[(int)holds], null, opened, $"Search the {ThingModel.NameOf(block.Kind)}");
         }
 
         /// <summary>Trees and furniture share a few shapes, which are turned.</summary>
@@ -203,7 +238,7 @@ namespace ProjectZ.Gameplay
             if (!shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape)) shared.Add(key, shape = Join(create(), Vector3.zero));
             Put(look, shape.Mesh, shape.Materials);
             // Furniture is inside.
-            if (block.Kind != BlockKind.Tree && block.Kind < BlockKind.Container) return;
+            if (block.Kind != BlockKind.Tree && (block.Kind < BlockKind.Container || block.Kind > BlockKind.Post)) return;
             if (!treeSnow.TryGetValue(key, out Mesh snow)) treeSnow.Add(key, snow = MeshOf(TownModel.SnowOnTop(create())));
             AddSnow(look, snow, true);
         }

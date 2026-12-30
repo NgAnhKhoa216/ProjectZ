@@ -134,6 +134,19 @@ namespace ProjectZ.Editor
             }
         }
 
+        /// <summary>Little in each, because every room has some.</summary>
+        internal static void CreateFurnitureLootTables(ItemConfig ammo, ItemConfig shells, ItemConfig rifleAmmo, ItemConfig bandage,
+            ItemConfig firstAid, ItemConfig food, ItemConfig water, ItemConfig cloth, ItemConfig wood, ItemConfig scrap, ItemConfig shotgun,
+            ItemConfig machete, ItemConfig pistol, ItemConfig disinfectant, ItemConfig pills, ItemConfig splint, ItemConfig fuel)
+        {
+            Fill(Place.Fridge, (food, 0.35f, 1, 1), (water, 0.35f, 1, 1));
+            Fill(Place.Closet, (cloth, 0.55f, 1, 2), (bandage, 0.06f, 1, 1), (ammo, 0.05f, 4, 8));
+            Fill(Place.Medicine, (bandage, 0.3f, 1, 1), (pills, 0.22f, 1, 1), (disinfectant, 0.22f, 1, 1), (splint, 0.06f, 1, 1), (firstAid, 0.04f, 1, 1), (cloth, 0.15f, 1, 1));
+            Fill(Place.Drawers, (scrap, 0.2f, 1, 1), (cloth, 0.16f, 1, 1), (ammo, 0.1f, 4, 10), (shells, 0.05f, 2, 4), (pills, 0.07f, 1, 1), (bandage, 0.08f, 1, 1), (pistol, 0.012f, 1, 1));
+            Fill(Place.Tools, (scrap, 0.45f, 1, 2), (wood, 0.28f, 1, 2), (fuel, 0.05f, 1, 1), (shells, 0.04f, 2, 4), (machete, 0.015f, 1, 1));
+            Fill(Place.Lockers, (ammo, 0.25f, 5, 12), (rifleAmmo, 0.1f, 3, 6), (cloth, 0.3f, 1, 2), (bandage, 0.15f, 1, 1), (food, 0.1f, 1, 1), (pistol, 0.03f, 1, 1), (shotgun, 0.015f, 1, 1));
+        }
+
         /// <summary>Also into tables that exist already.</summary>
         internal static void AddMedicine(ItemConfig disinfectant, ItemConfig pills)
         {

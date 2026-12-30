@@ -1,5 +1,6 @@
 using ProjectZ.Core;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace ProjectZ.Gameplay
 {
@@ -20,6 +21,20 @@ namespace ProjectZ.Gameplay
 
         private void Awake() => sun = GetComponent<Light>();
 
+        /// <summary>
+        /// The same light from everywhere hides every edge in the shade, so it is stronger from above and a
+        /// little stronger from the west than from the south, which are the sides that the camera sees.
+        /// </summary>
+        private static void LightFromAbove(Color ambient)
+        {
+            const float everywhere = 0.7f, above = 0.57f;
+            var probe = new SphericalHarmonicsL2();
+            probe.AddAmbientLight(ambient.linear * everywhere);
+            probe.AddDirectionalLight(new Vector3(-0.5f, 0.9f, 0.12f).normalized, ambient.linear, above);
+            RenderSettings.ambientMode = AmbientMode.Custom;
+            RenderSettings.ambientProbe = probe;
+        }
+
         private void LateUpdate()
         {
             DayConfig.Look look = DayConfig.Look.Lerp(
@@ -37,7 +52,10 @@ namespace ProjectZ.Gameplay
             bool isInside = BuildingRoof.AreaAround(session.Players[0].transform.position) > 0f;
             indoors = Mathf.MoveTowards(indoors, isInside ? 1f : 0f, Time.deltaTime / SecondsToGetUsed);
             Color inside = look.ambient * session.DayConfig.IndoorFactor + session.DayConfig.IndoorLight;
-            RenderSettings.ambientLight = Color.Lerp(look.ambient, inside, indoors);
+            Color ambient = Color.Lerp(look.ambient, inside, indoors);
+            // Others read the colour from here.
+            RenderSettings.ambientLight = ambient;
+            LightFromAbove(ambient);
             // Windows reflect a sky that is always bright, so at night they would seem to be lit.
             RenderSettings.reflectionIntensity = DayReflection * session.Clock.Daylight * Mathf.Lerp(1f, 0.6f, clouds);
             RenderSettings.fogColor = look.fog;

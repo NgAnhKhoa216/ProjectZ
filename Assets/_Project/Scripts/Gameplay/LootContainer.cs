@@ -12,8 +12,8 @@ namespace ProjectZ.Gameplay
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
         private const float SecondsToOpen = 0.6f;
-        private const float SecondsPerCubicMetre = 3f;
-        private const float MaxSeconds = 4f;
+        private const float SecondsPerCubicMetre = 2f;
+        private const float MaxSeconds = 3f;
 
         [SerializeField] private LootTable table;
 
@@ -32,7 +32,8 @@ namespace ProjectZ.Gameplay
         private bool isRestored;
         private bool? mirroredEmpty;
 
-        public string Verb => "Search";
+        public string Verb { get; private set; } = "Search";
+
         /// <summary>Longer for a larger box. What was left after a search is taken at once.</summary>
         public float Seconds
         {
@@ -47,8 +48,11 @@ namespace ProjectZ.Gameplay
         public bool IsEmpty => mirroredEmpty ?? contents.Count == 0 && hidden == null;
 
         /// <summary>For one that the game makes itself. Call right after it is created.</summary>
-        public void Setup(LootTable contentsTable, GameObject whileFull, GameObject onceEmpty)
+        /// <param name="whileFull">Null for furniture, which always looks the same.</param>
+        /// <param name="onceEmpty">Null when nothing shows it.</param>
+        public void Setup(LootTable contentsTable, GameObject whileFull, GameObject onceEmpty, string verb = "Search")
         {
+            Verb = verb;
             table = contentsTable;
             closed = whileFull;
             opened = onceEmpty;
@@ -148,12 +152,9 @@ namespace ProjectZ.Gameplay
 
         private void Paint()
         {
-            if (closed != null)
-            {
-                closed.SetActive(!IsEmpty);
-                opened.SetActive(IsEmpty);
-                return;
-            }
+            if (closed != null) closed.SetActive(!IsEmpty);
+            if (opened != null) opened.SetActive(IsEmpty);
+            if (body == null) return;
 
             var block = new MaterialPropertyBlock();
             block.SetColor(BaseColor, IsEmpty ? emptied : filled);

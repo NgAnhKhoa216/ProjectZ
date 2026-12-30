@@ -81,6 +81,14 @@ Arrival: `TownLandmarks` in Core places the wrecks and the bunker, each with fou
 new game, and `GameSession.Arrival` is set for its first 40 seconds, so that guests hear of it as well. Every computer tells the
 story by itself (`LocalPlayerInput.ArrivalLeft`, `ArrivalView`), and nobody is hurt before the first step.
 
+Furniture to search: `TownLayout.Searches` names blocks and what they hold. The last values of `Place` are such kinds of
+contents and no buildings. `TownView` puts a `LootContainer` on the furniture itself, with an open door or drawer as its empty
+look. `TownLayout.WallThings` hang on a wall block and are its children, so they hide with it. `Furnish` only keeps a piece of
+furniture when everybody can still walk to every door and to the front of every piece.
+
+Light: `DayNightLighting` makes its own ambient probe, stronger from above. `RenderSettings.ambientLight` still has the plain
+colour, and others read it there.
+
 Turning: `Turning` in Core turns a character towards the pointer, but not when the pointer is almost on the character.
 
 Cars: `CarMotion` in Core has speed, fuel and health, and `Vehicle` moves the car and finds out what it hits. The host

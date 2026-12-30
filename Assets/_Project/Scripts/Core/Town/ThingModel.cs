@@ -10,7 +10,7 @@ namespace ProjectZ.TownPlan
     {
         public const int Variants = 3;
 
-        private static readonly Look[] Cloths = { Look.CarBlue, Look.SidingGreen, Look.CarRust };
+        private static readonly Look[] Cloths = { Look.CarBlue, Look.ArmyGreen, Look.CarRust };
         private static readonly Look[] Goods = { Look.CarRed, Look.Goods, Look.CarBlue, Look.Leaves, Look.Cardboard, Look.LeavesGold, Look.Trim };
 
         public static bool Knows(BlockKind kind) => kind >= BlockKind.Couch;
@@ -37,6 +37,9 @@ namespace ProjectZ.TownPlan
                     foreach (float s in Two) P(cloth, s * (w / 2f - 0.1f), 0.42f, 0f, 0.2f, 0.2f, d);
                     int seats = kind == BlockKind.Couch ? 2 : 1;
                     for (int i = 0; i < seats; i++) P(Look.Plaster, (i - (seats - 1) / 2f) * (w - 0.44f) / seats, 0.42f, -0.1f, (w - 0.5f) / seats, 0.08f, d - 0.36f);
+                    // A cushion and a blanket over the arm.
+                    P(Look.LeavesGold, -w / 2f + 0.36f, 0.5f, back - 0.34f, 0.32f, 0.3f, 0.13f, (0.04f, 0.02f));
+                    if (seats == 2) P(Look.BarnRed, w / 2f - 0.1f, 0.38f, -0.12f, 0.225f, 0.255f, 0.42f);
                     break;
 
                 case BlockKind.Television:
@@ -45,6 +48,14 @@ namespace ProjectZ.TownPlan
                     P(Look.Rubber, 0f, 0.5f, 0.1f, w * 0.78f, h - 0.5f, 0.07f);
                     P(Look.Glass, 0f, 0.53f, 0.06f, w * 0.72f, h - 0.57f, 0.02f);
                     if (variant == 1) P(Look.DarkMetal, w * 0.36f, 0.45f, -0.05f, 0.2f, 0.08f, 0.25f);
+                    // Doors, a player below the picture, and films.
+                    foreach (float s in Two)
+                    {
+                        P(Look.Bark, s * w * 0.24f, 0.06f, front - 0.005f, w * 0.44f, 0.33f, 0.02f);
+                        P(Look.Trim, s * w * 0.06f, 0.2f, front - 0.025f, 0.03f, 0.08f, 0.02f);
+                    }
+
+                    for (int i = 0; i < 4; i++) P(Goods[(i + variant) % Goods.Length], -w * 0.44f + i * 0.035f, 0.45f, 0.02f, 0.028f, 0.19f, 0.13f);
                     break;
 
                 case BlockKind.Bookshelf:
@@ -88,16 +99,44 @@ namespace ProjectZ.TownPlan
                         P(Look.Trim, 0f, 0.1f + (i + 0.45f) * (top - 0.14f) / drawers, front - 0.03f, 0.14f, 0.025f, 0.03f);
                     }
 
-                    if (kind == BlockKind.Dresser) break;
+                    if (kind == BlockKind.Dresser)
+                    {
+                        // A mirror, or a lamp and pictures of people who are gone.
+                        if (variant == 0)
+                        {
+                            P(wood, 0f, h, back - 0.04f, w * 0.62f, 0.62f, 0.04f);
+                            P(Look.WindowGlass, 0f, h + 0.05f, back - 0.065f, w * 0.54f, 0.52f, 0.015f);
+                        }
+                        else
+                        {
+                            model.Of(Look.Trim).AddCone(-w * 0.32f, h, 0f, 0.05f, 0.03f, 0.18f, 6);
+                            model.Of(Look.Goods).AddCone(-w * 0.32f, h + 0.17f, 0f, 0.14f, 0.09f, 0.19f, 8);
+                            for (int i = 0; i < 2; i++)
+                            {
+                                P(Look.Bark, w * (0.08f + 0.22f * i), h, 0.05f, 0.17f, 0.21f, 0.025f);
+                                P(Look.Trim, w * (0.08f + 0.22f * i), h + 0.03f, 0.033f, 0.12f, 0.15f, 0.012f);
+                            }
+                        }
+
+                        break;
+                    }
+
                     model.Of(Look.Trim).AddCone(0f, 0.55f, 0f, 0.05f, 0.03f, 0.18f, 6);
                     model.Of(Look.Goods).AddCone(0f, 0.72f, 0f, 0.15f, 0.09f, 0.2f, 8);
                     break;
 
                 case BlockKind.Refrigerator:
-                    P(variant == 2 ? Look.SidingGreen : Look.Trim, 0f, 0f, 0.03f, w, h, d - 0.06f);
+                    P(variant == 2 ? Look.ArmyGreen : Look.Trim, 0f, 0f, 0.03f, w, h, d - 0.06f);
                     P(Look.Rubber, 0f, h * 0.68f, front + 0.02f, w, 0.02f, 0.05f);
                     foreach (float y in new[] { h * 0.35f, h * 0.74f }) P(Look.DarkMetal, w * 0.38f, y, front - 0.01f, 0.03f, 0.3f, 0.04f);
+                    // Notes and magnets, and what never found another place.
                     P(Look.LeavesGold, -w * 0.15f, h * 0.5f, front + 0.02f, 0.12f, 0.14f, 0.03f);
+                    P(Look.Plaster, w * 0.08f, h * 0.53f, front + 0.02f, 0.15f, 0.2f, 0.03f);
+                    P(Look.CarRed, w * 0.08f, h * 0.63f, front + 0.015f, 0.03f, 0.03f, 0.03f);
+                    P(Look.CarBlue, -w * 0.2f, h * 0.8f, front + 0.02f, 0.1f, 0.08f, 0.03f);
+                    P(variant == 0 ? Look.Cardboard : Look.BarnRed, -w * 0.12f, h, 0.06f, w * 0.5f, 0.2f, d * 0.45f);
+                    P(Look.Goods, w * 0.28f, h, 0.02f, 0.14f, 0.27f, 0.2f);
+                    foreach (float s in Two) P(Look.Rubber, s * w * 0.36f, 0f, front + 0.028f, w * 0.2f, 0.05f, 0.02f);
                     break;
 
                 case BlockKind.Stove:
@@ -123,25 +162,27 @@ namespace ProjectZ.TownPlan
                 case BlockKind.Cupboard:
                 case BlockKind.Wardrobe:
                     Look body = kind == BlockKind.Cupboard ? Look.SidingWhite : wood;
-                    P(body, 0f, 0f, 0.02f, w, h, d - 0.04f);
+                    // Ends within the board, or both would flicker.
+                    P(body, 0f, 0f, 0.015f, w, h - 0.03f, d - 0.05f);
                     P(Look.Bark, 0f, h - 0.06f, 0f, w + 0.03f, 0.06f, d);
+                    if (variant == 0)
+                    {
+                        P(kind == BlockKind.Cupboard ? Look.Cardboard : Look.BarnRed, -w * 0.18f, h, 0.02f, w * 0.42f, 0.2f, d * 0.7f);
+                        P(kind == BlockKind.Cupboard ? Look.Trim : Look.DarkMetal, -w * 0.18f, h + 0.08f, front + d * 0.15f + 0.01f, 0.14f, 0.04f, 0.03f);
+                    }
+                    else if (variant == 1) for (int i = 0; i < 3; i++) P(Goods[i + 1], w * (0.1f + 0.14f * i), h, 0f, 0.12f, 0.14f + 0.05f * i, 0.16f);
                     foreach (float s in Two)
                     {
                         P(body, s * w / 4f, 0.08f, front + 0.01f, w / 2f - 0.05f, h - 0.2f, 0.03f);
                         P(Look.DarkMetal, s * 0.05f, h * 0.45f, front - 0.02f, 0.025f, 0.2f, 0.03f);
                     }
 
-                    if (variant == 2)
-                    {
-                        // One door hangs open, and clothes or cans look out.
-                        P(Look.Rubber, -w / 4f, 0.1f, front - 0.012f, w / 2f - 0.08f, h - 0.24f, 0.01f);
-                        P(body, -w / 2f + 0.02f, 0.08f, front - w / 4f, 0.03f, h - 0.2f, w / 2f - 0.05f);
-                    }
-
                     break;
 
                 case BlockKind.Washer:
                     P(Look.Trim, 0f, 0f, 0f, w, h, d);
+                    P(Look.CarBlue, -w * 0.24f, h, 0.08f, 0.17f, 0.26f, 0.12f);
+                    P(Look.Plaster, w * 0.14f, h, 0.04f, 0.34f, 0.12f, 0.3f, (0.03f, 0.03f));
                     model.Of(Look.DarkMetal).AddCylinder(0f, h * 0.46f, front, w * 0.33f, 0.05f, 2, 12);
                     model.Of(Look.Glass).AddCylinder(0f, h * 0.46f, front - 0.02f, w * 0.25f, 0.05f, 2, 12);
                     P(Look.MetalSheet, 0f, h - 0.16f, front - 0.005f, w - 0.08f, 0.1f, 0.02f);
@@ -201,11 +242,12 @@ namespace ProjectZ.TownPlan
                     P(Look.MetalSheet, 0f, 0f, 0f, w, h, d);
                     for (int i = 0; i < 4; i++)
                     {
-                        float pull = variant == 2 && i == 2 ? 0.28f : 0f;
-                        P(Look.MetalSheet, 0f, 0.05f + i * (h - 0.08f) / 4f, front - pull / 2f, w - 0.05f, (h - 0.08f) / 4f - 0.03f, 0.02f + pull);
-                        if (pull > 0f) P(Look.Trim, 0f, 0.05f + i * (h - 0.08f) / 4f + 0.27f, front - 0.14f, w - 0.12f, 0.04f, 0.2f);
-                        P(Look.Rubber, 0f, 0.2f + i * (h - 0.08f) / 4f, front - pull - 0.02f, 0.16f, 0.03f, 0.02f);
+                        P(Look.MetalSheet, 0f, 0.05f + i * (h - 0.08f) / 4f, front, w - 0.05f, (h - 0.08f) / 4f - 0.03f, 0.02f);
+                        P(Look.Rubber, 0f, 0.2f + i * (h - 0.08f) / 4f, front - 0.02f, 0.16f, 0.03f, 0.02f);
+                        P(Look.Trim, 0f, 0.27f + i * (h - 0.08f) / 4f, front - 0.012f, 0.12f, 0.05f, 0.012f);
                     }
+
+                    P(Look.Cardboard, -0.02f, h, 0.05f, w * 0.7f, 0.2f, d * 0.5f);
 
                     break;
 
@@ -274,10 +316,10 @@ namespace ProjectZ.TownPlan
                         float size = 0.38f + 0.14f * MeshShape.Noise(seed + i);
                         float x = i < 3 ? (i - 1) * w * 0.32f : (i - 3.5f) * w * 0.4f, y = i < 3 ? 0f : 0.45f;
                         P(Look.Cardboard, x, y, (i % 2 - 0.5f) * 0.2f, size, size * 0.85f, size);
-                        P(Look.Trim, x, y + size * 0.85f, (i % 2 - 0.5f) * 0.2f, 0.06f, 0.008f, size + 0.005f);
+                        P(Look.Trim, x, y + size * 0.85f, (i % 2 - 0.5f) * 0.2f, 0.06f, 0.008f, size + 0.012f);
                     }
 
-                    P(Look.Cardboard, 0.05f, 0.84f, 0f, 0.4f, h - 0.85f, 0.4f);
+                    P(Look.Cardboard, 0.06f, 0.84f, 0f, 0.4f, h - 0.85f, 0.4f);
                     break;
 
                 case BlockKind.Barrels:
@@ -334,7 +376,7 @@ namespace ProjectZ.TownPlan
                     for (int i = 0; i < 5; i++)
                     {
                         P(i % 2 == 0 ? Look.DarkMetal : Look.Hydrant, -w * 0.38f + i * w * 0.19f, 1.08f, back - 0.05f, 0.05f, 0.3f, 0.03f);
-                        P(Look.DarkMetal, -w * 0.38f + i * w * 0.19f, 1.34f, back - 0.05f, 0.14f, 0.06f, 0.03f);
+                        P(Look.DarkMetal, -w * 0.38f + i * w * 0.19f, 1.34f, back - 0.058f, 0.14f, 0.06f, 0.04f);
                     }
 
                     P(Look.DarkMetal, w * 0.3f, 0.91f, -0.05f, 0.3f, 0.16f, 0.2f);
@@ -685,6 +727,168 @@ namespace ProjectZ.TownPlan
                     P(Look.Bark, 0f, 0f, 0f, w, h, d);
                     break;
 
+                case BlockKind.FloorLamp:
+                    model.Of(Look.DarkMetal).AddCylinder(0f, 0.02f, 0f, 0.16f, 0.04f, 1, 10);
+                    model.Of(Look.DarkMetal).AddCylinder(0f, h * 0.45f, 0f, 0.018f, h * 0.9f, 1, 6);
+                    model.Of(variant == 1 ? Look.BarnRed : Look.Goods).AddCone(0f, h - 0.3f, 0f, 0.2f, 0.12f, 0.3f, 10);
+                    break;
+
+                case BlockKind.CoatRack:
+                    model.Of(Look.Bark).AddCylinder(0f, 0.03f, 0f, 0.19f, 0.05f, 1, 8);
+                    model.Of(Look.Bark).AddCylinder(0f, h / 2f, 0f, 0.028f, h, 1, 6);
+                    foreach (float s in Two)
+                    {
+                        P(Look.Bark, 0f, h - 0.16f + s * 0.05f, 0f, s < 0f ? 0.42f : 0.05f, 0.035f, s < 0f ? 0.05f : 0.38f);
+                        P(s < 0f ? cloth : Look.BarnRed, s * 0.13f, h - 0.92f, -0.02f, 0.2f, 0.72f, 0.26f, (0.05f, 0.05f));
+                    }
+
+                    model.Of(Look.LeavesDry).AddCylinder(0f, h + 0.02f, 0f, 0.15f, 0.05f, 1, 9);
+                    break;
+
+                case BlockKind.Basket:
+                    P(Look.Goods, 0f, 0f, 0f, w, h - 0.08f, d, (-0.03f, -0.03f));
+                    P(Look.Planks, 0f, h * 0.35f, 0f, w + 0.05f, 0.04f, d + 0.05f);
+                    for (int i = 0; i < 4; i++) P(i % 2 == 0 ? cloth : Look.Plaster, (i % 2 - 0.5f) * 0.17f, h - 0.1f, (i / 2 - 0.5f) * 0.15f, 0.24f, 0.09f + 0.03f * i, 0.2f, (0.04f, 0.04f));
+                    break;
+
+                case BlockKind.CounterRow:
+                    P(Look.SidingWhite, 0f, 0.08f, 0f, w, h - 0.13f, d - 0.04f);
+                    P(Look.Rubber, 0f, 0f, 0.03f, w - 0.04f, 0.08f, d - 0.12f);
+                    P(Look.Bark, 0f, h - 0.05f, 0f, w + 0.02f, 0.05f, d + 0.02f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = (i - 1) * w / 3f;
+                        P(Look.Trim, x, 0.12f, front + 0.012f, w / 3f - 0.05f, h - 0.38f, 0.025f);
+                        P(Look.Trim, x, h - 0.23f, front + 0.012f, w / 3f - 0.05f, 0.15f, 0.025f);
+                        P(Look.DarkMetal, x, h - 0.17f, front - 0.012f, 0.13f, 0.025f, 0.03f);
+                        P(Look.DarkMetal, x + w * 0.11f, h - 0.42f, front - 0.012f, 0.025f, 0.12f, 0.03f);
+                    }
+
+                    // A microwave or a board with a knife, and jars.
+                    if (variant == 0)
+                    {
+                        P(Look.DarkMetal, -w * 0.27f, h, 0.06f, 0.48f, 0.28f, 0.34f);
+                        P(Look.Glass, -w * 0.3f, h + 0.05f, -0.115f, 0.32f, 0.18f, 0.02f);
+                    }
+                    else
+                    {
+                        P(Look.Planks, -w * 0.25f, h, -0.02f, 0.4f, 0.025f, 0.26f);
+                        P(Look.MetalSheet, -w * 0.28f, h + 0.025f, -0.02f, 0.2f, 0.01f, 0.035f);
+                        P(Look.CarRed, -w * 0.15f, h + 0.025f, 0.03f, 0.07f, 0.06f, 0.07f, (0.01f, 0.01f));
+                    }
+
+                    for (int i = 0; i < 4; i++) model.Of(Goods[(i + variant * 2) % Goods.Length]).AddCylinder(w * (0.06f + 0.11f * i), h + 0.07f + 0.02f * (i % 2), 0.13f, 0.05f, 0.14f + 0.04f * (i % 2), 1, 8);
+                    model.Of(Look.Trim).AddCylinder(w * 0.3f, h + 0.02f, -0.12f, 0.11f, 0.03f, 1, 10);
+                    break;
+
+                case BlockKind.BlanketChest:
+                    P(wood, 0f, 0f, 0f, w, h - 0.12f, d);
+                    P(Look.Bark, 0f, h - 0.12f, 0f, w + 0.03f, 0.1f, d + 0.03f, (0.02f, 0.05f));
+                    foreach (float s in Two) P(Look.DarkMetal, s * w * 0.36f, 0f, 0f, 0.05f, h - 0.13f, d + 0.02f);
+                    P(Look.DarkMetal, 0f, h - 0.2f, front - 0.02f, 0.09f, 0.12f, 0.03f);
+                    P(cloth, w * 0.12f, h - 0.02f, 0f, w * 0.42f, 0.09f, d * 0.7f, (0.03f, 0.03f));
+                    break;
+
+                case BlockKind.WasteBin:
+                    model.Of(variant == 1 ? Look.CarBlue : Look.DarkMetal).AddCone(0f, 0f, 0f, w * 0.36f, w * 0.46f, h - 0.06f, 9);
+                    for (int i = 0; i < 3; i++) model.Of(i == 1 ? Look.Cardboard : Look.Trim).AddBlob((i - 1) * 0.08f, h - 0.05f, (i % 2 - 0.5f) * 0.09f, 0.08f, 0.07f, seed + i);
+                    model.Of(Look.Trim).AddBlob(w * 0.6f, 0.05f, front - 0.02f, 0.06f, 0.05f, seed + 5);
+                    break;
+
+                case BlockKind.Picture:
+                    P(Look.Bark, 0f, 0f, 0f, w, h, d);
+                    P(Look.Trim, 0f, 0.05f, front - 0.003f, w - 0.1f, h - 0.1f, 0.014f);
+                    // A landscape, or somebody.
+                    if (w > h)
+                    {
+                        P(Look.SidingBlue, 0f, h * 0.45f, front - 0.012f, w - 0.2f, h * 0.38f, 0.012f);
+                        P(variant == 1 ? Look.LeavesGold : Look.Leaves, 0f, h * 0.17f, front - 0.012f, w - 0.2f, h * 0.28f, 0.012f);
+                        P(Look.Needles, -w * 0.15f, h * 0.3f, front - 0.02f, w * 0.14f, h * 0.3f, 0.01f, (0.04f, 0f));
+                    }
+                    else
+                    {
+                        P(Look.Needles, 0f, h * 0.17f, front - 0.012f, w - 0.2f, h * 0.66f, 0.012f);
+                        P(cloth, 0f, h * 0.17f, front - 0.02f, w * 0.42f, h * 0.27f, 0.01f, (0.05f, 0f));
+                        P(Look.Goods, 0f, h * 0.44f, front - 0.02f, w * 0.2f, h * 0.2f, 0.01f);
+                    }
+
+                    break;
+
+                case BlockKind.Poster:
+                    P(variant == 0 ? Look.Hydrant : variant == 1 ? Look.CarBlue : Look.Goods, 0f, 0f, 0f, w, h, d);
+                    P(Look.Trim, 0f, h * 0.76f, front - 0.003f, w * 0.8f, h * 0.12f, 0.008f);
+                    P(variant == 2 ? Look.Hydrant : Look.LeavesGold, 0f, h * 0.3f, front - 0.003f, w * 0.5f, h * 0.36f, 0.008f, (0.06f, 0f));
+                    foreach (float y in new[] { 0.08f, 0.17f }) P(Look.Trim, 0f, h * y, front - 0.003f, w * 0.7f, h * 0.035f, 0.008f);
+                    break;
+
+                case BlockKind.WallClock:
+                    model.Of(Look.Rubber).AddCylinder(0f, h / 2f, 0f, w / 2f, d, 2, 14);
+                    model.Of(Look.Trim).AddCylinder(0f, h / 2f, front, w / 2f - 0.03f, 0.02f, 2, 14);
+                    P(Look.Rubber, 0f, h / 2f, front - 0.018f, 0.02f, h * 0.32f, 0.01f);
+                    P(Look.Rubber, w * 0.11f, h / 2f, front - 0.018f, w * 0.22f, 0.02f, 0.01f);
+                    break;
+
+                case BlockKind.WallShelf:
+                    P(wood, 0f, 0.1f, 0f, w, 0.035f, d);
+                    foreach (float s in Two) P(Look.DarkMetal, s * w * 0.36f, 0f, back - 0.05f, 0.03f, 0.1f, 0.1f);
+                    for (int i = 0; i < 6; i++) P(Goods[(i + variant) % Goods.Length], -w * 0.42f + i * 0.055f, 0.135f, 0.02f, 0.045f, 0.18f + 0.07f * MeshShape.Noise(seed + i), d * 0.7f);
+                    model.Of(Look.BarnRed).AddCone(w * 0.12f, 0.135f, 0f, 0.05f, 0.07f, 0.11f, 7);
+                    model.Of(Look.Leaves).AddBlob(w * 0.12f, 0.31f, 0f, 0.1f, 0.1f, seed);
+                    P(Look.Cardboard, w * 0.34f, 0.135f, 0.02f, 0.2f, 0.15f, d * 0.75f);
+                    break;
+
+                case BlockKind.NoticeBoard:
+                    P(Look.Bark, 0f, 0f, 0f, w, h, d);
+                    P(Look.Cardboard, 0f, 0.04f, front - 0.003f, w - 0.08f, h - 0.08f, 0.012f);
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float x = (i % 4 - 1.5f) * w * 0.22f + 0.05f * MeshShape.Noise(seed + i), y = i < 4 ? h * 0.52f : h * 0.14f;
+                        P(i % 3 == 0 ? Look.LeavesGold : i % 3 == 1 ? Look.Trim : Look.SidingBlue, x, y, front - 0.013f, 0.16f, 0.2f + 0.06f * MeshShape.Noise(seed + i + 20), 0.01f);
+                        P(Look.Hydrant, x, y + 0.17f, front - 0.024f, 0.02f, 0.02f, 0.012f);
+                    }
+
+                    break;
+
+                case BlockKind.Radiator:
+                    for (int i = 0; i < 9; i++) P(Look.Trim, (i - 4) * w / 9f, 0f, 0f, w / 9f - 0.03f, h, d);
+                    foreach (float y in new[] { 0.08f, h - 0.12f }) P(Look.Trim, 0f, y, 0f, w, 0.05f, d * 0.5f);
+                    P(Look.DarkMetal, w / 2f + 0.03f, 0.08f, 0f, 0.08f, 0.05f, 0.05f);
+                    break;
+
+                case BlockKind.Clothes:
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = (MeshShape.Noise(seed + i) - 0.5f) * 0.4f, z = (i - 1) * 0.22f;
+                        Look fabric = i == 1 ? Look.Plaster : Cloths[(variant + i) % Cloths.Length];
+                        P(fabric, x, 0.02f, z, 0.32f, 0.035f + i * 0.008f, 0.24f, (0.05f, 0.05f));
+                        P(fabric, x + 0.17f, 0.02f, z + 0.03f, 0.14f, 0.028f + i * 0.008f, 0.09f, (0.02f, 0.02f));
+                    }
+
+                    break;
+
+                case BlockKind.Bottles:
+                    for (int i = 0; i < 4; i++)
+                    {
+                        Look glass = i % 2 == 0 ? Look.Needles : i == 1 ? Look.MetalSheet : Look.CarRed;
+                        float x = (i - 1.5f) * 0.18f, z = (MeshShape.Noise(seed + i) - 0.5f) * 0.4f;
+                        // Some stand, and some have fallen over.
+                        if (i % 2 == 1) model.Of(glass).AddCylinder(x, 0.055f, z, 0.035f, 0.12f, i == 1 ? 0 : 2, 7);
+                        else
+                        {
+                            model.Of(glass).AddCylinder(x, 0.1f, z, 0.035f, 0.16f, 1, 7);
+                            model.Of(glass).AddCylinder(x, 0.21f, z, 0.013f, 0.07f, 1, 6);
+                        }
+                    }
+
+                    break;
+
+                case BlockKind.Books:
+                    for (int i = 0; i < 3; i++) P(Goods[(i + variant) % Goods.Length], 0.02f * i, 0.02f + i * 0.04f, 0.01f * i, 0.2f, 0.038f, 0.27f);
+                    P(Goods[(variant + 3) % Goods.Length], -0.26f, 0.02f, 0.1f, 0.27f, 0.035f, 0.2f);
+                    P(Look.Trim, 0.24f, 0.02f, -0.17f, 0.3f, 0.02f, 0.2f);
+                    P(Look.Bark, 0.24f, 0.015f, -0.17f, 0.32f, 0.012f, 0.22f);
+                    break;
+
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
             }
 
@@ -714,6 +918,69 @@ namespace ProjectZ.TownPlan
         }
 
         private static readonly float[] Two = { -1f, 1f };
+
+        /// <summary>What shows that somebody has searched it: an open door or drawer. Empty for things without any.</summary>
+        public static TownModel.Model OfOpened(BlockKind kind, float w, float d, float h)
+        {
+            var model = new TownModel.Model();
+            float front = -d / 2f;
+            switch (kind)
+            {
+                case BlockKind.Refrigerator: Door(Look.Trim, 0f, w, 0.05f, h * 0.68f - 0.06f); break;
+                case BlockKind.Cupboard: Door(Look.SidingWhite, -w / 4f, w / 2f, 0.08f, h - 0.2f); break;
+                case BlockKind.Wardrobe: Door(Look.Bark, -w / 4f, w / 2f, 0.08f, h - 0.2f); break;
+                case BlockKind.LockerRow: Door(Look.CarBlue, -w * 0.375f, w / 4f, 0.05f, h - 0.1f); break;
+                case BlockKind.CounterRow: Door(Look.Trim, -w / 3f, w / 3f, 0.12f, h - 0.38f); break;
+                case BlockKind.KitchenSink: Door(Look.Trim, -w / 4f, w / 2f, 0.08f, 0.7f); break;
+                case BlockKind.Dresser: Drawer(Look.Bark, 0f, w - 0.12f, h * 0.68f, h * 0.24f); break;
+                case BlockKind.Nightstand: Drawer(Look.Bark, 0f, w - 0.12f, 0.34f, 0.16f); break;
+                case BlockKind.FileCabinet: Drawer(Look.MetalSheet, 0f, w - 0.08f, h * 0.53f, h * 0.2f); break;
+                case BlockKind.OfficeDesk: Drawer(Look.DarkMetal, -w / 2f + 0.22f, 0.34f, 0.48f, 0.18f); break;
+                case BlockKind.ToolChest: Drawer(Look.CarRed, 0f, w - 0.12f, h * 0.6f, 0.14f); break;
+                case BlockKind.Register: Drawer(Look.DarkMetal, w * 0.22f, 0.38f, 0.72f, 0.12f); break;
+            }
+
+            return model;
+
+            void Door(Look look, float x, float wide, float bottom, float high)
+            {
+                model.Of(Look.Rubber).AddBox(x, bottom + 0.02f, front - 0.012f, wide - 0.07f, high - 0.04f, 0.012f);
+                foreach (float y in new[] { 0.34f, 0.67f }) model.Of(Look.DarkMetal).AddBox(x, bottom + high * y, front - 0.022f, wide - 0.1f, 0.02f, 0.012f);
+                model.Of(look).AddBox(x - wide / 2f + 0.02f, bottom, front - wide * 0.45f, 0.03f, high, wide * 0.9f);
+            }
+
+            void Drawer(Look look, float x, float wide, float bottom, float high)
+            {
+                const float pull = 0.26f;
+                model.Of(look).AddBox(x, bottom, front - pull / 2f - 0.03f, wide, high, pull);
+                model.Of(Look.Rubber).AddBox(x, bottom + high, front - pull / 2f - 0.02f, wide - 0.05f, 0.006f, pull - 0.05f);
+                model.Of(Look.Trim).AddBox(x, bottom + high * 0.45f, front - pull - 0.045f, 0.12f, 0.025f, 0.03f);
+            }
+        }
+
+        /// <summary>For "Search the ...".</summary>
+        public static string NameOf(BlockKind kind)
+        {
+            switch (kind)
+            {
+                case BlockKind.Refrigerator: return "fridge";
+                case BlockKind.KitchenSink: return "sink";
+                case BlockKind.CounterRow: return "counter";
+                case BlockKind.Vending: return "vending machine";
+                case BlockKind.Basin: return "mirror cabinet";
+                case BlockKind.BlanketChest: return "chest";
+                case BlockKind.CoatRack: return "coats";
+                case BlockKind.OfficeDesk: return "desk";
+                case BlockKind.FileCabinet: return "files";
+                case BlockKind.Register: return "cash register";
+                case BlockKind.ToolChest: return "tools";
+                case BlockKind.MetalRack:
+                case BlockKind.ShopRack: return "shelf";
+                case BlockKind.LockerRow: return "lockers";
+                case BlockKind.GunRack: return "gun rack";
+                default: return kind.ToString().ToLowerInvariant();
+            }
+        }
 
         /// <summary>Rugs, papers and stains, around their own middle on the floor.</summary>
         public static TownModel.Model OfDetail(in Block block, int seed)

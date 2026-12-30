@@ -108,7 +108,7 @@ namespace ProjectZ.UI
             Text(page, "Good. Most people were not that lucky. This is all I know. It cost me three friends to learn it.");
             Point(page, "You start with a knife.", "It never breaks, but it is short. Look for a gun: police, checkpoints, camps and dead cops have most of them.");
             Point(page, "Do not fight everything.", "Crouch and walk around them. From behind, a knife kills most of them with one stab.");
-            Point(page, "Search everything.", "After every search your bag opens. Keep what you need and drop the rest with the right mouse button.");
+            Point(page, "Search everything.", "Fridges, wardrobes, drawers, desks, shelves. An open door or drawer means that nothing is left. Then your bag opens: drop what you do not need with the right mouse button.");
             Point(page, "Make a bag first.", "Pockets hold only four things. Three pieces of cloth make a small bag.");
             Point(page, "STORY MODE", "Find the parts of the radio in the police station, call for help, and hold out until the helicopter lands.");
             Point(page, "ENDLESS SURVIVAL", "Nobody comes for you. Count the days.");

@@ -426,6 +426,8 @@ namespace ProjectZ.Editor
             AddRecipe(player, Recipe("SplintRecipe", splint, 1, (wood, 2), (cloth, 1)));
             TownBuilder.CreateFarLootTables(ammo, shells, rifleAmmo, bandage, firstAid, food, water, cloth, wood, scrap, shotgunItem,
                 smgItem, rifleItem, assaultItem, macheteItem, disinfectant, pills, splint, fuel);
+            TownBuilder.CreateFurnitureLootTables(ammo, shells, rifleAmmo, bandage, firstAid, food, water, cloth, wood, scrap, shotgunItem, macheteItem, pistolItem, disinfectant,
+                pills, splint, fuel);
             TownBuilder.AddMedicine(disinfectant, pills);
 
             LootTable table = LoadLootTable();
