@@ -19,7 +19,8 @@ namespace ProjectZ.Core
             if (values.Count == 0) return 0f;
             var sorted = new List<float>(values);
             sorted.Sort();
-            int index = (int)Math.Ceiling(share * sorted.Count) - 1;
+            // Unity calculates with more digits, and 0.99 of 100 would be a little more than 99. The cast cuts them off.
+            int index = (int)Math.Ceiling((float)(share * sorted.Count)) - 1;
             return sorted[Math.Max(0, Math.Min(sorted.Count - 1, index))];
         }
     }
