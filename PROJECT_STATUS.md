@@ -103,7 +103,7 @@ The release waits for these. The order is the wish of the project owner.
 | 3. Vehicles | 12 instead of 4: cars, pickups, vans, trucks and motorbikes, each with its own model, speed, weight and tank. Some tanks are empty in every new game. Rain makes roads slippery, heat wears the engine, cold makes it start late, and a damaged engine is weaker. Riders of a motorbike are seen, can be hit, and fall off in a crash. Needs Rebuild Town | Written, not run in Unity |
 | 4. Nature | 713 trees of 4 species in 16 shapes, denser woods and trees between the houses, thick grass, ferns, flowers, bushes, stones and fallen trunks. An axe fells a tree with 6 strikes, or 3 strong ones. It falls away from the player, crushes zombies, leaves a stump and drops wood. Crowns between the camera and the player are hidden. Needs Rebuild Town | Written, not run in Unity |
 | 5. The really big map | About 3 times the land, with a lake, a sea, beaches, forests, fields and rocks as its edge instead of a square. 91 buildings, about half of them new: a village at the lake, a harbour with containers and halls, cabins, a sawmill and a campsite in the north, farms in the south. New buildings have several rooms, and all have furniture: about 2100 pieces of over 50 kinds, also rugs, papers and stains. 22 vehicles, 24 starts, 263 boxes. Radio parts are hidden in 4 kinds of places each, with vaguer hints. The town is now built from its plan when the game starts, so the scene file is small. Needs Rebuild Town and a new game | Written, not run in Unity |
-| 6. New look of all screens | | Not started |
+| 6. New look of all screens | Nearly black panels with thin lines and orange marks, after the reference picture of the project owner, and an own font. Tabs for inventory, health, crafting and map, an item list with kinds, equipment around the figure, crafting by mouse. Slim health bars, clock above the map, labels for what is wrong, a dashboard in cars, a goal list, and a main menu with a picture of the town. Shooting is no longer possible while the crafting screen is open | Written, not run in Unity. Every screen was drawn from its real code with a stand-in for UI Toolkit |
 
 ## Test results
 
@@ -179,5 +179,4 @@ The release waits for these. The order is the wish of the project owner.
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
    version is 32. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
-2. The next round of the second wish list.
-3. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.
+2. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.

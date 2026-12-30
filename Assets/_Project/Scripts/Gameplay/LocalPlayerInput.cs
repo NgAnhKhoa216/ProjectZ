@@ -68,6 +68,7 @@ namespace ProjectZ.Gameplay
         private InputAction nextWeapon;
         private InputAction scrollWeapon;
 
+        private bool requestedCraft;
         private InputAction nextRecipe;
         private InputAction craft;
         private InputAction build;
@@ -266,11 +267,11 @@ namespace ProjectZ.Gameplay
             requestedPart = null;
             int? stored = requestedStore, taken = requestedTake;
             requestedStore = requestedTake = null;
+            bool crafted = requestedCraft;
+            requestedCraft = false;
 
             // There the mouse is for the panel.
-            bool isMouseFree = !BuildMode.IsOpen && Panel != GamePanel.Bag && Panel != GamePanel.Map
-                && Panel != GamePanel.Health && Panel != GamePanel.Storage;
-            bool isWheelFree = isMouseFree && !IsCraftingOpen;
+            bool isMouseFree = !BuildMode.IsOpen && Panel == GamePanel.None;
 
             Vector2 stick = move.ReadValue<Vector2>();
             Quaternion cameraYaw = Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f);
@@ -297,9 +298,9 @@ namespace ProjectZ.Gameplay
                 TakeSlot = taken,
                 CloseBox = isBoxOpen && Panel != GamePanel.Storage,
                 DiscardSlot = discarded,
-                Craft = IsCraftingOpen && craft.WasPressedThisFrame() ? SelectedRecipe : (int?)null,
+                Craft = IsCraftingOpen && (craft.WasPressedThisFrame() || crafted) ? SelectedRecipe : (int?)null,
                 Build = order,
-                SwitchWeapon = isWheelFree ? ReadSwitchWeapon() : 0
+                SwitchWeapon = isMouseFree ? ReadSwitchWeapon() : 0
             };
             Send(intent);
         }
@@ -336,6 +337,14 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Throws the content of a slot away in the next frame.</summary>
         public void RequestDiscard(int slot) => requestedDiscard = slot;
+
+        /// <summary>Goes straight to another panel, as its key would.</summary>
+        public void Open(GamePanel panel) => Panel = panel;
+
+        public void ChooseRecipe(int index) => SelectedRecipe = index;
+
+        /// <summary>Crafts the chosen recipe in the next frame.</summary>
+        public void RequestCraft() => requestedCraft = true;
 
         private void Toggle(GamePanel panel) => Panel = Panel == panel ? GamePanel.None : panel;
 

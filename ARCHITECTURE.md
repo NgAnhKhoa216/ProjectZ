@@ -37,6 +37,10 @@ Animals are the same component with another `CreatureKind`: a predator attacks w
 infected animal is a zombie in an animal's body. Each lives at an `AnimalHome` that refills when no player is near.
 Their numbers in network messages start at 128. `IInteractable` is what the interact key works on: loot boxes and meat.
 
+The screens are built in code. `UiStyle` has the colours and building blocks, and `UI/RuntimeTheme.tss` the fonts and what
+changes under the mouse. `GameHud` shows what is visible while playing, and `ScreenFrame` puts tabs and keys around the
+open screen. Lists keep their rows and only change their content, because a row that is made again misses its click.
+
 Look: `TownModel` turns the plan of the town into low-poly shapes, and `TownLooks` gives each surface a muted colour and a
 nearly grey texture. Both are plain data without Unity types, so the town can be drawn and tested without the editor.
 What is solid comes only from the plan. `WallCutaway` hides the walls between the camera and the player. The camera is orthographic, so nothing gets smaller with distance.

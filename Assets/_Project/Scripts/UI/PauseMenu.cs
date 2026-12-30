@@ -16,18 +16,17 @@ namespace ProjectZ.UI
         public PauseMenu(GameSession session)
         {
             this.session = session;
-            style.position = Position.Absolute;
-            style.left = style.right = style.top = style.bottom = 0f;
+            UiStyle.Fill(this);
             style.alignItems = Align.Center;
             style.justifyContent = Justify.Center;
-            style.backgroundColor = new Color(0f, 0f, 0f, 0.55f);
+            style.backgroundColor = UiStyle.Cover;
 
             VisualElement panel = UiStyle.CreatePanel(22f);
-            panel.style.width = 300f;
-            panel.Add(UiStyle.CreateText("Paused", 28));
+            panel.style.width = 340f;
+            panel.Add(UiStyle.CreateTitle("Paused", out _));
             panel.Add(main);
             panel.Add(settings = new SettingsPage(() => ShowSettings(false)));
-            main.Add(hint = UiStyle.CreateText("", 14));
+            main.Add(hint = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
             hint.style.color = UiStyle.Warning;
             main.Add(UiStyle.CreateButton("Continue", () => session.SetPaused(false), true));
             main.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));

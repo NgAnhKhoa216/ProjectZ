@@ -23,9 +23,9 @@ yours. When the town itself changed, run **Project Z > Rebuild Town** instead: i
 scene again.
 
 Controls: WASD to move, Shift to sprint, C to crouch, Ctrl to switch slow walking on and off, Space to climb onto what is ahead or through a window, or else to jump, mouse to aim, left button to attack, right button to aim a gun or for a strong attack with a melee weapon, - and = to zoom, R to reload, E to search a
-loot box, pick something up or use a door, T for crafting (the mouse wheel or Tab picks a recipe, F crafts it), 1-8 to use an item, X+number to drop a
+loot box, pick something up or use a door, T for crafting (a click, the mouse wheel or Tab picks a recipe, and F or the button crafts it), 1-8 to use an item, X+number to drop a
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
-I opens the bag and your stats, H your body with its wounds, M the map, where a click sets or removes a mark, and Esc the pause menu with the settings.
+I opens the bag, your equipment and stats, H your body with its wounds, M the map, where a click sets or removes a mark. The tabs at the top go from one to the other. While one is open the mouse belongs to it, so nobody shoots by accident, and Esc the pause menu with the settings.
 
 In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and
 scrap repairs the engine, both used from the bag next to the car or in it.

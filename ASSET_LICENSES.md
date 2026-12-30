@@ -2,7 +2,12 @@
 
 Everything in the game that was not made for it. Check the licence and add a row before importing anything.
 
-All folders are in `Assets/_Project/Audio`. `tools/audio/fetch_recordings.py` fills them. All checked on 2026-12-27.
+The font of the menus is Barlow, in `Assets/_Project/Fonts`: Barlow Medium and Barlow Condensed SemiBold, by The Barlow
+Project Authors, SIL Open Font License 1.1, https://github.com/jpt/barlow, taken on 2026-12-30 from the npm packages
+`@expo-google-fonts/barlow` and `@expo-google-fonts/barlow-condensed`. The licence allows to sell the game, and has to come
+with the font: `OFL.txt` lies next to it and in each package.
+
+All folders of the table are in `Assets/_Project/Audio`. `tools/audio/fetch_recordings.py` fills them. All checked on 2026-12-27.
 
 | Asset | Folders | Author | Licence | Source |
 |---|---|---|---|---|
@@ -35,5 +40,7 @@ is the one inside Pillow, Aileron, which is CC0.
 
 The pictures of the items are our own, made by `tools/art/generate_items.py`. The icon is our own, a picture of the zombie
 model.
+
+The picture behind the menu is our own town, drawn with our own models.
 
 The other sounds are our own, made by `tools/audio/generate_sounds.py`.

@@ -56,8 +56,8 @@ namespace ProjectZ.UI
         {
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
             root.style.flexGrow = 1f;
-            root.style.alignItems = Align.Center;
-            root.style.justifyContent = Justify.Center;
+            root.style.alignItems = Align.FlexStart;
+            root.AddToClassList("z-menu");
             root.style.color = UiStyle.Text;
             root.Add(mainPage = CreateMainPage());
             root.Add(storyPage = CreateModePage(true));
@@ -77,13 +77,23 @@ namespace ProjectZ.UI
 
         private VisualElement CreateMainPage()
         {
-            VisualElement page = Page("PROJECT Z");
-            page.Add(UiStyle.CreateButton("Story Mode", () => ShowMode(storyPage), true));
-            page.Add(UiStyle.CreateButton("Endless Survival", () => ShowMode(endlessPage), true));
-            page.Add(UiStyle.CreateButton("LAN Co-op", () => ShowLan(true)));
-            page.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
-            page.Add(UiStyle.CreateButton("Exit Game", UiStyle.ExitGame));
-            page.Add(Text($"Version {Application.version}     LAN {LanProtocol.Version}", 13));
+            VisualElement page = Page(null);
+            VisualElement title = UiStyle.CreateLine();
+            title.style.marginBottom = 26f;
+            title.Add(UiStyle.CreateHead("PROJECT", 78));
+            Label letter = UiStyle.CreateHead("Z", 78);
+            letter.style.color = UiStyle.Bad;
+            letter.style.marginLeft = 16f;
+            title.Add(letter);
+            page.Add(title);
+            page.Add(CreateItem("STORY MODE", () => ShowMode(storyPage)));
+            page.Add(CreateItem("ENDLESS SURVIVAL", () => ShowMode(endlessPage)));
+            page.Add(CreateItem("LAN CO-OP", () => ShowLan(true)));
+            page.Add(CreateItem("SETTINGS", () => ShowSettings(true)));
+            page.Add(CreateItem("EXIT GAME", UiStyle.ExitGame));
+            Label version = UiStyle.CreateFaint($"Version {Application.version}     LAN {LanProtocol.Version}", 13);
+            version.style.marginTop = 26f;
+            page.Add(version);
             return page;
         }
 
@@ -203,7 +213,7 @@ namespace ProjectZ.UI
         private VisualElement CreateLobbyPage()
         {
             VisualElement page = Page("Lobby");
-            page.Add(codeLabel = Text("", 40));
+            page.Add(codeLabel = UiStyle.CreateHead("", 44));
             page.Add(addressLabel = Text("", 15));
             page.Add(playerList = new VisualElement());
             page.Add(lobbyMessage = Text("", 16));
@@ -305,22 +315,33 @@ namespace ProjectZ.UI
             return clean;
         }
 
+        /// <summary>A dark strip from the top to the bottom, so that the picture behind it stays visible.</summary>
+        /// <param name="title">Null for the first page, which has a larger one.</param>
         private static VisualElement Page(string title)
         {
             var page = new VisualElement();
-            page.style.width = 460f;
-            page.style.paddingTop = page.style.paddingBottom = 24f;
-            page.style.paddingLeft = page.style.paddingRight = 28f;
-            page.style.backgroundColor = UiStyle.Panel;
-            Label heading = Text(title, 34);
-            heading.style.marginBottom = 14f;
-            page.Add(heading);
+            page.style.width = 440f;
+            page.style.flexGrow = 1f;
+            page.style.marginLeft = 70f;
+            page.style.paddingLeft = page.style.paddingRight = 34f;
+            page.style.justifyContent = Justify.Center;
+            page.style.backgroundColor = new Color(0.02f, 0.024f, 0.024f, 0.86f);
+            page.style.borderLeftWidth = page.style.borderRightWidth = 1f;
+            page.style.borderLeftColor = page.style.borderRightColor = UiStyle.Line;
+            if (title != null) page.Add(UiStyle.CreateTitle(title, out _));
             return page;
+        }
+
+        private static Button CreateItem(string text, Action onClick)
+        {
+            var item = new Button(onClick) { text = text };
+            item.AddToClassList("z-item");
+            return item;
         }
 
         private static Label Text(string text, int size)
         {
-            Label label = UiStyle.CreateText(text, size);
+            Label label = UiStyle.CreateText(text, size, TextAnchor.MiddleLeft);
             label.style.marginTop = label.style.marginBottom = 4f;
             return label;
         }

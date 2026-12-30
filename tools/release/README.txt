@@ -108,4 +108,5 @@ If the game crashes, Player.log in that folder says why. Send it along when you
 report a problem.
 
 
-The sounds and their authors are listed in LICENSES.md. Made with Unity.
+The sounds, the font and their authors are listed in LICENSES.md, and the licence
+of the font is in OFL.txt. Made with Unity.

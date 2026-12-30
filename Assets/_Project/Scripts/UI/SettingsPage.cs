@@ -29,7 +29,7 @@ namespace ProjectZ.UI
 
         private void AddSlider(string title, float value, float min, float max, Action<float> set)
         {
-            Label label = UiStyle.CreateText("", 16, TextAnchor.MiddleLeft);
+            Label label = UiStyle.CreateText("", 15, TextAnchor.MiddleLeft);
             label.style.marginTop = 8f;
             var slider = new Slider(min, max) { value = value };
             ShowValue(value);

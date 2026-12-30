@@ -23,19 +23,14 @@ namespace ProjectZ.UI
         /// <summary>Smaller losses, such as hunger, would keep the screen red all the time.</summary>
         private const float VisibleDamage = 1f;
 
-        private const float MiniMapSize = 170f;
+        private const float MiniMapSize = 190f;
         private const float MiniMapScale = 2.6f;
-        private const float MapSize = 640f;
+        private const float MapSize = 610f;
 
-        /// <summary>The map is turned, so its corners reach further than its sides.</summary>
-        private const float Diagonal = 1.44f;
-        private const float Edge = 18f;
-
-        private static readonly Color HealthColor = new Color(0.62f, 0.16f, 0.13f);
-        private static readonly Color StaminaColor = new Color(0.62f, 0.55f, 0.22f);
-        private static readonly Color HungerColor = new Color(0.55f, 0.34f, 0.16f);
-        private static readonly Color ThirstColor = new Color(0.2f, 0.4f, 0.58f);
-        private static readonly Color ExperienceColor = new Color(0.35f, 0.45f, 0.3f);
+        /// <summary>The map is turned by 45 degrees, so it is as wide as this part of both sides together.</summary>
+        private const float Diagonal = 0.72f;
+        private const float Edge = 14f;
+        private const float MessageBottom = 130f;
 
         private static readonly string[] ScreenDirections =
         {
@@ -48,24 +43,37 @@ namespace ProjectZ.UI
         private readonly List<SlotView> slots = new List<SlotView>();
         private readonly Dictionary<PlayerCharacter, StatBar> teammates = new Dictionary<PlayerCharacter, StatBar>();
         private LocalPlayerInput input;
-        private StatBar health;
-        private StatBar stamina;
-        private StatBar hunger;
-        private StatBar thirst;
+        private VitalsView vitals;
         private StatBar experience;
         private Label kills;
         private Label clock;
+        private Label day;
+        private Label frames;
         private Label weaponName;
         private Label rounds;
         private Label owned;
+        private VisualElement promptPanel;
+        private Label promptKey;
         private Label prompt;
+        private VisualElement car;
+        private Label carSpeed;
+        private Label carProblem;
+        private StatBar fuel;
+        private StatBar engine;
+        private VisualElement driverKeys;
+        private VisualElement messages;
+        private VisualElement noticePanel;
         private VisualElement searchBar;
         private VisualElement searchFill;
         private Label notice;
         private Label weather;
-        private Label heat;
+        private VisualElement moods;
+        private string shownMoods = "";
+        private readonly List<(string Text, bool IsBad)> words = new List<(string, bool)>();
         private VisualElement goalPanel;
+        private Label goalState;
         private Label goal;
+        private VisualElement[] goalParts;
         private StoryStage lastStage;
         private int lastParts;
         private Label downTitle;
@@ -75,9 +83,13 @@ namespace ProjectZ.UI
         private VisualElement end;
         private VisualElement hurt;
         private VisualElement team;
-        private VisualElement crafting;
+        private VisualElement building;
+
+        /// <summary>Everything that makes room for an open screen.</summary>
+        private readonly VisualElement play = new VisualElement();
+        private ScreenFrame frame;
+        private CraftingScreen crafting;
         private VisualElement slotRow;
-        private VisualElement mapCover;
         private MapView miniMap;
         private MapView map;
         private SurvivorScreen survivor;
@@ -106,20 +118,16 @@ namespace ProjectZ.UI
 
             root.Add(hurt = CreateHurtFrame());
             root.Add(sleepCover = CreateSleepCover());
-            root.Add(CreateTopLeft());
-            root.Add(CreateClock());
-            root.Add(CreateVitals());
-            root.Add(bodyPanel = CreateBody());
-            root.Add(CreateWeapon());
-            root.Add(slotRow = CreateSlotRow());
-            root.Add(CreateMessages());
-            root.Add(crafting = UiStyle.CreatePanel(12f));
-            Place(crafting, right: Edge, top: Edge);
-            crafting.style.width = 330f;
-            AddMaps(root);
-            root.Add(survivor = new SurvivorScreen(session, player, input));
-            root.Add(storageScreen = new StorageScreen(player, input));
-            root.Add(healthScreen = new HealthScreen(player, input));
+            root.Add(play);
+            Place(play, 0f, 0f, 0f, 0f);
+            play.Add(CreateTopLeft());
+            play.Add(CreateTopRight());
+            play.Add(CreateVitals());
+            play.Add(CreateWeapon());
+            play.Add(CreateBottom());
+            root.Add(frame = new ScreenFrame(session, player, input));
+            AddScreens();
+            root.Add(messages = CreateMessages());
             root.Add(end = CreateEnd());
             root.Add(pause = new PauseMenu(session));
 
@@ -151,21 +159,21 @@ namespace ProjectZ.UI
             RefreshSlots();
             RefreshTeam();
             RefreshStory();
-            RefreshCrafting();
+            RefreshMoods();
             RefreshBuilding();
             RefreshMessages();
-            bool isBagOpen = input.Panel == GamePanel.Bag && !player.Health.IsDead;
-            UiStyle.Show(survivor, isBagOpen);
-            if (isBagOpen) survivor.Refresh();
-            bool isBoxOpen = input.Panel == GamePanel.Storage && !player.Health.IsDead;
-            UiStyle.Show(storageScreen, isBoxOpen);
-            if (isBoxOpen) storageScreen.Refresh();
+            RefreshCar();
+            GamePanel open = player.Health.IsDead ? GamePanel.None : input.Panel;
+            UiStyle.Show(play, open == GamePanel.None && !player.Health.IsDead && !session.IsRescued);
+            messages.style.bottom = open == GamePanel.None ? MessageBottom : Edge + 30f;
+            frame.Refresh(open);
+            if (open == GamePanel.Bag) survivor.Refresh();
+            else if (open == GamePanel.Storage) storageScreen.Refresh();
+            else if (open == GamePanel.Health) healthScreen.Refresh();
+            else if (open == GamePanel.Crafting) crafting.Refresh();
             sleepText.text = session.IsEverybodyAsleep ? "Sleeping..." : "Waiting for the others to sleep";
-            bool isHealthOpen = input.Panel == GamePanel.Health && !player.Health.IsDead;
-            UiStyle.Show(healthScreen, isHealthOpen);
-            if (isHealthOpen) healthScreen.Refresh();
             // Only while something is wrong.
-            UiStyle.Show(bodyPanel, player.Wounds.HasAny && !isHealthOpen && !player.Health.IsDead);
+            UiStyle.Show(bodyPanel, player.Wounds.HasAny && !player.Health.IsDead);
             body.Refresh(player.Wounds);
             pause.Refresh();
         }
@@ -211,7 +219,7 @@ namespace ProjectZ.UI
             cover.style.justifyContent = Justify.Center;
             cover.style.backgroundColor = new Color(0.01f, 0.01f, 0.03f);
             cover.style.opacity = 0f;
-            cover.Add(sleepText = UiStyle.CreateText("", 26));
+            cover.Add(sleepText = UiStyle.CreateHead("", 34, TextAnchor.MiddleCenter));
             Label hint = UiStyle.CreateText("Move to get up", 14);
             hint.style.color = UiStyle.Faint;
             cover.Add(hint);
@@ -241,63 +249,88 @@ namespace ProjectZ.UI
         {
             var column = new VisualElement();
             Place(column, left: Edge, top: Edge);
-            column.style.width = 200f;
-            VisualElement panel = UiStyle.CreatePanel(8f);
-            panel.Add(experience = new StatBar("Level 1", ExperienceColor, 18f));
-            panel.Add(kills = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
-            kills.style.marginTop = 5f;
+            column.style.width = 236f;
+            VisualElement panel = UiStyle.CreatePanel(9f);
+            panel.Add(experience = new StatBar("Level 1"));
+            panel.Add(kills = UiStyle.CreateFaint("", 12));
+            kills.style.marginTop = 4f;
             column.Add(panel);
-            column.Add(goalPanel = UiStyle.CreatePanel(8f));
+
+            column.Add(goalPanel = UiStyle.CreatePanel(10f));
             goalPanel.style.marginTop = 8f;
-            goalPanel.style.borderLeftWidth = 3f;
-            goalPanel.style.borderLeftColor = UiStyle.Warning;
-            goalPanel.Add(goal = UiStyle.CreateText("", 13, TextAnchor.UpperLeft));
-            goal.style.whiteSpace = WhiteSpace.Normal;
+            goalPanel.Add(UiStyle.CreateTitle("Rescue", out goalState));
+            goalPanel.Add(goal = UiStyle.CreateText("", 14, TextAnchor.UpperLeft));
+            goalParts = new VisualElement[Story.PartCount];
+            for (int i = 0; i < goalParts.Length; i++)
+            {
+                goalPanel.Add(goalParts[i] = new VisualElement());
+                goalParts[i].style.marginTop = 7f;
+                goalParts[i].Add(UiStyle.CreateText("", 14, TextAnchor.UpperLeft));
+                goalParts[i].Add(UiStyle.CreateFaint("", 12, TextAnchor.UpperLeft));
+            }
+
             column.Add(team = new VisualElement());
             team.style.marginTop = 8f;
             return column;
         }
 
-        private VisualElement CreateClock()
+        /// <summary>Clock and weather, the small map, and what the player feels.</summary>
+        private VisualElement CreateTopRight()
         {
-            var row = new VisualElement();
-            Place(row, left: 0f, right: 0f, top: Edge);
-            row.style.alignItems = Align.Center;
-            VisualElement panel = UiStyle.CreatePanel(7f);
-            panel.style.paddingLeft = panel.style.paddingRight = 16f;
-            panel.Add(clock = UiStyle.CreateText("", 17));
-            panel.Add(weather = UiStyle.CreateText("", 14));
-            weather.style.color = UiStyle.Faint;
-            row.Add(panel);
-            return row;
+            var column = new VisualElement();
+            Place(column, right: Edge, top: Edge);
+            column.style.alignItems = Align.FlexEnd;
+            VisualElement panel = UiStyle.CreatePanel(8f);
+            panel.style.width = MiniMapSize;
+            panel.style.paddingLeft = panel.style.paddingRight = 11f;
+            panel.style.flexDirection = FlexDirection.Row;
+            panel.style.justifyContent = Justify.SpaceBetween;
+            panel.style.alignItems = Align.Center;
+            panel.Add(clock = UiStyle.CreateHead("", 30));
+            var texts = new VisualElement();
+            texts.Add(day = UiStyle.CreateText("", 13, TextAnchor.MiddleRight));
+            texts.Add(weather = UiStyle.CreateFaint("", 12, TextAnchor.MiddleRight));
+            panel.Add(texts);
+            column.Add(panel);
+
+            var painter = new MapPainter(ArenaNavMesh.World);
+            column.Add(miniMap = new MapView(session, player, painter, session.MapMarks, MiniMapSize, MiniMapScale, false));
+            miniMap.style.marginTop = 6f;
+            map = new MapView(session, player, painter, session.MapMarks, MapSize, MapSize / ((painter.Area.size.x + painter.Area.size.z) * Diagonal), true);
+
+            column.Add(building = UiStyle.CreatePanel(12f));
+            building.style.width = 300f;
+            building.style.marginTop = 6f;
+            column.Add(moods = new VisualElement());
+            moods.style.alignItems = Align.FlexEnd;
+            moods.style.marginTop = 4f;
+            column.Add(frames = UiStyle.CreateFaint("", 12, TextAnchor.MiddleRight));
+            frames.style.marginTop = 5f;
+            return column;
         }
 
         private VisualElement CreateVitals()
         {
-            VisualElement panel = UiStyle.CreatePanel(8f);
-            Place(panel, left: Edge, bottom: Edge);
-            panel.style.width = 200f;
-            panel.Add(heat = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
-            heat.style.color = UiStyle.Warning;
-            heat.style.marginBottom = 5f;
-            heat.style.whiteSpace = WhiteSpace.Normal;
-            panel.Add(health = new StatBar("Health", HealthColor, 24f));
-            panel.Add(stamina = new StatBar("Stamina", StaminaColor, 18f));
-            panel.Add(hunger = new StatBar("Food", HungerColor, 18f));
-            panel.Add(thirst = new StatBar("Water", ThirstColor, 18f));
-            return panel;
+            var column = new VisualElement();
+            Place(column, left: Edge, bottom: Edge);
+            column.style.width = 236f;
+            column.Add(bodyPanel = CreateBody());
+            VisualElement panel = UiStyle.CreatePanel(10f);
+            panel.Add(vitals = new VitalsView(player));
+            column.Add(panel);
+            return column;
         }
 
-        /// <summary>Next to the bars.</summary>
+        /// <summary>Above the bars.</summary>
         private VisualElement CreateBody()
         {
             VisualElement panel = UiStyle.CreatePanel(6f);
-            Place(panel, left: Edge + 208f, bottom: Edge);
-            panel.style.alignItems = Align.Center;
+            panel.style.alignSelf = Align.FlexStart;
+            panel.style.marginBottom = 6f;
+            panel.style.flexDirection = FlexDirection.Row;
+            panel.style.alignItems = Align.FlexEnd;
             panel.Add(body = new BodyView(0.42f, null));
-            Label key = UiStyle.CreateText("H", 11);
-            key.style.color = UiStyle.Faint;
-            panel.Add(key);
+            panel.Add(UiStyle.CreateKey("H"));
             return panel;
         }
 
@@ -305,71 +338,116 @@ namespace ProjectZ.UI
         {
             VisualElement panel = UiStyle.CreatePanel(10f);
             Place(panel, right: Edge, bottom: Edge);
-            panel.style.width = 196f;
-            panel.Add(weaponName = UiStyle.CreateText("", 16, TextAnchor.MiddleRight));
-            panel.Add(rounds = UiStyle.CreateText("", 30, TextAnchor.MiddleRight));
-            panel.Add(owned = UiStyle.CreateText("", 12, TextAnchor.MiddleRight));
-            owned.style.color = UiStyle.Faint;
+            panel.style.width = 190f;
+            panel.Add(rounds = UiStyle.CreateHead("", 32, TextAnchor.MiddleRight));
+            panel.Add(weaponName = UiStyle.CreateText("", 15, TextAnchor.MiddleRight));
+            panel.Add(owned = UiStyle.CreateFaint("", 12, TextAnchor.MiddleRight));
             return panel;
         }
 
-        private void AddMaps(VisualElement root)
+        /// <summary>The dashboard of a car, and the first slots of the bag below it.</summary>
+        private VisualElement CreateBottom()
         {
-            var painter = new MapPainter(ArenaNavMesh.World);
-            root.Add(miniMap = new MapView(session, player, painter, session.MapMarks, MiniMapSize, MiniMapScale, false));
-            Place(miniMap, right: Edge, top: Edge);
+            var column = new VisualElement();
+            Place(column, left: 0f, right: 0f, bottom: Edge);
+            column.style.alignItems = Align.Center;
+            column.Add(car = CreateDashboard());
+            column.Add(slotRow = UiStyle.CreateLine());
+            return column;
+        }
 
-            mapCover = new VisualElement();
-            Place(mapCover, 0f, 0f, 0f, 0f);
-            mapCover.style.alignItems = Align.Center;
-            mapCover.style.justifyContent = Justify.Center;
-            mapCover.Add(map = new MapView(session, player, painter, session.MapMarks, MapSize,
-                MapSize / (painter.Area.size.x * Diagonal), true));
-            mapCover.Add(UiStyle.CreateText("Wheel  zoom     Drag  move     Click  set or remove a mark", 15));
-            root.Add(mapCover);
+        private VisualElement CreateDashboard()
+        {
+            VisualElement panel = UiStyle.CreatePanel(10f);
+            panel.style.width = 400f;
+            panel.style.marginBottom = 8f;
+            panel.style.alignItems = Align.Center;
+            VisualElement line = UiStyle.CreateLine();
+            fuel = new StatBar("FUEL %");
+            engine = new StatBar("ENGINE %");
+            fuel.style.width = engine.style.width = 110f;
+            carSpeed = UiStyle.CreateHead("", 36, TextAnchor.MiddleCenter);
+            carSpeed.style.width = 70f;
+            Label unit = UiStyle.CreateFaint("km/h", 12, TextAnchor.MiddleCenter);
+            var middle = new VisualElement();
+            middle.style.marginLeft = middle.style.marginRight = 22f;
+            middle.Add(carSpeed);
+            middle.Add(unit);
+            line.Add(fuel);
+            line.Add(middle);
+            line.Add(engine);
+            panel.Add(line);
+            panel.Add(carProblem = UiStyle.CreateText("", 14));
+            carProblem.style.color = UiStyle.Warning;
+            carProblem.style.marginTop = 6f;
+            panel.Add(driverKeys = UiStyle.CreateKeys(("W S", "drive"), ("A D", "steer"), ("Space", "brake"), ("F", "light")));
+            driverKeys.style.marginTop = 6f;
+            return panel;
+        }
+
+        private void AddScreens()
+        {
+            frame.AddScreen(GamePanel.Bag, survivor = new SurvivorScreen(session, player, input), ("Click", "use"), ("Right click", "drop"));
+            frame.AddScreen(GamePanel.Health, healthScreen = new HealthScreen(player, input), ("Click", "treat a part of the body with what you have"));
+            frame.AddScreen(GamePanel.Crafting, crafting = new CraftingScreen(player, input), ("Wheel", "choose"), ("F", "craft"));
+            var middle = new VisualElement();
+            middle.style.alignItems = Align.Center;
+            middle.Add(map);
+            frame.AddScreen(GamePanel.Map, middle, ("Wheel", "zoom"), ("Drag", "move"), ("Click", "set or remove a mark"));
+            frame.AddScreen(GamePanel.Storage, storageScreen = new StorageScreen(player, input, session.Catalog),
+                ("Click", "move to the other side"), ("E", "close"));
         }
 
         private void RefreshMaps()
         {
             bool isMapOpen = input.Panel == GamePanel.Map && !player.Health.IsDead;
-            // The crafting and building panels need its corner.
+            // The building panel needs its corner.
             bool isMiniMapOpen = input.Panel == GamePanel.None && !input.BuildMode.IsOpen && !player.Health.IsDead;
-            UiStyle.Show(mapCover, isMapOpen);
             UiStyle.Show(miniMap, isMiniMapOpen);
             if (isMapOpen) map.Refresh();
             if (isMiniMapOpen) miniMap.Refresh();
         }
 
-        private static VisualElement CreateSlotRow()
-        {
-            var row = new VisualElement();
-            Place(row, left: 0f, right: 0f, bottom: Edge);
-            row.style.flexDirection = FlexDirection.Row;
-            row.style.justifyContent = Justify.Center;
-            return row;
-        }
-
         private VisualElement CreateMessages()
         {
             var column = new VisualElement();
-            Place(column, left: 0f, right: 0f, bottom: 170f);
+            Place(column, left: 0f, right: 0f, bottom: MessageBottom);
             column.style.alignItems = Align.Center;
-            column.Add(downTitle = UiStyle.CreateText("", 34));
-            downTitle.style.color = new Color(0.95f, 0.3f, 0.22f);
-            column.Add(downHint = UiStyle.CreateText("", 16));
+            column.Add(downTitle = UiStyle.CreateHead("", 44, TextAnchor.MiddleCenter));
+            downTitle.style.color = UiStyle.Bad;
+            column.Add(downHint = UiStyle.CreateText("", 15));
             downHint.style.marginBottom = 10f;
-            column.Add(prompt = UiStyle.CreateText("", 20));
+
+            column.Add(noticePanel = CreateStrip());
+            noticePanel.style.marginBottom = 8f;
+            noticePanel.style.maxWidth = 620f;
+            noticePanel.style.borderLeftWidth = 3f;
+            noticePanel.style.borderLeftColor = UiStyle.Accent;
+            noticePanel.Add(notice = UiStyle.CreateText("", 16));
+
+            column.Add(promptPanel = CreateStrip());
+            promptPanel.Add(promptKey = UiStyle.CreateKey("E"));
+            promptPanel.Add(prompt = UiStyle.CreateText("", 17));
+            prompt.style.marginLeft = prompt.style.marginRight = 8f;
             column.Add(searchBar = new VisualElement());
             searchBar.style.width = 220f;
-            searchBar.style.height = 10f;
-            searchBar.style.marginTop = 6f;
-            searchBar.style.backgroundColor = UiStyle.Panel;
+            searchBar.style.height = 4f;
+            searchBar.style.marginTop = 5f;
+            searchBar.style.backgroundColor = new Color(0f, 0f, 0f, 0.6f);
             searchBar.Add(searchFill = new VisualElement());
             searchFill.style.height = new Length(100f, LengthUnit.Percent);
-            searchFill.style.backgroundColor = UiStyle.Warning;
-            column.Add(notice = UiStyle.CreateText("", 20));
-            notice.style.color = UiStyle.Warning;
+            searchFill.style.backgroundColor = UiStyle.Accent;
             return column;
+        }
+
+        /// <summary>Dark behind a line of text, which has to be readable on grass and in snow.</summary>
+        private static VisualElement CreateStrip()
+        {
+            VisualElement strip = UiStyle.CreatePanel(6f);
+            strip.style.paddingLeft = strip.style.paddingRight = 10f;
+            strip.style.flexDirection = FlexDirection.Row;
+            strip.style.alignItems = Align.Center;
+            return strip;
         }
 
         private VisualElement CreateEnd()
@@ -378,9 +456,9 @@ namespace ProjectZ.UI
             Place(cover, 0f, 0f, 0f, 0f);
             cover.style.alignItems = Align.Center;
             cover.style.justifyContent = Justify.Center;
-            cover.style.backgroundColor = new Color(0.08f, 0f, 0f, 0.55f);
-            cover.Add(endTitle = UiStyle.CreateText("YOU DIED", 56));
-            cover.Add(endHint = UiStyle.CreateText("", 20));
+            cover.style.backgroundColor = new Color(0.07f, 0f, 0f, 0.72f);
+            cover.Add(endTitle = UiStyle.CreateHead("YOU DIED", 84, TextAnchor.MiddleCenter));
+            cover.Add(endHint = UiStyle.CreateText("", 18));
             return cover;
         }
 
@@ -388,23 +466,16 @@ namespace ProjectZ.UI
 
         private void RefreshStatus()
         {
-            health.Set(player.Health.Current, player.Health.Max);
-            stamina.Set(player.Stamina.Current, player.Stamina.Max,
-                player.Stamina.IsExhausted ? "exhausted" : player.IsCrouching ? "crouching"
-                : player.IsWalkingSlowly ? "slow" : null);
-            hunger.Set(player.Hunger.Current, player.Hunger.Max, player.Hunger.IsEmpty ? "starving" : null);
-            thirst.Set(player.Thirst.Current, player.Thirst.Max, player.Thirst.IsEmpty ? "dehydrated" : player.IsDry ? "very thirsty" : null);
+            vitals.Refresh();
             experience.SetPlain($"Level {player.Experience.Level}", player.Experience.Points,
                 player.Experience.PointsToNextLevel);
-            kills.text = $"Kills  {session.Kills}";
+            kills.text = $"{session.Kills} zombies killed";
 
             int minutes = Mathf.FloorToInt(session.Clock.Hour * 60f);
-            string frames = GameSettings.IsFpsShown ? $"     {fps} FPS" : "";
-            clock.text = $"Day {session.Clock.Day}     {minutes / 60:00}:{minutes % 60:00}{frames}";
-            weather.text = $"{NameOf(session.Weather.Kind)}     {Mathf.RoundToInt(session.Weather.Temperature(session.Clock.Hour))} °C";
-            string feeling = player.Health.IsDead ? "" : HealthScreen.DescribeHeat(player.Heat);
-            UiStyle.Show(heat, feeling.Length > 0);
-            heat.text = feeling;
+            clock.text = $"{minutes / 60:00}:{minutes % 60:00}";
+            day.text = $"Day {session.Clock.Day}";
+            weather.text = $"{NameOf(session.Weather.Kind)}  {Mathf.RoundToInt(session.Weather.Temperature(session.Clock.Hour))} °C";
+            frames.text = GameSettings.IsFpsShown ? $"{fps} FPS" : "";
             clock.style.color = session.Clock.IsNight ? UiStyle.Warning : UiStyle.Text;
         }
 
@@ -434,7 +505,7 @@ namespace ProjectZ.UI
                 rounds.text = current.Gun.IsReloading ? "Reloading" : $"{current.Gun.Rounds} / {spare}";
             }
 
-            rounds.style.fontSize = rounds.text.Length > 8 ? 22 : 30;
+            rounds.style.fontSize = rounds.text.Length > 8 ? 26 : 32;
             UiStyle.Show(rounds, rounds.text.Length > 0);
             string others = string.Join(", ",
                 player.Weapons.Owned.Where(weapon => weapon != current).Select(weapon => weapon.Config.DisplayName));
@@ -446,7 +517,7 @@ namespace ProjectZ.UI
             // A better bag adds slots. What is beyond the number keys is only in the bag.
             while (slots.Count < Mathf.Min(LocalPlayerInput.NumberKeys, player.Inventory.Slots.Count))
             {
-                var slot = new SlotView($"{slots.Count + 1}") { pickingMode = PickingMode.Ignore };
+                var slot = new SlotView($"{slots.Count + 1}");
                 slots.Add(slot);
                 slotRow.Add(slot);
             }
@@ -461,7 +532,7 @@ namespace ProjectZ.UI
             UiStyle.Show(goalPanel, hasGoal);
             if (!hasGoal) return;
 
-            goal.text = DescribeGoal(story);
+            ShowGoal(story);
             if (story.Stage != lastStage)
             {
                 string news = story.Stage == StoryStage.FindParts ? "The radio in the police station could call for help. Its parts must be somewhere in town. Search the boxes"
@@ -484,26 +555,56 @@ namespace ProjectZ.UI
             lastParts = story.Parts;
         }
 
-        private string DescribeGoal(Story story)
+        private void ShowGoal(Story story)
         {
             int seconds = Mathf.CeilToInt(story.SecondsLeft);
-            if (story.Stage == StoryStage.HoldOut) return $"Hold out at the military base\nHelicopter in {seconds / 60}:{seconds % 60:00}";
-            if (story.Stage == StoryStage.Landed) return "The helicopter is here!\nEverybody has to stand next to it";
-            if (story.HasAllParts) return "Repair the radio in the police station";
-            var lines = new List<string> { $"Search for the parts of the radio   {story.FoundCount} / {Story.PartCount}" };
-            for (int i = 0; i < Story.PartCount; i++)
+            bool isSearching = story.Stage == StoryStage.FindParts && !story.HasAllParts;
+            goalState.text = isSearching ? $"{story.FoundCount} / {Story.PartCount}"
+                : story.Stage == StoryStage.HoldOut ? $"{seconds / 60}:{seconds % 60:00}" : "";
+            goal.text = isSearching ? "Search for the parts of the radio"
+                : story.Stage == StoryStage.HoldOut ? "Hold out at the military base until the helicopter comes"
+                : story.Stage == StoryStage.Landed ? "The helicopter is here! Everybody has to stand next to it"
+                : "Repair the radio in the police station";
+            for (int i = 0; i < goalParts.Length; i++)
             {
-                if (!story.HasPart(i)) lines.Add($"{session.Story.Parts[i].name}:  {session.Story.Parts[i].hint}");
+                UiStyle.Show(goalParts[i], isSearching);
+                bool isFound = story.HasPart(i);
+                var title = (Label)goalParts[i][0];
+                var hint = (Label)goalParts[i][1];
+                title.text = session.Story.Parts[i].name;
+                title.style.color = isFound ? UiStyle.Good : UiStyle.Text;
+                hint.text = isFound ? "Found" : session.Story.Parts[i].hint;
             }
+        }
 
-            return string.Join("\n", lines);
+        /// <summary>One label for each thing that is wrong, below the map.</summary>
+        private void RefreshMoods()
+        {
+            if (player.Health.IsDead) words.Clear();
+            else Feelings.Describe(player, words);
+            if (player.IsCrouching) words.Add(("Crouching", false));
+            else if (player.IsWalkingSlowly) words.Add(("Walking slowly", false));
+            string all = string.Join(",", words.Select(word => word.Text));
+            if (all == shownMoods) return;
+            shownMoods = all;
+            moods.Clear();
+            foreach ((string text, bool isBad) in words)
+            {
+                VisualElement mood = CreateStrip();
+                mood.style.paddingTop = mood.style.paddingBottom = 3f;
+                mood.style.marginTop = 3f;
+                mood.style.borderRightWidth = 3f;
+                mood.style.borderRightColor = isBad ? UiStyle.Bad : UiStyle.Warning;
+                mood.Add(UiStyle.CreateText(text, 13));
+                moods.Add(mood);
+            }
         }
 
         private void RefreshTeam()
         {
             foreach (PlayerCharacter gone in teammates.Keys.Where(other => !session.Players.Contains(other)).ToList())
             {
-                teammates[gone].RemoveFromHierarchy();
+                teammates[gone].parent.RemoveFromHierarchy();
                 teammates.Remove(gone);
             }
 
@@ -512,99 +613,66 @@ namespace ProjectZ.UI
                 if (other == player) continue;
                 if (!teammates.TryGetValue(other, out StatBar bar))
                 {
-                    bar = new StatBar(other.DisplayName, HealthColor, 18f);
+                    bar = new StatBar(other.DisplayName);
+                    VisualElement panel = UiStyle.CreatePanel(7f);
+                    panel.style.marginBottom = 4f;
+                    panel.Add(bar);
                     teammates.Add(other, bar);
-                    team.Add(bar);
+                    team.Add(panel);
                 }
 
                 bar.Set(other.Health.Current, other.Health.Max, other.Health.IsDead ? "dead" : other.IsDown ? "DOWN, help!" : null);
             }
         }
 
-        private void RefreshCrafting()
-        {
-            bool isOpen = input.IsCraftingOpen && !player.Health.IsDead;
-            UiStyle.Show(crafting, isOpen);
-            if (!isOpen) return;
-
-            crafting.Clear();
-            crafting.Add(UiStyle.CreateText("Crafting", 20, TextAnchor.MiddleLeft));
-            for (int i = 0; i < player.Recipes.Count; i++)
-            {
-                if (!player.CanLearn(i)) continue;
-                RecipeConfig recipe = player.Recipes[i];
-                string amount = recipe.Result.BagSlots > 0 ? $"{recipe.Result.BagSlots} slots" : $"x{recipe.ResultCount}";
-                crafting.Add(CreateChoice($"{recipe.Result.DisplayName}  {amount}", recipe.Result.Picture, recipe.Ingredients,
-                    i == input.SelectedRecipe, recipe.HasIngredients(player.Inventory)));
-            }
-
-            Label keys = UiStyle.CreateText("Wheel  choose     F  craft     T  close", 13, TextAnchor.MiddleLeft);
-            keys.style.color = UiStyle.Faint;
-            keys.style.marginTop = 8f;
-            crafting.Add(keys);
-        }
-
-        // In the place of the crafting panel, because only one of them is ever open.
         private void RefreshBuilding()
         {
             BuildMode mode = input.BuildMode;
-            if (!mode.IsOpen || player.Health.IsDead) return;
+            bool isOpen = mode.IsOpen && !player.Health.IsDead;
+            UiStyle.Show(building, isOpen);
+            // The list needs their place.
+            UiStyle.Show(moods, !isOpen);
+            if (!isOpen) return;
 
-            UiStyle.Show(crafting, true);
-            crafting.Clear();
-            crafting.Add(UiStyle.CreateText("Building", 20, TextAnchor.MiddleLeft));
+            building.Clear();
+            building.Add(UiStyle.CreateTitle("Building", out _));
             for (int i = 0; i < player.Structures.Types.Count; i++)
             {
                 StructureConfig type = player.Structures.Types[i];
-                crafting.Add(CreateChoice(type.DisplayName, null, type.Cost, i == mode.Selected,
-                    type.CanAfford(player.Inventory)));
+                building.Add(CreateChoice(type, i == mode.Selected));
             }
 
-            string help = "Click  build     Tab  next     Wheel  turn     B  close";
+            VisualElement keys;
             if (mode.Target != null)
             {
                 Health state = mode.Target.Health;
                 StructureConfig type = mode.Target.Config;
+                Label target = UiStyle.CreateText($"{type.DisplayName}  {Mathf.CeilToInt(state.Current)} / {Mathf.CeilToInt(state.Max)}", 14, TextAnchor.MiddleLeft);
+                target.style.color = UiStyle.Warning;
+                target.style.marginTop = 10f;
+                building.Add(target);
                 string price = type.RepairItem == null ? "" : $" (1 {type.RepairItem.DisplayName})";
-                help = $"{type.DisplayName}  {Mathf.CeilToInt(state.Current)} / {Mathf.CeilToInt(state.Max)}\n" +
-                    $"Click  repair{price}     F  take down";
+                keys = UiStyle.CreateKeys(("Click", $"repair{price}"), ("F", "take down"));
+            }
+            else
+            {
+                keys = UiStyle.CreateKeys(("Click", "build"), ("Tab", "next"), ("Wheel", "turn"), ("B", "close"));
             }
 
-            Label keys = UiStyle.CreateText(help, 13, TextAnchor.MiddleLeft);
-            keys.style.color = mode.Target != null ? UiStyle.Warning : UiStyle.Faint;
             keys.style.marginTop = 8f;
-            crafting.Add(keys);
+            building.Add(keys);
         }
 
-        private VisualElement CreateChoice(string title, Texture2D image, IReadOnlyList<RecipeConfig.Ingredient> ingredients,
-            bool isSelected, bool isAffordable)
+        private VisualElement CreateChoice(StructureConfig type, bool isSelected)
         {
             var row = new VisualElement();
-            row.style.marginTop = 4f;
-            row.style.paddingTop = row.style.paddingBottom = 3f;
+            row.style.paddingTop = row.style.paddingBottom = 4f;
             row.style.paddingLeft = row.style.paddingRight = 8f;
-            UiStyle.SetCorners(row, 3f);
-            if (isSelected) row.style.backgroundColor = UiStyle.Button;
-
-            Label result = UiStyle.CreateText(title, 16, TextAnchor.MiddleLeft);
-            string parts = string.Join("     ", ingredients.Select(part =>
-                $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}"));
-            Label cost = UiStyle.CreateText(parts, 13, TextAnchor.MiddleLeft);
-            cost.style.color = UiStyle.Faint;
-            var texts = new VisualElement();
-            texts.Add(result);
-            texts.Add(cost);
-            if (image != null)
-            {
-                row.style.flexDirection = FlexDirection.Row;
-                VisualElement picture = UiStyle.CreatePicture(34f);
-                picture.style.marginRight = 8f;
-                UiStyle.SetPicture(picture, image);
-                row.Add(picture);
-            }
-
-            row.Add(texts);
-            row.style.opacity = isAffordable ? 1f : 0.5f;
+            if (isSelected) row.style.backgroundColor = UiStyle.Selected;
+            row.Add(UiStyle.CreateText(type.DisplayName, 15, TextAnchor.MiddleLeft));
+            row.Add(UiStyle.CreateFaint(string.Join("     ", type.Cost.Select(part =>
+                $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}")), 12));
+            row.style.opacity = type.CanAfford(player.Inventory) ? 1f : 0.5f;
             return row;
         }
 
@@ -640,23 +708,15 @@ namespace ProjectZ.UI
             if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
             else if (isSearching && !player.IsTreating && player.ReachableLoot is StoryItem) prompt.text = "Repairing the radio...";
             else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
-            else if (verb != null) prompt.text = $"E   {verb}";
-            Vehicle car = player.Car;
-            if (car != null && !isSearching)
-            {
-                string problem = car.Health <= 0f ? "The engine is broken. Use scrap to repair it.\n"
-                    : car.Fuel <= 0f ? "The tank is empty. Use a fuel can.\n"
-                    : car.IsStarting ? (car.Road.IsCold ? "The engine is cold and does not start yet...\n" : "Starting...\n")
-                    : car.Road.IsHot ? "It is hot. Full power wears the engine down.\n"
-                    : car.Road.IsWet ? "The road is wet and slippery.\n" : "";
-                string keys = car.Driver == player ? "W S  drive     A D  steer     Space  brake     F  light     E  get out" : "E  get out";
-                prompt.text = $"{problem}{Mathf.Abs(car.Speed) * 3.6f:0} km/h     Fuel {car.Fuel * 100f:0}%     Engine {car.Health * 100f:0}%{(car.IsGlassBroken && !car.IsOpen ? "     WINDOWS BROKEN" : "")}\n{keys}";
-            }
+            else if (player.Car != null) prompt.text = "Get out";
+            else if (verb != null) prompt.text = verb;
 
-            UiStyle.Show(prompt, !isDead && (isSearching || verb != null || car != null));
+            UiStyle.Show(promptKey, !isSearching);
+            // An open screen has its own keys.
+            UiStyle.Show(promptPanel, !isDead && (isSearching || (verb != null || player.Car != null) && input.Panel == GamePanel.None));
             UiStyle.Show(searchBar, !isDead && isSearching);
             searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
-            UiStyle.Show(notice, !isDead && Time.time < noticeUntil);
+            UiStyle.Show(noticePanel, !isDead && Time.time < noticeUntil);
 
             UiStyle.Show(end, isDead || session.IsRescued);
             if (session.IsRescued)
@@ -666,6 +726,31 @@ namespace ProjectZ.UI
                 end.style.backgroundColor = new Color(0f, 0.04f, 0.02f, 0.4f);
             }
 
+            ShowEnd();
+        }
+
+        private void RefreshCar()
+        {
+            Vehicle used = player.Car;
+            UiStyle.Show(car, used != null && !player.Health.IsDead);
+            messages.style.marginBottom = used != null ? 96f : 0f;
+            if (used == null) return;
+            carSpeed.text = $"{Mathf.Abs(used.Speed) * 3.6f:0}";
+            fuel.Set(used.Fuel * 100f, 100f);
+            engine.Set(used.Health * 100f, 100f);
+            string problem = used.Health <= 0f ? "The engine is broken. Use scrap to repair it"
+                : used.Fuel <= 0f ? "The tank is empty. Use a fuel can"
+                : used.IsStarting ? (used.Road.IsCold ? "The engine is cold and does not start yet..." : "Starting...")
+                : used.IsGlassBroken && !used.IsOpen ? "The windows are broken"
+                : used.Road.IsHot ? "It is hot. Full power wears the engine down"
+                : used.Road.IsWet ? "The road is wet and slippery" : "";
+            carProblem.text = problem;
+            UiStyle.Show(carProblem, problem.Length > 0);
+            UiStyle.Show(driverKeys, used.Driver == player);
+        }
+
+        private void ShowEnd()
+        {
             string result = session.IsRescued ? $"You survived {session.Clock.Day} days and {session.Kills} zombies.\n\n" : "";
             if (!session.IsOver) endHint.text = "Your team fights on";
             else if (session.IsReplica) endHint.text = result + "Waiting for the host to restart      Esc   Menu";

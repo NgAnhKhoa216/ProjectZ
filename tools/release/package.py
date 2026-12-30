@@ -75,7 +75,8 @@ def main():
     text = (ROOT / "tools/release/README.txt").read_text(encoding="utf-8").replace("{version}", version)
     # Old versions of Notepad need this kind of line end.
     guide.write_text(text, encoding="utf-8", newline="\r\n")
-    texts = [(guide, "README.txt"), (ROOT / "ASSET_LICENSES.md", "LICENSES.md")]
+    texts = [(guide, "README.txt"), (ROOT / "ASSET_LICENSES.md", "LICENSES.md"),
+             (ROOT / "Assets/_Project/Fonts/OFL.txt", "OFL.txt")]
     for system in BUILDS:
         pack(system, version, texts)
 

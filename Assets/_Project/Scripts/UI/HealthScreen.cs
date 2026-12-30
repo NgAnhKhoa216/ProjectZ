@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ProjectZ.Core;
 using ProjectZ.Gameplay;
 using UnityEngine;
@@ -12,9 +13,6 @@ namespace ProjectZ.UI
     {
         private const float BodyScale = 1.75f;
 
-        private static readonly Color Bad = new Color(0.9f, 0.3f, 0.22f);
-        private static readonly Color Good = new Color(0.5f, 0.78f, 0.4f);
-
         private static readonly (Treatment Treatment, string Title)[] Treatments =
         {
             (Treatment.Bandage, "Bandage"), (Treatment.Disinfect, "Disinfect"), (Treatment.Splint, "Splint")
@@ -24,6 +22,9 @@ namespace ProjectZ.UI
         private readonly LocalPlayerInput input;
         private readonly BodyView body;
         private readonly Label status;
+        private readonly Label temperature;
+        private readonly VitalsView vitals;
+        private readonly List<(string Text, bool IsBad)> words = new List<(string, bool)>();
         private readonly Label feelings;
         private readonly Button painkiller;
         private readonly List<Row> rows = new List<Row>();
@@ -41,31 +42,29 @@ namespace ProjectZ.UI
         {
             this.player = player;
             this.input = input;
-            style.position = Position.Absolute;
-            style.left = style.right = style.top = style.bottom = 0f;
-            style.alignItems = Align.Center;
-            style.justifyContent = Justify.Center;
+            style.flexDirection = FlexDirection.Row;
 
-            VisualElement panel = UiStyle.CreatePanel(18f);
-            panel.style.flexDirection = FlexDirection.Row;
-            Add(panel);
-            panel.Add(body = new BodyView(BodyScale, TreatBest));
+            VisualElement figure = UiStyle.CreateSection("Body", out temperature);
+            figure.style.width = 340f;
+            var middle = new VisualElement();
+            middle.style.flexGrow = 1f;
+            middle.style.alignItems = Align.Center;
+            middle.style.justifyContent = Justify.Center;
+            middle.Add(body = new BodyView(BodyScale, TreatBest));
+            figure.Add(middle);
+            figure.Add(vitals = new VitalsView(player));
+            Add(figure);
 
-            var side = new VisualElement();
-            side.style.width = 400f;
-            side.style.marginLeft = 24f;
-            side.Add(status = UiStyle.CreateText("", 22, TextAnchor.MiddleLeft));
-            side.Add(feelings = UiStyle.CreateText("", 15, TextAnchor.MiddleLeft));
-            feelings.style.color = UiStyle.Warning;
-            feelings.style.marginTop = 4f;
+            VisualElement side = UiStyle.CreateSection("Condition", out _);
+            side.style.flexGrow = 1f;
+            side.Add(status = UiStyle.CreateHead("", 28));
+            side.Add(feelings = UiStyle.CreateFaint("", 15));
+            feelings.style.marginBottom = 8f;
             for (int i = 0; i < Wounds.PartCount; i++) side.Add(AddRow((BodyPart)i));
-
             side.Add(painkiller = UiStyle.CreateButton("", UsePainkiller));
-            Label hint = UiStyle.CreateText("Click a part of the body to treat it with what you have.     H  close", 13, TextAnchor.MiddleLeft);
-            hint.style.color = UiStyle.Faint;
-            hint.style.marginTop = 12f;
-            side.Add(hint);
-            panel.Add(side);
+            painkiller.style.width = 220f;
+            painkiller.style.marginTop = 14f;
+            Add(side);
         }
 
         public void Refresh()
@@ -74,9 +73,11 @@ namespace ProjectZ.UI
             body.Refresh(wounds);
             float share = player.Health.Current / player.Health.Max;
             status.text = share > 0.9f ? "Healthy" : share > 0.6f ? "Slightly hurt" : share > 0.3f ? "Badly hurt" : "Critical";
-            status.style.color = share > 0.6f ? Good : share > 0.3f ? UiStyle.Warning : Bad;
-            string heat = DescribeHeat(player.Heat);
-            feelings.text = $"Body {player.Heat.Measured:0.0} °C     {Describe(wounds)}" + (heat.Length > 0 ? $"\n{heat}" : "");
+            status.style.color = share > 0.6f ? UiStyle.Good : share > 0.3f ? UiStyle.Warning : UiStyle.Bad;
+            vitals.Refresh();
+            temperature.text = $"{player.Heat.Measured:0.0} °C";
+            Feelings.Describe(player, words);
+            feelings.text = words.Count > 0 ? string.Join("     ", words.Select(word => word.Text)) : wounds.HasAny ? "" : "No wounds";
 
             foreach (Row row in rows)
             {
@@ -84,8 +85,8 @@ namespace ProjectZ.UI
                 UiStyle.Show(row.Root, wound.kind != WoundKind.None);
                 if (wound.kind == WoundKind.None) continue;
                 row.State.text = Describe(wound, wounds.IsInfected(row.Part));
-                row.State.style.color = wound.isBleeding || wounds.IsInfected(row.Part) ? Bad
-                    : wound.isBandaged && !wound.isDirty || wound.isSplinted ? Good : UiStyle.Warning;
+                row.State.style.color = wound.isBleeding || wounds.IsInfected(row.Part) ? UiStyle.Bad
+                    : wound.isBandaged && !wound.isDirty || wound.isSplinted ? UiStyle.Good : UiStyle.Warning;
                 for (int i = 0; i < Treatments.Length; i++)
                 {
                     Treatment treatment = Treatments[i].Treatment;
@@ -98,33 +99,6 @@ namespace ProjectZ.UI
             int pills = FindPainkiller();
             UiStyle.Show(painkiller, pills >= 0);
             if (pills >= 0) painkiller.text = $"Take painkillers ({player.Inventory.Slots[pills].Count})";
-        }
-
-        /// <summary>Empty when there is nothing to say.</summary>
-        internal static string DescribeHeat(BodyHeat heat)
-        {
-            var words = new List<string>();
-            if (heat.IsFreezing) words.Add("Freezing");
-            else if (heat.IsCold) words.Add("Cold");
-            if (heat.HasHeatStroke) words.Add("Heat stroke");
-            else if (heat.IsHot) words.Add("Too hot");
-            if (heat.IsWet) words.Add("Wet");
-            if (heat.HasFever) words.Add("High fever");
-            else if (heat.IsSick) words.Add("Coughing");
-            return string.Join("  -  ", words);
-        }
-
-        private static string Describe(Wounds wounds)
-        {
-            var words = new List<string>();
-            if (wounds.IsBleeding) words.Add("Bleeding");
-            if (wounds.HasFever) words.Add("Fever");
-            if (!wounds.CanSprint) words.Add("Cannot run");
-            else if (wounds.SpeedFactor < 0.97f) words.Add("Limping");
-            if (wounds.SpreadDegrees > 0.5f) words.Add("Shaky hands");
-            if (wounds.StaminaFactor < 0.95f) words.Add("Short of breath");
-            if (wounds.PainReliefLeft > 0f) words.Add("Painkillers work");
-            return words.Count == 0 ? "No wounds" : string.Join("  -  ", words);
         }
 
         private static string Describe(in Wound wound, bool isInfected)
@@ -142,22 +116,27 @@ namespace ProjectZ.UI
         private VisualElement AddRow(BodyPart part)
         {
             var row = new Row { Part = part, Root = new VisualElement(), Buttons = new Button[Treatments.Length] };
-            row.Root.style.marginTop = 8f;
-            row.Root.Add(UiStyle.CreateText(NameOf(part), 16, TextAnchor.MiddleLeft));
+            row.Root.style.flexDirection = FlexDirection.Row;
+            row.Root.style.alignItems = Align.Center;
+            row.Root.style.height = 44f;
+            row.Root.style.borderTopWidth = 1f;
+            row.Root.style.borderTopColor = UiStyle.Line;
+            Label name = UiStyle.CreateText(NameOf(part), 16, TextAnchor.MiddleLeft);
+            name.style.width = 100f;
+            row.Root.Add(name);
             row.Root.Add(row.State = UiStyle.CreateText("", 14, TextAnchor.MiddleLeft));
-            var buttons = new VisualElement();
-            buttons.style.flexDirection = FlexDirection.Row;
+            row.State.style.flexGrow = 1f;
             for (int i = 0; i < Treatments.Length; i++)
             {
                 Treatment treatment = Treatments[i].Treatment;
-                Button button = UiStyle.CreateButton("", () => Treat(part, treatment));
-                button.style.height = 26f;
-                button.style.fontSize = 13;
-                button.style.marginTop = 3f;
-                buttons.Add(row.Buttons[i] = button);
+                Button button = UiStyle.CreateButton("", () => Treat(part, treatment), true);
+                button.style.height = 28f;
+                button.style.fontSize = 14;
+                button.style.marginTop = 0f;
+                button.style.marginLeft = 6f;
+                row.Root.Add(row.Buttons[i] = button);
             }
 
-            row.Root.Add(buttons);
             rows.Add(row);
             return row.Root;
         }

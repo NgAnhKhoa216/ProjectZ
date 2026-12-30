@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using ProjectZ.Gameplay;
-using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace ProjectZ.UI
@@ -10,76 +9,64 @@ namespace ProjectZ.UI
     /// <summary>An open storage box next to the bag. A click moves a stack to the other side.</summary>
     internal sealed class StorageScreen : VisualElement
     {
-        private const int Columns = 4;
-
         private readonly PlayerCharacter player;
+        private readonly ContentCatalog catalog;
         private readonly Side box;
         private readonly Side bag;
 
         private sealed class Side
         {
-            public Label Title;
-            public VisualElement Grid;
+            public Label State;
+            public VisualElement List;
             public Action<int> OnClick;
-            public readonly List<SlotView> Slots = new List<SlotView>();
+            public readonly List<SlotRow> Slots = new List<SlotRow>();
         }
 
-        public StorageScreen(PlayerCharacter player, LocalPlayerInput input)
+        public StorageScreen(PlayerCharacter player, LocalPlayerInput input, ContentCatalog catalog)
         {
+            this.catalog = catalog;
             this.player = player;
-            style.position = Position.Absolute;
-            style.left = style.right = style.top = style.bottom = 0f;
-            style.alignItems = Align.Center;
-            style.justifyContent = Justify.Center;
-
-            VisualElement panel = UiStyle.CreatePanel(18f);
-            var sides = new VisualElement();
-            sides.style.flexDirection = FlexDirection.Row;
-            sides.Add(CreateSide(input.RequestTake, out box));
-            sides.Add(CreateSide(input.RequestStore, out bag));
-            panel.Add(sides);
-            Label hint = UiStyle.CreateText("Click  move to the other side     E or Esc  close", 13);
-            hint.style.color = UiStyle.Faint;
-            hint.style.marginTop = 12f;
-            panel.Add(hint);
-            Add(panel);
+            style.flexDirection = FlexDirection.Row;
+            Add(CreateSide("Storage box", input.RequestTake, out box));
+            Add(CreateSide("Inventory", input.RequestStore, out bag));
         }
 
         public void Refresh()
         {
-            Show(box, "Storage box", player.OpenBox);
-            Show(bag, player.BagName, player.Inventory.Slots);
+            Show(box, player.OpenBox);
+            Show(bag, player.Inventory.Slots);
         }
 
-        private static VisualElement CreateSide(Action<int> onClick, out Side side)
+        private static VisualElement CreateSide(string title, Action<int> onClick, out Side side)
         {
-            side = new Side { OnClick = onClick, Grid = new VisualElement() };
-            var column = new VisualElement();
-            column.style.width = Columns * 97f;
-            column.style.marginLeft = column.style.marginRight = 10f;
-            column.Add(side.Title = UiStyle.CreateText("", 22, TextAnchor.MiddleLeft));
-            side.Grid.style.flexDirection = FlexDirection.Row;
-            side.Grid.style.flexWrap = Wrap.Wrap;
-            side.Grid.style.marginTop = 8f;
-            column.Add(side.Grid);
-            return column;
+            side = new Side { OnClick = onClick, List = new VisualElement() };
+            VisualElement section = UiStyle.CreateSection(title, out side.State);
+            section.style.flexGrow = 1f;
+            section.style.flexBasis = 0f;
+            section.Add(side.List);
+            return section;
         }
 
-        private static void Show(Side side, string title, IReadOnlyList<ItemStack<ItemConfig>> stacks)
+        private void Show(Side side, IReadOnlyList<ItemStack<ItemConfig>> stacks)
         {
             if (stacks == null) return;
             while (side.Slots.Count < stacks.Count)
             {
                 int index = side.Slots.Count;
-                var slot = new SlotView("");
-                slot.style.marginTop = 4f;
+                var slot = new SlotRow("", catalog);
                 slot.RegisterCallback<PointerDownEvent>(_ => side.OnClick(index));
                 side.Slots.Add(slot);
-                side.Grid.Add(slot);
+                side.List.Add(slot);
             }
 
-            side.Title.text = title;
-            for (int i = 0; i < stacks.Count; i++) side.Slots[i].Set(stacks[i]);
+            int used = 0;
+            for (int i = 0; i < stacks.Count; i++)
+            {
+                side.Slots[i].Set(stacks[i]);
+                if (!stacks[i].IsEmpty) used++;
+            }
+
+            side.State.text = $"{used} / {stacks.Count}";
         }
     }
 }

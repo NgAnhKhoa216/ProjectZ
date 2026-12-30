@@ -1,1 +1,102 @@
 @import url("unity-theme://default");
+
+/* What UiStyle.cs cannot set in code: the fonts, and how things look under the mouse. */
+
+.unity-text-element {
+    -unity-font: url("../Fonts/Barlow-Medium.ttf");
+    -unity-font-definition: url("../Fonts/Barlow-Medium.ttf");
+}
+
+.z-head {
+    -unity-font: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    -unity-font-definition: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+}
+
+.z-button.unity-button {
+    height: 36px;
+    margin: 6px 0 0 0;
+    padding: 0 14px;
+    font-size: 16px;
+    color: rgb(222, 219, 210);
+    -unity-text-align: middle-left;
+    background-color: rgba(255, 255, 255, 0.05);
+    border-width: 1px;
+    border-radius: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.z-button.unity-button:hover {
+    color: rgb(255, 255, 255);
+    background-color: rgba(255, 255, 255, 0.11);
+    border-color: rgba(232, 150, 62, 0.7);
+}
+
+.z-button.unity-button:active {
+    background-color: rgba(232, 150, 62, 0.35);
+}
+
+.z-button.unity-button:disabled {
+    opacity: 0.45;
+}
+
+.z-button--accent.unity-button {
+    background-color: rgba(232, 150, 62, 0.2);
+    border-color: rgba(232, 150, 62, 0.45);
+}
+
+.z-button--accent.unity-button:hover {
+    background-color: rgba(232, 150, 62, 0.36);
+}
+
+/* The large words of the main menu. */
+.z-item.unity-button {
+    -unity-font: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    -unity-font-definition: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    height: 46px;
+    margin: 0;
+    padding: 0 16px;
+    font-size: 26px;
+    color: rgb(200, 197, 188);
+    -unity-text-align: middle-left;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 0 3px;
+    border-radius: 0;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.z-item.unity-button:hover {
+    color: rgb(255, 255, 255);
+    background-color: rgba(232, 150, 62, 0.16);
+    border-color: rgb(232, 150, 62);
+}
+
+.z-item.unity-button:active {
+    background-color: rgba(232, 150, 62, 0.35);
+}
+
+/* Lines of a list and tabs that can be clicked. */
+.z-row:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.unity-base-slider__tracker {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.unity-base-slider__dragger {
+    background-color: rgb(232, 150, 62);
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 2px;
+}
+
+.unity-base-text-field__input {
+    --unity-cursor-color: rgb(232, 150, 62);
+    --unity-selection-color: rgba(232, 150, 62, 0.4);
+}
+
+.z-menu {
+    background-image: url("../Textures/MenuBackground.jpg");
+    background-size: cover;
+    background-position: center;
+}

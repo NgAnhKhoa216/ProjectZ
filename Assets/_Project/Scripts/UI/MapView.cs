@@ -82,7 +82,7 @@ namespace ProjectZ.UI
             style.width = style.height = size;
             style.overflow = Overflow.Hidden;
             style.backgroundColor = UiStyle.Panel;
-            UiStyle.SetCorners(this, 4f);
+            UiStyle.SetCorners(this, 2f);
             UiStyle.SetBorder(this, 1f, new Color(1f, 1f, 1f, 0.2f));
 
             world.style.position = Position.Absolute;
