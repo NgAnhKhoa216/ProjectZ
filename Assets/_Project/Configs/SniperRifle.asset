@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9303a032c113dcae9fc23e9feb99b4c, type: 3}
+  m_Name: SniperRifle
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.WeaponConfig
+  <DisplayName>k__BackingField: Sniper rifle
+  <Kind>k__BackingField: 0
+  <Damage>k__BackingField: 280
+  <Range>k__BackingField: 62
+  <SecondsBetweenShots>k__BackingField: 1.7
+  <AttackSound>k__BackingField: {fileID: 8300000, guid: f6833ad307e20be28b2115b25c5ac53a, type: 3}
+  <AttackSounds>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: 411b0209bb3970405bbb93af758ce9cd, type: 3}
+    - {fileID: 8300000, guid: 24338aab823caa2c6a8d100f80da9eb6, type: 3}
+    - {fileID: 8300000, guid: 6048e00c2ad8714c1829f0e4638a23e0, type: 3}
+    volume: 0.9
+    range: 165
+    pitchVariation: 0.08
+  <DrawSound>k__BackingField:
+    clips: []
+    volume: 0.8
+    range: 12
+    pitchVariation: 0.08
+  <Model>k__BackingField: {fileID: 4300000, guid: bdfb8d2709065bf9dacab05de4c497be, type: 2}
+  <SpreadDegrees>k__BackingField: 0.1
+  <Pellets>k__BackingField: 1
+  <Pierce>k__BackingField: 4
+  <MagazineSize>k__BackingField: 5
+  <ReloadSeconds>k__BackingField: 3.2
+  <ReloadStyle>k__BackingField: 2
+  <AmmoModel>k__BackingField: {fileID: 4300000, guid: ba75b8696fb9f83d5819cdca81293186, type: 2}
+  <AimDistance>k__BackingField: 10
+  <HasScope>k__BackingField: 1
+  <NoiseRange>k__BackingField: 75
+  <ReloadSound>k__BackingField:
+    clips:
+    - {fileID: 8300000, guid: bbf555d2342903830b8dfe5d935e4abd, type: 3}
+    volume: 0.8
+    range: 14
+    pitchVariation: 0.01
+  <Ammo>k__BackingField: {fileID: 11400000, guid: e98301794e2a1615da798674765b207f, type: 2}
+  <ArcDegrees>k__BackingField: 90
+  <MeleeStyle>k__BackingField: 0
+  <StrongDamage>k__BackingField: 2.2
+  <StrongSeconds>k__BackingField: 0.45
+  <StrongStamina>k__BackingField: 28
+  <StrongPush>k__BackingField: 5
+  <StaggerSeconds>k__BackingField: 1
+  <SneakMultiplier>k__BackingField: 4
+  <ChopPower>k__BackingField: 0
+  <ChopItem>k__BackingField: {fileID: 0}
+  <MaxHits>k__BackingField: 0
+  <IsMotor>k__BackingField: 0

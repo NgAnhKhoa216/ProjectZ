@@ -20,12 +20,11 @@ MonoBehaviour:
   <AttackSound>k__BackingField: {fileID: 8300000, guid: f8b47f99304d9fc208a16e577fbdfc54, type: 3}
   <AttackSounds>k__BackingField:
     clips:
-    - {fileID: 8300000, guid: 2285a610c60f10ccd9655ea4bb5548d4, type: 3}
-    - {fileID: 8300000, guid: 16fbc7e125ead3dd6985e0db10be842d, type: 3}
-    - {fileID: 8300000, guid: a0e1e30dd6665966cadbd8be65cd4812, type: 3}
-    - {fileID: 8300000, guid: e91c43924d5bb4913849e46d8ad7bc34, type: 3}
+    - {fileID: 8300000, guid: 94546c6f626e96bd7b55b2fd8933cd69, type: 3}
+    - {fileID: 8300000, guid: 6ca4fe1e88f7e7ed29e74b7a94b84ed6, type: 3}
+    - {fileID: 8300000, guid: 26ab7e024f72196bcb94efb869bc6ccf, type: 3}
     volume: 0.9
-    range: 60
+    range: 61.600002
     pitchVariation: 0.08
   <DrawSound>k__BackingField:
     clips:
@@ -40,14 +39,27 @@ MonoBehaviour:
   <Pierce>k__BackingField: 0
   <MagazineSize>k__BackingField: 30
   <ReloadSeconds>k__BackingField: 1.8
-  <NoiseRange>k__BackingField: 22
+  <ReloadStyle>k__BackingField: 0
+  <AmmoModel>k__BackingField: {fileID: 4300000, guid: e81672b2012c0b117b87244bf6cd11cc, type: 2}
+  <AimDistance>k__BackingField: 2.5
+  <HasScope>k__BackingField: 0
+  <NoiseRange>k__BackingField: 28
   <ReloadSound>k__BackingField:
     clips:
-    - {fileID: 8300000, guid: 78bffecfd86505786a5b5a452f68bea4, type: 3}
+    - {fileID: 8300000, guid: 0101db4c5894451e9a7c2603c093d75c, type: 3}
     volume: 0.8
     range: 14
-    pitchVariation: 0.08
+    pitchVariation: 0.01
   <Ammo>k__BackingField: {fileID: 11400000, guid: 9b3fd2f20512353b995b25dd65783898, type: 2}
   <ArcDegrees>k__BackingField: 90
+  <MeleeStyle>k__BackingField: 0
+  <StrongDamage>k__BackingField: 2.2
+  <StrongSeconds>k__BackingField: 0.45
+  <StrongStamina>k__BackingField: 28
+  <StrongPush>k__BackingField: 5
+  <StaggerSeconds>k__BackingField: 1
   <SneakMultiplier>k__BackingField: 4
+  <ChopPower>k__BackingField: 0
+  <ChopItem>k__BackingField: {fileID: 0}
   <MaxHits>k__BackingField: 0
+  <IsMotor>k__BackingField: 0

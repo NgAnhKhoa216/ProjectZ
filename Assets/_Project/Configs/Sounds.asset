@@ -57,6 +57,14 @@ MonoBehaviour:
     volume: 0.5
     range: 90
     pitchVariation: 0.08
+  tailFar:
+    clips:
+    - {fileID: 8300000, guid: 1287565be10de2afe8b2335029ce56b8, type: 3}
+    volume: 0.9
+    range: 160
+    pitchVariation: 0.08
+  chainsawIdle: {fileID: 8300000, guid: cc8327dd2d112495c9511a4ca0eeaf33, type: 3}
+  chainsawRun: {fileID: 8300000, guid: 1e4020f725647863baeb04af7d59e2e1, type: 3}
   hallArea: 200
   footstep:
     clips:
