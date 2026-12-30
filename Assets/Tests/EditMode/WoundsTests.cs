@@ -143,5 +143,18 @@ namespace ProjectZ.Tests
             Assert.That(BodyShape.PartAt(67f, 170f), Is.EqualTo(BodyPart.LeftLeg));
             Assert.That(BodyShape.PartAt(2f, 2f), Is.Null);
         }
+
+        [Test]
+        public void Poison_InfectsALegUntilItIsDisinfected()
+        {
+            var wounds = new Wounds(new WoundTuning());
+            wounds.Poison(() => 0f);
+
+            Assert.That(wounds.IsInfected(BodyPart.LeftLeg), Is.True);
+            wounds.Treat(BodyPart.LeftLeg, Treatment.Bandage);
+            Assert.That(wounds.IsInfected(BodyPart.LeftLeg), Is.True);
+            wounds.Treat(BodyPart.LeftLeg, Treatment.Disinfect);
+            Assert.That(wounds.IsInfected(BodyPart.LeftLeg), Is.False);
+        }
     }
 }

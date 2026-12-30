@@ -96,7 +96,6 @@ namespace ProjectZ.UI
         private MapScreen mapScreen;
         private SurvivorScreen survivor;
         private HealthScreen healthScreen;
-        private StorageScreen storageScreen;
         private VisualElement sleepCover;
         private Label sleepText;
         private VisualElement bodyPanel;
@@ -178,8 +177,8 @@ namespace ProjectZ.UI
             messages.style.bottom = open == GamePanel.None ? MessageBottom : Edge + 30f;
             frame.Refresh(open);
             if (open == GamePanel.Bag) survivor.Refresh();
-            else if (open == GamePanel.Storage) storageScreen.Refresh();
-            else if (open == GamePanel.Health) healthScreen.Refresh();
+            else survivor.Close();
+            if (open == GamePanel.Health) healthScreen.Refresh();
             else if (open == GamePanel.Crafting) crafting.Refresh();
             sleepText.text = session.IsEverybodyAsleep ? "Sleeping..." : "Waiting for the others to sleep";
             // Only while something is wrong.
@@ -259,6 +258,8 @@ namespace ProjectZ.UI
                 case PlayerNotice.NoCar: return "That is for a car or a chainsaw. Stand next to a car, or take the saw";
                 case PlayerNotice.CarIsFine: return "This car does not need that now";
                 case PlayerNotice.BearTrap: return "A bear trap! Look at your leg (H)";
+                case PlayerNotice.Poisoned: return "Venom! Disinfect the bite before the fever comes (H)";
+                case PlayerNotice.GetOutFirst: return "Get out of the car first";
                 case PlayerNotice.NoWood: return "You have no wood";
                 case PlayerNotice.BedTaken: return "Somebody sleeps here already";
                 default: return player.BagName == "Pockets" ? "Pockets are full. Craft a bag (T)" : "Bag is full";
@@ -407,12 +408,11 @@ namespace ProjectZ.UI
 
         private void AddScreens()
         {
-            frame.AddScreen(GamePanel.Bag, survivor = new SurvivorScreen(session, player, input), ("Click", "use"), ("Right click", "drop"));
+            frame.AddScreen(GamePanel.Bag, survivor = new SurvivorScreen(session, player, input), ("Drag", "move, take or drop"), ("Click", "use, or move while something is open"),
+                ("Right click", "drop"), ("F", "take all"));
             frame.AddScreen(GamePanel.Health, healthScreen = new HealthScreen(player, input), ("Click", "treat a part of the body with what you have"));
             frame.AddScreen(GamePanel.Crafting, crafting = new CraftingScreen(player, input), ("Wheel", "choose"), ("F", "craft"));
             frame.AddScreen(GamePanel.Map, mapScreen = new MapScreen(map), ("Wheel", "zoom"), ("Drag", "move"), ("Click", "set or remove a mark"));
-            frame.AddScreen(GamePanel.Storage, storageScreen = new StorageScreen(player, input, session.Catalog),
-                ("Click", "move to the other side"), ("E", "close"));
             frame.AddScreen(GamePanel.Book, new SurvivalBook(null), ("Wheel", "turn the page"), ("J", "close"));
         }
 
@@ -726,6 +726,7 @@ namespace ProjectZ.UI
 
             if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
             else if (isSearching && !player.IsTreating && player.ReachableLoot is StoryItem) prompt.text = "Repairing the radio...";
+            else if (isSearching && player.Work != PlayerWork.None) prompt.text = player.Work == PlayerWork.Refueling ? "Pouring fuel into the tank..." : "Repairing the car...";
             else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
             else if (player.Car != null) prompt.text = "Get out";
             else if (verb != null) prompt.text = verb;

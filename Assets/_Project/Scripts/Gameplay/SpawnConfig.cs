@@ -20,7 +20,7 @@ namespace ProjectZ.Gameplay
                 weight > 0f && firstLevel <= level && (isNight || !nightOnly);
         }
 
-        private const int FirstAnimalType = 128;
+        public const int FirstAnimalType = 128;
 
         [SerializeField, Min(0.1f)] private float nightPressure = 1.6f;
         [SerializeField, Min(0f)] private float pressurePerLevel = 0.15f;

@@ -80,6 +80,8 @@ namespace ProjectZ.UI
             itemName.style.whiteSpace = WhiteSpace.NoWrap;
             itemName.style.marginLeft = 10f;
             itemName.style.flexGrow = 1f;
+            itemName.style.flexShrink = 1f;
+            itemName.style.overflow = Overflow.Hidden;
             Add(count = UiStyle.CreateHead("", 16, TextAnchor.MiddleRight));
             count.style.marginRight = 18f;
             Add(kind = UiStyle.CreateFaint("", 13));
@@ -87,15 +89,11 @@ namespace ProjectZ.UI
         }
 
         /// <param name="stack">What is in it.</param>
-        /// <param name="isNew">Whether it was just found.</param>
-        public void Set(in ItemStack<ItemConfig> stack, bool isNew = false)
+        public void Set(in ItemStack<ItemConfig> stack)
         {
-            isNew &= !stack.IsEmpty;
-            style.backgroundColor = isNew ? UiStyle.Selected : new StyleColor(StyleKeyword.Null);
             count.text = stack.IsEmpty || stack.Item.MaxStack == 1 ? "" : $"x {stack.Count}";
             itemName.text = stack.IsEmpty ? "" : stack.Item.DisplayName;
-            kind.text = stack.IsEmpty ? "" : isNew ? "NEW" : DescribeKind(stack.Item);
-            kind.style.color = isNew ? UiStyle.Accent : UiStyle.Faint;
+            kind.text = stack.IsEmpty ? "" : DescribeKind(stack.Item);
             UiStyle.SetPicture(picture, stack.IsEmpty ? null : stack.Item.Picture);
         }
 

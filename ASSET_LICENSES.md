@@ -43,8 +43,8 @@ model.
 
 The scenes and zombies behind the menu and the pictures of the arrival (`Assets/_Project/Textures/Menu`) are our own town and
 models. So are the pictures in the survival book (`Assets/_Project/Textures/Book`). Its paper, the arrows of the map and the bear
-trap are drawn by `tools/art/generate_book.py`. The wind and the sounds of the menu (`Wind.wav`, `UiHover.wav`, `UiClick.wav`) are
-our own, made by `tools/audio/generate_sounds.py`.
+trap are drawn by `tools/art/generate_book.py`. The wind and the sounds of the menu (`Wind.wav`, `UiHover.wav`, `UiClick.wav`), the pouring fuel,
+the boar and the snake (`Pour.wav`, `Grunt*.wav`, `Hiss*.wav`) are our own, made by `tools/audio/generate_sounds.py`.
 
 The guns and the chainsaw (`Audio/Gun*`, `Audio/Load*`, `Audio/ChainsawIdle` and `Audio/ChainsawRun`) are put together by
 `tools/audio/mix_reloads.py` from pieces of these recordings, which are in `tools/audio/parts`:

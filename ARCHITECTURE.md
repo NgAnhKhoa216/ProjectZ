@@ -81,6 +81,18 @@ Arrival: `TownLandmarks` in Core places the wrecks and the bunker, each with fou
 new game, and `GameSession.Arrival` is set for its first 40 seconds, so that guests hear of it as well. Every computer tells the
 story by itself (`LocalPlayerInput.ArrivalLeft`, `ArrivalView`), and nobody is hurt before the first step.
 
+Boxes: `IContainer` is anything with an `Inventory` that a player can open: `Storage`, `LootContainer` and `Carcass`. Searching
+opens it, and nothing is taken by itself. The host sends its slots as `OwnerState.Box`, and guests answer with slots to take or to
+store. `SurvivorScreen` shows it below the bag and turns drags into these requests.
+
+Work on cars: `PlayerCharacter.Work` says what somebody does, with its flag in `PlayerCondition` for teammates. The character faces
+the car meanwhile, on the host and in the prediction.
+
+Animals: everything from `SpawnConfig.FirstAnimalType` on is one, also when it is infected. They lose no limbs. `ZombieConfig` has
+`ChargeRange` for a boar, `IsVenomous` for a snake and `IsAmbusher` for the lurker, which asks `PlayerCharacter.Watches`.
+
+Wrecks: `WreckModel` builds the plane from rings of plates with holes, and the ship from cuts through its hull.
+
 Furniture to search: `TownLayout.Searches` names blocks and what they hold. The last values of `Place` are such kinds of
 contents and no buildings. `TownView` puts a `LootContainer` on the furniture itself, with an open door or drawer as its empty
 look. `TownLayout.WallThings` hang on a wall block and are its children, so they hide with it. `Furnish` only keeps a piece of

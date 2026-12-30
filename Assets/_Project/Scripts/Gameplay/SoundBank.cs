@@ -102,6 +102,9 @@ namespace ProjectZ.Gameplay
         public SoundSet knockBin = new SoundSet(0.9f, 45f);
         public SoundSet knockPole = new SoundSet(0.95f, 55f);
 
+        [Tooltip("A can that is emptied into a tank.")]
+        public SoundSet pour = new SoundSet(0.8f, 16f) { pitchVariation = 0.02f };
+
         [Header("Loops")]
         public AudioClip rain;
         public AudioClip wind;

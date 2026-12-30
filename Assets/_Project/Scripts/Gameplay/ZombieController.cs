@@ -66,6 +66,13 @@ namespace ProjectZ.Gameplay
         private float fleeLeft;
         private bool isProvoked;
 
+        // A charge: seconds left of the start, seconds left of the run, and where to.
+        private float untilCharge;
+        private float chargeLeft;
+        private float chargeRest;
+        private Vector3 chargeWay;
+        private bool isWatched;
+
         /// <summary>Raised when it screams, with the place and how far it carries.</summary>
         public event Action<Vector3, float> Screamed;
 
@@ -99,6 +106,10 @@ namespace ProjectZ.Gameplay
             Health.Died += OnDied;
         }
 
+        /// <summary>Also of an infected one.</summary>
+        public bool IsAnimal => Type >= SpawnConfig.FirstAnimalType;
+
+        public bool IsAmbusher => config.IsAmbusher;
         public bool IsScreamer => config.ScreamRange > 0f;
         public bool IsSilent => config.IsSilent;
 
@@ -178,6 +189,10 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            if (config.ChargeRange > 0f && Charge(target, visible, distance)) return;
+            // It creeps up only behind a back, or when somebody has other things to do.
+            isWatched = config.IsAmbusher && !isProvoked && visible && distance > config.AttackReach && target.Watches(transform.position);
+
             // Only the infected have the stubbornness to break things.
             bool isBlocked = (blocker != null || pane != null && !pane.IsBroken) && config.Kind == CreatureKind.Zombie;
             // Nobody is hit through whole glass.
@@ -203,7 +218,12 @@ namespace ProjectZ.Gameplay
             // It does not turn any more once it has raised its arms.
             bool isOpen = visible && (isAhead || Brain.State != ZombieState.Windup);
             ZombieHit hit = Brain.Tick(Time.deltaTime, distance, isOpen, HasArrived, isBlocked);
-            if (hit == ZombieHit.Target) target.TakeDamage(config.AttackDamage * Limbs.Strength * session.Rules.ZombieDamage);
+            if (hit == ZombieHit.Target)
+            {
+                bool isSurprise = config.IsAmbusher && !target.Watches(transform.position);
+                target.TakeDamage(config.AttackDamage * Limbs.Strength * session.Rules.ZombieDamage * (isSurprise ? config.SurpriseFactor : 1f));
+                if (config.IsVenomous) target.Poison();
+            }
             else if (hit == ZombieHit.Obstacle && blocker != null) structures.Damage(blocker, config.AttackDamage * session.Rules.ZombieDamage);
             else if (hit == ZombieHit.Obstacle) pane.Beat();
             if (glass == null && pane != null && blocker == null && TryClimb()) return;
@@ -211,6 +231,48 @@ namespace ProjectZ.Gameplay
             if (Brain.State != ZombieState.Staggered) return;
             agent.Move(push * Time.deltaTime);
             push = Vector3.MoveTowards(push, Vector3.zero, push.magnitude * 6f * Time.deltaTime);
+        }
+
+        /// <summary>Lowers its head, runs in a straight line, and needs a moment afterwards. Stepping aside helps.</summary>
+        private bool Charge(PlayerCharacter target, bool isVisible, float distance)
+        {
+            const float start = 0.7f, seconds = 1.5f, rest = 1.3f, pause = 5f, reach = 1.35f, minDistance = 3f, ramFactor = 1.7f;
+            chargeRest -= Time.deltaTime;
+            if (untilCharge <= 0f && chargeLeft <= 0f)
+            {
+                if (!isVisible || Brain.State != ZombieState.Chase || chargeRest > 0f || distance > config.ChargeRange || distance < minDistance) return false;
+                untilCharge = start;
+                Brain.Stagger(start + seconds);
+            }
+
+            agent.isStopped = true;
+            if (untilCharge > 0f)
+            {
+                if (target != null) TurnTo(target.transform.position);
+                untilCharge -= Time.deltaTime;
+                chargeWay = transform.forward;
+                if (untilCharge <= 0f) chargeLeft = seconds;
+                return true;
+            }
+
+            chargeLeft -= Time.deltaTime;
+            Vector3 before = transform.position;
+            float step = config.ChargeSpeed * session.Weather.WalkFactor * Time.deltaTime;
+            agent.Move(chargeWay * step);
+            bool hasRammed = target != null && distance < reach;
+            if (hasRammed)
+            {
+                target.TakeDamage(config.AttackDamage * ramFactor * session.Rules.ZombieDamage);
+                target.Nudge(chargeWay);
+            }
+
+            // Something stood in the way.
+            bool isStuck = (transform.position - before).magnitude < step * 0.3f;
+            if (!hasRammed && !isStuck && chargeLeft > 0f) return true;
+            chargeLeft = 0f;
+            chargeRest = pause;
+            Brain.Stagger(isStuck ? rest * 1.6f : rest);
+            return true;
         }
 
         /// <summary>Notes the window it stands at, and turns to it. Null when it does not want to go through one.</summary>
@@ -233,7 +295,7 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>A giant does not fit, and without a leg nobody gets up there.</summary>
-        private bool CanClimb => config.Kind == CreatureKind.Zombie && !config.IsUnstoppable && !Limbs.IsCrawling;
+        private bool CanClimb => config.Kind == CreatureKind.Zombie && !IsAnimal && !config.IsUnstoppable && !Limbs.IsCrawling;
 
         private bool TryClimb()
         {
@@ -277,7 +339,8 @@ namespace ProjectZ.Gameplay
         {
             if (Health.IsDead) return;
             // Animals stay whole, one that bursts does so anyway, and a giant only has a weak head.
-            bool isWhole = config.Kind != CreatureKind.Zombie || config.BurstRange > 0f;
+            // An animal without a leg would never fall over, because its bones only know how to walk.
+            bool isWhole = IsAnimal || config.BurstRange > 0f;
             if (!isWhole && (!config.IsUnstoppable || zone == HitZone.Head))
             {
                 LostParts before = Limbs.Lost;
@@ -369,7 +432,7 @@ namespace ProjectZ.Gameplay
         {
             bool isSwinging = Brain.State == ZombieState.Windup || Brain.State == ZombieState.Recover
                 || Brain.State == ZombieState.Staggered;
-            agent.isStopped = isSwinging || blocker != null;
+            agent.isStopped = isSwinging || blocker != null || isWatched;
             // Only one that is after somebody goes through windows.
             int ways = CanClimb && Brain.State != ZombieState.Idle ? NavMesh.AllAreas : NavMesh.AllAreas & ~(1 << ArenaNavMesh.WindowArea);
             if (agent.areaMask != ways) agent.areaMask = ways;

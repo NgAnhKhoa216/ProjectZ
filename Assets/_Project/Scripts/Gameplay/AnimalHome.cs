@@ -79,7 +79,8 @@ namespace ProjectZ.Gameplay
         private void Fill()
         {
             untilRefill = refillSeconds;
-            float infectedShare = Mathf.Min(maxInfected, infectedPerLevel * (session.TeamLevel - 1));
+            // Those that eat grass only run away. Something that hunts them down as a zombie would feel wrong.
+            float infectedShare = normal.Kind == CreatureKind.Prey || infected == null ? 0f : Mathf.Min(maxInfected, infectedPerLevel * (session.TeamLevel - 1));
             for (; sleeping > 0; sleeping--)
             {
                 Vector2 offset = Random.insideUnitCircle * radius;

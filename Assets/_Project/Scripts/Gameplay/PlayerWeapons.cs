@@ -29,6 +29,10 @@ namespace ProjectZ.Gameplay
         private const float MinAimHeight = 0.5f;
         private const float MaxSlope = 1.5f;
 
+        /// <summary>Ignore Raycast. Characters are on it.</summary>
+        private const int Characters = 1 << 2;
+        private readonly RaycastHit[] ahead = new RaycastHit[24];
+
         /// <summary>Metres that a strong attack reaches further.</summary>
         private const float StrongReach = 0.35f;
         private const float TreeRadius = 0.3f;
@@ -217,6 +221,32 @@ namespace ProjectZ.Gameplay
             return Mathf.Clamp(height / Mathf.Max(1f, offset.magnitude), -MaxSlope, MaxSlope);
         }
 
+        /// <summary>
+        /// A level shot flies over a zombie that crawls. When one is the first thing ahead, the shot goes down to it.
+        /// </summary>
+        private float SlopeToCrawler(float range)
+        {
+            const float height = 0.35f, radius = 0.4f;
+            Vector3 from = owner.position + Vector3.up * height;
+            int count = Physics.SphereCastNonAlloc(from, radius, owner.forward, ahead, range, Characters, QueryTriggerInteraction.Ignore);
+            ZombieController first = null;
+            Vector3 middle = default;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                if (ahead[i].distance >= nearest || !(ahead[i].collider.GetComponentInParent<ZombieController>() is ZombieController zombie)) continue;
+                nearest = ahead[i].distance;
+                first = zombie;
+                middle = ahead[i].collider.bounds.center;
+            }
+
+            if (first == null || !first.Limbs.IsCrawling) return 0f;
+            Vector3 offset = middle - shotOrigin.position;
+            float down = offset.y;
+            offset.y = 0f;
+            return Mathf.Clamp(down / Mathf.Max(0.3f, offset.magnitude), -MaxSlope, MaxSlope);
+        }
+
         // Many small balls find the head more often than one, but not that much more often.
         private float HeadChanceOf(WeaponConfig config) =>
             HeadChance * (config.HasScope ? ScopeHeadFactor : 1f) / Mathf.Sqrt(config.Pellets);
@@ -225,7 +255,8 @@ namespace ProjectZ.Gameplay
         {
             float spread = Random.Range(-1f, 1f) * (config.SpreadDegrees * SpreadFactor + ExtraSpread);
             Vector3 origin = shotOrigin.position;
-            Vector3 forward = (owner.forward + Vector3.up * SlopeTo(aimPoint)).normalized;
+            float slope = SlopeTo(aimPoint);
+            Vector3 forward = (owner.forward + Vector3.up * (slope == 0f ? SlopeToCrawler(config.Range) : slope)).normalized;
             Vector3 direction = Quaternion.Euler(0f, spread, 0f) * forward;
             Vector3 start = origin;
             int passes = config.Pierce;

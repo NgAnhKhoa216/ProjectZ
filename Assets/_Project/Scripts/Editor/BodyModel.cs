@@ -26,6 +26,9 @@ namespace ProjectZ.Editor
     {
         public const int Dyes = 8;
 
+        /// <summary>Where fuel comes out of a JerryCan.</summary>
+        public static readonly (float X, float Y, float Z) Spout = (0f, -0.048f, 0.29f);
+
         private static readonly Bone[] HumanParents =
         {
             Bone.Hips, Bone.Hips, Bone.Chest, Bone.Chest, Bone.ArmL, Bone.Chest, Bone.ArmR,
@@ -133,18 +136,20 @@ namespace ProjectZ.Editor
         /// <summary>The four-legged ones, with their length, height of the back and thickness in metres.</summary>
         public static BodyModel Animal(Species species, bool isInfected)
         {
+            if (species == Species.Snake) return Snake();
             bool isDeer = species == Species.Deer, isBear = species == Species.Bear;
-            float length = isDeer ? 1.15f : isBear ? 1.55f : 0.95f;
-            float back = isDeer ? 1.05f : isBear ? 1.12f : 0.74f;
-            float thick = isDeer ? 0.34f : isBear ? 0.72f : 0.28f;
-            float deep = isDeer ? 0.42f : isBear ? 0.68f : 0.32f;
+            bool isBoar = species == Species.Boar, isCat = species == Species.Leopard, isRabbit = species == Species.Rabbit;
+            float length = isDeer ? 1.15f : isBear ? 1.55f : isBoar ? 1.2f : isCat ? 1.2f : isRabbit ? 0.31f : 0.95f;
+            float back = isDeer ? 1.05f : isBear ? 1.12f : isBoar ? 0.86f : isCat ? 0.72f : isRabbit ? 0.24f : 0.74f;
+            float thick = isDeer ? 0.34f : isBear ? 0.72f : isBoar ? 0.44f : isCat ? 0.27f : isRabbit ? 0.17f : 0.28f;
+            float deep = isDeer ? 0.42f : isBear ? 0.68f : isBoar ? 0.54f : isCat ? 0.29f : isRabbit ? 0.19f : 0.32f;
             float hip = back - deep * 0.55f;
             float thigh = hip * 0.5f, shin = hip * 0.5f;
             var model = new BodyModel(true, thigh, shin);
             float front = length * 0.36f, rear = -length * 0.36f, side = thick * 0.34f;
             float neckZ = length * 0.46f, neckY = back - deep * 0.3f;
-            float headY = isDeer ? back + 0.4f : back + (isBear ? 0.02f : 0.1f);
-            float headZ = neckZ + (isDeer ? 0.16f : isBear ? 0.32f : 0.24f);
+            float headY = isDeer ? back + 0.4f : back + (isBear ? 0.02f : isBoar ? -0.1f : isCat ? 0.06f : isRabbit ? 0.05f : 0.1f);
+            float headZ = neckZ + (isDeer ? 0.16f : isBear ? 0.32f : isBoar ? 0.3f : isCat ? 0.22f : isRabbit ? 0.05f : 0.24f);
             model.Joint(Bone.Hips, 0f, hip, 0f);
             model.Joint(Bone.Chest, 0f, neckY, neckZ);
             model.Joint(Bone.Head, 0f, headY, headZ);
@@ -153,9 +158,31 @@ namespace ProjectZ.Editor
             model.Box(Bone.Hips, Dye.Shirt, 0f, back - deep * 1.05f, front * 0.75f, thick * 1.1f, deep * 1.1f, length * 0.36f,
                 (thick * 0.14f, 0.04f));
             model.Box(Bone.Hips, Dye.Detail, 0f, back - deep * 1.04f, 0f, thick * 0.7f, deep * 0.2f, length * 0.86f);
-            float tail = isDeer ? 0.14f : isBear ? 0.1f : 0.42f;
-            model.Box(Bone.Hips, isDeer ? Dye.Detail : Dye.Hair, 0f, back - deep * 0.3f - tail * 0.6f, -length / 2f - 0.05f,
-                0.09f, tail, 0.1f, (0.015f, 0.01f));
+            float tail = isDeer ? 0.14f : isBear ? 0.1f : isBoar ? 0.2f : isRabbit ? 0.08f : isCat ? 0.06f : 0.42f;
+            model.Box(Bone.Hips, isDeer || isRabbit ? Dye.Detail : Dye.Hair, 0f, back - deep * 0.3f - tail * 0.6f, -length / 2f - (isRabbit ? 0.02f : 0.05f),
+                isRabbit ? 0.08f : isBoar ? 0.03f : isCat ? 0.06f : 0.09f, tail, isRabbit ? 0.08f : isBoar ? 0.03f : isCat ? 0.06f : 0.1f, isBoar || isCat ? (0f, 0f) : (0.015f, 0.01f));
+            if (isCat)
+            {
+                // A long tail that curls up at its end, and spots all over.
+                for (int i = 0; i < 6; i++)
+                {
+                    model.Box(Bone.Hips, i % 2 == 0 ? Dye.Shirt : Dye.Hair, 0f, back - deep * 0.3f - 0.03f + (i < 3 ? -0.035f * i : -0.22f + 0.05f * i), -length / 2f - 0.1f - i * 0.09f, 0.05f, 0.055f, 0.095f);
+                }
+
+                for (int i = 0; i < 26; i++)
+                {
+                    float at = -length * 0.44f + length * 0.86f * MeshShape.Noise(i * 7 + 1), up = MeshShape.Noise(i * 7 + 2), s = i % 2 == 0 ? -1f : 1f;
+                    if (i % 3 == 0) model.Box(Bone.Hips, Dye.Hair, s * thick * 0.24f * up, back - 0.006f, at, 0.055f, 0.012f, 0.07f, (0.01f, 0.01f));
+                    else model.Box(Bone.Hips, Dye.Hair, s * thick * (at > 0.1f ? 0.535f : 0.485f), back - deep * (0.25f + 0.55f * up), at, 0.02f, 0.05f, 0.065f, (0f, 0.012f));
+                }
+            }
+
+            if (isBoar)
+            {
+                // Bristles along the back.
+                for (int i = 0; i < 9; i++) model.Box(Bone.Hips, Dye.Hair, 0f, back - 0.03f, -length * 0.3f + i * length * 0.09f, 0.07f, 0.09f + 0.045f * (i > 4 ? 1f : 0f), 0.09f, (0.025f, 0.02f));
+            }
+
             if (isInfected)
             {
                 model.Box(Bone.Hips, Dye.Blood, 0f, back - deep * 0.7f, -length * 0.1f, thick * 1.03f, deep * 0.36f, length * 0.26f,
@@ -170,7 +197,7 @@ namespace ProjectZ.Editor
 
             // The neck in slices, because boxes only stand upright.
             const int slices = 4;
-            float neckWide = isDeer ? 0.16f : isBear ? 0.5f : 0.22f;
+            float neckWide = isDeer ? 0.16f : isBear ? 0.5f : isBoar ? 0.34f : isCat ? 0.17f : isRabbit ? 0.1f : 0.22f;
             for (int i = 0; i < slices; i++)
             {
                 float t = (i + 0.5f) / slices;
@@ -179,19 +206,21 @@ namespace ProjectZ.Editor
                     size, size * 1.25f, size * 1.1f);
             }
 
-            float skull = isDeer ? 0.17f : isBear ? 0.42f : 0.2f;
+            float skull = isDeer ? 0.17f : isBear ? 0.42f : isBoar ? 0.3f : isCat ? 0.2f : isRabbit ? 0.13f : 0.2f;
             model.Box(Bone.Head, Dye.Shirt, 0f, headY - skull * 0.5f, headZ + skull * 0.2f, skull, skull, skull * 1.15f,
                 (skull * 0.12f, skull * 0.1f));
             model.Box(Bone.Head, Dye.Detail, 0f, headY - skull * 0.46f, headZ + skull * 1.05f, skull * 0.55f, skull * 0.52f,
-                skull * (isBear ? 0.8f : 1.1f), (skull * 0.08f, skull * 0.06f));
-            model.Box(Bone.Head, Dye.Dark, 0f, headY - skull * 0.1f, headZ + skull * (isBear ? 1.42f : 1.55f), skull * 0.24f,
+                skull * (isBear ? 0.8f : isBoar ? 1.25f : isCat ? 0.6f : isRabbit ? 0.35f : 1.1f), (skull * 0.08f, skull * 0.06f));
+            model.Box(Bone.Head, Dye.Dark, 0f, headY - skull * 0.1f, headZ + skull * (isBear ? 1.42f : isBoar ? 1.68f : isCat ? 1.32f : isRabbit ? 1.22f : 1.55f), skull * (isBoar ? 0.42f : 0.24f),
                 skull * 0.17f, skull * 0.16f);
             foreach (float s in new[] { -1f, 1f })
             {
                 model.Box(Bone.Head, isInfected ? Dye.Blood : Dye.Dark, s * skull * 0.44f, headY + skull * 0.14f,
                     headZ + skull * 0.42f, skull * 0.12f, skull * 0.15f, skull * 0.2f);
                 model.Box(Bone.Head, Dye.Hair, s * skull * (isBear ? 0.42f : 0.36f), headY + skull * 0.42f, headZ - skull * 0.05f,
-                    skull * 0.26f, skull * (isBear ? 0.28f : 0.55f), skull * 0.14f, (skull * 0.09f, 0f));
+                    skull * 0.26f, skull * (isBear || isCat ? 0.28f : isRabbit ? 1.2f : 0.55f), skull * 0.14f, (skull * 0.09f, 0f));
+                // Tusks that point up.
+                if (isBoar) model.Box(Bone.Head, Dye.Skin, s * skull * 0.33f, headY - skull * 0.36f, headZ + skull * 1.35f, 0.032f, 0.13f, 0.035f, (0.01f, 0.01f));
                 if (isDeer)
                 {
                     for (int i = 0; i < 4; i++)
@@ -211,14 +240,52 @@ namespace ProjectZ.Editor
 
             void Leg(Bone upper, Bone lower, float x, float z)
             {
-                float wide = isDeer ? 0.1f : isBear ? 0.25f : 0.1f;
-                float slim = isBear ? 0.2f : 0.06f;
+                float wide = isDeer ? 0.1f : isBear ? 0.25f : isBoar ? 0.14f : isRabbit ? 0.05f : 0.1f;
+                float slim = isBear ? 0.2f : isBoar ? 0.085f : isCat ? 0.065f : isRabbit ? 0.03f : 0.06f;
                 model.Joint(upper, x, hip, z);
                 model.Joint(lower, x, hip - thigh, z);
                 model.Box(upper, Dye.Shirt, x, hip - thigh - 0.01f, z, slim * 1.25f, thigh + deep * 0.3f, slim * 1.5f,
                     ((slim * 1.25f - wide) / 2f, (slim - wide) / 1.6f));
                 model.Box(lower, Dye.Detail, x, 0f, z, slim, shin + 0.03f, slim * 1.15f, (-slim * 0.1f, -slim * 0.1f));
                 model.Box(lower, Dye.Dark, x, 0f, z + slim * 0.35f, slim * 1.3f, slim * 0.8f, slim * 1.9f, (slim * 0.1f, slim * 0.3f));
+            }
+        }
+
+        /// <summary>
+        /// Five pieces that wind: head, neck, middle and two of the tail, which hang on the bones of one leg. A
+        /// lower leg without length tells BodyMotion that this one has no legs.
+        /// </summary>
+        private static BodyModel Snake()
+        {
+            const float y = 0.06f, step = 0.3f;
+            var model = new BodyModel(true, 0.35f, 0f);
+            for (int i = 0; i < BodyPose.BoneCount; i++) model.Joint((Bone)i, 0f, y, 0f);
+            model.Joint(Bone.Chest, 0f, y, step * 0.5f);
+            model.Joint(Bone.Head, 0f, y, step * 1.5f);
+            model.Joint(Bone.LegL, 0f, y, -step * 0.5f);
+            model.Joint(Bone.ShinL, 0f, y, -step * 1.5f);
+            Piece(Bone.Hips, 0f, step, 0.1f, 0.1f);
+            Piece(Bone.Chest, step, step, 0.095f, 0.085f);
+            Piece(Bone.LegL, -step, step, 0.09f, 0.1f);
+            Piece(Bone.ShinL, -step * 2f, step, 0.04f, 0.09f);
+            // The rattle.
+            for (int i = 0; i < 3; i++) model.Box(Bone.ShinL, Dye.Skin, 0f, 0.02f, -step * 2.5f - i * 0.035f, 0.034f - i * 0.006f, 0.034f, 0.028f);
+            model.Box(Bone.Head, Dye.Shirt, 0f, 0.02f, step * 1.5f + 0.08f, 0.13f, 0.075f, 0.17f, (0.025f, 0.03f));
+            model.Box(Bone.Head, Dye.Detail, 0f, 0.012f, step * 1.5f + 0.09f, 0.11f, 0.03f, 0.16f);
+            model.Box(Bone.Head, Dye.Blood, 0f, 0.03f, step * 1.5f + 0.21f, 0.012f, 0.006f, 0.1f);
+            foreach (float s in new[] { -1f, 1f }) model.Box(Bone.Head, Dye.Dark, s * 0.045f, 0.07f, step * 1.5f + 0.11f, 0.024f, 0.022f, 0.03f);
+            return model;
+
+            // Slightly over the joints, with a pattern on top.
+            void Piece(Bone bone, float middle, float length, float behind, float ahead)
+            {
+                const int parts = 3;
+                for (int i = 0; i < parts; i++)
+                {
+                    float t = (i + 0.5f) / parts, thick = behind + (ahead - behind) * t, z = middle + (t - 0.5f) * length;
+                    model.Box(bone, Dye.Shirt, 0f, 0.01f, z, thick, thick * 0.8f, length / parts + 0.03f, (thick * 0.18f, 0f));
+                    model.Box(bone, Dye.Hair, 0f, 0.012f + thick * 0.8f - 0.012f, z, thick * 0.5f, 0.01f, length / parts * 0.55f, (0.008f, 0.012f));
+                }
             }
         }
 
@@ -334,6 +401,20 @@ namespace ProjectZ.Editor
                     Part(Dye.Detail, 0f, 0f, 0.02f, 0.02f, 0.09f);
                     Part(Dye.Detail, 0f, 0f, 0.02f, 0.02f, 0.09f, 0.025f);
                     break;
+                case "JerryCan":
+                    // Held at the handle on its top, with the spout ahead.
+                    Part(Dye.Blood, -0.38f, 0f, 0.15f, 0.33f, 0.27f);
+                    Part(Dye.Dark, -0.34f, 0f, 0.157f, 0.025f, 0.2f);
+                    Part(Dye.Dark, -0.13f, 0f, 0.157f, 0.025f, 0.2f);
+                    Part(Dye.Dark, -0.02f, 0f, 0.028f, 0.03f, 0.18f);
+                    foreach (float z in new[] { -0.075f, 0.075f }) Part(Dye.Dark, -0.055f, z, 0.028f, 0.045f, 0.028f);
+                    Part(Dye.Dark, -0.075f, 0.11f, 0.05f, 0.05f, 0.05f);
+                    Part(Dye.Hair, -0.062f, 0.2f, 0.03f, 0.03f, 0.18f);
+                    break;
+                case "FuelStream":
+                    Part(Dye.Detail, -0.2f, 0f, 0.022f, 0.2f, 0.022f);
+                    Part(Dye.Detail, -0.23f, 0f, 0.05f, 0.04f, 0.05f);
+                    break;
                 case "FuelCan":
                     Part(Dye.Detail, -0.15f, 0f, 0.12f, 0.22f, 0.2f);
                     Part(Dye.Dark, 0f, -0.02f, 0.03f, 0.03f, 0.14f);
@@ -407,7 +488,7 @@ namespace ProjectZ.Editor
     /// <summary>The colours that figures wear. Each one is a row of the palette and a material.</summary>
     public static class Outfits
     {
-        public const int Rows = 32;
+        public const int Rows = 64;
 
         // Skin, hair, shirt, trousers, shoes, detail, dark, blood.
         private static readonly (string Name, string Colors)[] All =
@@ -437,6 +518,11 @@ namespace ProjectZ.Editor
             ("InfectedWolf", "b8b09a 2c2e2a 4c5048 6b4a32 2a2018 66685a 141414 8a1a12"),
             ("Bear", "c9b48e 2c1f18 463225 6b4a32 1f1712 6b5038 120e0c 6a1f1a"),
             ("InfectedBear", "b8ab8c 23231c 3a3c30 6b4a32 1f1712 54543f 120e0c 8a1a12"),
+            ("Boar", "ded3b8 1d1814 4d3f33 6b4a32 1c1714 3f342b 120e0c 6a1f1a"),
+            ("Leopard", "d9c7a0 2b2118 b98a4a 6b4a32 1f1712 d8c49a 14110e 6a1f1a"),
+            ("Snake", "c8b27a 3d3322 7d7440 6b4a32 1f1712 b9ad76 15120d 8c2a22"),
+            ("Rabbit", "d8c8b0 6e5a47 8b7560 6b4a32 1f1712 d9d0c0 15120f 6a1f1a"),
+            ("Lurker", "a9ab9f 0c0c0d 19181b 131214 0d0d0d e9e4cc 050505 5e0f0c"),
             ("Weapon", "b4b8ba 4a4e52 7a5636 6b4a32 2a2018 a8894c 232426 6a1f1a"),
             // Skin is not used. Hair is the blanket and Shoes the mat.
             ("GearSmallBag", "c99c7a c9b276 6d5a3c 7f6a48 4d6a78 c9a14a 4e3f29 6a1f1a"),

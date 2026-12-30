@@ -48,6 +48,10 @@ GOOD TO KNOW
 
 - You start with a knife only. Search police cars, camps and dead cops for a gun.
 - With friends you wake up apart from each other. The blue arrows on the map (M) are them.
+- What you find lies below your bag (I). Drag it up to take it, or press F for all.
+- Not every animal runs away: boars charge, leopards are fast, and snakes are
+  poisonous. Disinfectant helps against venom.
+- From level 5 on, look behind you now and then.
 - Search the furniture as well: fridges, wardrobes, drawers, desks, lockers. An open door
   or drawer means that it is empty.
 - Bear traps lie in the woods. One breaks your leg. Look at the ground.
@@ -86,7 +90,7 @@ GOOD TO KNOW
   late. Some tanks are empty.
 - On a motorbike nothing protects you.
 - In a car you are safe until zombies have broken the windows. Scrap closes them.
-- Cars need fuel. Use a fuel can next to one or in it, and scrap repairs the
+- Cars need fuel. Get out, stand next to one and use a fuel can. Scrap repairs the
   engine. Zombies hear the engine from far away. All cars are on the map (M).
 - Eat and drink before the bars are empty.
 - The game saves by itself every minute, in the pause menu and on exit.

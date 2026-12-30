@@ -75,7 +75,9 @@ namespace ProjectZ.Gameplay
             if (!isDead && flashLeft <= 0f && (Time.frameCount + zombie.Id) % (1 + Mathf.Min(2, CountVisible() / CrowdSize)) != 0) return;
             figure.Show(new BodyState
             {
-                Arms = PickArms(zombie.Brain.State),
+                // An animal lowers its head for a charge.
+                Arms = zombie.IsAnimal && zombie.Brain.State == ZombieState.Staggered ? ArmPose.Slam : PickArms(zombie.Brain.State),
+                IsCrouching = zombie.IsAmbusher && zombie.Brain.State != ZombieState.Windup && zombie.Brain.State != ZombieState.Recover,
                 IsUndead = zombie.Kind == CreatureKind.Zombie,
                 IsDead = isDead,
                 FallsForward = fallsForward || zombie.Limbs.IsCrawling,

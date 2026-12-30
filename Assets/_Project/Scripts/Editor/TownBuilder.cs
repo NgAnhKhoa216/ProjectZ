@@ -144,7 +144,27 @@ namespace ProjectZ.Editor
             Fill(Place.Medicine, (bandage, 0.3f, 1, 1), (pills, 0.22f, 1, 1), (disinfectant, 0.22f, 1, 1), (splint, 0.06f, 1, 1), (firstAid, 0.04f, 1, 1), (cloth, 0.15f, 1, 1));
             Fill(Place.Drawers, (scrap, 0.2f, 1, 1), (cloth, 0.16f, 1, 1), (ammo, 0.1f, 4, 10), (shells, 0.05f, 2, 4), (pills, 0.07f, 1, 1), (bandage, 0.08f, 1, 1), (pistol, 0.012f, 1, 1));
             Fill(Place.Tools, (scrap, 0.45f, 1, 2), (wood, 0.28f, 1, 2), (fuel, 0.05f, 1, 1), (shells, 0.04f, 2, 4), (machete, 0.015f, 1, 1));
+            // Tables from before this: more to eat in a fridge, and no bullets between the clothes.
+            Change(Place.Fridge, food, 0.35f, 0.55f);
+            Change(Place.Fridge, water, 0.35f, 0.5f);
+            Change(Place.Closet, ammo, 0.05f, 0f);
+            Change(Place.Closet, cloth, 0.55f, 0.75f);
+
             Fill(Place.Lockers, (ammo, 0.25f, 5, 12), (rifleAmmo, 0.1f, 3, 6), (cloth, 0.3f, 1, 2), (bandage, 0.15f, 1, 1), (food, 0.1f, 1, 1), (pistol, 0.03f, 1, 1), (shotgun, 0.015f, 1, 1));
+        }
+
+        /// <summary>A number that somebody has changed by hand stays.</summary>
+        private static void Change(Place place, ItemConfig item, float from, float to)
+        {
+            var table = new SerializedObject(AssetDatabase.LoadAssetAtPath<LootTable>(LootTablePath(place)));
+            SerializedProperty entries = Property(table, "entries");
+            for (int i = 0; i < entries.arraySize; i++)
+            {
+                SerializedProperty entry = entries.GetArrayElementAtIndex(i), chance = entry.FindPropertyRelative("chance");
+                if (entry.FindPropertyRelative("item").objectReferenceValue == item && Mathf.Approximately(chance.floatValue, from)) chance.floatValue = to;
+            }
+
+            table.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Also into tables that exist already.</summary>

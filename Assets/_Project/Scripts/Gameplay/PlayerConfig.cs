@@ -116,6 +116,9 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Range(0f, 1f)] public float DryShare { get; private set; } = 0.25f;
 
         [field: Header("Knocked down")]
+        /// <summary>To pour a can into a tank, or to repair an engine.</summary>
+        [field: SerializeField, Min(0.1f)] public float ServiceSeconds { get; private set; } = 4f;
+
         [field: SerializeField] public KnockdownTuning Knockdown { get; private set; } = new KnockdownTuning();
 
         [field: Header("Sleeping")]

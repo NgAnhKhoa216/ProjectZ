@@ -112,7 +112,11 @@ namespace ProjectZ.Core
         RideBehind,
 
         /// <summary>Fuel goes from a can into the motor in the right hand.</summary>
-        Refuel
+        Refuel,
+
+        /// <summary>Both hands on a can that is poured into a car, and a hand that hammers on an engine.</summary>
+        Pour,
+        Hammer
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -320,6 +324,12 @@ namespace ProjectZ.Core
 
         public static void PoseAnimal(BodyPose pose, in BodyState state, float thigh, float shin)
         {
+            if (shin == 0f)
+            {
+                PoseSnake(pose, state);
+                return;
+            }
+
             float stride = StrideAngle(state.Speed);
             bool isRunning = Math.Abs(state.Speed) > 2.5f;
             const float half = (float)Math.PI;
@@ -345,6 +355,28 @@ namespace ProjectZ.Core
                 foreach (Bone leg in new[] { Bone.ForearmL, Bone.ForearmR, Bone.ShinL, Bone.ShinR }) pose.Set(leg, 18f);
                 pose.HipsDrop = 0f;
             }
+        }
+
+        /// <summary>A wave runs through it from the head to the tail. Before it bites, the front stands up.</summary>
+        private static void PoseSnake(BodyPose pose, in BodyState state)
+        {
+            const float lag = 1.5f;
+            float phase = state.Phase;
+            foreach (Bone bone in (Bone[])Enum.GetValues(typeof(Bone))) pose.Set(bone, 0f);
+            pose.HipsDrop = 0f;
+            if (state.IsDead) return;
+            float up = state.Arms == ArmPose.Raise ? 58f : state.Arms == ArmPose.Reach ? 30f : 0f;
+            // Stretched out in a bite, and otherwise never quite straight.
+            float wide = state.Arms == ArmPose.Slam ? 6f : 44f;
+            // Where each piece points to. A joint only turns by the difference.
+            float front = Heading(1f), middle = Heading(0f), tail = Heading(-1f), end = Heading(-2f);
+            pose.Set(Bone.Hips, 0f, middle);
+            pose.Set(Bone.Chest, -up, front - middle);
+            pose.Set(Bone.Head, up, -front + 6f * Wave(state.Time * 1.3f));
+            pose.Set(Bone.LegL, 0f, tail - middle);
+            pose.Set(Bone.ShinL, 0f, end - tail);
+
+            float Heading(float piece) => wide * Sin(Degrees(phase + piece * lag));
         }
 
         /// <summary>Poses one leg. Returns how far below the hip its foot is.</summary>
@@ -717,6 +749,14 @@ namespace ProjectZ.Core
             PutHand(pose, true, x, y, z, elbow);
         }
 
+        /// <summary>How far a can is raised at this part of the pouring, from 0 to 1.</summary>
+        public static float PourShare(float t)
+        {
+            const float up = 0.16f, down = 0.86f;
+            float share = Math.Max(0f, Math.Min(1f, Math.Min(t / up, (1f - t) / (1f - down))));
+            return share * share * (3f - 2f * share);
+        }
+
         /// <summary>Whether the left hand has a magazine, a shell or cartridges in it at this part of a reload.</summary>
         public static bool HoldsAmmo(ReloadStyle style, float t)
         {
@@ -893,6 +933,30 @@ namespace ProjectZ.Core
                     float heave = Jolt(state);
                     HoldInRight(pose, 0.17f, 1.13f + bob + heave * 0.05f, 0.1f, -8f - heave * 22f, -24f, 42f);
                     MoveReloadHand(pose, state, 0.17f, 1.13f + bob + heave * 0.05f, 0.1f, 0.12f, ForeGrip);
+                    break;
+
+                case ArmPose.Pour:
+                    // The can goes up from the side, tips over, and comes down again.
+                    float raised = PourShare(state.Reload);
+                    pose.Set(Bone.Chest, lean + 10f * raised + breath, -6f * raised);
+                    pose.Set(Bone.Head, 22f * raised, 6f * raised, 0f);
+                    const float steepest = 58f, tall = 0.34f;
+                    float pourTilt = steepest * raised;
+                    (float, float, float) canAt = Go((0.24f, 0.72f, 0.1f), raised, 0f, 1f, (0.1f, 1.12f, 0.44f));
+                    pose.WeaponPitch = pourTilt;
+                    pose.WeaponYaw = 0f;
+                    PutHand(pose, true, canAt.Item1, canAt.Item2 + bob, canAt.Item3, 25f);
+                    // The other hand comes to its bottom, once it is up.
+                    (float, float, float) other = Go((-0.24f, 0.8f, 0.05f), raised, 0.2f, 1f, (canAt.Item1 - 0.09f, canAt.Item2 - tall * Cos(pourTilt), canAt.Item3 - tall * Sin(pourTilt) + 0.04f));
+                    PutHand(pose, false, other.Item1, other.Item2 + bob, other.Item3, 30f);
+                    break;
+
+                case ArmPose.Hammer:
+                    float knock = Math.Abs(Wave(state.Time * 7f));
+                    pose.Set(Bone.Chest, lean + 24f, -10f);
+                    pose.Set(Bone.Head, 12f, 8f, 0f);
+                    PutHand(pose, true, 0.14f, 0.92f + 0.24f * knock, 0.42f, 30f);
+                    PutHand(pose, false, -0.14f, 0.88f, 0.44f, 20f);
                     break;
 
                 case ArmPose.Refuel:

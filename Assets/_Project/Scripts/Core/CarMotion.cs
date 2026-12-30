@@ -209,10 +209,13 @@ namespace ProjectZ.Core
 
         public void MirrorGlass(float damage) => GlassDamage = Limit(damage, 0f, 1f);
 
+        /// <summary>Whether fuel or a repair would change anything.</summary>
+        public bool Needs(float fuel, float repair) => (fuel > 0f && Fuel < 0.98f) || (repair > 0f && (Health < 0.98f || GlassDamage > 0.3f));
+
         /// <summary>A repair also closes the windows. Returns false when neither was of any use.</summary>
         public bool Service(float fuel, float repair)
         {
-            bool isUseful = (fuel > 0f && Fuel < 0.98f) || (repair > 0f && (Health < 0.98f || GlassDamage > 0.3f));
+            bool isUseful = Needs(fuel, repair);
             if (repair > 0f) GlassDamage = 0f;
             Fuel = Limit(Fuel + fuel, 0f, 1f);
             Health = Limit(Health + repair, 0f, 1f);

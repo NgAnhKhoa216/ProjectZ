@@ -141,5 +141,42 @@ namespace ProjectZ.Tests
 
             Assert.Throws<ArgumentOutOfRangeException>(() => bag.RemoveAt(0, 2));
         }
+
+        [Test]
+        public void Move_ToAnEmptySlot_AnotherItemOrTheSameOne()
+        {
+            Inventory<string> bag = Create(3);
+            bag.Add(Ammo, MaxStack - 2);
+            bag.Add(Food, 4);
+
+            bag.Move(0, 2);
+            Assert.That(bag.Slots[0].IsEmpty, Is.True);
+            Assert.That(bag.Slots[2].Count, Is.EqualTo(MaxStack - 2));
+
+            bag.Move(2, 1);
+            Assert.That(bag.Slots[1].Item, Is.EqualTo(Ammo));
+            Assert.That(bag.Slots[2].Item, Is.EqualTo(Food));
+
+            bag.MirrorSlot(0, Ammo, 5);
+            bag.Move(0, 1);
+            Assert.That(bag.Slots[1].Count, Is.EqualTo(MaxStack));
+            Assert.That(bag.Slots[0].Count, Is.EqualTo(3));
+            Assert.That(bag.IsEmpty, Is.False);
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(0, 7)]
+        [TestCase(1, 0)]
+        [TestCase(0, 0)]
+        public void Move_ThatMakesNoSense_ChangesNothing(int from, int to)
+        {
+            Inventory<string> bag = Create(2);
+            bag.Add(Ammo, 5);
+
+            bag.Move(from, to);
+
+            Assert.That(bag.Slots[0].Count, Is.EqualTo(5));
+            Assert.That(bag.Slots[1].IsEmpty, Is.True);
+        }
     }
 }

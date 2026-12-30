@@ -14,7 +14,6 @@ namespace ProjectZ.Gameplay
         Bag,
         Map,
         Health,
-        Storage,
         Book
     }
 
@@ -58,9 +57,9 @@ namespace ProjectZ.Gameplay
         private BodyPart? requestedPart;
         private int? requestedStore;
         private int? requestedTake;
+        private (int From, int To)? requestedMove;
+        private readonly RaycastHit[] pointedAt = new RaycastHit[16];
         private bool wasBoxOpen;
-        private float lastSearch;
-        private int[] countsBefore = Array.Empty<int>();
         private InputAction sprint;
         private InputAction interact;
         private InputAction openCrafting;
@@ -86,8 +85,8 @@ namespace ProjectZ.Gameplay
 
         public GamePanel Panel { get; private set; }
 
-        /// <summary>Whether a slot of the bag got something in the last search.</summary>
-        public bool IsNew(int slot) => slot < character.Inventory.Slots.Count && character.Inventory.Slots[slot].Count > (slot < countsBefore.Length ? countsBefore[slot] : 0);
+        /// <summary>What the open box is, such as "fridge". Empty while none is open.</summary>
+        public string BoxName { get; private set; } = "";
 
         public int SelectedRecipe { get; private set; }
 
@@ -243,10 +242,17 @@ namespace ProjectZ.Gameplay
 
             // The host opens and closes the box, and this follows.
             bool isBoxOpen = character.OpenBox != null;
-            if (isBoxOpen && !wasBoxOpen) Panel = GamePanel.Storage;
-            else if (!isBoxOpen && Panel == GamePanel.Storage) Panel = GamePanel.None;
+            if (isBoxOpen && !wasBoxOpen)
+            {
+                Panel = GamePanel.Bag;
+                BoxName = NameOf(character.ReachableLoot);
+            }
+            else if (!isBoxOpen && wasBoxOpen && Panel == GamePanel.Bag)
+            {
+                Panel = GamePanel.None;
+            }
+
             wasBoxOpen = isBoxOpen;
-            FollowSearch();
 
             // Building shares its place and some keys with the panels.
             if (build.WasPressedThisFrame() && !character.IsDown && !isInCar) BuildMode.Toggle();
@@ -255,7 +261,8 @@ namespace ProjectZ.Gameplay
             BuildOrder? order = BuildMode.IsOpen ? ReadBuildOrder() : null;
 
             // The same key crafts and takes down while one of the panels is open.
-            bool hasPanel = IsCraftingOpen || BuildMode.IsOpen;
+            bool hasPanel = IsCraftingOpen || BuildMode.IsOpen || isBoxOpen && Panel == GamePanel.Bag;
+            if (craft.WasPressedThisFrame() && isBoxOpen && Panel == GamePanel.Bag) RequestTake(PlayerIntent.TakeAll);
             if (craft.WasPressedThisFrame() && !hasPanel) isLightOn = !isLightOn;
 
             if (crouch.WasPressedThisFrame()) isCrouching = !isCrouching;
@@ -285,6 +292,8 @@ namespace ProjectZ.Gameplay
             requestedPart = null;
             int? stored = requestedStore, taken = requestedTake;
             requestedStore = requestedTake = null;
+            (int From, int To)? moved = requestedMove;
+            requestedMove = null;
             bool crafted = requestedCraft;
             requestedCraft = false;
 
@@ -314,7 +323,9 @@ namespace ProjectZ.Gameplay
                 TreatPart = treated,
                 StoreSlot = stored,
                 TakeSlot = taken,
-                CloseBox = isBoxOpen && Panel != GamePanel.Storage,
+                CloseBox = isBoxOpen && Panel != GamePanel.Bag,
+                MoveFrom = moved?.From,
+                MoveTo = moved?.To,
                 DiscardSlot = discarded,
                 Craft = IsCraftingOpen && (craft.WasPressedThisFrame() || crafted) ? SelectedRecipe : (int?)null,
                 Build = order,
@@ -341,24 +352,11 @@ namespace ProjectZ.Gameplay
             return true;
         }
 
-        /// <summary>After a search the bag opens, to throw away what is not worth its place.</summary>
-        private void FollowSearch()
+        private static string NameOf(IInteractable box)
         {
-            // The end itself is never seen: the progress goes back to 0 at once. On a guest's computer it comes in steps.
-            const float nearlyDone = 0.8f;
-            bool isSearching = character.SearchProgress > 0f && !character.IsTreating;
-            if (isSearching && lastSearch <= 0f) Remember();
-            else if (Panel == GamePanel.None && !isSearching && lastSearch >= nearlyDone && !(character.ReachableLoot is PlayerCharacter)) Panel = GamePanel.Bag;
-            lastSearch = isSearching ? character.SearchProgress : 0f;
-            // Later it is not new any more.
-            if (!isSearching && Panel != GamePanel.Bag) Remember();
-
-            void Remember()
-            {
-                IReadOnlyList<ItemStack<ItemConfig>> slots = character.Inventory.Slots;
-                if (countsBefore.Length != slots.Count) countsBefore = new int[slots.Count];
-                for (int i = 0; i < slots.Count; i++) countsBefore[i] = slots[i].Count;
-            }
+            string verb = box?.Verb ?? "";
+            foreach (string start in new[] { "Search the ", "Open the " }) if (verb.StartsWith(start)) return verb.Substring(start.Length);
+            return box is Carcass ? "carcass" : "box";
         }
 
         /// <summary>Moves in the list, over bags that are too small or still too large.</summary>
@@ -383,6 +381,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Moves a slot of the open storage box into the bag in the next frame.</summary>
         public void RequestTake(int slot) => requestedTake = slot;
+
+        /// <summary>Moves a stack within the bag in the next frame.</summary>
+        public void RequestMove(int from, int to) => requestedMove = (from, to);
 
         /// <summary>Uses a slot on a part of the body in the next frame.</summary>
         public void RequestTreat(int slot, BodyPart part)
@@ -471,10 +472,14 @@ namespace ProjectZ.Gameplay
             // A crawling one lies below the plane of the shots, and is hard to point at.
             const float crawlerRadius = 0.3f;
             const int characters = 1 << 2;
-            if (Physics.SphereCast(ray, crawlerRadius, out RaycastHit low, farAway, characters, QueryTriggerInteraction.Ignore)
-                && low.collider.GetComponentInParent<ZombieController>() is ZombieController crawler && crawler.Limbs.IsCrawling)
+            // All of them, because the first one is often the player, above all while lying down next to it.
+            int count = Physics.SphereCastNonAlloc(ray, crawlerRadius, pointedAt, farAway, characters, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                return low.collider.bounds.center;
+                if (pointedAt[i].collider.GetComponentInParent<ZombieController>() is ZombieController crawler && !crawler.Health.IsDead && crawler.Limbs.IsCrawling)
+                {
+                    return pointedAt[i].collider.bounds.center;
+                }
             }
 
             if (Physics.Raycast(ray, out RaycastHit seen, farAway, Physics.AllLayers, QueryTriggerInteraction.Ignore))

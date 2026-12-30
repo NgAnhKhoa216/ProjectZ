@@ -31,6 +31,7 @@ namespace ProjectZ.Editor
             DressZombie("Runner", (ZombieLook.Hoodie, "Runner", "Zombie"));
             DressZombie("Screamer", (ZombieLook.Screamer, "Screamer", "Zombie"));
             DressZombie("Stalker", (ZombieLook.Stalker, "Stalker", "Zombie"));
+            DressZombie("Lurker", (ZombieLook.Lurker, "Lurker", "Zombie"));
             DressZombie("Tank", (ZombieLook.Brute, "Tank", "Cop"));
             DressZombie("Bloater", (ZombieLook.Bloated, "Bloater", null));
         }
@@ -46,6 +47,12 @@ namespace ProjectZ.Editor
 
         internal static void DressAnimals()
         {
+            foreach (Species species in new[] { Species.Boar, Species.Leopard, Species.Snake, Species.Rabbit })
+            {
+                Mesh mesh = SaveMesh(species.ToString(), BodyModel.Animal(species, false), out BodyModel model);
+                DressPrefab(species.ToString(), model, new[] { mesh }, species.ToString());
+            }
+
             foreach (Species species in new[] { Species.Deer, Species.Wolf, Species.Bear })
             {
                 foreach (string kind in new[] { "", "Infected" })
@@ -91,7 +98,7 @@ namespace ProjectZ.Editor
         internal static void DressPlayer(GameObject player)
         {
             // What the first version had.
-            foreach (string old in new[] { "Gun", "Body", "Weapon", "Ammo", "Torch", "Flash" })
+            foreach (string old in new[] { "Gun", "Body", "Weapon", "Ammo", "Torch", "Flash", "Fuel Can" })
             {
                 Transform part = player.transform.Find(old);
                 if (part != null) Object.DestroyImmediate(part.gameObject);
@@ -126,6 +133,15 @@ namespace ProjectZ.Editor
             Set(view, "weapon", weapon);
             Set(view, "ammo", ammo);
             Set(view, "torch", torch.transform);
+            MeshFilter can = CreateHeld(player.transform, "Fuel Can");
+            can.sharedMesh = SaveWeapon("JerryCan");
+            MeshFilter stream = CreateHeld(can.transform, "Fuel");
+            stream.sharedMesh = SaveWeapon("FuelStream");
+            // At the spout of the can, see BodyModel.
+            stream.transform.localPosition = new Vector3(BodyModel.Spout.X, BodyModel.Spout.Y, BodyModel.Spout.Z);
+            can.gameObject.SetActive(false);
+            Set(view, "fuelCan", can.transform);
+            Set(view, "fuelStream", stream.transform);
             Set(view, "gear", gear);
             Set(view, "flash", CreateFlash(player.transform));
             Set(view, "outfits", Enumerable.Range(1, 4).Select(number => (Object)Outfit($"Player{number}")).ToArray());
@@ -298,6 +314,13 @@ namespace ProjectZ.Editor
         {
             string path = $"{Models}/Palette.asset";
             var palette = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            // From before there were so many outfits. All of them are dressed again now, so nothing keeps the old one.
+            if (palette != null && palette.height != Outfits.Rows)
+            {
+                AssetDatabase.DeleteAsset(path);
+                palette = null;
+            }
+
             if (palette == null)
             {
                 palette = new Texture2D(BodyModel.Dyes, Outfits.Rows, TextureFormat.RGBA32, false)

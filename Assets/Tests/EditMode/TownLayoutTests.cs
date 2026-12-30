@@ -70,6 +70,15 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Boxes_ThatLookLikeAFridgeHoldFood()
+        {
+            Place[] homes = Town.Loot.Where(box => box.Place == Place.Home || box.Place == Place.Apartment || box.Place == Place.Motel)
+                .Select(box => FurnitureModel.HeldBy(box.Place, box.Spot)).Distinct().ToArray();
+            Assert.That(homes, Is.EquivalentTo(new[] { Place.Fridge, Place.Closet, Place.Drawers }));
+            Assert.That(Town.Loot.Where(box => box.Place == Place.Police).Select(box => FurnitureModel.HeldBy(box.Place, box.Spot)), Is.All.EqualTo(Place.Police));
+        }
+
+        [Test]
         public void WallThings_HangOnAWall()
         {
             foreach ((int wall, Block thing) in Town.WallThings)
@@ -106,7 +115,7 @@ namespace ProjectZ.Tests
             foreach ((Species species, Spot spot, int _) in Town.AnimalHomes)
             {
                 Assert.That(IsReachable(spot.X, spot.Z, 0f), Is.True, $"{species} ({spot.X}, {spot.Z})");
-                if (species == Species.Deer) continue;
+                if (species == Species.Deer || species == Species.Rabbit) continue;
                 Assert.That(Math.Sqrt(spot.X * spot.X + spot.Z * spot.Z), Is.GreaterThan(45), $"{species}");
             }
         }
@@ -310,7 +319,7 @@ namespace ProjectZ.Tests
                     }
 
                     Assert.That(Town.BearTraps.Min(trap => Math.Sqrt(Math.Pow(trap.X - spot.X, 2) + Math.Pow(trap.Z - spot.Z, 2))), Is.GreaterThan(8.0), $"{arrival.Kind} ({spot.X}, {spot.Z})");
-                    Assert.That(Town.AnimalHomes.Where(home => home.Species != Species.Deer).Min(home => Math.Sqrt(Math.Pow(home.Spot.X - spot.X, 2) + Math.Pow(home.Spot.Z - spot.Z, 2))),
+                    Assert.That(Town.AnimalHomes.Where(home => home.Species != Species.Deer && home.Species != Species.Rabbit).Min(home => Math.Sqrt(Math.Pow(home.Spot.X - spot.X, 2) + Math.Pow(home.Spot.Z - spot.Z, 2))),
                         Is.GreaterThan(25.0), $"{arrival.Kind} ({spot.X}, {spot.Z})");
                 }
             }

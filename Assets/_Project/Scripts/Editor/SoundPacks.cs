@@ -95,6 +95,8 @@ namespace ProjectZ.Editor
             ("WolfAnimal", "Wolf"),
             ("InfectedWolfAnimal", "Wolf"),
             ("BearAnimal", "Bear"),
+            // The snarl of a dog comes close to a large cat.
+            ("LeopardAnimal", "Wolf"),
             ("InfectedBearAnimal", "Bear")
         };
 

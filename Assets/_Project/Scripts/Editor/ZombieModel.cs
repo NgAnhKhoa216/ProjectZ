@@ -14,7 +14,8 @@ namespace ProjectZ.Editor
         Screamer,
         Stalker,
         Brute,
-        Bloated
+        Bloated,
+        Lurker
     }
 
     /// <summary>The dead. They share the joints of <see cref="Human"/>, so all of them move the same way.</summary>
@@ -24,7 +25,7 @@ namespace ProjectZ.Editor
         public static BodyModel Zombie(ZombieLook look)
         {
             bool isBrute = look == ZombieLook.Brute, isBloated = look == ZombieLook.Bloated;
-            bool isThin = look == ZombieLook.Stalker || look == ZombieLook.Screamer;
+            bool isThin = look == ZombieLook.Stalker || look == ZombieLook.Screamer || look == ZombieLook.Lurker;
             bool hasSkirt = look == ZombieLook.Woman, hasCoat = look == ZombieLook.Medic || look == ZombieLook.Suit;
             float width = isBrute ? 1.45f : isBloated ? 1.25f : isThin ? 0.86f : look == ZombieLook.Woman ? 0.9f : 1f;
             BodyModel model = Skeleton(width);
@@ -72,6 +73,17 @@ namespace ProjectZ.Editor
                 case ZombieLook.Medic:
                     model.Box(Bone.Chest, Dye.Blood, -0.09f, 1.27f, 0.122f, 0.08f, 0.026f, 0.012f);
                     model.Box(Bone.Chest, Dye.Blood, -0.09f, 1.243f, 0.122f, 0.026f, 0.08f, 0.012f);
+                    break;
+                case ZombieLook.Lurker:
+                    // Torn black cloth that hangs over the back and shoulders.
+                    model.Box(Bone.Chest, Dye.Shirt, 0f, 1.36f, -0.03f, 0.44f, 0.12f, 0.26f, (0.08f, 0.05f));
+                    for (int i = 0; i < 7; i++)
+                    {
+                        float x = (i - 3) * 0.062f, length = 0.5f + 0.09f * (i * 5 % 4);
+                        model.Box(Bone.Chest, i % 2 == 0 ? Dye.Shirt : Dye.Hair, x, 1.42f - length, -0.15f - 0.012f * (i % 2), 0.066f, length, 0.018f, (0.012f, 0f));
+                    }
+
+                    foreach (float s in new[] { -1f, 1f }) model.Box(Bone.Chest, Dye.Hair, s * 0.2f, 0.98f, -0.04f, 0.02f, 0.42f, 0.15f, (0f, 0.03f));
                     break;
                 case ZombieLook.Bloated:
                     model.Blob(Bone.Chest, Dye.Skin, 0f, 1.1f, 0.11f, 0.33f, 0.31f, 3);
@@ -173,6 +185,7 @@ namespace ProjectZ.Editor
                     model.Box(Bone.Head, Dye.Dark, 0f, 1.712f, z + 0.12f, 0.18f, 0.014f, 0.09f, (0.02f, 0f));
                     model.Box(Bone.Head, Dye.Detail, 0f, 1.735f, z + 0.11f, 0.035f, 0.035f, 0.012f);
                     break;
+                case ZombieLook.Lurker:
                 case ZombieLook.Hoodie:
                     model.Box(Bone.Head, Dye.Shirt, 0f, 1.7f, z - 0.03f, 0.24f, 0.085f, 0.25f, (0.05f, 0.05f));
                     model.Box(Bone.Head, Dye.Shirt, 0f, 1.5f, z - 0.115f, 0.23f, 0.22f, 0.07f);
@@ -217,7 +230,7 @@ namespace ProjectZ.Editor
             if (isLeft) model.Box(forearm, Dye.Detail, x - left * thick * 0.3f, 0.97f, thick * 0.2f, thick * 0.32f, 0.12f, thick * 0.36f);
             // Hands that have been in somebody.
             model.Box(forearm, Dye.Blood, x, 0.85f, 0.005f, thick * 0.72f, 0.11f, thick * 0.98f, (0.004f, 0.006f));
-            float claw = look == ZombieLook.Stalker ? 0.17f : isGiant ? 0.13f : 0.075f;
+            float claw = look == ZombieLook.Lurker ? 0.23f : look == ZombieLook.Stalker ? 0.17f : isGiant ? 0.13f : 0.075f;
             for (int i = 0; i < 4; i++)
             {
                 float z = (i - 1.5f) * thick * 0.26f + 0.005f;

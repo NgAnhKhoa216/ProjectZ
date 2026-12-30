@@ -336,3 +336,23 @@
 .z-book-machete {
     background-image: url("../Textures/Items/MacheteItem.png");
 }
+
+.z-book-boar {
+    background-image: url("../Textures/Book/Boar.png");
+}
+
+.z-book-leopard {
+    background-image: url("../Textures/Book/Leopard.png");
+}
+
+.z-book-snake {
+    background-image: url("../Textures/Book/Snake.png");
+}
+
+.z-book-rabbit {
+    background-image: url("../Textures/Book/Rabbit.png");
+}
+
+.z-book-lurker {
+    background-image: url("../Textures/Book/Lurker.png");
+}

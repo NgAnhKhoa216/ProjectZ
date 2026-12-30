@@ -102,6 +102,12 @@ namespace ProjectZ.TownPlan
         Grill,
         CookPot,
 
+        PlaneNose,
+        PlaneEngine,
+
+        /// <summary>On the ground, where nobody bumps into it.</summary>
+        PlaneDebris,
+
         /// <summary>A plain piece of timber of any size.</summary>
         Post,
 
@@ -162,7 +168,11 @@ namespace ProjectZ.TownPlan
     {
         Deer,
         Wolf,
-        Bear
+        Bear,
+        Boar,
+        Leopard,
+        Snake,
+        Rabbit
     }
 
     /// <summary>A solid box.</summary>

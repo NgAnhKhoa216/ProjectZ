@@ -139,6 +139,11 @@ namespace ProjectZ.Editor
                 ("ViewDegrees", 360f), ("AttackDamage", 22f), ("WindupSeconds", 0.35f), ("IsSilent", true),
                 ("Experience", 30)), 0.95f);
 
+            // Slow while it is watched, and at the back of whoever does something else.
+            ZombieController lurker = ZombiePrefab("Lurker", LoadOrCreate<ZombieConfig>(
+                $"{Root}/Configs/LurkerZombie.asset", ("MaxHealth", 85f), ("MoveSpeed", 3f), ("DetectRange", 26f), ("ViewDegrees", 360f), ("AttackDamage", 32f),
+                ("WindupSeconds", 0.45f), ("LoseTargetSeconds", 20f), ("SearchSeconds", 10f), ("WanderSpeedFactor", 0.5f), ("IsSilent", true), ("IsAmbusher", true), ("Experience", 40)), 1f);
+
             FillSpawns(LoadOrCreate<SpawnConfig>($"{Root}/Configs/PrototypeSpawns.asset"));
             FillSpawns(LoadOrCreate<SpawnConfig>(TownBuilder.SpawnConfigPath,
                 ("MaxAlive", 22), ("MinPlayerDistance", 22f)));
@@ -153,6 +158,7 @@ namespace ProjectZ.Editor
                 AddSpawn(entries, tank, 1f, 7);
                 AddSpawn(entries, bloater, 2f, 3);
                 AddSpawn(entries, stalker, 2.5f, 6, true);
+                AddSpawn(entries, lurker, 1.6f, 5);
                 spawns.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -1216,6 +1222,9 @@ namespace ProjectZ.Editor
             FillSet("doorClose", "Hit2");
             FillSet("glass", "Glass");
             FillSet("heartbeat", "Heartbeat");
+            FillSet("pour", "Pour");
+            GiveVoice("Boar", "Grunt1", "Grunt2", "Grunt3");
+            GiveVoice("Snake", "Hiss1", "Hiss2");
             FillSet("thunder", "Thunder1", "Thunder2");
             FillSet("cough", "Cough1", "Cough2");
             FillLoop("rain", "Rain");
@@ -1253,6 +1262,15 @@ namespace ProjectZ.Editor
             FillWeapon("SniperRifle", "Rifle");
             FillWeapon("Chainsaw", "Swing");
             SoundPacks.UseGunMixes();
+
+            void GiveVoice(string animal, params string[] sounds)
+            {
+                var config = new SerializedObject(LoadOrCreate<ZombieConfig>($"{Root}/Configs/{animal}Animal.asset"));
+                SerializedProperty clips = Property(config, "<Voice>k__BackingField").FindPropertyRelative("clips");
+                if (clips.arraySize > 0) return;
+                foreach (string sound in sounds) Append(clips).objectReferenceValue = LoadSound(sound);
+                config.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             void FillSet(string field, params string[] sounds)
             {

@@ -26,7 +26,7 @@ namespace ProjectZ.UI
         {
             chapters = new List<(string, Action<VisualElement>, Action<VisualElement>)>
             {
-                ("First day", WriteBeginning, WriteKeys), ("Your body", WriteBody, WriteNeeds), ("The dead", WriteDead, WriteWorseDead), ("Wild", WriteAnimals, WriteTraps),
+                ("First day", WriteBeginning, WriteKeys), ("Your body", WriteBody, WriteNeeds), ("The dead", WriteDead, WriteWorseDead), ("Animals", WriteAnimals, WriteHunters), ("Places", WriteTraps, WritePlaces),
                 ("Guns", WriteGuns, WriteBigGuns), ("Cars", WriteCars, WriteDriving), ("Weather", WriteWeather, WriteNight), ("Building", WriteBuilding, WriteTeam)
             };
             style.flexGrow = 1f;
@@ -53,7 +53,7 @@ namespace ProjectZ.UI
                 Label tab = UiStyle.CreateHead(chapters[i].Name.ToUpperInvariant(), 15, TextAnchor.MiddleCenter);
                 tab.pickingMode = PickingMode.Position;
                 tab.AddToClassList("z-bookmark");
-                tab.style.width = 119f;
+                tab.style.width = 105f;
                 tab.style.height = 27f;
                 tab.style.marginRight = 6f;
                 tab.RegisterCallback<PointerDownEvent>(_ => Open(chapter));
@@ -108,7 +108,7 @@ namespace ProjectZ.UI
             Text(page, "Good. Most people were not that lucky. This is all I know. It cost me three friends to learn it.");
             Point(page, "You start with a knife.", "It never breaks, but it is short. Look for a gun: police, checkpoints, camps and dead cops have most of them.");
             Point(page, "Do not fight everything.", "Crouch and walk around them. From behind, a knife kills most of them with one stab.");
-            Point(page, "Search everything.", "Fridges, wardrobes, drawers, desks, shelves. An open door or drawer means that nothing is left. Then your bag opens: drop what you do not need with the right mouse button.");
+            Point(page, "Search everything.", "What you find lies below your bag. Drag it up to take it, or drag things down to leave them. F takes all. An open door or drawer means that nothing is left.");
             Point(page, "Make a bag first.", "Pockets hold only four things. Three pieces of cloth make a small bag.");
             Point(page, "STORY MODE", "Find the parts of the radio in the police station, call for help, and hold out until the helicopter lands.");
             Point(page, "ENDLESS SURVIVAL", "Nobody comes for you. Count the days.");
@@ -155,17 +155,38 @@ namespace ProjectZ.UI
         private static void WriteWorseDead(VisualElement page)
         {
             Head(page, "The dead: run");
-            Entry(page, "Tank", "TANK", 122f, "A mountain of meat. Nothing pushes it back. Only shots in the head hurt it much. Keep walking and never stand in a corner.", ("Speed", 1), ("Strength", 5), ("Health", 5));
-            Entry(page, "Bloater", "BLOATER", 122f, "Full of gas. When it dies it bursts and hurts everything within 3 metres: you, your walls, and the other dead. Shoot it when it stands between them.", ("Speed", 1), ("Strength", 4), ("Health", 3));
-            Entry(page, "Stalker", "STALKER", 122f, "Comes only at night, and makes no sound at all. Look for two orange eyes. A light in your back is worth more than a gun.", ("Speed", 4), ("Strength", 3), ("Health", 2));
+            Entry(page, "Tank", "TANK", 114f, "A mountain of meat. Nothing pushes it back. Only shots in the head hurt it much. Keep walking and never stand in a corner.", ("Speed", 1), ("Strength", 5), ("Health", 5));
+            Entry(page, "Bloater", "BLOATER", 114f, "Full of gas. When it dies it bursts and hurts everything within 3 metres: you, your walls, and the other dead.", ("Speed", 1), ("Strength", 4), ("Health", 3));
+            Entry(page, "Stalker", "STALKER", 114f, "Comes only at night, and makes no sound at all. Look for two orange eyes.", ("Speed", 4), ("Strength", 3), ("Health", 2));
+            Entry(page, "Lurker", "LURKER", 114f, "Black, and silent. While you look at it, it does not move. It comes when you turn your back, search a box or bandage a wound. Turn around often.", ("Speed", 3), ("Strength", 4), ("Health", 2));
         }
 
         private static void WriteAnimals(VisualElement page)
         {
-            Head(page, "Animals");
-            Entry(page, "Deer", "DEER", 116f, "Runs from every noise. Good meat. Sneak, or take a rifle.", ("Speed", 5), ("Strength", 1), ("Health", 2));
-            Entry(page, "Wolf", "WOLF", 116f, "Never alone. They live in the woods in the west and the north. Get into a house and close the door.", ("Speed", 4), ("Strength", 2), ("Health", 2));
-            Entry(page, "Bear", "BEAR", 116f, "Leave it alone and it leaves you alone. The sick ones, with open ribs, do not.", ("Speed", 3), ("Strength", 5), ("Health", 5));
+            Head(page, "Animals: prey, and packs");
+            Entry(page, "Deer", "DEER", 104f, "Runs from every noise, and never fights. Good meat. Sneak, or take a rifle.", ("Speed", 5), ("Strength", 0), ("Health", 2));
+            Entry(page, "Rabbit", "RABBIT", 104f, "One bite of meat, and hard to hit. Still better than an empty can.", ("Speed", 4), ("Strength", 0), ("Health", 1));
+            Entry(page, "Wolf", "WOLF", 104f, "Never alone. They live in the woods in the west and the north. Get into a house and close the door.", ("Speed", 4), ("Strength", 2), ("Health", 2));
+            Entry(page, "Bear", "BEAR", 104f, "Do not come near it. The sick ones, with open ribs, come to you.", ("Speed", 3), ("Strength", 5), ("Health", 5));
+        }
+
+        private static void WriteHunters(VisualElement page)
+        {
+            Head(page, "Animals: leave them alone");
+            Entry(page, "Boar", "BOAR", 112f, "Lowers its head, and then it runs in a straight line. Step aside at the last moment. If it hits a tree, it needs a while. That is your chance.", ("Speed", 5), ("Strength", 4), ("Health", 3));
+            Entry(page, "Leopard", "LEOPARD", 112f, "You do not hear it, and you cannot outrun it. Stand still, aim, and shoot: it does not take much.", ("Speed", 5), ("Strength", 3), ("Health", 2));
+            Entry(page, "Snake", "SNAKE", 112f, "When it rattles, walk back. Its venom infects the leg at once. Disinfectant stops it, a bandage alone does not.", ("Speed", 1), ("Strength", 1), ("Health", 1));
+            Point(page, "Meat", "Skin them with E. All of them can be eaten, even the snake. Cook it first.");
+        }
+
+        private static void WritePlaces(VisualElement page)
+        {
+            Head(page, "How we all came here");
+            Point(page, "The plane", "Flight 417 lies in the north, in three pieces. The luggage is spread over the field. Somebody should look through it.");
+            Point(page, "The ship", "It ran onto the beach in the east. Its hold is open. The crew never came out.");
+            Point(page, "The harbour", "Containers and halls. Much scrap, wood and fuel, and hardly a place to hide.");
+            Point(page, "The villages", "At the lake and in the south. Every house has a kitchen, and every kitchen had food once.");
+            Point(page, "What is where", "Fridges hold food and water, wardrobes cloth, bathrooms medicine, sheds and racks scrap and wood, lockers bullets.");
         }
 
         private static void WriteTraps(VisualElement page)
@@ -211,7 +232,7 @@ namespace ProjectZ.UI
         {
             Head(page, "Behind the wheel");
             Keys(page, ("E", "get in and out"), ("W S", "forward, and brake or back"), ("A D", "steer"), ("Space", "handbrake"), ("F", "headlights"));
-            Point(page, "Fuel", "Some tanks are empty. Cans are in garages, fuel stations and factories. Use one from the bag next to the car.");
+            Point(page, "Fuel", "Some tanks are empty. Cans are in garages, fuel stations and factories. Stand next to the car, click on the can in the bag, and do not move until it is empty. They hear the engine, not the can.");
             Point(page, "Repairs", "Scrap repairs the engine and closes the windows.");
             Point(page, "They want in", "The dead beat on the glass. Once it is broken, the car protects nobody any more.");
             Point(page, "Snow", "Keep moving. If you stop in deep snow the wheels dig themselves in. Then rock it: forward, back, forward, back.");

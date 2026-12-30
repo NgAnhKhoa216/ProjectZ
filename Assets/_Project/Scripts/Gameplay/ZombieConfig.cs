@@ -62,6 +62,20 @@ namespace ProjectZ.Gameplay
         /// <summary>It never groans, so only its attack gives it away.</summary>
         [field: SerializeField] public bool IsSilent { get; private set; }
 
+        /// <summary>Stands still while somebody looks at it, and comes closer when nobody does.</summary>
+        [field: SerializeField] public bool IsAmbusher { get; private set; }
+
+        /// <summary>How much harder it strikes somebody who does not see it.</summary>
+        [field: SerializeField, Min(1f)] public float SurpriseFactor { get; private set; } = 1.5f;
+
+        /// <summary>Its bite is infected at once.</summary>
+        [field: SerializeField] public bool IsVenomous { get; private set; }
+
+        /// <summary>From this far it runs into somebody in a straight line. 0 means it never does.</summary>
+        [field: SerializeField, Min(0f)] public float ChargeRange { get; private set; }
+
+        [field: SerializeField, Min(0f)] public float ChargeSpeed { get; private set; } = 9f;
+
         /// <summary>All its sounds. Empty uses those of a zombie, and an animal without any stays quiet.</summary>
         [field: SerializeField] public SoundSet Voice { get; private set; } = new SoundSet(0.9f, 30f);
 

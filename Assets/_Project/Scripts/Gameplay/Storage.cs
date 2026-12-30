@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ProjectZ.Gameplay
 {
     /// <summary>A built box that keeps things. Only the host knows what is in it, and tells whoever has it open.</summary>
-    public sealed class Storage : MonoBehaviour, IInteractable
+    public sealed class Storage : MonoBehaviour, IInteractable, IContainer
     {
         public const int SlotCount = 16;
 
@@ -17,8 +17,12 @@ namespace ProjectZ.Gameplay
 
         public bool Interact(PlayerCharacter player)
         {
-            player.ToggleStorage(this);
+            player.ToggleBox(this);
             return true;
+        }
+
+        public void OnItemsMoved()
+        {
         }
 
         public List<StackSave> Describe(ContentCatalog catalog)

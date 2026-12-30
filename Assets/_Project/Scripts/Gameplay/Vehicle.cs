@@ -439,6 +439,16 @@ namespace ProjectZ.Gameplay
             return isUseful;
         }
 
+        public bool Needs(ItemConfig item) => motion.Needs(item.FuelRestored, item.CarRepair);
+
+        /// <summary>The nearest point of its side, at the height of a tank.</summary>
+        public Vector3 TankFor(Vector3 position)
+        {
+            const float height = 0.75f;
+            Vector3 local = transform.InverseTransformPoint(position);
+            return transform.TransformPoint(new Vector3(Mathf.Clamp(local.x, -spec.Width / 2f, spec.Width / 2f), height, Mathf.Clamp(local.z, -spec.Length / 2f, spec.Length / 2f)));
+        }
+
         /// <summary>The nearest car that somebody can work on, or null.</summary>
         public static Vehicle FindNear(Vector3 position, float range)
         {

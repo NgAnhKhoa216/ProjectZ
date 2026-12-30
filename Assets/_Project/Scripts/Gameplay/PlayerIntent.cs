@@ -42,6 +42,13 @@ namespace ProjectZ.Gameplay
         public int? TakeSlot { get; set; }
         public bool CloseBox { get; set; }
 
+        /// <summary>As TakeSlot: everything that fits.</summary>
+        public const int TakeAll = 100;
+
+        /// <summary>Moves a stack within the bag. Both or none.</summary>
+        public int? MoveFrom { get; set; }
+        public int? MoveTo { get; set; }
+
         /// <summary>Inventory slot to throw away, or null for none.</summary>
         public int? DiscardSlot { get; set; }
 

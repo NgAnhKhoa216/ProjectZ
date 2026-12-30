@@ -145,7 +145,7 @@ namespace ProjectZ.Tests
             {
                 Sequence = 5, MoveX = 0.5f, MoveZ = -1f, AimX = 1f, AimY = 1.2f, AimZ = 3f, Crouch = true, Light = true, Fire = true,
                 Jump = true, Walk = true, Aim = true,
-                Interact = true, UseSlot = 7, TreatPart = 5, StoreSlot = 3, TakeSlot = 15, CloseBox = true, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
+                Interact = true, UseSlot = 7, TreatPart = 5, StoreSlot = 3, TakeSlot = 100, MoveFrom = 4, MoveTo = 1, CloseBox = true, DiscardSlot = InputMessage.None, Craft = 2, SwitchWeapon = -1,
                 Build = BuildAction.Repair, BuildType = 1, BuildX = -3.5f, BuildZ = 8f, BuildTurn = 3,
                 BuildTarget = 700
             };
@@ -170,6 +170,7 @@ namespace ProjectZ.Tests
             var state = new OwnerState { Stamina = 12f, IsExhausted = true, Hunger = 50f, Thirst = 20f, Level = 4,
                 Points = 33, NoticeCount = 2, Wetness = 0.5f, BodyTemperature = 35.5f, Sickness = 0.25f, Notice = PlayerNotice.Danger, IsSleeping = true, Worn = Gear.Helmet, CurrentWeapon = 1 };
             state.IsTreating = true;
+            state.Work = PlayerWork.Refueling;
             state.IsDown = true;
             state.DownLeft = 41.5f;
             state.LastRounds = 9;
@@ -184,6 +185,7 @@ namespace ProjectZ.Tests
             Assert.That(read.Slots, Is.EqualTo(state.Slots));
             Assert.That(read.Wounds, Is.EqualTo(state.Wounds));
             Assert.That(read.IsTreating, Is.True);
+            Assert.That(read.Work, Is.EqualTo(PlayerWork.Refueling));
             Assert.That(read.Wetness == 0.5f && read.BodyTemperature == 35.5f && read.Sickness == 0.25f, Is.True);
             Assert.That(read.Box, Is.EqualTo(state.Box));
             Assert.That(read.IsSleeping && read.Notice == PlayerNotice.Danger, Is.True);

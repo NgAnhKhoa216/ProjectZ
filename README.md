@@ -28,7 +28,7 @@ stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build,
 I opens the bag, your equipment and stats, H your body with its wounds, J the survival book with everything a new player has to know, M the map, where a click sets or removes a mark. The tabs at the top go from one to the other. While one is open the mouse belongs to it, so nobody shoots by accident, and Esc the pause menu with the settings.
 
 In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and
-scrap repairs the engine, both used from the bag next to the car or in it. A fuel can also fills a chainsaw in your hands.
+scrap repairs the engine, both used from the bag while standing next to the car. It takes 4 seconds, and walking away stops it. A fuel can also fills a chainsaw in your hands.
 
 E also opens and closes doors and climbs through broken windows. A weapon breaks the glass, and so does jumping through. Doors are quieter while crouching or walking
 slowly. Zombies cannot open them, but they break them down.
@@ -39,6 +39,9 @@ takes it down for half the material. Zombies always take the shortest way and br
 A new game asks for a difficulty: Baby or Nightmare. It begins with the story of the arrival, which Space skips. Everybody starts
 with a knife only, and in co-op apart from each other. Deep snow slows everybody down. A car that is stuck in it gets free by
 driving forward and back in turns.
+
+What you find lies below your bag. Drag it up, or press F to take all. Drag something down to leave it there or to drop it. A
+click uses a thing, or moves it to the other side while a box is open.
 
 Crouching halves how far zombies notice you. A crouching knife or bat hit on a zombie that has not noticed you does 4
 times the damage.

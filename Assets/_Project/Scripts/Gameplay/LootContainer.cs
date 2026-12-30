@@ -7,7 +7,7 @@ namespace ProjectZ.Gameplay
 {
     /// <summary>A searchable box. In co-op only the host rolls and hands out its contents.</summary>
     [RequireComponent(typeof(Collider))]
-    public sealed class LootContainer : MonoBehaviour, IInteractable
+    public sealed class LootContainer : MonoBehaviour, IInteractable, IContainer
     {
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
@@ -24,7 +24,6 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Color filled = new Color(0.75f, 0.6f, 0.2f);
         [SerializeField] private Color emptied = new Color(0.22f, 0.2f, 0.17f);
 
-        private readonly List<ItemStack<ItemConfig>> contents = new List<ItemStack<ItemConfig>>();
         private float restockLeft;
         private bool isSearched;
         private Action hidden;
@@ -45,7 +44,9 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        public bool IsEmpty => mirroredEmpty ?? contents.Count == 0 && hidden == null;
+        public Inventory<ItemConfig> Items { get; } = new Inventory<ItemConfig>(Storage.SlotCount, item => item.MaxStack);
+
+        public bool IsEmpty => mirroredEmpty ?? Items.IsEmpty && hidden == null;
 
         /// <summary>For one that the game makes itself. Call right after it is created.</summary>
         /// <param name="whileFull">Null for furniture, which always looks the same.</param>
@@ -80,22 +81,21 @@ namespace ProjectZ.Gameplay
             if (restockLeft <= 0f) Restock();
         }
 
-        /// <summary>Moves everything that fits into the inventory. Returns false when something had to stay.</summary>
+        /// <summary>Opens it. Something hidden is found at once.</summary>
         public bool Interact(PlayerCharacter player)
         {
             isSearched = true;
             hidden?.Invoke();
             hidden = null;
-            for (int i = contents.Count - 1; i >= 0; i--)
-            {
-                int left = player.Inventory.Add(contents[i].Item, contents[i].Count);
-                if (left == 0) contents.RemoveAt(i);
-                else contents[i] = new ItemStack<ItemConfig>(contents[i].Item, left);
-            }
+            if (!Items.IsEmpty) player.ToggleBox(this);
+            OnItemsMoved();
+            return true;
+        }
 
+        public void OnItemsMoved()
+        {
             if (IsEmpty) restockLeft = table.RestockSeconds;
             Paint();
-            return IsEmpty;
         }
 
         /// <summary>From now on it rolls nothing and only shows what the host reports. Call before its Start.</summary>
@@ -119,9 +119,9 @@ namespace ProjectZ.Gameplay
             {
                 place = GameSaver.ToSave(transform.position), restockLeft = restockLeft, isSearched = isSearched
             };
-            foreach (ItemStack<ItemConfig> stack in contents)
+            foreach (ItemStack<ItemConfig> stack in Items.Slots)
             {
-                save.contents.Add(new StackSave { item = catalog.IdOf(stack.Item), count = stack.Count });
+                if (!stack.IsEmpty) save.contents.Add(new StackSave { item = catalog.IdOf(stack.Item), count = stack.Count });
             }
 
             return save;
@@ -136,14 +136,14 @@ namespace ProjectZ.Gameplay
             foreach (StackSave stack in save.contents)
             {
                 ItemConfig item = catalog.ItemAt(stack.item);
-                if (item != null && stack.count > 0) contents.Add(new ItemStack<ItemConfig>(item, stack.count));
+                if (item != null && stack.count > 0) Items.Add(item, stack.count);
             }
         }
 
         private void Restock()
         {
             isSearched = false;
-            contents.AddRange(table.Roll());
+            foreach (ItemStack<ItemConfig> found in table.Roll()) Items.Add(found.Item, found.Count);
 
             // Every roll can miss. Then it counts as emptied and tries again later.
             restockLeft = table.RestockSeconds;

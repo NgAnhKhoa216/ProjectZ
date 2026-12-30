@@ -497,6 +497,7 @@ namespace ProjectZ.Network
                 Notice = member.Notice,
                 SearchProgress = character.SearchProgress,
                 IsTreating = character.IsTreating,
+                Work = character.Work,
                 HasPainRelief = character.Wounds.PainReliefLeft > 0f,
                 IsDown = character.IsDown,
                 DownLeft = character.DownSecondsLeft,
@@ -781,6 +782,7 @@ namespace ProjectZ.Network
             PlayerCharacter character = local.Character;
             character.Weapons.Mirror(weapons, state.CurrentWeapon);
             character.MirrorSearch(state.SearchProgress, state.IsTreating);
+            character.MirrorWork(state.Work);
             for (int i = 0; i < state.Wounds.Length; i++) character.Wounds.Mirror((BodyPart)i, state.Wounds[i]);
             character.Wounds.MirrorPainRelief(state.HasPainRelief);
             character.MirrorKnockdown(state.IsDown, state.DownLeft, state.LastRounds);
@@ -901,6 +903,8 @@ namespace ProjectZ.Network
             UseSlot = (sbyte)(intent.UseSlot ?? InputMessage.None),
             StoreSlot = (sbyte)(intent.StoreSlot ?? InputMessage.None),
             TakeSlot = (sbyte)(intent.TakeSlot ?? InputMessage.None),
+            MoveFrom = (sbyte)(intent.MoveFrom ?? InputMessage.None),
+            MoveTo = (sbyte)(intent.MoveTo ?? InputMessage.None),
             CloseBox = intent.CloseBox,
             TreatPart = intent.TreatPart.HasValue ? (sbyte)intent.TreatPart.Value : InputMessage.None,
             DiscardSlot = (sbyte)(intent.DiscardSlot ?? InputMessage.None),
@@ -930,6 +934,8 @@ namespace ProjectZ.Network
             UseSlot = ToNullable(input.UseSlot),
             StoreSlot = ToNullable(input.StoreSlot),
             TakeSlot = ToNullable(input.TakeSlot),
+            MoveFrom = ToNullable(input.MoveFrom),
+            MoveTo = ToNullable(input.MoveTo),
             CloseBox = input.CloseBox,
             TreatPart = (BodyPart?)ToNullable(input.TreatPart),
             DiscardSlot = ToNullable(input.DiscardSlot),

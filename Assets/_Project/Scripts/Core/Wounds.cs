@@ -166,6 +166,17 @@ namespace ProjectZ.Core
             Add((BodyPart)part, how < bite ? WoundKind.Bite : how < bite + cut ? WoundKind.Cut : WoundKind.Scratch);
         }
 
+        /// <summary>A bite into a leg that is infected at once. Disinfectant helps.</summary>
+        public void Poison(Func<float> roll)
+        {
+            const float venom = 0.7f;
+            BodyPart part = roll() < 0.5f ? BodyPart.LeftLeg : BodyPart.RightLeg;
+            Add(part, WoundKind.Bite);
+            Wound wound = parts[(int)part];
+            wound.infection = Math.Max(venom, wound.infection);
+            parts[(int)part] = wound;
+        }
+
         /// <summary>A fall that hurt.</summary>
         public void Fall(float damage, Func<float> roll)
         {

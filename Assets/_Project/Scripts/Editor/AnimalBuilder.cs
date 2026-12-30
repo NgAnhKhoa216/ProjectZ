@@ -1,5 +1,6 @@
 using ProjectZ.TownPlan;
 using System;
+using System.Linq;
 using ProjectZ.Gameplay;
 using UnityEditor;
 using UnityEngine;
@@ -37,7 +38,20 @@ namespace ProjectZ.Editor
                     ("WanderSpeedFactor", 0.2f), ("Experience", 60), ("Meat", meat), ("MeatCount", 5), ("CorpseSeconds", 90f)),
                 Animal(Species.Bear, true, ("MaxHealth", 600f), ("MoveSpeed", 2.2f), ("AttackDamage", 75f),
                     ("AttackRange", 1.8f), ("AttackReach", 2.5f), ("WindupSeconds", 0.8f), ("RecoverSeconds", 1.3f),
-                    ("Experience", 90))
+                    ("Experience", 90)),
+                Animal(Species.Boar, false, ("Kind", (int)CreatureKind.Predator), ("MaxHealth", 140f), ("MoveSpeed", 4.2f), ("DetectRange", 9f), ("ViewDegrees", 240f),
+                    ("AttackDamage", 20f), ("WindupSeconds", 0.45f), ("RecoverSeconds", 1f), ("WanderSpeedFactor", 0.2f), ("ChargeRange", 13f), ("ChargeSpeed", 9f),
+                    ("Experience", 25), ("Meat", meat), ("MeatCount", 3), ("CorpseSeconds", 90f)),
+                // Fast and silent, but it does not take much.
+                Animal(Species.Leopard, false, ("Kind", (int)CreatureKind.Predator), ("MaxHealth", 75f), ("MoveSpeed", 8.5f), ("DetectRange", 15f), ("ViewDegrees", 300f),
+                    ("AttackDamage", 24f), ("WindupSeconds", 0.3f), ("RecoverSeconds", 1.1f), ("WanderSpeedFactor", 0.16f), ("IsSilent", true),
+                    ("Experience", 35), ("Meat", meat), ("MeatCount", 2), ("CorpseSeconds", 90f)),
+                // Only bites whoever comes too near.
+                Animal(Species.Snake, false, ("Kind", (int)CreatureKind.Predator), ("MaxHealth", 18f), ("MoveSpeed", 1.7f), ("DetectRange", 3.4f), ("ViewDegrees", 360f),
+                    ("LoseTargetSeconds", 1.5f), ("SearchSeconds", 2f), ("AttackDamage", 6f), ("AttackRange", 1.2f), ("AttackReach", 1.6f), ("WindupSeconds", 0.55f), ("RecoverSeconds", 1.6f),
+                    ("WanderSpeedFactor", 0.3f), ("WanderRadius", 4f), ("IsVenomous", true), ("Experience", 10), ("Meat", meat), ("MeatCount", 1), ("CorpseSeconds", 60f)),
+                Animal(Species.Rabbit, false, ("Kind", (int)CreatureKind.Prey), ("MaxHealth", 12f), ("MoveSpeed", 6.5f), ("DetectRange", 9f), ("ViewDegrees", 320f), ("SearchSeconds", 4f),
+                    ("WanderSpeedFactor", 0.14f), ("Experience", 2), ("Meat", meat), ("MeatCount", 1), ("CorpseSeconds", 60f))
             };
 
             foreach (string file in new[] { "PrototypeSpawns", "TownSpawns" })
@@ -48,22 +62,24 @@ namespace ProjectZ.Editor
             }
         }
 
-        /// <summary>Puts the homes into the open town, once.</summary>
+        /// <summary>Puts the homes into the open town that are not there yet.</summary>
         internal static void AddHomesToScene()
         {
-            if (GameObject.Find("Animals") != null) return;
-
-            Transform parent = new GameObject("Animals").transform;
+            GameObject existing = GameObject.Find("Animals");
+            Transform parent = existing != null ? existing.transform : new GameObject("Animals").transform;
             var spawner = GameObject.Find("Zombie Spawner").GetComponent<ZombieSpawner>();
             var session = GameObject.Find("Game Session").GetComponent<GameSession>();
             foreach ((Species species, Spot spot, int count) in new TownLayout().AnimalHomes)
             {
+                // Those of an older town stay as they are.
+                if (parent.Cast<Transform>().Any(old => old.name.StartsWith(species.ToString()) && Vector3.Distance(old.position, new Vector3(spot.X, 0f, spot.Z)) < 1f)) continue;
                 var home = new GameObject($"{species} Home").AddComponent<AnimalHome>();
                 home.transform.SetParent(parent, false);
                 home.transform.position = new Vector3(spot.X, 0f, spot.Z);
                 Set(home, "spawner", spawner);
                 Set(home, "session", session);
                 Set(home, "normal", AssetDatabase.LoadAssetAtPath<ZombieController>(PrefabPath(species, false)));
+                // Null for most. Only wolves and bears get infected.
                 Set(home, "infected", AssetDatabase.LoadAssetAtPath<ZombieController>(PrefabPath(species, true)));
                 var serialized = new SerializedObject(home);
                 Property(serialized, "count").intValue = count;

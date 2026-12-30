@@ -91,5 +91,23 @@ namespace ProjectZ.Tests
             Assert.That(buffer.Take().MoveX, Is.Zero);
             Assert.That(buffer.LastSequence, Is.EqualTo(4));
         }
+
+        [Test]
+        public void Move_IsKeptUntilItIsTakenOnce()
+        {
+            var buffer = new InputBuffer();
+            InputMessage move = InputMessage.Idle;
+            move.Sequence = 1;
+            move.MoveFrom = 3;
+            move.MoveTo = 0;
+            buffer.Add(move);
+            InputMessage idle = InputMessage.Idle;
+            idle.Sequence = 2;
+            buffer.Add(idle);
+
+            InputMessage taken = buffer.Take();
+            Assert.That((taken.MoveFrom, taken.MoveTo), Is.EqualTo(((sbyte)3, (sbyte)0)));
+            Assert.That(buffer.Take().MoveFrom, Is.EqualTo(InputMessage.None));
+        }
     }
 }

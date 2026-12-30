@@ -168,7 +168,12 @@ namespace ProjectZ.TownPlan
         {
             (Species.Deer, new Spot(-60f, 160f), 3), (Species.Wolf, new Spot(-130f, 160f), 3), (Species.Bear, new Spot(130f, 185f), 1), (Species.Deer, new Spot(110f, 150f), 2),
             (Species.Deer, new Spot(-130f, -150f), 3), (Species.Deer, new Spot(10f, -160f), 2), (Species.Wolf, new Spot(-60f, -212f), 2), (Species.Bear, new Spot(-245f, -100f), 1),
-            (Species.Deer, new Spot(-150f, 60f), 3), (Species.Wolf, new Spot(160f, -125f), 2)
+            (Species.Deer, new Spot(-150f, 60f), 3), (Species.Wolf, new Spot(160f, -125f), 2),
+            (Species.Boar, new Spot(-110f, 162f), 2), (Species.Boar, new Spot(46f, 214f), 2), (Species.Boar, new Spot(-122f, -146f), 2), (Species.Boar, new Spot(130f, -158f), 1),
+            (Species.Leopard, new Spot(178f, 158f), 1), (Species.Leopard, new Spot(-34f, 214f), 1), (Species.Leopard, new Spot(-214f, -154f), 1), (Species.Leopard, new Spot(-266f, -78f), 1),
+            (Species.Snake, new Spot(-126f, 198f), 1), (Species.Snake, new Spot(150f, 142f), 2), (Species.Snake, new Spot(-234f, 138f), 1), (Species.Snake, new Spot(-42f, -202f), 2),
+            (Species.Snake, new Spot(-174f, -150f), 1), (Species.Snake, new Spot(-234f, -50f), 1), (Species.Rabbit, new Spot(-150f, 150f), 3), (Species.Rabbit, new Spot(26f, 142f), 2),
+            (Species.Rabbit, new Spot(62f, -146f), 3), (Species.Rabbit, new Spot(-90f, -214f), 2), (Species.Rabbit, new Spot(-238f, 82f), 2)
         };
     }
 }

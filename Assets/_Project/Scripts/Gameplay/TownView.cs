@@ -329,7 +329,8 @@ namespace ProjectZ.Gameplay
             if (isTurned) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
             Transform closed = ShowBox(false), opened = ShowBox(true);
             opened.gameObject.SetActive(false);
-            LootTable table = TableOf(place);
+            // Its name stays the one of the place, because the story looks for that.
+            LootTable table = TableOf(FurnitureModel.HeldBy(place, spot)) ?? TableOf(place);
             if (table != null) box.gameObject.AddComponent<LootContainer>().Setup(table, closed.gameObject, opened.gameObject);
 
             Transform ShowBox(bool isOpen)

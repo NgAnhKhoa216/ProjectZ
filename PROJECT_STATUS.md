@@ -108,12 +108,13 @@ The release waits for these. The order is the wish of the project owner.
 | 8. Reloading | Every gun has its own reload sound, in step with the hands. Magazines, shells and cartridges are seen in the hand, a pump or bolt moves after a shot, and a fuel can fills the chainsaw. Shots, reloads and the chainsaw are CC0 recordings, see `ASSET_LICENSES.md`. Own sounds go to `Audio/MyGuns` | Written, not run in Unity |
 | 9. Arrival and winter | A new game begins with a story: a plane crash, a shipwreck or a bunker. Friends wake up apart from each other. Everybody has only a knife. Two difficulties, Baby and Nightmare, in every mode. Snow and blizzards that slow people, zombies and cars, and cars that dig themselves in. A survival book (J, and in the menu). The map is an old field map with arrows. New places: bunker, radar, palisade camp with a lookout, wrecks, and 16 bear traps in the woods. Slower walking, a day of 40 minutes, the bag opens after a search, sounds and movement in the menu. Fix: the character turned round and round when the pointer was on it | Written, not run in Unity |
 | 10. Rooms | 1036 pieces of furniture can be searched: fridges, wardrobes, drawers, desks, lockers, shelves and more, each with fitting things. A home has 4 to 31 places instead of 1 to 3, and an open door or drawer shows an empty one. New furniture, pictures, shelves, clocks and posters on walls, clothes, bottles and books on floors. Light in the shade comes more from above, so things have edges there. Fix: the top of cupboards and wardrobes flickered, and a test now looks for this in all furniture | Written, not run in Unity |
+| 11. Wild life and wrecks | New: boars that charge, leopards, snakes with venom, rabbits, and the lurker, a silent zombie from level 5 that only moves while nobody looks at it. What was found lies below the bag, and stacks are dragged between the bag, a box and the ground. Pouring fuel into a car and repairing it take 4 seconds and are seen. The plane and the ship have new, much more detailed models. Boxes hold what they look like. Fixes: deer never attack any more, animals always fall over when they die, and shots reach crawling zombies, also from the ground | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 244 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 252 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -161,7 +162,7 @@ The release waits for these. The order is the wish of the project owner.
 - The helicopter is not solid. In Story mode a guest sees the mode only once the game starts.
 - Nobody can shoot out of a car. A car cannot tip over, and it does not drive on anything but the ground.
 - Marks on the map are lost on a restart, but not in a saved game. Teammates do not see them.
-- Items cannot be moved between slots, and only whole stacks can be dropped. The oldest of more than 100 dropped
+- Only whole stacks can be moved or dropped. The oldest of more than 100 dropped
   stacks disappears.
 - In co-op a dead player stays dead until the host restarts.
 - On Windows a keyboard hook keeps UniKey away from letters and digits while playing. Another program with a hotkey on
@@ -183,6 +184,8 @@ The release waits for these. The order is the wish of the project owner.
 - In an old saved game there are no bear traps in the woods, the difficulty is Baby, and the arrival is not told.
 - The arrival is told over a picture. Only getting up is played by the character itself, and guests see the others standing.
 - The land is flat. The lines of height on the map are only drawn.
+- Teammates see the pouring, but do not hear it. Animals never attack each other or zombies.
+- Whoever clicks on something in the bag while a box is open moves it. The number keys still use it.
 - Snow lies on the ground, roofs and trees, but not on tents, palisades, stones and furniture outside.
 - The survival book is written by hand in `SurvivalBook.cs`. Whoever changes a rule or a number has to change it there too.
 
@@ -190,7 +193,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 36. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 37. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

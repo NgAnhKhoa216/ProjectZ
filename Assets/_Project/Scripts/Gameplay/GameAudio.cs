@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using ProjectZ.Core;
+using ProjectZ.Core.Lan;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -48,6 +49,7 @@ namespace ProjectZ.Gameplay
         private AudioSource rain;
         private AudioSource wind;
         private bool hasArrived;
+        private PlayerWork lastWork;
         private AudioSource fire;
         private readonly List<(Vehicle Car, AudioSource Engine)> engines = new List<(Vehicle, AudioSource)>();
         private float muffled;
@@ -422,10 +424,14 @@ namespace ProjectZ.Gameplay
             wasReloading = isReloading;
 
             untilRummage -= Time.deltaTime;
-            if (localPlayer.IsSearching && untilRummage <= 0f)
+            if (localPlayer.Work == PlayerWork.Refueling && lastWork != PlayerWork.Refueling) Play(bank.pour, position);
+            lastWork = localPlayer.Work;
+            bool isRepairing = localPlayer.Work == PlayerWork.Repairing;
+            if (localPlayer.IsSearching && localPlayer.Work != PlayerWork.Refueling && untilRummage <= 0f)
             {
-                untilRummage = SecondsBetweenRummages;
-                Play(bank.search, position);
+                const float betweenKnocks = 0.45f;
+                untilRummage = isRepairing ? betweenKnocks : SecondsBetweenRummages;
+                Play(isRepairing ? bank.structureWork : bank.search, position);
             }
 
             untilHeartbeat -= Time.deltaTime;

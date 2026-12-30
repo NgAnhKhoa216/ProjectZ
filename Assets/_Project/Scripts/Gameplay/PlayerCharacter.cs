@@ -55,13 +55,16 @@ namespace ProjectZ.Gameplay
         private bool isSprinting;
         private bool isSleeping;
         private Vector3 besideBed;
-        private Storage storage;
+        private IContainer storage;
 
         // The open box as the host reports it, on a guest's computer.
         private Inventory<ItemConfig> shownBox;
 
         // Of a teammate on a guest's computer, as the host reports it.
         private PlayerCondition? shownCondition;
+        private Vehicle serviced;
+        private ItemConfig serviceItem;
+        private float serviceTime;
 
         // Of a teammate, as the host reports it.
         private bool isShownClimbing;
@@ -204,6 +207,8 @@ namespace ProjectZ.Gameplay
                 if (IsTreating) condition |= PlayerCondition.Treating;
                 if (isSleeping) condition |= PlayerCondition.Sleeping;
                 if (IsKneeling) condition |= PlayerCondition.Kneeling;
+                if (Work == PlayerWork.Refueling) condition |= PlayerCondition.Refueling;
+                if (Work == PlayerWork.Repairing) condition |= PlayerCondition.Repairing;
                 if (Hurts(BodyPart.Head)) condition |= PlayerCondition.HurtsHead;
                 if (Hurts(BodyPart.Chest)) condition |= PlayerCondition.HurtsChest;
                 if (Hurts(BodyPart.Stomach)) condition |= PlayerCondition.HurtsBelly;
@@ -229,7 +234,7 @@ namespace ProjectZ.Gameplay
         public float Seconds => IsDown ? config.Knockdown.helpSeconds : config.TreatSeconds;
 
         /// <summary>Searching something that is too low to do it upright.</summary>
-        public bool IsKneeling => Has(PlayerCondition.Kneeling, IsSearching && !IsTreating && IsLow(ReachableLoot));
+        public bool IsKneeling => Has(PlayerCondition.Kneeling, IsSearching && !IsTreating && Work == PlayerWork.None && IsLow(ReachableLoot));
 
         private bool IsLow(IInteractable thing)
         {
@@ -358,7 +363,9 @@ namespace ProjectZ.Gameplay
 
             SetCrouching(intent.Crouch);
             flashlight.enabled = intent.Light;
-            Move(intent, deltaTime);
+            PlayerIntent moving = intent;
+            FaceWork(ref moving);
+            Move(moving, deltaTime);
             // A guest only predicts the movement. The host decides that it hurt.
             float fallDamage = (fallen - config.SafeFall) * config.FallDamagePerMetre;
             if (fallDamage > 0f && Health.TakeDamage(fallDamage)) Wounds.Fall(fallDamage, Roll);
@@ -366,17 +373,19 @@ namespace ProjectZ.Gameplay
 
             ReachableLoot = FindReachable();
             TickTreatment(intent, deltaTime);
-            if (treatItem == null) TickSearch(intent, deltaTime);
+            TickWork(intent, deltaTime);
+            if (treatItem == null && Work == PlayerWork.None) TickSearch(intent, deltaTime);
 
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
             TickStorage(intent);
+            if (intent.MoveFrom.HasValue && intent.MoveTo.HasValue) Inventory.Move(intent.MoveFrom.Value, intent.MoveTo.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
             if (intent.Build.HasValue && Structures != null) Structures.Execute(this, intent.Build.Value);
 
             PlayerIntent armed = intent;
             // Both hands are busy.
-            armed.Fire &= !IsClimbing && !IsSearching;
+            armed.Fire &= !IsClimbing && !IsSearching && Work == PlayerWork.None;
             Weapons.Tick(armed, deltaTime);
         }
 
@@ -390,7 +399,9 @@ namespace ProjectZ.Gameplay
             if (Health.IsDead || IsSleeping || Car != null) return;
             SetCrouching(intent.Crouch || IsDown);
             flashlight.enabled = intent.Light && !IsDown;
-            Move(intent, deltaTime);
+            PlayerIntent moving = intent;
+            FaceWork(ref moving);
+            Move(moving, deltaTime);
             ReachableLoot = IsDown ? null : FindReachable();
         }
 
@@ -427,6 +438,7 @@ namespace ProjectZ.Gameplay
             Weapons.BeginLastStand(weapon, hasGun ? config.Knockdown.rounds : config.Knockdown.rounds / 2);
             StopSearch();
             StopTreatment();
+            StopWork();
             return config.Knockdown.health;
         }
 
@@ -604,22 +616,55 @@ namespace ProjectZ.Gameplay
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
         }
 
-        public void ToggleStorage(Storage box) => storage = storage == box ? null : box;
+        /// <summary>What it does at a car right now.</summary>
+        public PlayerWork Work { get; private set; }
+
+        /// <summary>Copies the work of the player at this computer.</summary>
+        public void MirrorWork(PlayerWork work) => Work = work;
+
+        /// <summary>Whether this player would notice something that comes from there.</summary>
+        public bool Watches(Vector3 place)
+        {
+            const float halfView = 70f;
+            if (IsSearching || IsTreating || IsSleeping || IsDown || Work != PlayerWork.None || OpenBox != null) return false;
+            Vector3 offset = place - transform.position;
+            offset.y = 0f;
+            return Vector3.Angle(transform.forward, offset) < halfView;
+        }
+
+        /// <summary>The bite of a snake.</summary>
+        public void Poison()
+        {
+            if (Health.IsDead || IsDown) return;
+            Wounds.Poison(Roll);
+            Notice(PlayerNotice.Poisoned);
+        }
+
+        public void ToggleBox(IContainer box) => storage = storage == box ? null : box;
 
         private void TickStorage(in PlayerIntent intent)
         {
             // It can have been broken in the meantime.
             if (storage == null) return;
             const float margin = 0.8f;
-            bool isFar = Vector3.Distance(storage.transform.position, transform.position) > config.InteractRange + margin;
-            if (intent.CloseBox || isFar)
+            // An interface does not know that Unity has destroyed it.
+            var place = (MonoBehaviour)storage;
+            bool isGone = place == null || Vector3.Distance(place.transform.position, transform.position) > config.InteractRange + margin;
+            if (intent.CloseBox || isGone)
             {
                 storage = null;
                 return;
             }
 
             if (intent.StoreSlot.HasValue) MoveStack(Inventory, storage.Items, intent.StoreSlot.Value);
-            if (intent.TakeSlot.HasValue && !MoveStack(storage.Items, Inventory, intent.TakeSlot.Value)) Notice(PlayerNotice.BagFull);
+            if (intent.TakeSlot.HasValue)
+            {
+                bool isAll = intent.TakeSlot.Value == PlayerIntent.TakeAll, hasRoom = true;
+                for (int i = 0; i < storage.Items.Slots.Count; i++) if (isAll || i == intent.TakeSlot.Value) hasRoom &= MoveStack(storage.Items, Inventory, i);
+                if (!hasRoom) Notice(PlayerNotice.BagFull);
+            }
+
+            if (intent.StoreSlot.HasValue || intent.TakeSlot.HasValue) storage.OnItemsMoved();
         }
 
         /// <summary>Moves what fits. Returns false when something had to stay.</summary>
@@ -658,6 +703,7 @@ namespace ProjectZ.Gameplay
         {
             shownCondition = condition;
             IsTreating = (condition & PlayerCondition.Treating) != 0;
+            Work = (condition & PlayerCondition.Refueling) != 0 ? PlayerWork.Refueling : (condition & PlayerCondition.Repairing) != 0 ? PlayerWork.Repairing : PlayerWork.None;
         }
 
         /// <summary>Copies the last stand of the player at this computer.</summary>
@@ -864,6 +910,7 @@ namespace ProjectZ.Gameplay
             if (amount < 1f) return;
             WakeUp(false);
             if (searched != null) StopSearch();
+            StopWork();
             if (treatItem != null && treatItem.NeedsRest) StopTreatment();
         }
 
@@ -871,6 +918,7 @@ namespace ProjectZ.Gameplay
         {
             StopSearch();
             StopTreatment();
+            StopWork();
             LeaveCar();
             IsAiming = false;
             controller.enabled = false;
@@ -1111,7 +1159,7 @@ namespace ProjectZ.Gameplay
 
         private void UseSlot(int index, BodyPart? part)
         {
-            if (!IsFilledSlot(index) || treatItem != null) return;
+            if (!IsFilledSlot(index) || treatItem != null || Work != PlayerWork.None) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
             // On the ground only what stops the bleeding.
@@ -1145,9 +1193,25 @@ namespace ProjectZ.Gameplay
         private void UseOnCar(int index, ItemConfig item)
         {
             Vehicle car = Car != null ? Car : Vehicle.FindNear(transform.position, config.InteractRange);
+            if (Car != null)
+            {
+                Notice(PlayerNotice.GetOutFirst);
+                return;
+            }
+
+            if (car != null && car.Needs(item))
+            {
+                StopSearch();
+                StopTreatment();
+                serviced = car;
+                serviceItem = item;
+                serviceTime = 0f;
+                Work = item.FuelRestored > 0f ? PlayerWork.Refueling : PlayerWork.Repairing;
+                return;
+            }
+
             // A can also fills a chainsaw, when no car needs it.
-            bool isUsed = car != null && car.Service(item) || item.FuelRestored > 0f && Weapons.Refuel();
-            if (!isUsed)
+            if (item.FuelRestored <= 0f || !Weapons.Refuel())
             {
                 Notice(car == null ? PlayerNotice.NoCar : PlayerNotice.CarIsFine);
                 return;
@@ -1155,6 +1219,45 @@ namespace ProjectZ.Gameplay
 
             Inventory.RemoveAt(index, 1);
             ItemUsed?.Invoke(item);
+        }
+
+        /// <summary>Pours or hammers for a while. Walking away, shooting or getting hurt stops it, and then nothing is used up.</summary>
+        private void TickWork(in PlayerIntent intent, float deltaTime)
+        {
+            if (Work == PlayerWork.None) return;
+            bool isGone = serviced == null || serviced.DistanceTo(transform.position) > config.InteractRange || serviced.Driver != null;
+            if (isGone || intent.Fire || intent.Interact || intent.Jump || intent.Move != Vector3.zero || knockdown.IsDown)
+            {
+                StopWork();
+                return;
+            }
+
+            serviceTime += deltaTime;
+            SearchProgress = Mathf.Clamp01(serviceTime / Mathf.Max(0.1f, config.ServiceSeconds));
+            if (SearchProgress < 1f) return;
+            Vehicle car = serviced;
+            ItemConfig item = serviceItem;
+            StopWork();
+            // It can have been dropped in the meantime.
+            if (Inventory.Take(item, 1) == 0) return;
+            car.Service(item);
+            ItemUsed?.Invoke(item);
+        }
+
+        private void StopWork()
+        {
+            if (Work == PlayerWork.None) return;
+            Work = PlayerWork.None;
+            serviced = null;
+            SearchProgress = 0f;
+        }
+
+        /// <summary>Whoever works on a car looks at it, wherever the pointer is.</summary>
+        private void FaceWork(ref PlayerIntent intent)
+        {
+            if (Work == PlayerWork.None) return;
+            Vehicle car = Vehicle.FindNear(transform.position, config.InteractRange);
+            if (car != null) intent.AimPoint = car.TankFor(transform.position);
         }
 
         private void StartTreatment(ItemConfig item, BodyPart? part)
@@ -1166,6 +1269,7 @@ namespace ProjectZ.Gameplay
             if (!part.HasValue && !givesHealth && !knockdown.IsDown) return;
 
             StopSearch();
+            StopWork();
             treatItem = item;
             treatPart = part;
             treatTime = 0f;

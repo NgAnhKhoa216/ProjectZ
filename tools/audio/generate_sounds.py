@@ -220,6 +220,40 @@ def blizzard():
     return norm(norm(loop_noise(90, 700)) * 0.8 * gust + howl * 0.7 * gust ** 2 + norm(loop_noise(1500, 5000)) * 0.12 * gust)
 
 
+def pour():
+    """Fuel that glugs out of a can: a rush, and bubbles that come slower and slower."""
+    seconds = 3.2
+    t = times(seconds)
+    out = band(noise(seconds), 500, 3200) * 0.22 * np.minimum(1, t / 0.25) * np.minimum(1, (seconds - t) / 0.4)
+    at = 0.12
+    while at < seconds - 0.3:
+        length = 0.16
+        i = int(at * RATE)
+        b = times(length)
+        f = 170 + 110 * rng.random()
+        glug = np.sin(2 * np.pi * (f * b + 420 * b ** 2)) * decay(b, 0.045, 0.008)
+        out[i:i + len(b)] += glug * (0.6 + 0.4 * rng.random())
+        at += 0.17 + 0.05 * rng.random() + 0.02 * at
+    return out
+
+
+def hiss():
+    """A rattle, and air that is pressed out."""
+    seconds = 0.9
+    t = times(seconds)
+    rattle = band(noise(seconds), 3500, 9000) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 42 * t)))
+    return rattle * 0.5 * decay(t, 0.5, 0.05) + band(noise(seconds), 2500, 8000) * np.minimum(1, t / 0.3) * decay(t, 0.45, 0.05)
+
+
+def grunt(pitch, seconds):
+    """A boar: a rough low voice in short pushes."""
+    t = times(seconds)
+    f = pitch * (1 + 0.25 * np.exp(-t / 0.08)) * (1 + 0.05 * np.sin(2 * np.pi * 27 * t))
+    phase = 2 * np.pi * np.cumsum(f) / RATE
+    voice = np.sign(np.sin(phase)) * 0.4 + np.sin(phase * 2.02) * 0.3 + band(noise(seconds), 200, 1400) * 0.9
+    return band(voice, 90, 1700) * decay(t, seconds * 0.35, 0.015)
+
+
 def ui_hover():
     t = times(0.07)
     return band(noise(0.07), 1800, 6000) * decay(t, 0.006) + np.sin(2 * np.pi * 1250 * t) * decay(t, 0.012) * 0.35
@@ -556,6 +590,12 @@ def main():
         save(folder, f"Chop{i}", chop(), 0.9)
     save(folder, "TreeFall", tree_fall(), 0.95)
     save(folder, "TailFar", tail_far(), 0.9)
+    save(folder, "Pour", pour(), 0.8)
+    save(folder, "Hiss1", hiss(), 0.7)
+    save(folder, "Hiss2", hiss(), 0.7)
+    save(folder, "Grunt1", grunt(92, 0.42), 0.9)
+    save(folder, "Grunt2", grunt(78, 0.55), 0.9)
+    save(folder, "Grunt3", np.concatenate([grunt(110, 0.2), grunt(96, 0.24), grunt(84, 0.4)]), 0.9)
     save(folder, "UiHover", ui_hover(), 0.35)
     save(folder, "UiClick", ui_click(), 0.6)
     save(folder, "Wind", blizzard(), 0.6, LOOP_RATE)

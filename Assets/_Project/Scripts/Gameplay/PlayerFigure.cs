@@ -1,4 +1,5 @@
 using ProjectZ.Core;
+using ProjectZ.Core.Lan;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -82,6 +83,13 @@ namespace ProjectZ.Gameplay
         /// <summary>The end of the barrel, in the world.</summary>
         public Vector3 Muzzle { get; private set; }
 
+        private const float PourSeconds = 4f;
+
+        [Tooltip("The can in the hands while a car is refuelled, with what runs out of it as its child.")]
+        [SerializeField] private Transform fuelCan;
+        [SerializeField] private Transform fuelStream;
+        private float pourTime;
+
         private void Awake() => figure = GetComponent<Figure>();
 
         private void Start()
@@ -116,6 +124,7 @@ namespace ProjectZ.Gameplay
             wasInCar = isInCar;
             ShowGear();
             if (ammo.gameObject.activeSelf) ammo.gameObject.SetActive(false);
+            if (isInCar || isRiding) if (fuelCan != null) fuelCan.gameObject.SetActive(false);
             if (isInCar)
             {
                 weapon.gameObject.SetActive(false);
@@ -191,7 +200,7 @@ namespace ProjectZ.Gameplay
                 Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
-                Reload = Reloaded,
+                Reload = character.Work == PlayerWork.Refueling ? Poured : Reloaded,
                 Cycle = Mathf.InverseLerp(CycleStart, shownWeapon.SecondsBetweenShots * CycleEnd, shotAge) % 1f,
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching || character.IsKneeling || character.Waking > 0.15f && character.Waking < 0.8f,
@@ -230,6 +239,8 @@ namespace ProjectZ.Gameplay
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;
+            if (character.Work == PlayerWork.Refueling) return ArmPose.Pour;
+            if (character.Work == PlayerWork.Repairing) return ArmPose.Hammer;
             if (character.IsSearching) return character.IsKneeling ? ArmPose.SearchLow : ArmPose.Search;
             if (drawLeft > 0f || character.Waking > 0f) return ArmPose.Relaxed;
 
@@ -254,11 +265,34 @@ namespace ProjectZ.Gameplay
                 : isMoving ? ArmPose.PistolLow : ArmPose.PistolRest;
         }
 
+        /// <summary>From 0 to 1. For a teammate it is only known that it goes on, so it is counted here.</summary>
+        private float Poured => character.SearchProgress > 0f ? character.SearchProgress : Mathf.Clamp(pourTime / PourSeconds, 0f, 0.8f);
+
+        private void Pour()
+        {
+            bool isPouring = character.Work == PlayerWork.Refueling;
+            pourTime = isPouring ? pourTime + Time.deltaTime : 0f;
+            if (fuelCan == null) return;
+            fuelCan.gameObject.SetActive(isPouring);
+            if (!isPouring) return;
+            const float flows = 0.8f;
+            float share = BodyMotion.PourShare(Poured);
+            fuelCan.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), character.transform.rotation * figure.WeaponTurn);
+            // Only while the spout points down. It trembles a little.
+            bool isFlowing = share > flows;
+            fuelStream.gameObject.SetActive(isFlowing);
+            if (!isFlowing) return;
+            fuelStream.rotation = character.transform.rotation;
+            float thick = 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 12f, 0f);
+            fuelStream.localScale = new Vector3(thick, 1f, thick);
+        }
+
         private void HoldWeapon()
         {
             bool isBusy = character.IsClimbing || character.IsSearching || character.IsSleeping || character.Health.IsDead || character.Waking > 0.2f;
             bool isVisible = drawLeft <= 0f && !isBusy;
             weapon.gameObject.SetActive(isVisible);
+            Pour();
             // A long gun has its light on the barrel, also while it is off.
             torch.gameObject.SetActive(isVisible && (character.IsLightOn || IsLongGun));
             // Shown before it is counted down, so that a slow computer shows it too.

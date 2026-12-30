@@ -26,6 +26,20 @@ namespace ProjectZ.TownPlan
             return chance < 0.65f ? (1f, 0.8f, 0.75f) : (TownLayout.LootWidth, 1.6f, TownLayout.LootDepth);
         }
 
+        /// <summary>What is in it, by how it looks: nobody keeps wood in a fridge.</summary>
+        public static Place HeldBy(Place place, Spot spot)
+        {
+            if (place == Place.MarketShelf) return place;
+            (float _, float height, float _) = LootSize(place, spot);
+            bool isHome = place == Place.Home || place == Place.Apartment || place == Place.Motel;
+            switch (Pick(place, height).Item1)
+            {
+                case Storage.Fridge: return Place.Fridge;
+                case Storage.Drawers: return isHome ? height < 0.7f ? Place.Drawers : Place.Closet : place;
+                default: return place;
+            }
+        }
+
         /// <summary>Whether a box stands at a south wall, and so has its front in the north.</summary>
         public static bool FacesNorth(TownLayout layout, Spot spot)
         {

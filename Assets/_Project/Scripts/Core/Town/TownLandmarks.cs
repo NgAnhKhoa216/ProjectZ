@@ -55,12 +55,22 @@ namespace ProjectZ.TownPlan
 
         private void AddPlaneWreck()
         {
+            // It came from the east: first the tail, then a wing and an engine, and the nose at last.
+            Thing(BlockKind.PlaneTail, -53.5f, 140.5f, 3.4f, 5f, 4.4f, 1);
             Thing(BlockKind.PlaneBody, -74f, 139f, 3f, 13f, 3f, 1);
-            Thing(BlockKind.PlaneWing, -71f, 145.5f, 2.8f, 7f, 0.7f, 0);
-            Thing(BlockKind.PlaneTail, -55f, 140f, 3f, 4f, 3.8f, 1);
+            Thing(BlockKind.PlaneNose, -87f, 136.6f, 3f, 5.6f, 3f, 1);
+            Thing(BlockKind.PlaneWing, -72.5f, 144.8f, 2.8f, 7.6f, 0.7f, 2);
+            Thing(BlockKind.PlaneWing, -61f, 128.5f, 2.6f, 7f, 0.7f, 1);
+            Thing(BlockKind.PlaneEngine, -64.5f, 146.5f, 1.4f, 2.5f, 1.4f, 3);
+            Thing(BlockKind.PlaneEngine, -81.5f, 130.5f, 1.4f, 2.5f, 1.4f, 0);
             Thing(BlockKind.PlaneSeats, -64f, 135f, 1.6f, 0.7f, 1.05f, 2);
             Thing(BlockKind.PlaneSeats, -61.5f, 142.5f, 1.6f, 0.7f, 1.05f, 1);
-            Thing(BlockKind.PlaneSeats, -79f, 133.5f, 1.6f, 0.7f, 1.05f, 0);
+            Thing(BlockKind.PlaneSeats, -78f, 133.8f, 1.6f, 0.7f, 1.05f, 0);
+            foreach ((float x, float z) in new[] { (-64.5f, 139f), (-59.5f, 137f), (-60.5f, 145.5f), (-70f, 134.3f), (-82.5f, 141.5f), (-57f, 132.8f), (-49f, 143.5f), (-49.5f, 137.5f), (-78f, 144f), (-91f, 140f), (-68.5f, 128f) })
+            {
+                details.Add(new Block(BlockKind.PlaneDebris, x, z, 3.4f, 3.4f, 0.3f));
+            }
+
             AddLoot(Place.Warehouse, -67f, 131f);
             AddLoot(Place.Warehouse, -58f, 135f);
         }

@@ -79,6 +79,26 @@ namespace ProjectZ.Core
         public void MirrorSlot(int index, T item, int count) =>
             slots[index] = count > 0 && item != null ? new ItemStack<T>(item, count) : default;
 
+        /// <summary>Whether there is nothing in any slot.</summary>
+        public bool IsEmpty => Array.TrueForAll(slots, slot => slot.IsEmpty);
+
+        /// <summary>Moves a stack to another slot. The same things go together, and different ones change places.</summary>
+        public void Move(int from, int to)
+        {
+            // From the network it can be any number.
+            if (from < 0 || to < 0 || from >= slots.Length || to >= slots.Length || from == to || slots[from].IsEmpty) return;
+            if (!slots[to].IsEmpty && slots[to].Item == slots[from].Item)
+            {
+                int moved = Math.Min(slots[from].Count, maxStack(slots[to].Item) - slots[to].Count);
+                if (moved <= 0) return;
+                slots[to] = new ItemStack<T>(slots[to].Item, slots[to].Count + moved);
+                RemoveAt(from, moved);
+                return;
+            }
+
+            (slots[from], slots[to]) = (slots[to], slots[from]);
+        }
+
         /// <summary>Removes from one slot. The slot must hold at least that many.</summary>
         public void RemoveAt(int index, int count)
         {

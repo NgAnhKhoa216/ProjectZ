@@ -30,6 +30,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Slots of the bag and of the open storage box to move to the other side.</summary>
         public sbyte StoreSlot, TakeSlot;
+
+        /// <summary>Slots of the bag: this one goes to that one.</summary>
+        public sbyte MoveFrom, MoveTo;
         public bool CloseBox;
 
         public BuildAction Build;
@@ -43,7 +46,7 @@ namespace ProjectZ.Core.Lan
         public ushort BuildTarget;
 
         public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None, TreatPart = None,
-            StoreSlot = None, TakeSlot = None };
+            StoreSlot = None, TakeSlot = None, MoveFrom = None, MoveTo = None };
     }
 
     /// <summary>What teammates see of somebody's wounds, and can help with.</summary>
@@ -73,7 +76,17 @@ namespace ProjectZ.Core.Lan
         BagLow = 32768,
         BagHigh = 65536,
         Vest = 131072,
-        Helmet = 262144
+        Helmet = 262144,
+        Refueling = 524288,
+        Repairing = 1048576
+    }
+
+    /// <summary>What somebody does at a car.</summary>
+    public enum PlayerWork : byte
+    {
+        None,
+        Refueling,
+        Repairing
     }
 
     /// <summary>Short messages to one player.</summary>
@@ -91,7 +104,9 @@ namespace ProjectZ.Core.Lan
         TooHungry,
         TooThirsty,
         TooColdToSleep,
-        BearTrap
+        BearTrap,
+        Poisoned,
+        GetOutFirst
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -227,6 +242,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>How far the search of a box is, from 0 to 1.</summary>
         public float SearchProgress;
         public bool IsTreating;
+        public PlayerWork Work;
         public bool HasPainRelief;
         public bool IsDown;
         public float DownLeft;
@@ -376,6 +392,8 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.TreatPart);
                 writer.Write(input.StoreSlot);
                 writer.Write(input.TakeSlot);
+                writer.Write(input.MoveFrom);
+                writer.Write(input.MoveTo);
                 writer.Write(input.CloseBox);
                 writer.Write((byte)input.Build);
                 writer.Write(input.BuildType);
@@ -414,6 +432,8 @@ namespace ProjectZ.Core.Lan
                 read.TreatPart = reader.ReadSByte();
                 read.StoreSlot = reader.ReadSByte();
                 read.TakeSlot = reader.ReadSByte();
+                read.MoveFrom = reader.ReadSByte();
+                read.MoveTo = reader.ReadSByte();
                 read.CloseBox = reader.ReadBoolean();
                 if (read.TreatPart < InputMessage.None || read.TreatPart >= Wounds.PartCount) throw new FormatException("No such part");
                 read.Build = (BuildAction)reader.ReadByte();
@@ -620,6 +640,7 @@ namespace ProjectZ.Core.Lan
             writer.Write((byte)state.Notice);
             writer.Write(PackShare(state.SearchProgress));
             writer.Write(state.IsTreating);
+            writer.Write((byte)state.Work);
             writer.Write(state.HasPainRelief);
             writer.Write(state.IsDown);
             writer.Write(state.DownLeft);
@@ -685,6 +706,7 @@ namespace ProjectZ.Core.Lan
                 read.Notice = (PlayerNotice)reader.ReadByte();
                 read.SearchProgress = reader.ReadByte() / 255f;
                 read.IsTreating = reader.ReadBoolean();
+                read.Work = (PlayerWork)reader.ReadByte();
                 read.HasPainRelief = reader.ReadBoolean();
                 read.IsDown = reader.ReadBoolean();
                 read.DownLeft = ReadFinite(reader);
