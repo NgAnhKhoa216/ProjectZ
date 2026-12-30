@@ -566,10 +566,11 @@ namespace ProjectZ.TownPlan
                     break;
 
                 case BlockKind.Papers:
+                    // Each a little higher than the last, or they flicker where they overlap.
                     for (int i = 0; i < 4; i++)
                     {
                         float dx = (MeshShape.Noise(seed + i) - 0.5f) * 1.1f, dz = (MeshShape.Noise(seed + i + 9) - 0.5f) * 1.1f;
-                        model.Of(i == 3 ? Look.Cardboard : Look.Trim).AddBox(x + dx, y, z + dz, i % 2 == 0 ? 0.21f : 0.29f, 0.006f, i % 2 == 0 ? 0.29f : 0.21f);
+                        model.Of(i == 3 ? Look.Cardboard : Look.Trim).AddBox(x + dx, y, z + dz, i % 2 == 0 ? 0.21f : 0.29f, 0.006f + i * 0.005f, i % 2 == 0 ? 0.29f : 0.21f);
                     }
 
                     break;

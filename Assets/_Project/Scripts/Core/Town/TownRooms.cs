@@ -431,7 +431,10 @@ namespace ProjectZ.TownPlan
             {
                 float x = room.West + 0.7f + Roll(seed + i * 5 + 700) * (room.Width - 1.4f), z = room.South + 0.7f + Roll(seed + i * 5 + 701) * (room.Depth - 1.4f);
                 BlockKind kind = Roll(seed + i * 5 + 702) < 0.3f ? BlockKind.Stain : BlockKind.Papers;
-                details.Add(new Block(kind, x, z, 1f, 1f, 0.012f, room.Bottom));
+                // Two at the same height would flicker.
+                const float size = 1.7f;
+                if (details.Any(other => Math.Abs(other.Bottom - room.Bottom) < 0.1f && Overlaps(other.X, other.Z, other.Width, other.Depth, x, z, size, size, 0f))) continue;
+                details.Add(new Block(kind, x, z, size, size, 0.012f, room.Bottom));
             }
         }
 

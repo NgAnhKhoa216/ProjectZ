@@ -366,6 +366,22 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Details_DoNotLieOnEachOther()
+        {
+            for (int i = 0; i < Town.Details.Count; i++)
+            {
+                Block one = Town.Details[i];
+                for (int j = 0; j < i; j++)
+                {
+                    Block other = Town.Details[j];
+                    if (Math.Abs(one.Bottom - other.Bottom) > 0.1f) continue;
+                    Assert.That(Math.Abs(one.X - other.X) >= (one.Width + other.Width) / 2f || Math.Abs(one.Z - other.Z) >= (one.Depth + other.Depth) / 2f,
+                        Is.True, $"{one.Kind} and {other.Kind} at ({one.X}, {one.Z})");
+                }
+            }
+        }
+
+        [Test]
         public void Loot_FitsInANetworkSnapshot()
         {
             Assert.That(Town.Loot.Count, Is.LessThanOrEqualTo(GameMessages.MaxLootBoxes));
