@@ -348,6 +348,7 @@ MonoBehaviour:
     range: 55
     pitchVariation: 0.08
   rain: {fileID: 8300000, guid: 0021b3b28c6a52deaad04f0c40b497d7, type: 3}
+  wind: {fileID: 8300000, guid: 1cf9196df3a665e2f832372195ae0fd0, type: 3}
   fire: {fileID: 8300000, guid: 4727ed146c956147c8a2aac7e9e94c99, type: 3}
   engine: {fileID: 8300000, guid: 288269177566fce4181cebef7f88cc18, type: 3}
   helicopter: {fileID: 8300000, guid: 355e85726201999ebb12f4b67b16d744, type: 3}

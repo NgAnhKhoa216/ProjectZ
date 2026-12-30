@@ -43,6 +43,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 58dee347a700979e2b6a40f90dfa95cd, type: 2}
   - {fileID: 11400000, guid: 5d33d22e7bfd6e6de9f906cb4ac8a1a2, type: 2}
   - {fileID: 11400000, guid: bc6c18e803b38df2084ecb70c25e989c, type: 2}
+  - {fileID: 11400000, guid: a406cc0a63ae1ae6887c29ca40f41dd8, type: 2}
   weapons:
   - {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
   - {fileID: 11400000, guid: a5adff0a28ff7ddd79841d80284746c1, type: 2}

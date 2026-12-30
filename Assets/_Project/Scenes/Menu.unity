@@ -244,6 +244,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectZ.UI::ProjectZ.UI.MenuScreen
   session: {fileID: 1837324198}
   gameScene: Town
+  hoverSound: {fileID: 8300000, guid: 8ca5d723cf038b93fad207dbfcf22ee0, type: 3}
+  clickSound: {fileID: 8300000, guid: 17bc2b009da6898c2b6c97a4a74e204a, type: 3}
 --- !u!114 &730165257
 MonoBehaviour:
   m_ObjectHideFlags: 0

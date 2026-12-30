@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2675e6d05708942b5a7821443d372cbe, type: 3}
   m_Name: PrototypeDay
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.DayConfig
-  secondsPerDay: 300
+  secondsPerDay: 2400
   startHour: 9
   sunrise: 6
   sunset: 20
@@ -27,3 +27,30 @@ MonoBehaviour:
     intensity: 0.25
     ambient: {r: 0.07, g: 0.08, b: 0.12, a: 1}
     fog: {r: 0.02, g: 0.025, b: 0.04, a: 1}
+  <IndoorFactor>k__BackingField: 1.4
+  <IndoorLight>k__BackingField: {r: 0.14, g: 0.145, b: 0.16, a: 1}
+  <Weather>k__BackingField:
+    minSeconds: 200
+    maxSeconds: 420
+    changeSeconds: 25
+    coldestHour: 5
+    warmestHour: 21
+    rainOffset: -5
+    stormOffset: -7
+    fogOffset: -4
+    heatOffset: 16
+    snowOffset: -10
+    blizzardOffset: -15
+    secondsToCover: 150
+    secondsToMelt: 320
+    snowfallCover: 0.6
+    walkInSnow: 0.6
+    walkInBlizzard: 0.75
+    minSecondsBetweenStrikes: 7
+    maxSecondsBetweenStrikes: 20
+    hearingInRain: 0.55
+    hearingInThunder: 0.25
+    sightInFog: 0.5
+    sightInRain: 0.8
+    sightInBlizzard: 0.45
+    hearingInBlizzard: 0.4

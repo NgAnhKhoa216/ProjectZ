@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: Player
   m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.PlayerConfig
   <MaxHealth>k__BackingField: 100
-  <MoveSpeed>k__BackingField: 3.2
-  <SprintMultiplier>k__BackingField: 1.7
-  <MeleeSpeedMultiplier>k__BackingField: 1.12
+  <MoveSpeed>k__BackingField: 2.1
+  <SprintMultiplier>k__BackingField: 1.75
+  <MeleeSpeedMultiplier>k__BackingField: 1.06
   <SprintNoiseRange>k__BackingField: 8
   <SecondsBetweenSprintNoises>k__BackingField: 0.5
-  <TurnDegreesPerSecond>k__BackingField: 400
+  <TurnDegreesPerSecond>k__BackingField: 270
   <InteractRange>k__BackingField: 2
   <SlowWalkMultiplier>k__BackingField: 0.45
   <SlowWalkDetectFactor>k__BackingField: 0.75
@@ -48,10 +48,10 @@ MonoBehaviour:
   <JumpStamina>k__BackingField: 25
   <JumpRestSeconds>k__BackingField: 0.8
   <MaxHunger>k__BackingField: 100
-  <SecondsToStarve>k__BackingField: 360
+  <SecondsToStarve>k__BackingField: 1500
   <StarvingDamagePerSecond>k__BackingField: 1
   <MaxThirst>k__BackingField: 100
-  <SecondsToDehydrate>k__BackingField: 240
+  <SecondsToDehydrate>k__BackingField: 1000
   <DehydratedDamagePerSecond>k__BackingField: 2
   <Wounds>k__BackingField:
     scratchHealSeconds: 70
@@ -81,7 +81,7 @@ MonoBehaviour:
     comfortFrom: 11
     comfortTo: 28
     bodyPerDegree: 0.25
-    bodySeconds: 45
+    bodySeconds: 110
     houseTemperature: 18
     houseShare: 0.65
     wetChill: 10
@@ -95,11 +95,11 @@ MonoBehaviour:
     freezing: 34.8
     hot: 38
     heatStroke: 39
-    secondsToFever: 130
-    secondsToRecover: 200
-    freezingDamage: 0.5
-    heatStrokeDamage: 0.6
-    feverDamage: 0.2
+    secondsToFever: 300
+    secondsToRecover: 420
+    freezingDamage: 0.35
+    heatStrokeDamage: 0.4
+    feverDamage: 0.1
     hotThirst: 1.8
     feverThirst: 1.4
     coldHunger: 1.35
@@ -124,7 +124,6 @@ MonoBehaviour:
   <SleepNeedsFactor>k__BackingField: 0.35
   <SleepDetectFactor>k__BackingField: 0.4
   <InventorySlots>k__BackingField: 4
-  <StartingRounds>k__BackingField: 24
   <StartingMelee>k__BackingField: {fileID: 11400000, guid: 8238af8af3bed5ca8a6a6d74924d920d, type: 2}
   recipes:
   - {fileID: 11400000, guid: b82a4e396ba0c5b8a99e13fb01d5d3b5, type: 2}
@@ -143,4 +142,4 @@ MonoBehaviour:
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5
   <DamageBonusPerLevel>k__BackingField: 0.05
-  balanceVersion: 4
+  balanceVersion: 5
