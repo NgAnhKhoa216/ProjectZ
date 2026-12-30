@@ -138,6 +138,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9efffc3c57c68390cb73e5da38888e17, type: 2}
   - {fileID: 11400000, guid: 5b52edf7afb408f0f84fdd5a4e3af798, type: 2}
   - {fileID: 11400000, guid: 6ef1347013067fcd6867fcee81c1b702, type: 2}
+  - {fileID: 11400000, guid: 1be38f800acf83789911c5597592e3a9, type: 2}
   <FirstLevelCost>k__BackingField: 50
   <LevelCostGrowth>k__BackingField: 1.4
   <HealthPerLevel>k__BackingField: 5

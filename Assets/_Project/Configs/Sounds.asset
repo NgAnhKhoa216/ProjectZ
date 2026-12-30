@@ -273,6 +273,20 @@ MonoBehaviour:
     volume: 0.7
     range: 14
     pitchVariation: 0.08
+  chop:
+    clips:
+    - {fileID: 8300000, guid: ef1dff2e8c5f93332bcf95daf7167c27, type: 3}
+    - {fileID: 8300000, guid: 8fe3bae605110c29697da10f3bc9f99b, type: 3}
+    - {fileID: 8300000, guid: 68924fe8993ec2c1da72aaa3fce559f7, type: 3}
+    volume: 0.95
+    range: 34
+    pitchVariation: 0.08
+  treeFall:
+    clips:
+    - {fileID: 8300000, guid: 2a0f2005011e94b2b9831b044e577059, type: 3}
+    volume: 1
+    range: 60
+    pitchVariation: 0.08
   thunder:
     clips:
     - {fileID: 8300000, guid: 9bdf12e835912fe4ab6d90e24999f999, type: 3}
