@@ -41,9 +41,32 @@ is the one inside Pillow, Aileron, which is CC0.
 The pictures of the items are our own, made by `tools/art/generate_items.py`. The icon is our own, a picture of the zombie
 model.
 
-The scenes and zombies behind the menu (`Assets/_Project/Textures/Menu`) are our own town and models. The shots in
-`Audio/Gun*` are mixed by `tools/audio/mix_shots.py` from The Free Firearm Sound Library above and sounds of our own.
-The reloads in `Audio/Load*` are put together by `tools/audio/mix_reloads.py` from the reload sounds and RPG Audio above.
+The scenes and zombies behind the menu (`Assets/_Project/Textures/Menu`) are our own town and models.
+
+The guns and the chainsaw (`Audio/Gun*`, `Audio/Load*`, `Audio/ChainsawIdle` and `Audio/ChainsawRun`) are put together by
+`tools/audio/mix_reloads.py` from pieces of these recordings, which are in `tools/audio/parts`:
+
+| Recording | Author | Licence | Page |
+|---|---|---|---|
+| Pistol shot, 9mm_gunshot | mnslugger20 | CC0 1.0 | https://freesound.org/people/mnslugger20/sounds/244138 |
+| SMG shot, Shot Beretta M12 9mm | BigSoundBank | CC0 1.0 | https://bigsoundbank.com/shot-beretta-m12-9-mm-s0437.html |
+| Assault rifle shot, AR15 - Single Shot | GeneralSigma | CC0 1.0 | https://freesound.org/people/GeneralSigma/sounds/515322 |
+| Shotgun shot, Mossberg 500A - 1 shot | AnthonyChan0 | CC0 1.0 | https://freesound.org/people/AnthonyChan0/sounds/159709 |
+| Shotgun shot, Rifle: Shot #2 | BigSoundBank | CC0 1.0 | https://bigsoundbank.com/s2854.html |
+| Shotgun shot, Powerful Shot 02 | Clueless79 | CC0 1.0 | https://freesound.org/people/Clueless79/sounds/558194 |
+| Hunting rifle shot, Shot of Winchester Magnum XTR | BigSoundBank | CC0 1.0 | https://bigsoundbank.com/s0397.html |
+| Sniper rifle shot, Sniper Rifle | SuperPhat | CC0 1.0 | https://freesound.org/people/SuperPhat/sounds/514228 |
+| Pistol and SMG slide, Pistol cocking #2 and #3 | BigSoundBank | CC0 1.0 | https://bigsoundbank.com/s1985.html and s1986.html |
+| Pistol magazine, Gun loading #2 and #4 | BigSoundBank | CC0 1.0 | https://bigsoundbank.com/s1989.html and s1991.html |
+| SMG magazine out, SMG magazine out | RoozyDB | CC0 1.0 | https://freesound.org/people/RoozyDB/sounds/478002 |
+| SMG magazine in, mag slide in | nettimato | CC0 1.0 | https://freesound.org/people/nettimato/sounds/372887 |
+| Assault rifle reload, AR15 M4 Gun Hardware Magazine Movement Sounds | jackthemurray | CC0 1.0 | https://freesound.org/people/jackthemurray/sounds/393732 |
+| Shotgun pump, SXP_SHOTGUN_RACK_01 | dasBUTCHER84 | CC0 1.0 | https://freesound.org/people/dasBUTCHER84/sounds/449614 |
+| Shotgun shells, Pump Action Shotgun Reload | AugustSandberg | CC0 1.0 | https://freesound.org/people/AugustSandberg/sounds/508746 |
+| Rifle cartridges, Bolt Action Rifle Reload | AugustSandberg | CC0 1.0 | https://freesound.org/people/AugustSandberg/sounds/508747 |
+| Rifle bolt, Bolt Sliding Back (5) and Forward (4) | FilmmakersManual | CC0 1.0 | https://freesound.org/people/FilmmakersManual/sounds/522252 and 522248 |
+| Chainsaw idling, chainsaw idle close rattle2 | kyles | CC0 1.0 | https://freesound.org/people/kyles/sounds/453241 |
+| Chainsaw cutting, Chainsaw (Starting) | BigSoundBank | CC0 1.0 | https://bigsoundbank.com/s0982.html |
 
 `Audio/MyGuns` is not in git. It is for sounds that may be in the game but not shared as files, for example from
 ElevenLabs (https://elevenlabs.io/creative-terms, Exhibit 4). On its free plan a game with them must name elevenlabs.io

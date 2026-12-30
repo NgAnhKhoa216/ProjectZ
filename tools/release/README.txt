@@ -114,5 +114,3 @@ report a problem.
 
 The sounds, the font and their authors are listed in LICENSES.md, and the licence
 of the font is in OFL.txt. Made with Unity.
-
-Some gun and chainsaw sounds were made with elevenlabs.io.
