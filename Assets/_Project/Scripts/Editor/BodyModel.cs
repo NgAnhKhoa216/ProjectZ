@@ -311,6 +311,34 @@ namespace ProjectZ.Editor
                     Part(Dye.Hair, 0.05f, 0.56f, 0.024f, 0.024f, 0.22f);
                     Part(Dye.Dark, -0.01f, -0.22f, 0.04f, 0.09f, 0.26f);
                     break;
+                // In the left hand, so with the middle at 0, 0, 0.
+                case "PistolMagazine":
+                    Part(Dye.Dark, 0f, 0f, 0.03f, 0.13f, 0.045f);
+                    Part(Dye.Detail, 0.07f, 0f, 0.02f, 0.02f, 0.035f);
+                    break;
+                case "SmgMagazine":
+                    Part(Dye.Dark, 0f, 0f, 0.032f, 0.22f, 0.05f);
+                    Part(Dye.Detail, 0.115f, 0f, 0.022f, 0.02f, 0.04f);
+                    break;
+                case "RifleMagazine":
+                    Part(Dye.Dark, 0.04f, 0f, 0.034f, 0.12f, 0.07f);
+                    Part(Dye.Dark, -0.06f, 0.02f, 0.034f, 0.1f, 0.07f);
+                    Part(Dye.Detail, 0.105f, 0f, 0.024f, 0.02f, 0.055f);
+                    break;
+                case "Shell":
+                    Part(Dye.Trousers, 0f, 0.025f, 0.045f, 0.045f, 0.1f);
+                    Part(Dye.Detail, 0f, -0.04f, 0.05f, 0.05f, 0.04f);
+                    break;
+                case "Cartridges":
+                    Part(Dye.Detail, 0f, 0f, 0.02f, 0.02f, 0.09f, -0.025f);
+                    Part(Dye.Detail, 0f, 0f, 0.02f, 0.02f, 0.09f);
+                    Part(Dye.Detail, 0f, 0f, 0.02f, 0.02f, 0.09f, 0.025f);
+                    break;
+                case "FuelCan":
+                    Part(Dye.Detail, -0.15f, 0f, 0.12f, 0.22f, 0.2f);
+                    Part(Dye.Dark, 0f, -0.02f, 0.03f, 0.03f, 0.14f);
+                    Part(Dye.Dark, -0.02f, 0.13f, 0.04f, 0.04f, 0.12f);
+                    break;
                 case "Knife":
                     Part(Dye.Dark, -0.015f, 0f, 0.028f, 0.035f, 0.12f);
                     Part(Dye.Skin, -0.015f, 0.15f, 0.01f, 0.036f, 0.19f);

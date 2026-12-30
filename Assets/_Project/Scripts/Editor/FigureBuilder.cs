@@ -68,6 +68,15 @@ namespace ProjectZ.Editor
                 Set(AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{Root}/Configs/{name}.asset"),
                     "<Model>k__BackingField", mesh);
             }
+
+            foreach ((string name, string ammo) in new[]
+            {
+                ("Pistol", "PistolMagazine"), ("Smg", "SmgMagazine"), ("AssaultRifle", "RifleMagazine"), ("Shotgun", "Shell"),
+                ("HuntingRifle", "Cartridges"), ("SniperRifle", "Cartridges"), ("Chainsaw", "FuelCan")
+            })
+            {
+                Set(AssetDatabase.LoadAssetAtPath<WeaponConfig>($"{Root}/Configs/{name}.asset"), "<AmmoModel>k__BackingField", SaveWeapon(ammo));
+            }
         }
 
         private static Mesh SaveWeapon(string name)
@@ -82,7 +91,7 @@ namespace ProjectZ.Editor
         internal static void DressPlayer(GameObject player)
         {
             // What the first version had.
-            foreach (string old in new[] { "Gun", "Body", "Weapon", "Torch", "Flash" })
+            foreach (string old in new[] { "Gun", "Body", "Weapon", "Ammo", "Torch", "Flash" })
             {
                 Transform part = player.transform.Find(old);
                 if (part != null) Object.DestroyImmediate(part.gameObject);
@@ -107,12 +116,15 @@ namespace ProjectZ.Editor
             }).ToArray();
 
             MeshFilter weapon = CreateHeld(player.transform, "Weapon");
+            MeshFilter ammo = CreateHeld(player.transform, "Ammo");
+            ammo.gameObject.SetActive(false);
             MeshFilter torch = CreateHeld(player.transform, "Torch");
             torch.sharedMesh = SaveWeapon("Torch");
 
             var view = body.gameObject.AddComponent<PlayerFigure>();
             Set(view, "character", player.GetComponent<PlayerCharacter>());
             Set(view, "weapon", weapon);
+            Set(view, "ammo", ammo);
             Set(view, "torch", torch.transform);
             Set(view, "gear", gear);
             Set(view, "flash", CreateFlash(player.transform));

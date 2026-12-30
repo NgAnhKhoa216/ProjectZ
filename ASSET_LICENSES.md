@@ -43,5 +43,10 @@ model.
 
 The scenes and zombies behind the menu (`Assets/_Project/Textures/Menu`) are our own town and models. The shots in
 `Audio/Gun*` are mixed by `tools/audio/mix_shots.py` from The Free Firearm Sound Library above and sounds of our own.
+The reloads in `Audio/Load*` are put together by `tools/audio/mix_reloads.py` from the reload sounds and RPG Audio above.
+
+`Audio/MyGuns` is not in git. It is for sounds that may be in the game but not shared as files, for example from
+ElevenLabs (https://elevenlabs.io/creative-terms, Exhibit 4). On its free plan a game with them must name elevenlabs.io
+and may not be sold.
 
 The other sounds are our own, made by `tools/audio/generate_sounds.py`.

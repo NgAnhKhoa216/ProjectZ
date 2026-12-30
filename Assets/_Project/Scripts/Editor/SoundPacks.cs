@@ -55,12 +55,12 @@ namespace ProjectZ.Editor
 
         private static readonly (string Weapon, string Reload)[] Weapons =
         {
-            ("Pistol", "ReloadPistol"),
-            ("Smg", "ReloadPistol"),
-            ("Shotgun", "ReloadShotgun"),
-            ("HuntingRifle", "ReloadPistol"),
-            ("SniperRifle", "ReloadPistol"),
-            ("AssaultRifle", "ReloadPistol")
+            ("Pistol", "LoadPistol"),
+            ("Smg", "LoadSmg"),
+            ("Shotgun", "LoadShotgun"),
+            ("HuntingRifle", "LoadRifle"),
+            ("SniperRifle", "LoadSniper"),
+            ("AssaultRifle", "LoadAssault")
         };
 
         private static readonly (string Weapon, string Draw)[] Draws =
@@ -96,6 +96,9 @@ namespace ProjectZ.Editor
             ("BearAnimal", "Bear"),
             ("InfectedBearAnimal", "Bear")
         };
+
+        /// <summary>Only on this computer, because they may not be shared as files. See tools/audio/mix_reloads.py.</summary>
+        private const string OwnSounds = PrototypeSetup.Root + "/Audio/MyGuns";
 
         private static readonly SortedSet<string> Missing = new SortedSet<string>();
 
@@ -175,9 +178,26 @@ namespace ProjectZ.Editor
                 "Those keep their current sound. Run tools/audio/fetch_recordings.py to get them.");
         }
 
-        /// <summary>Gives every gun its own shot, made of the recordings by tools/audio/mix_shots.py.</summary>
+        /// <summary>Gives every gun its own shot and reload, made by tools/audio/mix_reloads.py.</summary>
         internal static void UseGunMixes()
         {
+            foreach ((string weapon, string reload) in Weapons)
+            {
+                var config = Load<WeaponConfig>(weapon);
+                Replace(config, "<ReloadSound>k__BackingField", LoadFolder(reload));
+                // In step with the hands.
+                var serialized = new SerializedObject(config);
+                PrototypeSetup.Property(serialized, "<ReloadSound>k__BackingField").FindPropertyRelative("pitchVariation").floatValue = 0.01f;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            var bank = new SerializedObject(PrototypeSetup.LoadOrCreate<SoundBank>(PrototypeSetup.SoundBankPath));
+            foreach ((string field, string loop) in new[] { ("chainsawIdle", "ChainsawIdle"), ("chainsawRun", "ChainsawRun") })
+            {
+                if (AssetDatabase.IsValidFolder($"{OwnSounds}/{loop}")) PrototypeSetup.Property(bank, field).objectReferenceValue = LoadFolder(loop)[0];
+            }
+
+            bank.ApplyModifiedPropertiesWithoutUndo();
             foreach ((string weapon, string shot) in Shots)
             {
                 if (!shot.StartsWith("Gun")) continue;
@@ -199,10 +219,11 @@ namespace ProjectZ.Editor
             return config;
         }
 
-        /// <summary>All sounds of a folder, shortest first.</summary>
+        /// <summary>All sounds of a folder, shortest first. A folder with the same name in MyGuns wins.</summary>
         private static AudioClip[] LoadFolder(string name)
         {
-            string folder = $"{PrototypeSetup.Root}/Audio/{name}";
+            string folder = $"{OwnSounds}/{name}";
+            if (!AssetDatabase.IsValidFolder(folder)) folder = $"{PrototypeSetup.Root}/Audio/{name}";
             AudioClip[] clips = !AssetDatabase.IsValidFolder(folder)
                 ? Array.Empty<AudioClip>()
                 : AssetDatabase.FindAssets("t:AudioClip", new[] { folder })

@@ -405,17 +405,30 @@ def tail_far():
     return out + norm(band(noise(seconds), 40, 300)) * decay(np.maximum(t - 0.3, 0), 1.1, 0.4) * roll * 0.6
 
 
-def motor(strokes, seconds, roughness, low, high):
-    """A small two-stroke engine. It repeats after a whole number of strokes, so the end meets the start."""
-    count = round(strokes * seconds)
+def chainsaw(strokes, seconds, rough, brightness):
+    """A two-stroke engine: pulses of gas that ring in the same small exhaust, at a speed that is never steady."""
     size = int(seconds * LOOP_RATE)
-    out = np.zeros(size)
-    for i in range(count):
-        start = int((i + rng.uniform(-0.03, 0.03) * roughness) * size / count)
-        t = np.arange(int(LOOP_RATE * 0.03)) / LOOP_RATE
-        pop = np.exp(-t / 0.0035) * np.sin(2 * np.pi * rng.uniform(low, high) * t) * rng.uniform(1 - 0.45 * roughness, 1)
-        out[(start + np.arange(len(t))) % size] += pop
-    return out + norm(band(rng.standard_normal(size), 900, 6500, LOOP_RATE)) * 0.12
+    at = np.arange(size) / size
+    # Whole waves, so the end meets the start. The chain bites, and the engine slows down a little.
+    speed = 1 + rough * (0.035 * np.sin(2 * np.pi * at) + 0.03 * np.sin(2 * np.pi * 3 * at + 1) + 0.02 * np.sin(2 * np.pi * 7 * at + 2))
+    turns = np.cumsum(speed)
+    turns *= round(strokes * seconds) / turns[-1]
+    starts = np.flatnonzero(np.diff(np.floor(turns), prepend=-1) > 0)[:round(strokes * seconds)]
+    gas, hiss = np.zeros(size), np.zeros(size)
+    t = np.arange(int(LOOP_RATE * 0.02)) / LOOP_RATE
+    for start in starts:
+        power = rng.uniform(1 - 0.35 * rough, 1)
+        spot = (start + np.arange(len(t))) % size
+        gas[spot] += power * (np.exp(-t / 0.0009) - 0.45 * np.exp(-t / 0.0028))
+        hiss[spot] += power * np.exp(-t / 0.004)
+    f = np.fft.rfftfreq(size, 1 / LOOP_RATE)
+    ring = 0.5 + sum(loud / (1 + ((f - pitch) / wide) ** 2) for pitch, wide, loud in ((240, 90, 1.0), (640, 160, 0.9), (1450, 320, 1.5), (3100, 800, 1.6)))
+    ring *= 1 / (1 + (f / brightness) ** 4)
+    gas = norm(np.fft.irfft(np.fft.rfft(gas) * ring, size))
+    breath = norm(band(rng.standard_normal(size), 700, brightness, LOOP_RATE) * hiss)
+    chain = norm(band(rng.standard_normal(size), 2400, 8000, LOOP_RATE)) * (brightness / 9000)
+    out = np.tanh((gas + breath * 0.55 + chain * 0.22) * 2.2)
+    return out - out.mean()
 
 
 def menu_music():
@@ -547,8 +560,8 @@ def main():
         save(folder, f"Chop{i}", chop(), 0.9)
     save(folder, "TreeFall", tree_fall(), 0.95)
     save(folder, "TailFar", tail_far(), 0.9)
-    save(folder, "ChainsawIdle", motor(38, 2.0, 1.0, 150, 260), 0.7, LOOP_RATE)
-    save(folder, "ChainsawRun", motor(128, 2.0, 0.4, 420, 900), 0.85, LOOP_RATE)
+    save(folder, "ChainsawIdle", chainsaw(42, 4.0, 1.6, 3200), 0.7, LOOP_RATE)
+    save(folder, "ChainsawRun", chainsaw(122, 4.0, 1.0, 7500), 0.85, LOOP_RATE)
     save(folder, "MusicMenu", menu_music(), 0.8, LOOP_RATE)
 
 

@@ -174,3 +174,7 @@ $RECYCLE.BIN/
 # the project root. Anchored so a reports/ folder elsewhere stays tracked.
 /reports/
 /test-results/
+
+# === Sounds that may be in the game, but not shared as files (tools/audio/mix_reloads.py) ===
+/Assets/_Project/Audio/MyGuns/
+/Assets/_Project/Audio/MyGuns.meta

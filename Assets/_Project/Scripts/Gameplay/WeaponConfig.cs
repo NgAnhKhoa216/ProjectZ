@@ -47,6 +47,9 @@ namespace ProjectZ.Gameplay
 
         [field: SerializeField] public ReloadStyle ReloadStyle { get; private set; }
 
+        /// <summary>What the left hand brings to the weapon: a magazine, a shell, or a fuel can.</summary>
+        [field: SerializeField] public Mesh AmmoModel { get; private set; }
+
         /// <summary>Metres that the view moves towards the cursor while aiming.</summary>
         [field: SerializeField, Min(0f)] public float AimDistance { get; private set; } = 2.5f;
 

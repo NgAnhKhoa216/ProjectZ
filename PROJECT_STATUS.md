@@ -105,12 +105,13 @@ The release waits for these. The order is the wish of the project owner.
 | 5. The really big map | About 3 times the land, with a lake, a sea, beaches, forests, fields and rocks as its edge instead of a square. 91 buildings, about half of them new: a village at the lake, a harbour with containers and halls, cabins, a sawmill and a campsite in the north, farms in the south. New buildings have several rooms, and all have furniture: about 2100 pieces of over 50 kinds, also rugs, papers and stains. 22 vehicles, 24 starts, 263 boxes. Radio parts are hidden in 4 kinds of places each, with vaguer hints. The town is now built from its plan when the game starts, so the scene file is small. Needs Rebuild Town and a new game | Written, not run in Unity |
 | 6. New look of all screens | Nearly black panels with thin lines and orange marks, after the reference picture of the project owner, and an own font. Tabs for inventory, health, crafting and map, an item list with kinds, equipment around the figure, crafting by mouse. Slim health bars, clock above the map, labels for what is wrong, a dashboard in cars, a goal list, and a main menu with a picture of the town. Shooting is no longer possible while the crafting screen is open | Written, not run in Unity. Every screen was drawn from its real code with a stand-in for UI Toolkit |
 | 7. Before the release | Every gun has its own shot and its own echo: the stronger, the deeper, longer and further. Zombies hear strong guns from further away. New: sniper rifle and chainsaw with a fuel tank. The map is drawn like a printed one, with a legend, area names and colours for what a building holds. The menu has its own music and 5 moving scenes with fog and walking zombies. Fix: no HUD in the editor, because one element was made while Unity still loaded the scene | Written, not run in Unity |
+| 8. Reloading | Every gun has its own reload sound, in step with the hands. Magazines, shells and cartridges are seen in the hand, a pump or bolt moves after a shot, and a fuel can fills the chainsaw. New chainsaw engine sound. Own sounds go to `Audio/MyGuns` | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 227 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 229 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |

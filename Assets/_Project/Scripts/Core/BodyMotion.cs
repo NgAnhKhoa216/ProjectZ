@@ -109,7 +109,10 @@ namespace ProjectZ.Core
 
         /// <summary>On a motorbike with the hands on the bars, and behind whoever drives.</summary>
         Ride,
-        RideBehind
+        RideBehind,
+
+        /// <summary>Fuel goes from a can into the motor in the right hand.</summary>
+        Refuel
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -153,6 +156,9 @@ namespace ProjectZ.Core
 
         /// <summary>Progress of a swing or a stab from 0 to 1.</summary>
         public float Swing;
+
+        /// <summary>From 0 to 1 while a pump or a bolt brings in the next round after a shot.</summary>
+        public float Cycle;
 
         /// <summary>Progress of a reload from 0 to 1.</summary>
         public float Reload;
@@ -692,6 +698,9 @@ namespace ProjectZ.Core
             return (x * Cos(az) + y * Sin(az), -x * Sin(az) + y * Cos(az), z);
         }
 
+        /// <summary>The part of a reload in which the shells go in.</summary>
+        private const float ShellPart = 0.8f;
+
         private static void HoldLongGun(BodyPose pose, float x, float y, float z, float pitch, float yaw)
         {
             pose.WeaponPitch = pitch;
@@ -708,6 +717,20 @@ namespace ProjectZ.Core
             PutHand(pose, true, x, y, z, elbow);
         }
 
+        /// <summary>Whether the left hand has a magazine, a shell or cartridges in it at this part of a reload.</summary>
+        public static bool HoldsAmmo(ReloadStyle style, float t)
+        {
+            switch (style)
+            {
+                case ReloadStyle.Shells:
+                    float cycle = t / ShellPart * 4f;
+                    cycle -= (float)Math.Floor(cycle);
+                    return t < ShellPart && cycle > 0.42f && cycle < 0.92f;
+                case ReloadStyle.Bolt: return t > 0.33f && t < 0.5f || t > 0.62f && t < 0.78f;
+                default: return t > 0.1f && t < 0.64f;
+            }
+        }
+
         /// <summary>The left hand between the belt and the gun, whose grip is at x, y and z.</summary>
         /// <param name="feed">From the grip forward to where ammunition goes in.</param>
         /// <param name="front">From the grip forward to where the hand pumps or pulls.</param>
@@ -722,7 +745,7 @@ namespace ProjectZ.Core
             {
                 case ReloadStyle.Shells:
                     // Four times from the belt to the gun, in the first part.
-                    const float loading = 0.8f;
+                    const float loading = ShellPart;
                     float cycle = Math.Min(1f, t / loading) * 4f;
                     cycle -= (float)Math.Floor(Math.Min(3.999f, cycle));
                     hand = Go(hand, cycle, 0f, 0.4f, belt);
@@ -759,6 +782,27 @@ namespace ProjectZ.Core
                 float flat = Cos(pitch) * ahead + Sin(pitch) * up;
                 return (x + Sin(yaw) * flat, y - Sin(pitch) * ahead + Cos(pitch) * up, z + Cos(yaw) * flat);
             }
+        }
+
+        /// <summary>The left hand pumps, or pulls the bolt and pushes it back, on a level gun with its grip at x, y and z.</summary>
+        private static void NextRound(BodyPose pose, in BodyState state, float x, float y, float z)
+        {
+            float t = state.Cycle;
+            (float, float, float) hand = (x, y, z + ForeGrip);
+            if (state.ReloadStyle == ReloadStyle.Bolt)
+            {
+                (float, float, float) front = (x, y + 0.09f, z + 0.1f);
+                hand = Go(hand, t, 0f, 0.25f, front);
+                hand = Go(hand, t, 0.25f, 0.45f, (x, y + 0.09f, z - 0.04f));
+                hand = Go(hand, t, 0.5f, 0.68f, front);
+                hand = Go(hand, t, 0.72f, 1f, (x, y, z + ForeGrip));
+            }
+            else if (state.ReloadStyle == ReloadStyle.Shells)
+            {
+                hand.Item3 -= 0.14f * (float)Math.Sin(Math.PI * t);
+            }
+
+            PutHand(pose, false, hand.Item1, hand.Item2, hand.Item3, 20f);
         }
 
         /// <summary>The gun comes up a little with every step of a reload, from 0 to 1 and back.</summary>
@@ -851,11 +895,21 @@ namespace ProjectZ.Core
                     MoveReloadHand(pose, state, 0.17f, 1.13f + bob + heave * 0.05f, 0.1f, 0.12f, ForeGrip);
                     break;
 
+                case ArmPose.Refuel:
+                    pose.Set(Bone.Chest, lean + breath, 14f);
+                    pose.Set(Bone.Head, 18f, -10f, 0f);
+                    HoldInRight(pose, 0.17f, 1.02f + bob, 0.1f, 0f, -24f, 30f);
+                    (float, float, float) can = Go((-0.34f, 0.85f, 0.05f), state.Reload, 0f, 0.22f, (0.02f, 1.36f, 0.24f));
+                    can = Go(can, state.Reload, 0.8f, 1f, (-0.34f, 0.85f, 0.05f));
+                    PutHand(pose, false, can.Item1, can.Item2 + bob, can.Item3, 25f);
+                    break;
+
                 case ArmPose.LongAim:
                     // The left shoulder goes forward, and the head stays on the target.
                     pose.Set(Bone.Chest, lean + breath * 0.5f, 28f);
                     pose.Set(Bone.Head, -lean * 0.8f, -28f, 6f);
                     HoldLongGun(pose, 0.09f, 1.38f + bob, 0.2f - back, up * 0.5f, 0f);
+                    if (state.Cycle > 0f) NextRound(pose, state, 0.09f, 1.38f + bob, 0.2f - back);
                     break;
 
                 case ArmPose.LongLow:

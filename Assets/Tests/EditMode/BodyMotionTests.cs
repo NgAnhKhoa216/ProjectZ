@@ -164,6 +164,46 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void PoseHuman_NextRoundAfterAShot_MovesTheLeftHandAndBringsItBack()
+        {
+            foreach (ReloadStyle style in new[] { ReloadStyle.Shells, ReloadStyle.Bolt })
+            {
+                float ElbowAt(float cycle)
+                {
+                    var pose = new BodyPose();
+                    BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.LongAim, ReloadStyle = style, Cycle = cycle }, Thigh, Shin);
+                    return pose.Angles[(int)Bone.ForearmL * 3];
+                }
+
+                float most = 0f;
+                for (int i = 1; i < 100; i++)
+                {
+                    Assert.That(Math.Abs(ElbowAt(i / 100f) - ElbowAt((i - 1) / 100f)), Is.LessThan(12f), $"{style} at {i}");
+                    most = Math.Max(most, Math.Abs(ElbowAt(i / 100f) - ElbowAt(0f)));
+                }
+
+                Assert.That(most, Is.GreaterThan(10f), $"{style} hardly moves");
+                Assert.That(ElbowAt(0.999f), Is.EqualTo(ElbowAt(0f)).Within(1f));
+            }
+        }
+
+        [Test]
+        public void HoldsAmmo_WholeReload_BringsAllRoundsAndEndsEmpty()
+        {
+            foreach ((ReloadStyle style, int times) in new[] { (ReloadStyle.Magazine, 1), (ReloadStyle.Shells, 4), (ReloadStyle.Bolt, 2) })
+            {
+                int brought = 0;
+                for (int i = 1; i <= 200; i++)
+                {
+                    if (BodyMotion.HoldsAmmo(style, i / 200f) && !BodyMotion.HoldsAmmo(style, (i - 1) / 200f)) brought++;
+                }
+
+                Assert.That(brought, Is.EqualTo(times), style.ToString());
+                Assert.That(BodyMotion.HoldsAmmo(style, 0f) || BodyMotion.HoldsAmmo(style, 1f), Is.False, style.ToString());
+            }
+        }
+
+        [Test]
         public void PhaseFor_OneFullCycle_CoversTheDistanceOfItsSteps()
         {
             // A walk, where one foot is always on the ground.

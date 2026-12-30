@@ -12,6 +12,11 @@ namespace ProjectZ.Gameplay
         private const float FlashSeconds = 0.05f;
         private const float LandSeconds = 0.22f;
         private const float CollapseSeconds = 1f;
+        private const float RefuelSeconds = 1.8f;
+
+        /// <summary>When a pump or bolt moves: seconds after the shot, and the part of the time to the next one.</summary>
+        private const float CycleStart = 0.3f;
+        private const float CycleEnd = 0.85f;
         private const float DieSeconds = 0.6f;
 
         // Lying on the back, the body would sink half into the ground.
@@ -22,6 +27,7 @@ namespace ProjectZ.Gameplay
 
         [SerializeField] private PlayerCharacter character;
         [SerializeField] private MeshFilter weapon;
+        [SerializeField] private MeshFilter ammo;
         [SerializeField] private Transform torch;
         [SerializeField] private GameObject flash;
         [SerializeField] private Material[] outfits;
@@ -48,6 +54,9 @@ namespace ProjectZ.Gameplay
         private float flashLeft;
         private float landLeft;
         private float reloadTime;
+        private float shotAge = 100f;
+        private float refuelLeft;
+        private int fuel = int.MaxValue;
         private bool wasAirborne;
         private bool wasInCar;
         private bool wasDown;
@@ -64,6 +73,11 @@ namespace ProjectZ.Gameplay
         /// <summary>Also a chainsaw, which is held the same way.</summary>
         private bool IsLongGun => shownWeapon.IsMotor || shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
             && shownWeapon.Model.bounds.size.z > LongGun;
+
+        private bool IsRefueling => refuelLeft > 0f && swingLeft <= 0f;
+
+        /// <summary>Progress of a reload, or of filling the tank, from 0 to 1.</summary>
+        private float Reloaded => IsRefueling ? 1f - refuelLeft / RefuelSeconds : Mathf.Clamp01(reloadTime / shownWeapon.ReloadSeconds);
 
         /// <summary>The end of the barrel, in the world.</summary>
         public Vector3 Muzzle { get; private set; }
@@ -84,6 +98,7 @@ namespace ProjectZ.Gameplay
             character.Weapons.Fired += (from, to) =>
             {
                 kick = 1f;
+                shotAge = 0f;
                 aimLeft = aimSeconds;
                 flashLeft = FlashSeconds;
             };
@@ -100,6 +115,7 @@ namespace ProjectZ.Gameplay
             if (isInCar || wasInCar) figure.Skin.forceRenderingOff = isInCar;
             wasInCar = isInCar;
             ShowGear();
+            if (ammo.gameObject.activeSelf) ammo.gameObject.SetActive(false);
             if (isInCar)
             {
                 weapon.gameObject.SetActive(false);
@@ -128,11 +144,23 @@ namespace ProjectZ.Gameplay
             drawLeft -= Time.deltaTime;
             aimLeft -= Time.deltaTime;
             reloadTime = character.IsReloading ? reloadTime + Time.deltaTime : 0f;
+            shotAge += Time.deltaTime;
+            refuelLeft -= Time.deltaTime;
             if (shownWeapon != character.Weapons.Current.Config)
             {
                 shownWeapon = character.Weapons.Current.Config;
                 weapon.sharedMesh = shownWeapon.Model;
                 drawLeft = drawSeconds;
+                shotAge = 100f;
+                refuelLeft = 0f;
+                fuel = int.MaxValue;
+            }
+
+            if (shownWeapon.IsMotor)
+            {
+                int now = character.Weapons.Current.Melee.HitsLeft;
+                if (now > fuel) refuelLeft = RefuelSeconds;
+                fuel = now;
             }
 
             // Crouching squeezes the whole character. The figure bends its knees instead.
@@ -161,7 +189,8 @@ namespace ProjectZ.Gameplay
                 Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
-                Reload = Mathf.Clamp01(reloadTime / shownWeapon.ReloadSeconds),
+                Reload = Reloaded,
+                Cycle = Mathf.InverseLerp(CycleStart, shownWeapon.SecondsBetweenShots * CycleEnd, shotAge) % 1f,
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching || character.IsKneeling,
                 IsDown = character.IsDown,
@@ -214,6 +243,7 @@ namespace ProjectZ.Gameplay
                     : ArmPose.BladeRest;
             }
 
+            if (IsRefueling) return ArmPose.Refuel;
             if (character.IsReloading) return IsLongGun ? ArmPose.LongReload : ArmPose.PistolReload;
             bool isAiming = character.IsAiming || aimLeft > 0f;
             if (character.IsCrouching && !isAiming) return IsLongGun ? ArmPose.LongCrouch : ArmPose.PistolCrouch;
@@ -241,6 +271,15 @@ namespace ProjectZ.Gameplay
 
             Quaternion turn = facing * figure.WeaponTurn;
             weapon.transform.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), turn);
+            if (shownWeapon.AmmoModel != null && (IsRefueling || character.IsReloading && BodyMotion.HoldsAmmo(shownWeapon.ReloadStyle, Reloaded)))
+            {
+                ammo.sharedMesh = shownWeapon.AmmoModel;
+                // A can tips over, up to its spout.
+                float tip = IsRefueling ? Mathf.Clamp01(Mathf.Min(Reloaded - 0.15f, 0.85f - Reloaded) * 8f) * 60f : 0f;
+                ammo.transform.SetPositionAndRotation(figure.LeftHand.TransformPoint(handOffset), turn * Quaternion.Euler(tip, 0f, 0f));
+                ammo.gameObject.SetActive(true);
+            }
+
             if (shownWeapon.Model != null)
             {
                 Bounds gun = shownWeapon.Model.bounds;
