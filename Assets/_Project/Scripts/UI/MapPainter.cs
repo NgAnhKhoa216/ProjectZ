@@ -8,8 +8,8 @@ using UnityEngine;
 namespace ProjectZ.UI
 {
     /// <summary>
-    /// Paints a map of the open scene, seen from above, from the shapes it is built of. So a changed town
-    /// has the right map without any work.
+    /// Paints a map of the open scene. The town is drawn from its plan by TownMap, and any other scene from the
+    /// shapes it is built of. So a changed town has the right map without any work.
     /// </summary>
     internal sealed class MapPainter
     {
@@ -26,6 +26,16 @@ namespace ProjectZ.UI
 
         public MapPainter(Transform world)
         {
+            if (world.GetComponent<TownView>() != null)
+            {
+                Area = new Bounds(Vector3.zero, new Vector3(TownLand.HalfWidth * 2f, 1f, TownLand.HalfDepth * 2f));
+                width = (int)Area.size.x * PixelsPerMetre;
+                height = (int)Area.size.z * PixelsPerMetre;
+                pixels = TownMap.Paint(TownView.Layout, PixelsPerMetre, Names);
+                Texture = Finish();
+                return;
+            }
+
             Bounds[] roofs = BuildingRoof.Buildings.ToArray();
             Renderer[] parts = world.GetComponentsInChildren<Renderer>()
                 .Where(part => part.GetComponentInParent<LootContainer>() == null
@@ -33,10 +43,8 @@ namespace ProjectZ.UI
                     // Nobody sees what is below a roof.
                     && !roofs.Any(roof => IsInside(roof, part.bounds.min) && IsInside(roof, part.bounds.max)))
                 .ToArray();
-            // The ground of the town goes on beyond its edge. Elsewhere the ground is the largest part.
-            Area = world.GetComponent<TownView>() != null
-                ? new Bounds(Vector3.zero, new Vector3(TownLand.HalfWidth * 2f, 1f, TownLand.HalfDepth * 2f))
-                : parts.Select(part => part.bounds).OrderByDescending(bounds => bounds.size.x * bounds.size.z).First();
+            // The ground is the largest part.
+            Area = parts.Select(part => part.bounds).OrderByDescending(bounds => bounds.size.x * bounds.size.z).First();
             width = Mathf.CeilToInt(Area.size.x * PixelsPerMetre);
             height = Mathf.CeilToInt(Area.size.z * PixelsPerMetre);
             pixels = new Color32[width * height];
@@ -54,12 +62,18 @@ namespace ProjectZ.UI
                 Fill(roof, 0, RoofEdge);
                 Fill(roof, 2, Roof);
                 LootContainer inside = boxes.FirstOrDefault(box => IsInside(roof, box.transform.position));
-                if (inside != null) Names.Add((NameFrom(inside.name), roof.center));
+                if (inside != null) Names.Add(new MapName(NameFrom(inside.name), roof.center, 1));
             }
 
-            Texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            Texture.SetPixels32(pixels);
-            Texture.Apply();
+            Texture = Finish();
+        }
+
+        private Texture2D Finish()
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return texture;
         }
 
         /// <summary>What the texture covers. North, which is z, is up.</summary>
@@ -68,7 +82,7 @@ namespace ProjectZ.UI
         public Texture2D Texture { get; }
 
         /// <summary>The buildings, called after the loot in them.</summary>
-        public List<(string Name, Vector3 Position)> Names { get; } = new List<(string, Vector3)>();
+        public List<MapName> Names { get; } = new List<MapName>();
 
         private static bool IsInside(Bounds roof, Vector3 position) =>
             Mathf.Abs(position.x - roof.center.x) < roof.extents.x

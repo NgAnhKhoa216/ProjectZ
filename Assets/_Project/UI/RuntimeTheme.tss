@@ -95,8 +95,51 @@
     --unity-selection-color: rgba(232, 150, 62, 0.4);
 }
 
-.z-menu {
-    background-image: url("../Textures/MenuBackground.jpg");
-    background-size: cover;
-    background-position: center;
+/* The scenes behind the menu, and the zombies in them. See MenuBackdrop.cs. */
+.z-scene-lake {
+    background-image: url("../Textures/Menu/Lake.jpg");
+}
+
+.z-scene-town {
+    background-image: url("../Textures/Menu/Town.jpg");
+}
+
+.z-scene-camp {
+    background-image: url("../Textures/Menu/Camp.jpg");
+}
+
+.z-scene-harbour {
+    background-image: url("../Textures/Menu/Harbour.jpg");
+}
+
+.z-scene-farm {
+    background-image: url("../Textures/Menu/Farm.jpg");
+}
+
+.z-walk-man-right {
+    background-image: url("../Textures/Menu/WalkManA.png");
+}
+
+.z-walk-man-left {
+    background-image: url("../Textures/Menu/WalkManB.png");
+}
+
+.z-walk-worker-right {
+    background-image: url("../Textures/Menu/WalkWorkerA.png");
+}
+
+.z-walk-worker-left {
+    background-image: url("../Textures/Menu/WalkWorkerB.png");
+}
+
+.z-walk-woman-right {
+    background-image: url("../Textures/Menu/WalkWomanA.png");
+}
+
+.z-walk-woman-left {
+    background-image: url("../Textures/Menu/WalkWomanB.png");
+}
+
+.z-fog {
+    background-image: url("../Textures/Menu/Fog.png");
 }

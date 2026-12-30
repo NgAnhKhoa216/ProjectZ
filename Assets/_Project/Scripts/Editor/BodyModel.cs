@@ -281,6 +281,28 @@ namespace ProjectZ.Editor
                     Part(Dye.Hair, 0.045f, 0.42f, 0.026f, 0.026f, 0.85f);
                     Part(Dye.Dark, 0.095f, 0.08f, 0.04f, 0.04f, 0.26f);
                     break;
+                case "SniperRifle":
+                    Part(Dye.Dark, -0.06f, -0.22f, 0.05f, 0.12f, 0.36f);
+                    Part(Dye.Dark, 0f, 0.14f, 0.055f, 0.065f, 0.46f);
+                    Part(Dye.Hair, 0.045f, 0.55f, 0.03f, 0.03f, 1f);
+                    Part(Dye.Hair, 0.035f, 1.08f, 0.05f, 0.05f, 0.1f);
+                    Part(Dye.Hair, 0.11f, 0.08f, 0.055f, 0.055f, 0.36f);
+                    Part(Dye.Dark, 0.1f, 0.28f, 0.075f, 0.075f, 0.07f);
+                    Part(Dye.Dark, -0.1f, 0.12f, 0.035f, 0.1f, 0.08f);
+                    Part(Dye.Hair, -0.03f, 0.42f, 0.016f, 0.03f, 0.3f, 0.04f);
+                    Part(Dye.Hair, -0.03f, 0.42f, 0.016f, 0.03f, 0.3f, -0.04f);
+                    break;
+                case "Chainsaw":
+                    Part(Dye.Detail, -0.09f, 0.1f, 0.15f, 0.16f, 0.3f);
+                    Part(Dye.Dark, 0.07f, 0.1f, 0.16f, 0.03f, 0.26f);
+                    Part(Dye.Dark, -0.05f, -0.1f, 0.05f, 0.05f, 0.16f);
+                    Part(Dye.Dark, 0.1f, 0.24f, 0.2f, 0.03f, 0.03f);
+                    Part(Dye.Dark, 0f, 0.24f, 0.03f, 0.12f, 0.03f, 0.1f);
+                    Part(Dye.Skin, -0.05f, 0.56f, 0.02f, 0.1f, 0.64f);
+                    Part(Dye.Dark, -0.065f, 0.56f, 0.03f, 0.018f, 0.66f);
+                    Part(Dye.Dark, 0.048f, 0.56f, 0.03f, 0.018f, 0.66f);
+                    Part(Dye.Dark, -0.05f, 0.885f, 0.03f, 0.1f, 0.018f);
+                    break;
                 case "AssaultRifle":
                     Part(Dye.Dark, -0.08f, 0f, 0.035f, 0.12f, 0.05f);
                     Part(Dye.Hair, 0.02f, 0.08f, 0.05f, 0.08f, 0.36f);

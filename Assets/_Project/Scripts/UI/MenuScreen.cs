@@ -14,10 +14,14 @@ namespace ProjectZ.UI
     public sealed class MenuScreen : MonoBehaviour
     {
         private const string NameKey = "PlayerName";
+        private const float MusicVolume = 0.75f;
+        private const float MusicFadeSeconds = 4f;
 
         [SerializeField] private RoomSession session;
         [SerializeField] private string gameScene = "Town";
 
+        private MenuBackdrop backdrop;
+        private AudioSource music;
         private VisualElement mainPage;
         private VisualElement storyPage;
         private VisualElement endlessPage;
@@ -57,7 +61,7 @@ namespace ProjectZ.UI
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
             root.style.flexGrow = 1f;
             root.style.alignItems = Align.FlexStart;
-            root.AddToClassList("z-menu");
+            root.Add(backdrop = new MenuBackdrop());
             root.style.color = UiStyle.Text;
             root.Add(mainPage = CreateMainPage());
             root.Add(storyPage = CreateModePage(true));
@@ -67,10 +71,20 @@ namespace ProjectZ.UI
             root.Add(lanPage = CreateLanPage());
             root.Add(lobbyPage = CreateLobbyPage());
 
+            music = GetComponent<AudioSource>();
+            music.volume = 0f;
+
             // A game that just ended left a message there.
             isLanOpen = session.Message.Length > 0;
             session.Changed += Refresh;
             Refresh();
+        }
+
+        private void Update()
+        {
+            backdrop.Advance(Time.unscaledDeltaTime);
+            // Comes slowly, and follows the settings.
+            music.volume = Mathf.MoveTowards(music.volume, MusicVolume * GameSettings.Music, Time.unscaledDeltaTime / MusicFadeSeconds);
         }
 
         private void OnDestroy() => session.Changed -= Refresh;

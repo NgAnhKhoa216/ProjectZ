@@ -1129,7 +1129,9 @@ namespace ProjectZ.Gameplay
         private void UseOnCar(int index, ItemConfig item)
         {
             Vehicle car = Car != null ? Car : Vehicle.FindNear(transform.position, config.InteractRange);
-            if (car == null || !car.Service(item))
+            // A can also fills a chainsaw, when no car needs it.
+            bool isUsed = car != null && car.Service(item) || item.FuelRestored > 0f && Weapons.Refuel();
+            if (!isUsed)
             {
                 Notice(car == null ? PlayerNotice.NoCar : PlayerNotice.CarIsFine);
                 return;

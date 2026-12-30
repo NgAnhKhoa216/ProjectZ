@@ -41,6 +41,7 @@ is the one inside Pillow, Aileron, which is CC0.
 The pictures of the items are our own, made by `tools/art/generate_items.py`. The icon is our own, a picture of the zombie
 model.
 
-The picture behind the menu is our own town, drawn with our own models.
+The scenes and zombies behind the menu (`Assets/_Project/Textures/Menu`) are our own town and models. The shots in
+`Audio/Gun*` are mixed by `tools/audio/mix_shots.py` from The Free Firearm Sound Library above and sounds of our own.
 
 The other sounds are our own, made by `tools/audio/generate_sounds.py`.

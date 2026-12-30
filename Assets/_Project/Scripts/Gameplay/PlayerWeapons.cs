@@ -46,6 +46,7 @@ namespace ProjectZ.Gameplay
         private OwnedWeapon lastStand;
         private bool wasStrongHeld;
         private bool isSecondSwing;
+        private float untilMotorNoise;
 
         /// <param name="owner">Root of the player. It is never hit by its own weapons.</param>
         /// <param name="shotOrigin">Point on the body axis where shots and swings start.</param>
@@ -258,10 +259,34 @@ namespace ProjectZ.Gameplay
             Fired?.Invoke(origin, end);
         }
 
+        /// <summary>Holds the button down. Every strike takes fuel, also one that hits nothing.</summary>
+        private void TickMotor(in PlayerIntent intent, float deltaTime)
+        {
+            const float secondsBetweenNoises = 0.6f;
+            untilMotorNoise -= deltaTime;
+            Current.Melee.Tick(deltaTime);
+            if (!intent.Fire || !Current.Melee.TrySwing()) return;
+            HitEverythingInArc(Current.Config, false, false, out _);
+            Current.Melee.RegisterHit();
+            Swung?.Invoke(MeleeMove.First);
+            if (untilMotorNoise > 0f) return;
+            untilMotorNoise = secondsBetweenNoises;
+            ShotHeard?.Invoke(Current.Config.NoiseRange);
+        }
+
+        /// <summary>Fills the tank of a motor in the hands. Returns false when that helps nothing.</summary>
+        public bool Refuel() => Current.Config.IsMotor && Current.Melee.Repair();
+
         private void TickMelee(in PlayerIntent intent, float deltaTime)
         {
             MeleeWeapon melee = Current.Melee;
             WeaponConfig config = Current.Config;
+            if (config.IsMotor)
+            {
+                TickMotor(intent, deltaTime);
+                return;
+            }
+
             bool startsStrong = intent.Aim && !wasStrongHeld;
             wasStrongHeld = intent.Aim;
             if (melee.Tick(deltaTime))

@@ -48,6 +48,13 @@ namespace ProjectZ.Gameplay
         public SoundSet tailStreet = new SoundSet(0.65f, 80f);
         public SoundSet tailField = new SoundSet(0.5f, 90f);
 
+        [Tooltip("Rolls back from far away after a powerful gun, only outside.")]
+        public SoundSet tailFar = new SoundSet(0.9f, 160f);
+
+        [Tooltip("Loops of a chainsaw.")]
+        public AudioClip chainsawIdle;
+        public AudioClip chainsawRun;
+
         [Tooltip("A building with more square metres sounds like a hall.")]
         [Min(1f)] public float hallArea = 200f;
 

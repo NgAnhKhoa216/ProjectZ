@@ -267,7 +267,7 @@ def make_items():
     for x in (-0.5, 0.5):
         m.box(x, -0.34, -0.05, 0.12, 0.42, 0.5, "#454e3d")
 
-    for name in ("Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Machete", "SpikedBat", "Axe"):
+    for name in ("Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw"):
         model = weapon(name)
         if name == "SpikedBat":
             # In the game they are made in a loop, which is not read.

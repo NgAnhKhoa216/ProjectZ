@@ -61,7 +61,8 @@ namespace ProjectZ.Gameplay
             : move == MeleeMove.Stab ? stabSeconds
             : shownWeapon.MeleeStyle == MeleeStyle.Bat ? swingSeconds * 1.6f
             : shownWeapon.MeleeStyle == MeleeStyle.Blade ? swingSeconds * 1.25f : swingSeconds;
-        private bool IsLongGun => shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
+        /// <summary>Also a chainsaw, which is held the same way.</summary>
+        private bool IsLongGun => shownWeapon.IsMotor || shownWeapon.Kind == WeaponKind.Gun && shownWeapon.Model != null
             && shownWeapon.Model.bounds.size.z > LongGun;
 
         /// <summary>The end of the barrel, in the world.</summary>
@@ -78,6 +79,7 @@ namespace ProjectZ.Gameplay
                 move = started;
                 swingLeft = SwingLength;
                 aimLeft = aimSeconds;
+                if (shownWeapon.IsMotor) kick = 0.35f;
             };
             character.Weapons.Fired += (from, to) =>
             {
@@ -203,7 +205,7 @@ namespace ProjectZ.Gameplay
             float speed = Mathf.Abs(figure.Speed);
             bool isSprinting = speed > character.WalkSpeed * 1.2f;
             bool isMoving = speed > 0.4f;
-            if (shownWeapon.Kind == WeaponKind.Melee)
+            if (shownWeapon.Kind == WeaponKind.Melee && !shownWeapon.IsMotor)
             {
                 if (swingLeft > 0f) return move == MeleeMove.Stab ? ArmPose.Stab : ArmPose.Swing;
                 return character.IsCrouching ? ArmPose.BladeSneak

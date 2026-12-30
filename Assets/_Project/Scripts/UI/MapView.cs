@@ -12,11 +12,11 @@ namespace ProjectZ.UI
     /// </summary>
     internal sealed class MapView : VisualElement
     {
-        private static readonly Color Goal = new Color(1f, 0.55f, 0.1f);
-        private static readonly Color Self = new Color(1f, 0.85f, 0.35f);
-        private static readonly Color Mark = new Color(0.95f, 0.3f, 0.2f);
-        private static readonly Color Teammate = new Color(0.4f, 0.7f, 1f);
-        private static readonly Color Car = new Color(0.92f, 0.92f, 0.88f);
+        public static readonly Color Goal = new Color(1f, 0.55f, 0.1f);
+        public static readonly Color Self = new Color(1f, 0.85f, 0.35f);
+        public static readonly Color Mark = new Color(0.95f, 0.3f, 0.2f);
+        public static readonly Color Teammate = new Color(0.4f, 0.7f, 1f);
+        public static readonly Color Car = new Color(0.92f, 0.92f, 0.88f);
 
         private const int MaxMarks = 8;
         private const float ZoomStep = 1.25f;
@@ -25,8 +25,14 @@ namespace ProjectZ.UI
         /// <summary>A press that moves further than this is not a click.</summary>
         private const float DragDistance = 6f;
         private const float MarkSize = 12f;
-        private const float NameWidth = 120f;
-        private const float NameHeight = 18f;
+        private const float NameWidth = 160f;
+        private const float NameHeight = 58f;
+
+        /// <summary>How near the large map is when it opens for the first time.</summary>
+        private const float FirstZoom = 2.4f;
+
+        /// <summary>The zoom at which the names of areas make room for those of places, and at which homes get theirs.</summary>
+        private const float PlacesZoom = 1.9f, HomesZoom = 4.2f;
 
         private readonly GameSession session;
         private readonly PlayerCharacter player;
@@ -40,7 +46,8 @@ namespace ProjectZ.UI
         private Vector2 pressedAt;
         private Vector2 lastPointer;
         private bool isDragging;
-        private readonly List<(Label Label, Vector3 Position)> names = new List<(Label, Vector3)>();
+        private readonly List<(VisualElement Label, MapName Name)> names = new List<(VisualElement, MapName)>();
+        private bool wasOpened;
         private readonly bool isWhole;
         private readonly float turn;
         private readonly VisualElement world = new VisualElement();
@@ -79,9 +86,10 @@ namespace ProjectZ.UI
                 RegisterCallback<PointerUpEvent>(OnRelease);
             }
 
-            style.width = style.height = size;
+            // The large one takes the space that there is.
+            if (!isWhole) style.width = style.height = size;
             style.overflow = Overflow.Hidden;
-            style.backgroundColor = UiStyle.Panel;
+            style.backgroundColor = (Color)TownMap.Outside;
             UiStyle.SetCorners(this, 2f);
             UiStyle.SetBorder(this, 1f, new Color(1f, 1f, 1f, 0.2f));
 
@@ -90,7 +98,8 @@ namespace ProjectZ.UI
             world.style.backgroundImage = new StyleBackground(map.Texture);
             world.style.rotate = new Rotate(new Angle(turn));
             Add(world);
-            if (isWhole) foreach ((string name, Vector3 position) in map.Names) AddName(name, position);
+            if (isWhole) foreach (MapName name in map.Names) AddName(name);
+            ShowNames();
 
             // Below the players.
             cars = Vehicle.All.Select(_ => CreateDot(Car, 9f)).ToArray();
@@ -114,10 +123,17 @@ namespace ProjectZ.UI
         public void Refresh()
         {
             Vector3 position = player.transform.position;
+            if (isWhole && !wasOpened)
+            {
+                wasOpened = true;
+                FindPlayer();
+            }
+
             for (int i = 0; i < cars.Length; i++) MoveDot(cars[i], Vehicle.All[i].transform.position);
             Vector2 center = isWhole ? view * scale : ToMap(position);
-            world.style.left = size / 2f - center.x;
-            world.style.top = size / 2f - center.y;
+            Vector2 middle = Middle;
+            world.style.left = middle.x - center.x;
+            world.style.top = middle.y - center.y;
             world.style.transformOrigin = new TransformOrigin(center.x, center.y, 0f);
             MoveDot(self, position);
             self.style.rotate = new Rotate(new Angle(player.transform.eulerAngles.y));
@@ -145,13 +161,45 @@ namespace ProjectZ.UI
         {
             world.style.width = area.size.x * scale;
             world.style.height = area.size.z * scale;
-            foreach ((Label label, Vector3 position) in names) PutName(label, position);
+            foreach ((VisualElement label, MapName name) in names) PutName(label, name.Position);
+            ShowNames();
         }
+
+        /// <summary>Of what is visible, on the screen.</summary>
+        private Vector2 Middle => isWhole && resolvedStyle.width > 0f
+            ? new Vector2(resolvedStyle.width, resolvedStyle.height) / 2f : Vector2.one * size / 2f;
+
+        /// <summary>From far away the areas have names, and close by every house.</summary>
+        private void ShowNames()
+        {
+            float zoom = scale / baseScale;
+            foreach ((VisualElement label, MapName name) in names)
+            {
+                UiStyle.Show(label, name.Rank == 0 ? zoom < PlacesZoom : name.Rank == 1 ? zoom >= PlacesZoom : zoom >= HomesZoom);
+            }
+        }
+
+        public void FindPlayer()
+        {
+            Vector3 position = player.transform.position;
+            scale = Mathf.Max(scale, baseScale * FirstZoom);
+            MoveView(new Vector2(position.x - area.min.x, area.max.z - position.z));
+            Resize();
+        }
+
+        public void ShowAll()
+        {
+            scale = baseScale;
+            MoveView(new Vector2(area.size.x, area.size.z) / 2f);
+            Resize();
+        }
+
+        public void RemoveMarks() => marks.Clear();
 
         /// <summary>Makes it larger or smaller, and keeps what is below the pointer there.</summary>
         private void ZoomAt(Vector2 pointer, float factor)
         {
-            Vector2 aside = Unturn(pointer - Vector2.one * size / 2f);
+            Vector2 aside = Unturn(pointer - Middle);
             Vector2 below = view + aside / scale;
             scale = Mathf.Clamp(scale * factor, baseScale, baseScale * MaxZoom);
             MoveView(below - aside / scale);
@@ -274,19 +322,30 @@ namespace ProjectZ.UI
             return dot;
         }
 
-        private void AddName(string text, Vector3 position)
+        private void AddName(MapName name)
         {
-            Label label = UiStyle.CreateText(text, 13);
-            label.style.position = Position.Absolute;
-            label.style.width = NameWidth;
-            label.style.height = NameHeight;
-            label.style.rotate = new Rotate(new Angle(-turn));
-            world.Add(label);
-            names.Add((label, position));
-            PutName(label, position);
+            // As wide as any name, so that its middle is known before there is a layout.
+            var place = new VisualElement { pickingMode = PickingMode.Ignore };
+            place.style.position = Position.Absolute;
+            place.style.width = NameWidth;
+            place.style.height = NameHeight;
+            place.style.alignItems = Align.Center;
+            // Below a building, which would be hidden otherwise.
+            place.style.justifyContent = name.Rank == 0 ? Justify.Center : Justify.FlexEnd;
+            place.style.rotate = new Rotate(new Angle(-turn));
+            Label label = name.Rank == 0 ? UiStyle.CreateHead(name.Text, 21, TextAnchor.MiddleCenter) : UiStyle.CreateText(name.Text, name.Rank == 1 ? 13 : 11);
+            label.style.whiteSpace = WhiteSpace.NoWrap;
+            label.style.paddingLeft = label.style.paddingRight = 6f;
+            label.style.paddingTop = label.style.paddingBottom = 1f;
+            label.style.backgroundColor = new Color(0.03f, 0.04f, 0.04f, name.Rank == 0 ? 0.5f : 0.72f);
+            UiStyle.SetCorners(label, 2f);
+            place.Add(label);
+            world.Add(place);
+            names.Add((place, name));
+            PutName(place, name.Position);
         }
 
-        private void PutName(Label label, Vector3 position)
+        private void PutName(VisualElement label, Vector3 position)
         {
             Vector2 place = ToMap(position);
             label.style.left = place.x - NameWidth / 2f;

@@ -46,6 +46,10 @@ GOOD TO KNOW
 - The map is large. Take a car, and look at it with M: a lake in the west, a harbour in
   the east, forest in the north and farms in the south.
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
+- The stronger the gun, the further zombies hear it: a pistol 22 m, a shotgun 42 m,
+  a hunting rifle 58 m, and a sniper rifle 75 m. The bag (I) shows it.
+- A chainsaw cuts zombies and trees while you hold the button. It is loud, and a
+  fuel can fills it.
 - A crouching hit on a zombie that has not noticed you does 4 times the damage.
 - With a knife, bat or machete the right button is a strong attack. It costs
   stamina, hits twice as hard and throws zombies back.

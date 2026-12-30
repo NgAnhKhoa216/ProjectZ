@@ -59,6 +59,7 @@ namespace ProjectZ.Editor
             ("Smg", "ReloadPistol"),
             ("Shotgun", "ReloadShotgun"),
             ("HuntingRifle", "ReloadPistol"),
+            ("SniperRifle", "ReloadPistol"),
             ("AssaultRifle", "ReloadPistol")
         };
 
@@ -68,6 +69,8 @@ namespace ProjectZ.Editor
             ("Smg", "Magazine"),
             ("Shotgun", "RackShotgun"),
             ("HuntingRifle", "Magazine"),
+            ("SniperRifle", "Magazine"),
+            ("Chainsaw", "Gun"),
             ("AssaultRifle", "Magazine"),
             ("Knife", "Gun"),
             ("Machete", "Blade"),
@@ -77,11 +80,12 @@ namespace ProjectZ.Editor
 
         private static readonly (string Weapon, string Shot)[] Shots =
         {
-            ("Pistol", "ShotPistol"),
-            ("Smg", "ShotSmg"),
-            ("Shotgun", "ShotShotgun"),
-            ("HuntingRifle", "ShotRifle"),
-            ("AssaultRifle", "ShotAssault"),
+            ("Pistol", "GunPistol"),
+            ("Smg", "GunSmg"),
+            ("Shotgun", "GunShotgun"),
+            ("HuntingRifle", "GunRifle"),
+            ("AssaultRifle", "GunAssault"),
+            ("SniperRifle", "GunSniper"),
             ("Machete", "Blade")
         };
 
@@ -169,6 +173,22 @@ namespace ProjectZ.Editor
             if (Missing.Count == 0) Debug.Log("Project Z: all recorded sounds are in use.");
             else Debug.LogWarning($"Project Z: no recordings in Audio/{string.Join(", Audio/", Missing)}. " +
                 "Those keep their current sound. Run tools/audio/fetch_recordings.py to get them.");
+        }
+
+        /// <summary>Gives every gun its own shot, made of the recordings by tools/audio/mix_shots.py.</summary>
+        internal static void UseGunMixes()
+        {
+            foreach ((string weapon, string shot) in Shots)
+            {
+                if (!shot.StartsWith("Gun")) continue;
+                var config = Load<WeaponConfig>(weapon);
+                Replace(config, "<AttackSounds>k__BackingField", LoadFolder(shot));
+                // People hear it from further away than zombies understand it.
+                const float further = 2.2f;
+                var serialized = new SerializedObject(config);
+                PrototypeSetup.Property(serialized, "<AttackSounds>k__BackingField").FindPropertyRelative("range").floatValue = config.NoiseRange * further;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         private static T Load<T>(string file) where T : ScriptableObject

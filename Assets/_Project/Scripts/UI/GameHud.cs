@@ -27,8 +27,8 @@ namespace ProjectZ.UI
         private const float MiniMapScale = 2.6f;
         private const float MapSize = 610f;
 
-        /// <summary>The map is turned by 45 degrees, so it is as wide as this part of both sides together.</summary>
-        private const float Diagonal = 0.72f;
+        /// <summary>The map is turned by 45 degrees, so the land is as wide as this part of both sides together.</summary>
+        private const float Diagonal = 0.57f;
         private const float Edge = 14f;
         private const float MessageBottom = 130f;
 
@@ -86,12 +86,13 @@ namespace ProjectZ.UI
         private VisualElement building;
 
         /// <summary>Everything that makes room for an open screen.</summary>
-        private readonly VisualElement play = new VisualElement();
+        private VisualElement play;
         private ScreenFrame frame;
         private CraftingScreen crafting;
         private VisualElement slotRow;
         private MapView miniMap;
         private MapView map;
+        private MapScreen mapScreen;
         private SurvivorScreen survivor;
         private HealthScreen healthScreen;
         private StorageScreen storageScreen;
@@ -118,7 +119,8 @@ namespace ProjectZ.UI
 
             root.Add(hurt = CreateHurtFrame());
             root.Add(sleepCover = CreateSleepCover());
-            root.Add(play);
+            // Not in the field: Unity makes this script while it loads the scene, before there can be elements.
+            root.Add(play = new VisualElement());
             Place(play, 0f, 0f, 0f, 0f);
             play.Add(CreateTopLeft());
             play.Add(CreateTopRight());
@@ -237,7 +239,7 @@ namespace ProjectZ.UI
                 case PlayerNotice.TooHungry: return "You are too hungry to sleep. Eat something first";
                 case PlayerNotice.TooThirsty: return "You are too thirsty to sleep. Drink something first";
                 case PlayerNotice.TooColdToSleep: return "You are freezing. Get warm before you sleep";
-                case PlayerNotice.NoCar: return "That is for a car. Stand next to one";
+                case PlayerNotice.NoCar: return "That is for a car or a chainsaw. Stand next to a car, or take the saw";
                 case PlayerNotice.CarIsFine: return "This car does not need that now";
                 case PlayerNotice.NoWood: return "You have no wood";
                 case PlayerNotice.BedTaken: return "Somebody sleeps here already";
@@ -390,10 +392,7 @@ namespace ProjectZ.UI
             frame.AddScreen(GamePanel.Bag, survivor = new SurvivorScreen(session, player, input), ("Click", "use"), ("Right click", "drop"));
             frame.AddScreen(GamePanel.Health, healthScreen = new HealthScreen(player, input), ("Click", "treat a part of the body with what you have"));
             frame.AddScreen(GamePanel.Crafting, crafting = new CraftingScreen(player, input), ("Wheel", "choose"), ("F", "craft"));
-            var middle = new VisualElement();
-            middle.style.alignItems = Align.Center;
-            middle.Add(map);
-            frame.AddScreen(GamePanel.Map, middle, ("Wheel", "zoom"), ("Drag", "move"), ("Click", "set or remove a mark"));
+            frame.AddScreen(GamePanel.Map, mapScreen = new MapScreen(map), ("Wheel", "zoom"), ("Drag", "move"), ("Click", "set or remove a mark"));
             frame.AddScreen(GamePanel.Storage, storageScreen = new StorageScreen(player, input, session.Catalog),
                 ("Click", "move to the other side"), ("E", "close"));
         }
@@ -404,7 +403,7 @@ namespace ProjectZ.UI
             // The building panel needs its corner.
             bool isMiniMapOpen = input.Panel == GamePanel.None && !input.BuildMode.IsOpen && !player.Health.IsDead;
             UiStyle.Show(miniMap, isMiniMapOpen);
-            if (isMapOpen) map.Refresh();
+            if (isMapOpen) mapScreen.Refresh();
             if (isMiniMapOpen) miniMap.Refresh();
         }
 
@@ -497,7 +496,8 @@ namespace ProjectZ.UI
             weaponName.text = current.Config.DisplayName;
             if (current.Melee != null)
             {
-                rounds.text = current.Melee.CanBreak ? $"{current.Melee.HitsLeft} hits" : "";
+                rounds.text = current.Config.IsMotor ? $"Fuel {Mathf.CeilToInt(100f * current.Melee.HitsLeft / current.Melee.MaxHits)}%"
+                    : current.Melee.CanBreak ? $"{current.Melee.HitsLeft} hits" : "";
             }
             else
             {

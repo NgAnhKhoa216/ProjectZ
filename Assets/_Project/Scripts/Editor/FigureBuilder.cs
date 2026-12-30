@@ -61,7 +61,7 @@ namespace ProjectZ.Editor
         {
             foreach (string name in new[]
             {
-                "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat", "Axe"
+                "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw"
             })
             {
                 Mesh mesh = SaveWeapon(name);

@@ -55,12 +55,13 @@ namespace ProjectZ.Editor
         {
             GameObject menu = GameObject.Find("Menu");
             if (menu == null) throw new InvalidOperationException($"{ScenePath} has no 'Menu' object");
-            if (menu.GetComponent<AudioSource>() != null) return;
-
-            var music = menu.AddComponent<AudioSource>();
-            music.clip = LoadSound("MusicCalm");
+            var music = menu.GetComponent<AudioSource>();
+            if (music == null) music = menu.AddComponent<AudioSource>();
+            // Not the calm music of the game: it is so low that the speakers of a laptop cannot play it.
+            music.clip = LoadSound("MusicMenu");
             music.loop = true;
-            music.volume = 0.35f;
+            // MenuScreen lets it come slowly.
+            music.volume = 0f;
         }
 
         internal static PanelSettings LoadOrCreatePanel()

@@ -39,7 +39,8 @@ Their numbers in network messages start at 128. `IInteractable` is what the inte
 
 The screens are built in code. `UiStyle` has the colours and building blocks, and `UI/RuntimeTheme.tss` the fonts and what
 changes under the mouse. `GameHud` shows what is visible while playing, and `ScreenFrame` puts tabs and keys around the
-open screen. Lists keep their rows and only change their content, because a row that is made again misses its click.
+open screen. Never create an element in a field of a
+`MonoBehaviour`: Unity runs that while it loads the scene. Lists keep their rows and only change their content, because a row that is made again misses its click.
 
 Look: `TownModel` turns the plan of the town into low-poly shapes, and `TownLooks` gives each surface a muted colour and a
 nearly grey texture. Both are plain data without Unity types, so the town can be drawn and tested without the editor.

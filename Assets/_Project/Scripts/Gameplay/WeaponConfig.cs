@@ -85,7 +85,13 @@ namespace ProjectZ.Gameplay
         /// <summary>What a felled tree leaves.</summary>
         [field: SerializeField] public ItemConfig ChopItem { get; private set; }
 
-        /// <summary>Hits until it breaks. 0 means it never breaks.</summary>
+        /// <summary>Hits until it breaks. 0 means it never breaks. For one with a motor, strikes until the tank is empty.</summary>
         [field: SerializeField, Min(0)] public int MaxHits { get; private set; }
+
+        /// <summary>Cuts as long as the button is held, is heard like a gun, and needs fuel instead of breaking.</summary>
+        [field: SerializeField] public bool IsMotor { get; private set; }
+
+        /// <summary>Whether zombies hear an attack from NoiseRange metres.</summary>
+        public bool IsLoud => Kind == WeaponKind.Gun || IsMotor;
     }
 }

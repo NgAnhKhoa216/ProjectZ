@@ -104,6 +104,7 @@ The release waits for these. The order is the wish of the project owner.
 | 4. Nature | 713 trees of 4 species in 16 shapes, denser woods and trees between the houses, thick grass, ferns, flowers, bushes, stones and fallen trunks. An axe fells a tree with 6 strikes, or 3 strong ones. It falls away from the player, crushes zombies, leaves a stump and drops wood. Crowns between the camera and the player are hidden. Needs Rebuild Town | Written, not run in Unity |
 | 5. The really big map | About 3 times the land, with a lake, a sea, beaches, forests, fields and rocks as its edge instead of a square. 91 buildings, about half of them new: a village at the lake, a harbour with containers and halls, cabins, a sawmill and a campsite in the north, farms in the south. New buildings have several rooms, and all have furniture: about 2100 pieces of over 50 kinds, also rugs, papers and stains. 22 vehicles, 24 starts, 263 boxes. Radio parts are hidden in 4 kinds of places each, with vaguer hints. The town is now built from its plan when the game starts, so the scene file is small. Needs Rebuild Town and a new game | Written, not run in Unity |
 | 6. New look of all screens | Nearly black panels with thin lines and orange marks, after the reference picture of the project owner, and an own font. Tabs for inventory, health, crafting and map, an item list with kinds, equipment around the figure, crafting by mouse. Slim health bars, clock above the map, labels for what is wrong, a dashboard in cars, a goal list, and a main menu with a picture of the town. Shooting is no longer possible while the crafting screen is open | Written, not run in Unity. Every screen was drawn from its real code with a stand-in for UI Toolkit |
+| 7. Before the release | Every gun has its own shot and its own echo: the stronger, the deeper, longer and further. Zombies hear strong guns from further away. New: sniper rifle and chainsaw with a fuel tank. The map is drawn like a printed one, with a legend, area names and colours for what a building holds. The menu has its own music and 5 moving scenes with fog and walking zombies. Fix: no HUD in the editor, because one element was made while Unity still loaded the scene | Written, not run in Unity |
 
 ## Test results
 
@@ -179,7 +180,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 33. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 34. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

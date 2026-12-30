@@ -19,6 +19,10 @@ namespace ProjectZ.Gameplay
         private const float SecondsBetweenRummages = 0.7f;
         private const float SecondsBetweenHeartbeats = 0.85f;
         private const float SecondsBetweenTails = 0.25f;
+        private const float SecondsSawing = 0.3f;
+
+        /// <summary>How far the quietest and the loudest gun are heard by zombies.</summary>
+        private const float QuietGun = 20f, LoudGun = 75f;
         private const int HordeVoices = 9;
         private const float HordeDistance = 9f;
         private const float EngineRange = 60f;
@@ -69,6 +73,9 @@ namespace ProjectZ.Gameplay
             public int ShotFrame = -1;
             public float NextTail;
             public bool WasVaulting;
+            public AudioSource SawIdle;
+            public AudioSource SawRun;
+            public float SawsUntil;
         }
 
         private void Awake()
@@ -166,10 +173,11 @@ namespace ProjectZ.Gameplay
             return source;
         }
 
-        private void Play(SoundSet set, Vector3 position, AudioClip clip = null, float volumeFactor = 1f)
+        private void Play(SoundSet set, Vector3 position, AudioClip clip = null, float volumeFactor = 1f, float pitch = 1f, float rangeFactor = 1f)
         {
             clip = clip == null ? set.Pick() : clip;
-            if (clip == null || (position - transform.position).sqrMagnitude > set.range * set.range) return;
+            float range = set.range * rangeFactor;
+            if (clip == null || (position - transform.position).sqrMagnitude > range * range) return;
 
             // The oldest voice is reused, even when it is still playing.
             AudioSource voice = voices[nextVoice];
@@ -177,8 +185,8 @@ namespace ProjectZ.Gameplay
             voice.transform.position = position;
             voice.clip = clip;
             voice.volume = set.volume * volumeFactor * GameSettings.Effects;
-            voice.maxDistance = set.range;
-            voice.pitch = 1f + Random.Range(-set.pitchVariation, set.pitchVariation);
+            voice.maxDistance = range;
+            voice.pitch = pitch * (1f + Random.Range(-set.pitchVariation, set.pitchVariation));
             voice.Play();
         }
 
@@ -196,7 +204,8 @@ namespace ProjectZ.Gameplay
             };
             player.Weapons.Swung += move =>
             {
-                if (move == MeleeMove.Strong) StartCoroutine(PlayStrong(player));
+                if (player.Weapons.Current.Config.IsMotor) walker.SawsUntil = Time.time + SecondsSawing;
+                else if (move == MeleeMove.Strong) StartCoroutine(PlayStrong(player));
                 else PlayAttack(player);
             };
             player.Health.Damaged += amount =>
@@ -235,7 +244,33 @@ namespace ProjectZ.Gameplay
                 : area > 0f ? bank.tailRoom
                 : IsBetweenHouses(position) ? bank.tailStreet
                 : bank.tailField;
-            Play(tail, position);
+            // A small gun has a short and high echo. A big one is deep, long and heard from far away.
+            float power = Mathf.Clamp01((walker.Character.Weapons.Current.Config.NoiseRange - QuietGun) / (LoudGun - QuietGun));
+            Play(tail, position, null, Mathf.Lerp(0.6f, 1.4f, power), Mathf.Lerp(1.3f, 0.72f, power), Mathf.Lerp(0.8f, 2f, power));
+            if (power > 0.25f && area <= 0f) Play(bank.tailFar, position, null, Mathf.Lerp(0.35f, 1f, power), Mathf.Lerp(1.15f, 0.85f, power));
+        }
+
+        /// <summary>Whoever holds a chainsaw is heard all the time, and much louder while it cuts.</summary>
+        private void PlaySaw(Walker walker)
+        {
+            PlayerCharacter player = walker.Character;
+            bool isOn = player != null && !player.Health.IsDead && player.Car == null && !player.IsDown && player.Weapons.Current.Config.IsMotor;
+            if (walker.SawIdle == null)
+            {
+                if (!isOn) return;
+                walker.SawIdle = CreateLoop("Chainsaw Idle", bank.chainsawIdle);
+                walker.SawRun = CreateLoop("Chainsaw", bank.chainsawRun);
+                walker.SawIdle.spatialBlend = walker.SawRun.spatialBlend = 1f;
+                walker.SawIdle.maxDistance = 22f;
+                walker.SawRun.maxDistance = 80f;
+            }
+
+            if (player != null) walker.SawIdle.transform.position = walker.SawRun.transform.position = player.transform.position;
+            bool isCutting = isOn && Time.time < walker.SawsUntil;
+            float step = Time.deltaTime * 6f;
+            walker.SawIdle.volume = Mathf.MoveTowards(walker.SawIdle.volume, isOn && !isCutting ? 0.4f * GameSettings.Effects : 0f, step);
+            walker.SawRun.volume = Mathf.MoveTowards(walker.SawRun.volume, isCutting ? 0.95f * GameSettings.Effects : 0f, step);
+            walker.SawRun.pitch = Mathf.Lerp(walker.SawRun.pitch, isCutting ? 1.08f : 0.7f, Time.deltaTime * 7f);
         }
 
         /// <summary>Whether house walls stand on at least half of all sides.</summary>
@@ -468,6 +503,7 @@ namespace ProjectZ.Gameplay
                 engine.pitch = Mathf.Lerp(engine.pitch, (0.75f + car.SpeedShare * 1.1f) * car.EnginePitch, Time.deltaTime * 5f);
             }
 
+            foreach (Walker walker in walkers) PlaySaw(walker);
             int chasing = 0;
             foreach (ZombieController zombie in spawner.Spawned)
             {

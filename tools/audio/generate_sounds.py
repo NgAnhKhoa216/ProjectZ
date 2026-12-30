@@ -392,6 +392,78 @@ def radio():
     return band(s, 400, 3200)
 
 
+def tail_far():
+    """The shot comes back from hills and house fronts, one after the other, and rolls away."""
+    seconds = 5.0
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for i, delay in enumerate([0.42, 0.78, 1.25, 1.95, 2.8]):
+        part = t[: len(t) - int(delay * RATE)]
+        thud = band(rng.standard_normal(len(part)), 45, 620 / (1 + 0.45 * i)) * decay(part, 0.16 + 0.1 * i, 0.02 + 0.015 * i)
+        out[int(delay * RATE):] += norm(thud) * 0.72 ** i
+    roll = 0.55 + 0.45 * np.sin(2 * np.pi * 1.7 * t) * np.sin(2 * np.pi * 0.6 * t + 1)
+    return out + norm(band(noise(seconds), 40, 300)) * decay(np.maximum(t - 0.3, 0), 1.1, 0.4) * roll * 0.6
+
+
+def motor(strokes, seconds, roughness, low, high):
+    """A small two-stroke engine. It repeats after a whole number of strokes, so the end meets the start."""
+    count = round(strokes * seconds)
+    size = int(seconds * LOOP_RATE)
+    out = np.zeros(size)
+    for i in range(count):
+        start = int((i + rng.uniform(-0.03, 0.03) * roughness) * size / count)
+        t = np.arange(int(LOOP_RATE * 0.03)) / LOOP_RATE
+        pop = np.exp(-t / 0.0035) * np.sin(2 * np.pi * rng.uniform(low, high) * t) * rng.uniform(1 - 0.45 * roughness, 1)
+        out[(start + np.arange(len(t))) % size] += pop
+    return out + norm(band(rng.standard_normal(size), 900, 6500, LOOP_RATE)) * 0.12
+
+
+def menu_music():
+    """Slow and sad: a piano over long chords, one minute that ends where it began."""
+    beat, chords = 0.8, [(57, 0, 3, 7), (53, 0, 4, 7), (48, 0, 4, 7), (55, 0, 4, 7), (57, 0, 3, 7), (53, 0, 4, 7), (50, 0, 3, 7), (52, 0, 4, 7)]
+    bar = beat * 8
+    size = int(bar * len(chords) * LOOP_RATE)
+    piano, pad = np.zeros(size), np.zeros(size)
+
+    def pitch(note):
+        return 440 * 2 ** ((note - 69) / 12)
+
+    def strike(note, at, loud):
+        t = np.arange(int(4.5 * LOOP_RATE)) / LOOP_RATE
+        f = pitch(note)
+        tone_ = sum(np.sin(2 * np.pi * f * k * (1 + 0.0004 * k * k) * t) * np.exp(-t * (0.55 + 0.5 * k)) / k ** 1.5 for k in range(1, 7))
+        tone_ *= np.minimum(t / 0.004, 1) * np.minimum((4.5 - t) / 0.3, 1)
+        piano[(int(at * LOOP_RATE) + np.arange(len(t))) % size] += tone_ * loud
+
+    # Over the arpeggio, in A minor. None is a rest.
+    melody = [76, None, 74, 72, None, 69, None, None, 72, None, None, 71, 69, None, None, None,
+              67, None, 72, None, 76, None, 74, None, 74, None, None, 71, None, 67, None, None,
+              76, None, 77, 76, None, 72, None, None, 81, None, 79, 77, None, 76, None, None,
+              74, None, 77, None, 76, None, 74, None, 71, None, None, 68, None, None, None, None]
+    for i, (root, *steps) in enumerate(chords):
+        start = i * bar
+        strike(root - 12, start, 0.9)
+        for j, step in enumerate([0, 2, 1, 2, 0, 2, 1, 2]):
+            strike(root + steps[step], start + j * beat + rng.uniform(0, 0.02), 0.34 + (0.1 if j % 4 == 0 else 0))
+        for j in range(8):
+            note = melody[i * 8 + j]
+            if note:
+                strike(note, start + j * beat + rng.uniform(0, 0.03), 0.62)
+        length = int((bar + 2.4) * LOOP_RATE)
+        t = np.arange(length) / LOOP_RATE
+        shape = np.minimum(t / 2.4, 1) * np.minimum((bar + 2.4 - t) / 2.4, 1)
+        strings = sum(np.sin(2 * np.pi * pitch(root + step - 12 * (n == 0)) * detune * t + rng.random() * 6.28) * (0.5 if step else 0.8)
+                      for n, step in enumerate(steps) for detune in (0.997, 1, 1.0035))
+        pad[(int(start * LOOP_RATE) + np.arange(length)) % size] += strings * shape
+    dry = norm(piano) + norm(pad) * 0.3
+    # A large empty hall. The transform treats the signal as endless, which is what a loop is.
+    t = np.arange(size) / LOOP_RATE
+    hall = band(rng.standard_normal(size), 150, 3500, LOOP_RATE) * np.exp(-t / 0.75)
+    wet = np.fft.irfft(np.fft.rfft(dry) * np.fft.rfft(hall), size)
+    wind_ = norm(band(rng.standard_normal(size), 200, 900, LOOP_RATE)) * (0.5 + 0.5 * np.sin(2 * np.pi * 3 * t / t[-1]))
+    return norm(dry) + norm(wet) * 0.55 + wind_ * 0.05
+
+
 def save(folder, name, signal, peak, rate=RATE):
     if rate == RATE:
         # Ends at silence, or the cut would click.
@@ -474,6 +546,10 @@ def main():
     for i in range(1, 4):
         save(folder, f"Chop{i}", chop(), 0.9)
     save(folder, "TreeFall", tree_fall(), 0.95)
+    save(folder, "TailFar", tail_far(), 0.9)
+    save(folder, "ChainsawIdle", motor(38, 2.0, 1.0, 150, 260), 0.7, LOOP_RATE)
+    save(folder, "ChainsawRun", motor(128, 2.0, 0.4, 420, 900), 0.85, LOOP_RATE)
+    save(folder, "MusicMenu", menu_music(), 0.8, LOOP_RATE)
 
 
 if __name__ == "__main__":

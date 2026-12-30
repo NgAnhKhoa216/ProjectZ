@@ -350,6 +350,20 @@ namespace ProjectZ.Editor
                 ("MaxHits", 40));
             WeaponConfig axe = Weapon("Axe", ("DisplayName", "Axe"), ("Kind", (int)WeaponKind.Melee), ("Damage", 60f), ("Range", 1.8f),
                 ("SecondsBetweenShots", 0.85f), ("ArcDegrees", 90f), ("MaxHits", 150), ("ChopPower", 1), ("ChopItem", wood));
+            WeaponConfig sniper = Weapon("SniperRifle", ("DisplayName", "Sniper rifle"), ("Damage", 280f), ("Range", 62f),
+                ("SecondsBetweenShots", 1.7f), ("SpreadDegrees", 0.1f), ("Pierce", 4), ("MagazineSize", 5), ("ReloadSeconds", 3.2f),
+                ("NoiseRange", 75f), ("Ammo", rifleAmmo));
+            // 450 strikes are about a minute of cutting.
+            WeaponConfig chainsaw = Weapon("Chainsaw", ("DisplayName", "Chainsaw"), ("Kind", (int)WeaponKind.Melee), ("Damage", 26f),
+                ("Range", 1.9f), ("SecondsBetweenShots", 0.13f), ("ArcDegrees", 60f), ("MaxHits", 450), ("IsMotor", true),
+                ("NoiseRange", 45f), ("ChopPower", 1), ("ChopItem", wood));
+            ItemConfig sniperItem = Item("SniperRifleItem", ("DisplayName", "Sniper rifle"), ("MaxStack", 1), ("Weapon", sniper));
+            ItemConfig chainsawItem = Item("ChainsawItem", ("DisplayName", "Chainsaw"), ("MaxStack", 1), ("Weapon", chainsaw));
+            // Before, most guns were as quiet as a pistol.
+            MakeLouder(shotgun, 22f, 42f);
+            MakeLouder(smg, 22f, 28f);
+            MakeLouder(assault, 30f, 46f);
+            MakeLouder(rifle, 35f, 58f);
             ItemConfig axeItem = Item("AxeItem", ("DisplayName", "Axe"), ("MaxStack", 1), ("Weapon", axe));
             ItemConfig rifleItem = Item("HuntingRifleItem",
                 ("DisplayName", "Hunting rifle"), ("MaxStack", 1), ("Weapon", rifle));
@@ -432,6 +446,7 @@ namespace ProjectZ.Editor
             ClimbSlower(player);
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
+            HoldProperly(sniper, Core.ReloadStyle.Bolt, true);
             FightProperly(bat, Core.MeleeStyle.Bat, 7.5f, 1.5f);
             FightProperly(machete, Core.MeleeStyle.Blade, 5f, 1.1f);
             FightProperly(axe, Core.MeleeStyle.Bat, 6.5f, 1.3f);
@@ -439,6 +454,15 @@ namespace ProjectZ.Editor
             foreach ((string name, float chance) in new[] { ("FarmLoot", 0.35f), ("CampLoot", 0.3f), ("GarageLoot", 0.15f), ("WarehouseLoot", 0.15f) })
             {
                 AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), axeItem, chance, 1, 1);
+            }
+
+            foreach ((string name, ItemConfig item, float chance) in new[]
+            {
+                ("GarageLoot", chainsawItem, 0.1f), ("FarmLoot", chainsawItem, 0.12f), ("FactoryLoot", chainsawItem, 0.07f), ("CampLoot", chainsawItem, 0.08f),
+                ("MilitaryLoot", sniperItem, 0.16f), ("CheckpointLoot", sniperItem, 0.08f), ("PoliceLoot", sniperItem, 0.04f)
+            })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), item, chance, 1, 1);
             }
 
             ItemConfig vest = Item("ArmorVest", ("DisplayName", "Body armor"), ("MaxStack", 1), ("Wears", (int)Core.Gear.Vest));
@@ -511,6 +535,15 @@ namespace ProjectZ.Editor
             Property(serialized, "<MeleeStyle>k__BackingField").intValue = (int)style;
             Property(serialized, "<StrongPush>k__BackingField").floatValue = push;
             Property(serialized, "<StaggerSeconds>k__BackingField").floatValue = stagger;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Zombies hear it further. A number changed by hand stays.</summary>
+        private static void MakeLouder(WeaponConfig gun, float before, float after)
+        {
+            if (!Mathf.Approximately(gun.NoiseRange, before)) return;
+            var serialized = new SerializedObject(gun);
+            Property(serialized, "<NoiseRange>k__BackingField").floatValue = after;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
@@ -1101,6 +1134,9 @@ namespace ProjectZ.Editor
             FillLoop("fire", "Fire");
             FillLoop("engine", "Engine");
             FillLoop("helicopter", "Helicopter");
+            FillSet("tailFar", "TailFar");
+            FillLoop("chainsawIdle", "ChainsawIdle");
+            FillLoop("chainsawRun", "ChainsawRun");
             FillSet("radio", "Radio");
             FillSet("crash", "Crash1", "Crash2");
             FillSet("crashWood", "CrashWood1", "CrashWood2");
@@ -1125,6 +1161,9 @@ namespace ProjectZ.Editor
             FillWeapon("Axe", "Swing");
             FillWeapon("HuntingRifle", "Rifle");
             FillWeapon("AssaultRifle", "AssaultRifle");
+            FillWeapon("SniperRifle", "Rifle");
+            FillWeapon("Chainsaw", "Swing");
+            SoundPacks.UseGunMixes();
 
             void FillSet(string field, params string[] sounds)
             {

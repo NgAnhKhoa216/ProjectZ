@@ -166,6 +166,7 @@ namespace ProjectZ.UI
             Show("Weapon", weapon.DisplayName);
             Show("Weapon damage", $"{weapon.Damage * (1f + bonus):0}{pellets}");
             Show("Attacks", $"{1f / Mathf.Max(0.01f, weapon.SecondsBetweenShots):0.0} per second");
+            Show("Zombies hear it", weapon.IsLoud ? $"{weapon.NoiseRange:0} m away" : "no");
             Show("Sneak attack", weapon.Kind == WeaponKind.Melee ? $"x {weapon.SneakMultiplier:0.#}" : "melee only");
         }
 
