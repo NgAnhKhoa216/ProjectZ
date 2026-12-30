@@ -4,8 +4,8 @@ Usage: python3 tools/audio/mix_reloads.py [folder with sounds of your own]
 Needs numpy and ffmpeg. It runs mix_shots.py first, and adds the pump or bolt to the shots of three guns.
 
 Without a folder it uses the free recordings and writes to Audio, for everybody.
-With a folder it takes NAME_shot.mp3, NAME_reload.mp3 (a whole reload) or NAME_action.mp3 (one pump, bolt or slide), and
-writes to Audio/MyGuns, which wins over the others. That one is not in git: most sites, like ElevenLabs, allow their
+With a folder it takes NAME_shot.mp3, NAME_out.mp3 (old magazine out, or bolt open), NAME_in.mp3 (magazine, shell or
+cartridge in) and NAME_action.mp3 (one pump, bolt or slide). What is missing comes from the free recordings. It writes to Audio/MyGuns, which wins over the others. That one is not in git: most sites, like ElevenLabs, allow their
 sounds in a game, but not as files that anybody can download. NAME is Pistol, Smg, Shotgun, Rifle, Assault or Sniper.
 ChainsawIdle.mp3 and ChainsawRun.mp3 are loops.
 """
@@ -31,6 +31,13 @@ GUNS = {
     "Shotgun": ("shells", 2.2, 0.85, 1.0),
     "Rifle": ("bolt", 2.6, 1.1, 0.9),
     "Sniper": ("bolt", 3.2, 1.7, 0.72),
+}
+# The free recording for each part: file, start and end in seconds.
+CLICK, SLIDE = ("Gun/metalLatch.ogg",), ("ReloadPistol/reload.wav", 1.0, 1.35)
+FREE = {
+    "magazine": {"out": ("Magazine/clipload2.wav",), "in": ("ReloadPistol/reload.wav", 0.58, 0.78), "action": SLIDE},
+    "shells": {"out": CLICK, "in": ("ReloadShotgun/First_Shell.mp3", 0.35, 0.6), "action": ("RackShotgun/Rack.mp3", 0.55, 1.1)},
+    "bolt": {"out": CLICK, "in": ("Ammo/singlebullet1.wav",), "action": SLIDE},
 }
 
 
@@ -70,34 +77,32 @@ def write(folder, name, sound, peak, fade=400):
         f.writeframes((sound * peak * 32767).astype("<i2").tobytes())
 
 
-def reload(kind, seconds, speed, action):
+def reload(kind, seconds, away, bring, action):
+    """away: the old magazine goes out, or the bolt opens. bring: a magazine, shell or cartridge goes in."""
     out = np.zeros(int((seconds + 0.25) * RATE))
     if kind == "shells":
         for i in range(4):
-            shell = cut("ReloadShotgun/First_Shell.mp3", 0.35, 0.6)
-            put(out, shell, seconds * 0.8 * (i + 0.8) / 4, 0.55, 1.15 + 0.04 * (i % 3))
-        put(out, action, seconds * 0.87, 1.0, speed)
+            put(out, bring, seconds * 0.8 * (i + 0.8) / 4, 0.55, 1 + 0.04 * (i % 3))
+        put(out, action, seconds * 0.87)
     elif kind == "bolt":
-        put(out, cut("Gun/metalLatch.ogg"), seconds * 0.04, 0.6, speed)
-        put(out, cut("Magazine/clipload1.wav"), seconds * 0.12, 0.55, speed)
+        put(out, away, seconds * 0.05, 0.6)
         for at in (0.48, 0.75):
             for i in range(3):
-                put(out, cut("Ammo/singlebullet1.wav"), seconds * at + i * 0.07, 0.5, speed * (1 + 0.08 * i))
-        put(out, action, seconds * 0.85, 1.0, speed)
+                put(out, bring, seconds * at + i * 0.07, 0.5, 1 + 0.08 * i)
+        put(out, action, seconds * 0.85)
     else:
-        put(out, cut("Gun/metalClick.ogg", 0.05, 0.2), seconds * 0.07, 0.5, speed)
-        put(out, cut("Magazine/clipload2.wav"), seconds * 0.12, 0.5, speed * 0.85)
-        put(out, cut("ReloadPistol/reload.wav", 0.58, 0.78), seconds * 0.62, 0.9, speed)
-        put(out, action, seconds * 0.84, 1.0, speed)
+        put(out, away, seconds * 0.08, 0.5)
+        put(out, bring, seconds * 0.62, 0.9)
+        put(out, action, seconds * 0.84)
     return out
 
 
-def with_action(shot, action, between, speed):
+def with_action(shot, action, between):
     """The pump or bolt after a shot, much quieter than the shot itself."""
     start = CYCLE_START + (between * CYCLE_END - CYCLE_START) * 0.25
     out = np.zeros(max(len(shot), int((start + 0.7) * RATE)))
     put(out, shot, 0)
-    put(out, action, start, 0.3, speed)
+    put(out, action, start, 0.3)
     return out
 
 
@@ -113,27 +118,26 @@ def main():
         return norm(trim(read(path))) if path else None
 
     for gun, (kind, seconds, between, speed) in GUNS.items():
-        shot, whole, action = mine(gun + "_shot"), mine(gun + "_reload"), mine(gun + "_action")
-        if own and shot is None and whole is None and action is None:
+        parts = {part: mine(f"{gun}_{part}") for part in ("shot", "out", "in", "action")}
+        if own and all(part is None for part in parts.values()):
             continue
-        own_action = action is not None
-        if not own_action:
-            action = cut("RackShotgun/Rack.mp3", 0.55, 1.1) if kind == "shells" else cut("ReloadPistol/reload.wav", 1.0, 1.35)
-        pace = 1.0 if own_action else speed
-        if whole is not None:
-            # As long as the movement of the hands.
-            write(os.path.join(target, "Load" + gun), "Load" + gun, np.interp(np.linspace(0, len(whole) - 1, int(seconds * RATE)), np.arange(len(whole)), whole), 0.8)
-        elif not own or own_action:
-            write(os.path.join(target, "Load" + gun), "Load" + gun, reload(kind, seconds, pace, action), 0.8)
+        for part, free in FREE[kind].items():
+            if parts[part] is None:
+                sound = cut(*free)
+                parts[part] = np.interp(np.arange(0, len(sound), speed), np.arange(len(sound)), sound)
+        write(os.path.join(target, "Load" + gun), "Load" + gun, reload(kind, seconds, parts["out"], parts["in"], parts["action"]), 0.8)
 
+        shot = parts["shot"]
         folder = os.path.join(AUDIO, "Gun" + gun)
-        for name in sorted(n for n in os.listdir(folder) if n.endswith(".wav")):
-            i = int(name[-5])
-            source = np.interp(np.arange(0, len(shot), 1 + 0.035 * (i - 2)), np.arange(len(shot)), shot) if shot is not None else read(os.path.join(folder, name))
-            if shot is None and (own or not between):
+        for i in range(1, 4):
+            if shot is not None:
+                source, peak = np.interp(np.arange(0, len(shot), 1 + 0.035 * (i - 2)), np.arange(len(shot)), shot), 0.93
+            elif not own and between:
+                source = read(os.path.join(folder, f"Gun{gun}_{i}.wav"))
+                peak = np.abs(source).max()
+            else:
                 continue
-            peak = np.abs(source).max() if shot is None else 0.93
-            write(os.path.join(target, "Gun" + gun), name[:-4], with_action(source, action, between, pace) if between else source, peak)
+            write(os.path.join(target, "Gun" + gun), f"Gun{gun}_{i}", with_action(source, parts["action"], between) if between else source, peak)
         print(gun)
 
     for name in ("ChainsawIdle", "ChainsawRun"):
