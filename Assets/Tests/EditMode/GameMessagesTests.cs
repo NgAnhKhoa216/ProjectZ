@@ -51,6 +51,19 @@ namespace ProjectZ.Tests
             return world;
         }
 
+        [TestCaseSource(nameof(VehicleKinds))]
+        public void World_VehicleAtFullSpeed_KeepsItsSpeed(VehicleKind kind)
+        {
+            float speed = VehicleSpec.Of(kind).Tuning.maxSpeed;
+            var world = new WorldSnapshot { Tick = 1, Day = 1 };
+            world.Cars.Add(new CarSnapshot { Speed = speed });
+
+            Assert.That(GameMessages.TryReadWorld(GameMessages.WriteWorld(world), out WorldSnapshot read), Is.True);
+            Assert.That(read.Cars[0].Speed, Is.EqualTo(speed).Within(0.1f));
+        }
+
+        private static System.Array VehicleKinds => System.Enum.GetValues(typeof(VehicleKind));
+
         [Test]
         public void World_RoundTrip_KeepsValuesToTheCentimetre()
         {

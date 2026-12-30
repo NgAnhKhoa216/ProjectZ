@@ -10,6 +10,9 @@ namespace ProjectZ.UI
         private readonly GameSession session;
         private readonly Label hint;
         private readonly Button restart;
+
+        /// <summary>One click must not throw a whole game away.</summary>
+        private bool isRestartSure;
         private readonly VisualElement main = new VisualElement();
         private readonly VisualElement settings;
 
@@ -30,8 +33,14 @@ namespace ProjectZ.UI
             hint.style.color = UiStyle.Warning;
             main.Add(UiStyle.CreateButton("Continue", () => session.SetPaused(false), true));
             main.Add(UiStyle.CreateButton("Settings", () => ShowSettings(true)));
-            main.Add(restart = UiStyle.CreateButton("Restart", () =>
+            main.Add(restart = UiStyle.CreateButton("", () =>
             {
+                if (!isRestartSure)
+                {
+                    isRestartSure = true;
+                    return;
+                }
+
                 session.SetPaused(false);
                 session.Restart();
             }));
@@ -57,12 +66,14 @@ namespace ProjectZ.UI
             if (!session.IsPaused)
             {
                 ShowSettings(false);
+                isRestartSure = false;
                 return;
             }
 
             hint.text = session.IsSolo ? GameSaver.Status : session.IsReplica
                 ? "The game goes on while this is open."
                 : $"{GameSaver.Status} The game goes on while this is open. If you leave, it ends for everyone.";
+            restart.text = isRestartSure ? "Click again: this game will be lost" : "Restart";
             // Only the host can restart.
             UiStyle.Show(restart, !session.IsReplica);
         }

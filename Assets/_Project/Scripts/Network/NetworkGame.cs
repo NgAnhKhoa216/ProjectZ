@@ -226,8 +226,8 @@ namespace ProjectZ.Network
 
             for (int i = 0; i < windows.Length; i++)
             {
-                byte number = (byte)i;
-                windows[i].Beaten += place => SendAction(new ActionMessage { Kind = ActionKind.Beat, Subject = number });
+                int number = i;
+                windows[i].Beaten += place => SendAction(new ActionMessage { Player = (byte)(number >> 8), Kind = ActionKind.Beat, Subject = (byte)number });
             }
 
             foreach (Member member in members)
@@ -833,7 +833,8 @@ namespace ProjectZ.Network
 
             if (action.Kind == ActionKind.Beat)
             {
-                if (action.Subject < windows.Length) windows[action.Subject].ShowBeat();
+                int window = action.Player << 8 | action.Subject;
+                if (window < windows.Length) windows[window].ShowBeat();
                 return;
             }
 

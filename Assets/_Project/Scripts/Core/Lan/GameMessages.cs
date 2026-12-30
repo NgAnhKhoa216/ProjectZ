@@ -280,7 +280,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>A car knocked over a prop. Player and Subject are its number, and the line is its speed.</summary>
         Knock,
 
-        /// <summary>A zombie beats on a window. Subject is its number.</summary>
+        /// <summary>A zombie beats on a window. Player and Subject are its number.</summary>
         Beat,
 
         /// <summary>A car hit something hard. Player is its number, Subject the kind, and the line starts there.</summary>
@@ -326,7 +326,10 @@ namespace ProjectZ.Core.Lan
 
         public const int MaxCars = 24;
         private const float CarYawSteps = 100f;
-        private const float CarSpeedSteps = 8f;
+        private const float CarSpeedSteps = 6f;
+
+        /// <summary>In metres per second. Has to fit in one byte with these steps, and no vehicle is faster.</summary>
+        public const float MaxCarSpeed = 21f;
 
         /// <summary>Above the three bits for each seat.</summary>
         private const int CarLight = 1 << (CarSnapshot.Seats * 3);
@@ -458,7 +461,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((short)Math.Round(car.X * CentimetresPerMetre));
                 writer.Write((short)Math.Round(car.Z * CentimetresPerMetre));
                 writer.Write((ushort)Math.Round((car.Yaw % 360f + 360f) % 360f * CarYawSteps));
-                writer.Write((sbyte)Math.Round(Math.Max(-15f, Math.Min(15f, car.Speed)) * CarSpeedSteps));
+                writer.Write((sbyte)Math.Round(Math.Max(-MaxCarSpeed, Math.Min(MaxCarSpeed, car.Speed)) * CarSpeedSteps));
                 writer.Write(PackShare(car.Fuel));
                 writer.Write(PackShare(car.Health));
                 writer.Write((ushort)(car.Riders | (car.IsLightOn ? CarLight : 0) | (car.IsGlassBroken ? CarGlass : 0)));

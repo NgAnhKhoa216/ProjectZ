@@ -28,6 +28,16 @@ namespace ProjectZ.Gameplay
         private readonly List<ZombieController> members = new List<ZombieController>();
         private float untilRefill;
 
+        /// <summary>They only exist while a player is this near, because the map is large. Further than anybody sees.</summary>
+        private const float AwakeDistance = 100f;
+
+        /// <summary>So that they do not come and go when somebody stands at the edge.</summary>
+        private const float Margin = 10f;
+
+        // Alive, but nobody is near.
+        private int sleeping;
+        private bool hasStarted;
+
         private void Start()
         {
             if (spawner.IsReplica)
@@ -36,27 +46,41 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
-            // Otherwise they come as soon as the players are far enough away.
-            session.FindNearestLivingPlayer(transform.position, out float distance);
-            if (!spawner.KeepsAwayAtStart || distance >= minPlayerDistance) Fill();
+            // Those near a saved game wait until the players are far enough away.
+            sleeping = count;
         }
 
         private void Update()
         {
-            members.RemoveAll(animal => animal == null || animal.Health.IsDead);
-            if (members.Count > 0 || session.IsOver) return;
-
-            untilRefill -= Time.deltaTime;
-            if (untilRefill > 0f) return;
+            if (session.IsOver) return;
             session.FindNearestLivingPlayer(transform.position, out float distance);
-            if (distance >= minPlayerDistance) Fill();
+            members.RemoveAll(animal => animal == null || animal.Health.IsDead);
+            for (int i = members.Count - 1; i >= 0; i--)
+            {
+                session.FindNearestLivingPlayer(members[i].transform.position, out float away);
+                if (away <= AwakeDistance || distance <= AwakeDistance) continue;
+                spawner.RemoveAnimal(members[i]);
+                members.RemoveAt(i);
+                sleeping++;
+            }
+
+            if (members.Count == 0 && sleeping == 0)
+            {
+                untilRefill -= Time.deltaTime;
+                if (untilRefill <= 0f) sleeping = count;
+            }
+
+            // At the start of a new game they may be close. Later nobody may see them appear.
+            bool isFarEnough = distance >= minPlayerDistance || !hasStarted && !spawner.KeepsAwayAtStart;
+            hasStarted = true;
+            if (sleeping > 0 && isFarEnough && distance < AwakeDistance - Margin) Fill();
         }
 
         private void Fill()
         {
             untilRefill = refillSeconds;
             float infectedShare = Mathf.Min(maxInfected, infectedPerLevel * (session.TeamLevel - 1));
-            for (int i = 0; i < count; i++)
+            for (; sleeping > 0; sleeping--)
             {
                 Vector2 offset = Random.insideUnitCircle * radius;
                 Vector3 wanted = transform.position + new Vector3(offset.x, 0f, offset.y);

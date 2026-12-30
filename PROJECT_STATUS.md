@@ -109,7 +109,7 @@ The release waits for these. The order is the wish of the project owner.
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 222 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 227 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -122,6 +122,7 @@ The release waits for these. The order is the wish of the project owner.
 | Antigravity review of `fd0832c..cfd862e` | 2 findings confirmed and fixed: starting zombies failed when no type appears on day 1; no zombies spawned for a player in some map corners |
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
+| Own review of `b158c00..4cc4a41` for version 1.0.0, by reading networking, saving, player, vehicles, story, zombies and structures | 4 findings fixed: the sound of a zombie beating on a window with a number above 255 came from another window for guests, a motorbike above 54 km/h was too slow for guests, one click on Restart in the pause menu threw the game away, and all 44 animals of the map were calculated all the time |
 | Codex review of `b158c00..db359b6` | 1 finding confirmed and fixed: Build Both from a shell stopped after the Windows build |
 | Codex review of `2e31baf..b158c00` | The same finding about comparing enum values as before, rejected for the same reason |
 | Antigravity review of `2e31baf..b158c00` | 1 finding confirmed and fixed: a crash right after changing settings lost them. Rejected: a save path without a folder and a missing door type, which cannot happen here |
@@ -141,7 +142,7 @@ The release waits for these. The order is the wish of the project owner.
 
 - Zombies use stairs but do not climb. Broken glass does not come back. Structures can only be built on the ground.
 - Animals and zombies ignore each other. Deer have no sound.
-- 31 of 35 windows on the ground can be climbed by zombies. The giant and those without a leg cannot climb.
+- 229 of 241 windows on the ground can be climbed by zombies. The giant and those without a leg cannot climb.
 - Body armour does not wear out and cannot be taken off. There are no other clothes to find yet.
 - Grass does not move in the wind, and nobody can hide in it. Felled trees do not grow again, and their place stays
   a detour for zombies.
@@ -149,7 +150,8 @@ The release waits for these. The order is the wish of the project owner.
 - Whether a laptop keeps up with 120 zombies is not measured yet. Project Z > Speed Test now uses 110.
 - A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
-- 116 of 128 loot boxes, 60 of 128 windows and 58 of 128 structures (doors) are used by the town.
+- 263 of 320 loot boxes, 315 of 320 windows, 22 of 24 vehicles and 127 of 384 structures (doors) are used by the town.
+- Animals exist only within 100 m of a player. Hurt ones are healthy again when somebody comes back.
 - On a guest's computer a car follows the host about a tenth of a second late, because it is not predicted.
 - The helicopter is not solid. In Story mode a guest sees the mode only once the game starts.
 - Nobody can shoot out of a car. A car cannot tip over, and it does not drive on anything but the ground.
@@ -177,6 +179,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 32. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 33. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
-2. A review of everything since `b158c00`, then the release: version 1.0.0, packages, and a test on both computers.
+2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
+   packages on both computers, alone and together.

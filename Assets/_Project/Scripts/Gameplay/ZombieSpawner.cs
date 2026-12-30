@@ -256,6 +256,13 @@ namespace ProjectZ.Gameplay
         public ZombieController CreateAnimal(ZombieController prefab, Vector3 position) =>
             Create(prefab, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), animals);
 
+        /// <summary>Takes an animal away without killing it.</summary>
+        public void RemoveAnimal(ZombieController animal)
+        {
+            animals.Remove(animal);
+            Destroy(animal.gameObject);
+        }
+
         /// <summary>Creates a zombie that only shows one of the host's. Null when the type is unknown.</summary>
         public ZombieController SpawnReplica(ushort id, byte type, Vector3 position, Quaternion rotation)
         {
