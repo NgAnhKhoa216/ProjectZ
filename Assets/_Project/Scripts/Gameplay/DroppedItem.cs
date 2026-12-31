@@ -37,7 +37,8 @@ namespace ProjectZ.Gameplay
             // A little larger than real, or nobody finds a knife in the grass.
             const float size = 1.35f;
             Mesh mesh = Item.Weapon != null ? Item.Weapon.Model : Item.Model;
-            if (mesh == null || shape.sharedMesh == mesh) return;
+            // A prefab from before Set Up Prototype ran again has no shape, and still shows its sack.
+            if (shape == null || mesh == null || shape.sharedMesh == mesh) return;
             shape.sharedMesh = mesh;
             skin.sharedMaterial = Item.Weapon != null || Item.Throws != ThrowKind.None ? weaponMaterial : thingMaterial;
             // A weapon lies on its side. Its model has the grip in the middle, and stands on nothing.
