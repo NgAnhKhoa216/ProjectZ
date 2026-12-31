@@ -347,6 +347,12 @@ MonoBehaviour:
     volume: 0.95
     range: 55
     pitchVariation: 0.08
+  pour:
+    clips:
+    - {fileID: 8300000, guid: 42d569c58f519b54d9db47a9a4ee255c, type: 3}
+    volume: 0.8
+    range: 16
+    pitchVariation: 0.02
   rain: {fileID: 8300000, guid: 0021b3b28c6a52deaad04f0c40b497d7, type: 3}
   wind: {fileID: 8300000, guid: 1cf9196df3a665e2f832372195ae0fd0, type: 3}
   fire: {fileID: 8300000, guid: 4727ed146c956147c8a2aac7e9e94c99, type: 3}

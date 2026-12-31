@@ -40,6 +40,10 @@ MonoBehaviour:
     weight: 2.5
     firstLevel: 6
     nightOnly: 1
+  - prefab: {fileID: 4270010294265354525, guid: 94d435caa20c7d6788897d6a8ca6a8fe, type: 3}
+    weight: 1.6
+    firstLevel: 5
+    nightOnly: 0
   animals:
   - {fileID: 163103739113348209, guid: 36a16d336eac4ac78841fe728c413095, type: 3}
   - {fileID: 5760295299554979918, guid: 7a56386f43cb46e5d820ff0140217b80, type: 3}
@@ -47,6 +51,10 @@ MonoBehaviour:
   - {fileID: 6604694372158432127, guid: c06772dbbaf9def2ab2d8b8533a594b8, type: 3}
   - {fileID: 6370772440448407487, guid: aeba6beca154cdbadb479a2da74bd21c, type: 3}
   - {fileID: 4989835057768553663, guid: b1f6c0067e78e594182f3f9283391485, type: 3}
+  - {fileID: 7120161329473158750, guid: a52a9efe3ae8aa33ab1ba59bf8603c5d, type: 3}
+  - {fileID: 3980266767985662167, guid: a0b29c3cfc09cde7899121cd6f5de5ae, type: 3}
+  - {fileID: 7826800619214912622, guid: 3af3120134326bb128f40a124e6d68ad, type: 3}
+  - {fileID: 7566895013492474154, guid: d338abb73b66f1d0aaaf9a65bc83571d, type: 3}
   <SecondsBetweenSpawns>k__BackingField: 7
   <MaxAlive>k__BackingField: 6
   <MinPlayerDistance>k__BackingField: 10
