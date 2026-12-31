@@ -29,6 +29,7 @@ T                Craft                   X + number    Drop an item
 B                Build                   I             Bag and stats
 M                Map: wheel, drag, click  Esc           Pause and settings
 H                Your body and wounds    J             Survival book: read it first
+G                Throw: hold to aim, let go
 
 In a car:  W S drive, A D steer, Space brake, F light, E get in and out
 

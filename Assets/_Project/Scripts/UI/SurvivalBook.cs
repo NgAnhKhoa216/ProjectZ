@@ -27,7 +27,7 @@ namespace ProjectZ.UI
             chapters = new List<(string, Action<VisualElement>, Action<VisualElement>)>
             {
                 ("First day", WriteBeginning, WriteKeys), ("Your body", WriteBody, WriteNeeds), ("The dead", WriteDead, WriteWorseDead), ("Animals", WriteAnimals, WriteHunters), ("Places", WriteTraps, WritePlaces),
-                ("Guns", WriteGuns, WriteBigGuns), ("Cars", WriteCars, WriteDriving), ("Weather", WriteWeather, WriteNight), ("Building", WriteBuilding, WriteTeam)
+                ("Guns", WriteGuns, WriteBigGuns), ("Fire", WriteThrown, WriteFire), ("Cars", WriteCars, WriteDriving), ("Weather", WriteWeather, WriteNight), ("Building", WriteBuilding, WriteTeam)
             };
             style.flexGrow = 1f;
             style.alignItems = Align.Center;
@@ -53,7 +53,7 @@ namespace ProjectZ.UI
                 Label tab = UiStyle.CreateHead(chapters[i].Name.ToUpperInvariant(), 15, TextAnchor.MiddleCenter);
                 tab.pickingMode = PickingMode.Position;
                 tab.AddToClassList("z-bookmark");
-                tab.style.width = 105f;
+                tab.style.width = 95f;
                 tab.style.height = 27f;
                 tab.style.marginRight = 6f;
                 tab.RegisterCallback<PointerDownEvent>(_ => Open(chapter));
@@ -119,7 +119,7 @@ namespace ProjectZ.UI
             Head(page, "What your hands do");
             Keys(page, ("W A S D", "walk"), ("Shift", "run, which they hear"), ("Ctrl", "walk slowly and quietly"), ("C", "crouch"), ("Space", "jump, climb, go through a window"),
                 ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("R", "reload"), ("Q, wheel", "change the weapon"),
-                ("E", "search, open doors, get in a car"), ("F", "light"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("J", "this book"));
+                ("E", "search, open doors, get in a car"), ("F", "light"), ("G", "hold to aim, let go to throw"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("J", "this book"));
         }
 
         private static void WriteBody(VisualElement page)
@@ -195,7 +195,7 @@ namespace ProjectZ.UI
             Entry(page, "BearTrap", "BEAR TRAP", 116f, "Hunters left them in the woods. One step breaks your leg, and the noise calls the dead. You can take it with you: press B, point at it, and press F.");
             Point(page, "The radar", "In the south east, behind a fence. Soldiers held it to the end. Their boxes are still there.");
             Point(page, "The camp", "Sharpened trunks in the south west, around a lookout. From up there a rifle reaches far.");
-            Point(page, "The bunker", "Under a hill in the north west. I went in once. There were beds with straps. I do not go there any more.");
+            Point(page, "The bunker", "Under a hill in the north west. A laboratory. Something broke there one night, and by the morning nobody inside was a person any more. It began here.");
         }
 
         private static void WriteGuns(VisualElement page)
@@ -216,6 +216,26 @@ namespace ProjectZ.UI
             Entry(page, "Chainsaw", "CHAINSAW   fuel", 94f, "Hold the button. Also fells trees. A fuel can fills it. 45 m.", ("Damage", 5), ("Range", 1), ("Noise", 3));
             Entry(page, "Machete", "KNIFE, MACHETE, BAT, AXE", 94f, "Silent. All but the knife break one day. The right button is a strong blow that throws them back.", ("Damage", 2), ("Range", 1), ("Noise", 0));
             Text(page, "Aim with the right button. A steady hand hits the head four times as often.");
+        }
+
+        private static void WriteThrown(VisualElement page)
+        {
+            Head(page, "What you can throw");
+            Text(page, "Hold G and you see where it lands. Let go, and it flies. A wall stops it, a window does not. Click on one in the bag to throw that one next.");
+            Entry(page, "Molotov", "MOLOTOV COCKTAIL", 112f, "One bottle of liquor and one piece of cloth. The ground burns for a quarter of a minute, and so does everything that walks through it.", ("Damage", 3), ("Range", 3), ("Noise", 2));
+            Entry(page, "Grenade", "GRENADE", 112f, "Two seconds, then 6 metres of nothing. It takes legs, walls and windows, and yours too. Soldiers and cops had them. Heard 65 m away.", ("Damage", 5), ("Range", 4), ("Noise", 5));
+            Entry(page, "GasBomb", "GAS BOMB", 112f, "Two disinfectants and two pieces of scrap. A green cloud that chokes them and makes them slow. Nearly silent. Do not stand in it.", ("Damage", 3), ("Range", 4), ("Noise", 1));
+        }
+
+        private static void WriteFire(VisualElement page)
+        {
+            Head(page, "Fire");
+            Point(page, "The dead do not feel it.", "They go on walking until they fall, and they set each other on fire. One bottle into a narrow street stops a horde. One bottle in front of your feet ends you.");
+            Point(page, "If one of them burns", "do not let it touch you. Its fire jumps over.");
+            Point(page, "If you burn", "walk out of the flames. It goes out after two seconds. Then look at your wounds.");
+            Point(page, "Liquor", "Houses, motels, diners and the church have it. It also helps against pain, but then you have no bottle to throw.");
+            Point(page, "What still burns", "The plane, some cars, and a house in the villages. Lead them through it, and save a bullet. It also keeps you warm.");
+            Point(page, "Rain", "makes every fire shorter.");
         }
 
         private static void WriteCars(VisualElement page)

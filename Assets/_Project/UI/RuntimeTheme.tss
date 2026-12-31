@@ -305,6 +305,18 @@
     background-image: url("../Textures/Book/BearTrap.png");
 }
 
+.z-book-molotov {
+    background-image: url("../Textures/Items/Molotov.png");
+}
+
+.z-book-grenade {
+    background-image: url("../Textures/Items/Grenade.png");
+}
+
+.z-book-gasbomb {
+    background-image: url("../Textures/Items/GasBomb.png");
+}
+
 .z-book-pistol {
     background-image: url("../Textures/Items/PistolItem.png");
 }

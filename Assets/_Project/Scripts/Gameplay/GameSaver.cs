@@ -31,7 +31,7 @@ namespace ProjectZ.Gameplay
         private static Difficulty difficulty;
 
         /// <summary>Seconds in which guests that load slower than the host still see how everybody came here.</summary>
-        private const float ArrivalSeconds = 40f;
+        private const float ArrivalSeconds = 60f;
 
 
         [SerializeField] private GameSession session;

@@ -66,6 +66,11 @@ namespace ProjectZ.Gameplay
         private float climbed;
         private MeleeMove move;
 
+        /// <summary>The whole movement of a throw. The item leaves the hand in the middle of it.</summary>
+        private const float ThrowLength = Throwing.ReleaseSeconds / 0.46f;
+        private float throwLeft;
+        private ItemConfig thrown;
+
         /// <summary>A bat is slower than a knife, and a strong attack is as long as its wind-up needs.</summary>
         private float SwingLength => move == MeleeMove.Strong ? shownWeapon.StrongSeconds / BodyMotion.StrongWindup
             : move == MeleeMove.Stab ? stabSeconds
@@ -102,6 +107,12 @@ namespace ProjectZ.Gameplay
                 swingLeft = SwingLength;
                 aimLeft = aimSeconds;
                 if (shownWeapon.IsMotor) kick = 0.35f;
+            };
+            character.Thrown += (item, from, to) =>
+            {
+                thrown = item;
+                throwLeft = ThrowLength;
+                aimLeft = 0f;
             };
             character.Weapons.Fired += (from, to) =>
             {
@@ -151,6 +162,7 @@ namespace ProjectZ.Gameplay
             landLeft = wasAirborne && !character.IsAirborne ? LandSeconds : Mathf.Max(0f, landLeft - Time.deltaTime);
             wasAirborne = character.IsAirborne;
             drawLeft -= Time.deltaTime;
+            throwLeft = Mathf.Max(0f, throwLeft - Time.deltaTime);
             aimLeft -= Time.deltaTime;
             reloadTime = character.IsReloading ? reloadTime + Time.deltaTime : 0f;
             shotAge += Time.deltaTime;
@@ -195,7 +207,7 @@ namespace ProjectZ.Gameplay
             figure.Show(new BodyState
             {
                 Arms = PickArms(),
-                Swing = swingLeft > 0f ? 1f - swingLeft / SwingLength : 0f,
+                Swing = throwLeft > 0f ? 1f - throwLeft / ThrowLength : swingLeft > 0f ? 1f - swingLeft / SwingLength : 0f,
                 Style = shownWeapon.MeleeStyle,
                 Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
@@ -239,6 +251,7 @@ namespace ProjectZ.Gameplay
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;
+            if (throwLeft > 0f) return ArmPose.Throw;
             if (character.Work == PlayerWork.Refueling) return ArmPose.Pour;
             if (character.Work == PlayerWork.Repairing) return ArmPose.Hammer;
             if (character.IsSearching) return character.IsKneeling ? ArmPose.SearchLow : ArmPose.Search;
@@ -290,7 +303,15 @@ namespace ProjectZ.Gameplay
         private void HoldWeapon()
         {
             bool isBusy = character.IsClimbing || character.IsSearching || character.IsSleeping || character.Health.IsDead || character.Waking > 0.2f;
-            bool isVisible = drawLeft <= 0f && !isBusy;
+            // The weapon waits until the hand is free again.
+            bool isVisible = drawLeft <= 0f && !isBusy && throwLeft <= 0f;
+            if (throwLeft > ThrowLength - Throwing.ReleaseSeconds && thrown.Model != null)
+            {
+                ammo.sharedMesh = thrown.Model;
+                ammo.transform.SetPositionAndRotation(figure.RightHand.TransformPoint(handOffset), character.transform.rotation);
+                ammo.gameObject.SetActive(true);
+            }
+
             weapon.gameObject.SetActive(isVisible);
             Pour();
             // A long gun has its light on the barrel, also while it is off.

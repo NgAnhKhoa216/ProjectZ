@@ -6,6 +6,7 @@ using ProjectZ.Gameplay;
 using ProjectZ.TownPlan;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.Video;
 
 namespace ProjectZ.UI
 {
@@ -101,6 +102,15 @@ namespace ProjectZ.UI
         private VisualElement bodyPanel;
         private BodyView body;
         private PauseMenu pause;
+        [Header("Set by Project Z > Set Up Prototype")]
+        [SerializeField] private AudioClip hoverSound;
+        [SerializeField] private AudioClip clickSound;
+
+        [Tooltip("In the order of ArrivalKind. Without them there are pictures.")]
+        [SerializeField] private VideoClip[] films = new VideoClip[0];
+
+        private ArrivalFilm film;
+        private Label throwable;
         private ArrivalView arrival;
         private ArrivalKind arrivalKind;
         private float untilRefresh;
@@ -136,6 +146,7 @@ namespace ProjectZ.UI
             root.Add(arrival = new ArrivalView(session.IsSolo));
             UiStyle.Show(arrival, false);
             root.Add(pause = new PauseMenu(session));
+            new UiSounds(pause, gameObject, hoverSound, clickSound);
 
             player.Noticed += notice => ShowNotice(TextOf(notice), NoticeSeconds);
             session.HordeComing += direction =>
@@ -193,8 +204,17 @@ namespace ProjectZ.UI
             if (session.Arrival > 0 && session.Arrival <= 3) arrivalKind = (ArrivalKind)(session.Arrival - 1);
             bool isShown = input.ArrivalLeft > 0f;
             UiStyle.Show(arrival, isShown);
-            if (isShown) arrival.Show(arrivalKind, LocalPlayerInput.ArrivalSeconds - input.ArrivalLeft, input.ArrivalLeft, LocalPlayerInput.WakeSeconds);
+            bool isFilm = input.ArrivalLeft > LocalPlayerInput.WakeSeconds;
+            if (isFilm && film == null && (int)arrivalKind < films.Length && films[(int)arrivalKind] != null) film = new ArrivalFilm(gameObject, films[(int)arrivalKind]);
+            film?.SetVolume(1f);
+            if (isShown) arrival.Show(arrivalKind, LocalPlayerInput.ArrivalSeconds - input.ArrivalLeft, input.ArrivalLeft, LocalPlayerInput.WakeSeconds, film);
+            if (isFilm || film == null) return;
+            film.Stop();
+            film = null;
         }
+
+        // The volume outlives the scene.
+        private void OnDestroy() => film?.Stop();
 
         private void CountFrames()
         {
@@ -259,6 +279,7 @@ namespace ProjectZ.UI
                 case PlayerNotice.CarIsFine: return "This car does not need that now";
                 case PlayerNotice.BearTrap: return "A bear trap! Look at your leg (H)";
                 case PlayerNotice.Poisoned: return "Venom! Disinfect the bite before the fever comes (H)";
+                case PlayerNotice.OnFire: return "You are on fire! Get out of the flames";
                 case PlayerNotice.GetOutFirst: return "Get out of the car first";
                 case PlayerNotice.NoWood: return "You have no wood";
                 case PlayerNotice.BedTaken: return "Somebody sleeps here already";
@@ -363,6 +384,8 @@ namespace ProjectZ.UI
             panel.Add(rounds = UiStyle.CreateHead("", 32, TextAnchor.MiddleRight));
             panel.Add(weaponName = UiStyle.CreateText("", 15, TextAnchor.MiddleRight));
             panel.Add(owned = UiStyle.CreateFaint("", 12, TextAnchor.MiddleRight));
+            panel.Add(throwable = UiStyle.CreateText("", 13, TextAnchor.MiddleRight));
+            throwable.style.color = UiStyle.Accent;
             return panel;
         }
 
@@ -529,6 +552,9 @@ namespace ProjectZ.UI
             string others = string.Join(", ",
                 player.Weapons.Owned.Where(weapon => weapon != current).Select(weapon => weapon.Config.DisplayName));
             owned.text = others.Length > 0 ? $"Q  {others}" : "";
+            ItemConfig next = input.NextThrow;
+            UiStyle.Show(throwable, next != null);
+            if (next != null) throwable.text = $"G  {next.DisplayName} x{player.Inventory.Slots.Where(slot => slot.Item == next).Sum(slot => slot.Count)}";
         }
 
         private void RefreshSlots()

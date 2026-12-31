@@ -17,7 +17,7 @@ namespace ProjectZ.Tests
                 crowd.Zombies.Add(new ZombieSnapshot
                 {
                     Id = (ushort)i, Type = 1, X = -49.87f, Y = 3.2f, Z = 12.34f, Yaw = 270f, State = ZombieState.Windup,
-                    Health = 0.001f, Lost = LostParts.LeftLeg | LostParts.Head
+                    Health = 0.001f, Lost = LostParts.LeftLeg | LostParts.Head, IsBurning = i % 2 == 1
                 });
             }
             return crowd;
@@ -126,7 +126,16 @@ namespace ProjectZ.Tests
             Assert.That(read.Zombies[1].X, Is.EqualTo(-49.87f).Within(0.006f));
             Assert.That(read.Zombies[1].Y, Is.EqualTo(3.2f).Within(0.03f));
             Assert.That(read.Zombies[1].State, Is.EqualTo(ZombieState.Windup));
+            Assert.That((read.Zombies[0].IsBurning, read.Zombies[1].IsBurning), Is.EqualTo((false, true)));
             Assert.That(read.Zombies[1].Health, Is.GreaterThan(0f), "barely alive must not look dead");
+        }
+
+        [Test]
+        public void Action_Throw_KeepsHandAndPlace()
+        {
+            var thrown = new ActionMessage { Player = 2, Kind = ActionKind.Throw, Subject = 41, FromX = -3.5f, FromY = 1.55f, FromZ = 8f, ToX = 4f, ToY = 3f, ToZ = -1.25f };
+            Assert.That(GameMessages.TryReadAction(GameMessages.WriteAction(thrown), out ActionMessage read), Is.True);
+            Assert.That(read, Is.EqualTo(thrown));
         }
 
         [Test]

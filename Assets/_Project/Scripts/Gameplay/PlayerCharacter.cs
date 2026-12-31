@@ -63,6 +63,12 @@ namespace ProjectZ.Gameplay
         // Of a teammate on a guest's computer, as the host reports it.
         private PlayerCondition? shownCondition;
         private Vehicle serviced;
+
+        // Seconds of fire and of poisonous air that are left, until the next cough, and until the next throw.
+        private float burnLeft;
+        private float chokeLeft;
+        private float untilCough;
+        private float throwRest;
         private ItemConfig serviceItem;
         private float serviceTime;
 
@@ -75,6 +81,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Raised when an item was used up: eaten, drunk, applied or equipped.</summary>
         public event Action<ItemConfig> ItemUsed;
+
+        /// <summary>Raised when something leaves the hand, with the hand and the place where it lands.</summary>
+        public event Action<ItemConfig, Vector3, Vector3> Thrown;
 
         public event Action<RecipeConfig> Crafted;
         public event Action Coughed;
@@ -152,6 +161,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Seconds until it is over, while down.</summary>
         public float DownSecondsLeft => knockdown.SecondsLeft;
 
+        /// <summary>On fire, also for a moment after leaving the flames.</summary>
+        public bool IsBurning => Has(PlayerCondition.Burning, burnLeft > 0f);
+
         public bool IsBleeding => Has(PlayerCondition.Bleeding, Wounds.IsBleeding);
         public float LimpLeft => shownCondition.HasValue ? Has(PlayerCondition.LimpsLeft, false) ? 0.7f : 0f : Wounds.Pain(BodyPart.LeftLeg);
         public float LimpRight => shownCondition.HasValue ? Has(PlayerCondition.LimpsRight, false) ? 0.7f : 0f : Wounds.Pain(BodyPart.RightLeg);
@@ -221,6 +233,7 @@ namespace ProjectZ.Gameplay
                 if (LimpLeft > VisiblePain) condition |= PlayerCondition.LimpsLeft;
                 if (LimpRight > VisiblePain) condition |= PlayerCondition.LimpsRight;
                 if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
+                if (burnLeft > 0f) condition |= PlayerCondition.Burning;
                 if (Wounds.FindWorst(Treatment.Bandage).HasValue) condition |= PlayerCondition.NeedsBandage;
                 if (Wounds.FindWorst(Treatment.Disinfect).HasValue) condition |= PlayerCondition.NeedsDisinfectant;
                 if (Wounds.FindWorst(Treatment.Splint).HasValue) condition |= PlayerCondition.NeedsSplint;
@@ -341,6 +354,7 @@ namespace ProjectZ.Gameplay
             if (!knockdown.IsDown) TickNeeds(deltaTime * TimeFactor);
             // More than is left, because on the ground nothing rescues any more.
             else if (isOver) Health.TakeDamage(Health.Current + 1f);
+            TickHazards(deltaTime);
             if (Health.IsDead) return;
             hasActed |= intent.Move != Vector3.zero || intent.Fire || intent.Interact;
             if (isSleeping)
@@ -376,7 +390,7 @@ namespace ProjectZ.Gameplay
             TickWork(intent, deltaTime);
             if (treatItem == null && Work == PlayerWork.None) TickSearch(intent, deltaTime);
 
-            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart);
+            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart, intent.AimPoint);
             TickStorage(intent);
             if (intent.MoveFrom.HasValue && intent.MoveTo.HasValue) Inventory.Move(intent.MoveFrom.Value, intent.MoveTo.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
@@ -385,7 +399,7 @@ namespace ProjectZ.Gameplay
 
             PlayerIntent armed = intent;
             // Both hands are busy.
-            armed.Fire &= !IsClimbing && !IsSearching && Work == PlayerWork.None;
+            armed.Fire &= !IsClimbing && !IsSearching && Work == PlayerWork.None && throwRest <= 0f;
             Weapons.Tick(armed, deltaTime);
         }
 
@@ -943,6 +957,52 @@ namespace ProjectZ.Gameplay
             flashlight.transform.position = body + way.normalized * reach;
         }
 
+        /// <summary>The same for something at another place, such as an explosion.</summary>
+        public void MakeNoise(Vector3 place, float range) => NoiseMade?.Invoke(place, range);
+
+        /// <summary>Shows that the host's copy of this player threw something.</summary>
+        public void ShowThrown(ItemConfig item, Vector3 from, Vector3 to) => Thrown?.Invoke(item, from, to);
+
+        /// <summary>Stands in a fire. It goes on burning for a moment after leaving it.</summary>
+        public void Ignite()
+        {
+            const float seconds = 2.2f, firstPain = 6f;
+            if (Health.IsDead || Car != null || knockdown.SafeLeft > 0f || Session.Arrival != 0 && !hasActed) return;
+            bool wasBurning = burnLeft > 0f;
+            burnLeft = seconds;
+            if (wasBurning) return;
+            Notice(PlayerNotice.OnFire);
+            TakeDamage(firstPain);
+        }
+
+        /// <summary>Copies from the host whether the player at this computer burns.</summary>
+        public void MirrorBurning(bool isBurning) => burnLeft = isBurning ? 1f : 0f;
+
+        /// <summary>Stands in a poisonous cloud.</summary>
+        public void Choke()
+        {
+            if (Health.IsDead || Car != null && !Car.IsOpen || Session.Arrival != 0 && !hasActed) return;
+            chokeLeft = 0.5f;
+        }
+
+        private void TickHazards(float deltaTime)
+        {
+            const float burning = 9f, choking = 6f, betweenCoughs = 1.7f;
+            throwRest -= deltaTime;
+            burnLeft -= deltaTime;
+            chokeLeft -= deltaTime;
+            untilCough -= deltaTime;
+            // On the ground the time that is left is punishment enough.
+            if (Health.IsDead || knockdown.IsDown) return;
+            if (burnLeft > 0f) Health.TakeDamage(burning * deltaTime);
+            if (chokeLeft <= 0f) return;
+            Health.TakeDamage(choking * deltaTime);
+            if (untilCough > 0f) return;
+            untilCough = betweenCoughs;
+            Coughed?.Invoke();
+            MakeNoise(config.CoughNoise);
+        }
+
         /// <summary>Lets everything within this many metres hear that somebody is here.</summary>
         public void MakeNoise(float range) => NoiseMade?.Invoke(transform.position, range);
 
@@ -992,7 +1052,7 @@ namespace ProjectZ.Gameplay
             Temperature = Session.Weather.Temperature(Session.Clock.Hour),
             // Snow makes less wet than rain.
             Rain = Mathf.Max(Session.Weather.Rain, Session.Weather.Snowfall * 0.35f),
-            Fire = Campfire.WarmthAt(transform.position),
+            Fire = Mathf.Max(Campfire.WarmthAt(transform.position), Hazards.WarmthAt(transform.position)),
             IsIndoors = Car != null && !Car.IsOpen || BuildingRoof.AreaAround(transform.position) > 0f,
             IsRunning = isSprinting,
             IsAsleep = isSleeping
@@ -1157,13 +1217,37 @@ namespace ProjectZ.Gameplay
             Physics.Linecast(ShotOrigin, loot.bounds.center, out RaycastHit hit, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore) && hit.collider != loot;
 
-        private void UseSlot(int index, BodyPart? part)
+        /// <summary>Whether it can throw something at the moment. A guest asks the host, who asks this again.</summary>
+        public bool CanThrow => Car == null && !IsDown && !IsClimbing && !IsSleeping && !IsTreating && !Health.IsDead && Work == PlayerWork.None && throwRest <= 0f;
+
+        private void Throw(int index, ItemConfig item, Vector3 aim)
+        {
+            if (!CanThrow)
+            {
+                if (Car != null) Notice(PlayerNotice.GetOutFirst);
+                return;
+            }
+
+            StopSearch();
+            throwRest = Throwing.RestSeconds;
+            Inventory.RemoveAt(index, 1);
+            Hazards.Aim(this, aim, true, out Vector3 from, out Vector3 to);
+            Thrown?.Invoke(item, from, to);
+        }
+
+        private void UseSlot(int index, BodyPart? part, Vector3 aim = default)
         {
             if (!IsFilledSlot(index) || treatItem != null || Work != PlayerWork.None) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
             // On the ground only what stops the bleeding.
             if (knockdown.IsDown && (item.Treats & Treatment.Bandage) == 0) return;
+            if (item.Throws != ThrowKind.None)
+            {
+                Throw(index, item, aim);
+                return;
+            }
+
             if (item.FuelRestored > 0f || item.CarRepair > 0f)
             {
                 UseOnCar(index, item);

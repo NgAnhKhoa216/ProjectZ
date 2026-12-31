@@ -73,6 +73,11 @@ namespace ProjectZ.Gameplay
         private Vector3 chargeWay;
         private bool isWatched;
 
+        // Seconds of fire and of poisonous air that are left, and what a guest was told.
+        private float burnLeft;
+        private float chokeLeft;
+        private bool isShownBurning;
+
         /// <summary>Raised when it screams, with the place and how far it carries.</summary>
         public event Action<Vector3, float> Screamed;
 
@@ -84,6 +89,8 @@ namespace ProjectZ.Gameplay
         public event Action<LostParts> LostPart;
         public bool IsUnaware =>
             !IsFleeing && (Brain.State == ZombieState.Idle || Brain.State == ZombieState.Search);
+
+        public bool IsBurning => isReplica ? isShownBurning : burnLeft > 0f;
 
         public CreatureKind Kind => config.Kind;
         public SoundSet Voice => config.Voice;
@@ -144,8 +151,9 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Copies the host's state. Health is a part of the maximum, from 0 to 1.</summary>
-        public void Mirror(ZombieState state, float health, LostParts lost)
+        public void Mirror(ZombieState state, float health, LostParts lost, bool isBurning)
         {
+            isShownBurning = isBurning;
             LostParts before = Limbs.Lost;
             Limbs.Mirror(lost);
             NoticeLoss(before);
@@ -162,6 +170,11 @@ namespace ProjectZ.Gameplay
 
         private void Update()
         {
+            // A dead one goes on burning for a while.
+            burnLeft -= Time.deltaTime * (1f + session.Weather.Rain);
+            chokeLeft -= Time.deltaTime;
+            if (Health.IsDead) return;
+            Suffer();
             if (Health.IsDead) return;
             if (Brain.State == ZombieState.Climbing)
             {
@@ -223,6 +236,7 @@ namespace ProjectZ.Gameplay
                 bool isSurprise = config.IsAmbusher && !target.Watches(transform.position);
                 target.TakeDamage(config.AttackDamage * Limbs.Strength * session.Rules.ZombieDamage * (isSurprise ? config.SurpriseFactor : 1f));
                 if (config.IsVenomous) target.Poison();
+                if (IsBurning) target.Ignite();
             }
             else if (hit == ZombieHit.Obstacle && blocker != null) structures.Damage(blocker, config.AttackDamage * session.Rules.ZombieDamage);
             else if (hit == ZombieHit.Obstacle) pane.Beat();
@@ -320,6 +334,28 @@ namespace ProjectZ.Gameplay
             if (Brain.State == ZombieState.Climbing) return;
             transform.position = climbTo;
             agent.CompleteOffMeshLink();
+        }
+
+        /// <summary>Sets it on fire. It walks on, and burns until it falls. Only on the host.</summary>
+        public void Ignite()
+        {
+            const float seconds = 11f;
+            if (Health.IsDead) return;
+            bool wasBurning = burnLeft > 0f;
+            burnLeft = seconds;
+            // It runs from the place where it began.
+            if (!wasBurning && config.Kind == CreatureKind.Prey) FleeFrom(transform.position - transform.forward);
+        }
+
+        /// <summary>Stands in a poisonous cloud. Only on the host.</summary>
+        public void Choke() => chokeLeft = 0.5f;
+
+        private void Suffer()
+        {
+            // Little by little, so that it does not bleed and nobody hears a blow.
+            const float burning = 17f, choking = 13f;
+            float damage = (burnLeft > 0f ? burning : 0f) + (chokeLeft > 0f ? choking : 0f);
+            if (damage > 0f) Health.TakeDamage(damage * Time.deltaTime);
         }
 
         /// <summary>A strong attack throws it back.</summary>
@@ -437,7 +473,7 @@ namespace ProjectZ.Gameplay
             int ways = CanClimb && Brain.State != ZombieState.Idle ? NavMesh.AllAreas : NavMesh.AllAreas & ~(1 << ArenaNavMesh.WindowArea);
             if (agent.areaMask != ways) agent.areaMask = ways;
             agent.speed = config.MoveSpeed * (Brain.State == ZombieState.Idle ? config.WanderSpeedFactor : 1f)
-                * (Limbs.IsCrawling ? CrawlingSpeed : 1f) * session.Rules.ZombieSpeed * session.Weather.WalkFactor;
+                * (Limbs.IsCrawling ? CrawlingSpeed : 1f) * (chokeLeft > 0f ? 0.5f : 1f) * session.Rules.ZombieSpeed * session.Weather.WalkFactor;
 
             switch (Brain.State)
             {

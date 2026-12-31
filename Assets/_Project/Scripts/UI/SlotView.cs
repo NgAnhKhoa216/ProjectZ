@@ -100,6 +100,7 @@ namespace ProjectZ.UI
         private string DescribeKind(ItemConfig item)
         {
             if (item.Weapon != null) return "Weapon";
+            if (item.Throws != ThrowKind.None) return "Thrown";
             if (item.Wears != Gear.None) return "Armour";
             if (item.BagSlots > 0) return "Bag";
             if (item.Treats != Treatment.None || item.PainReliefSeconds > 0f) return "Medicine";

@@ -500,6 +500,30 @@ namespace ProjectZ.Editor
             }
 
             FigureBuilder.DressZombies();
+            CreateThrown(player, cloth, scrap, disinfectant);
+        }
+
+        /// <summary>Bottles that burn, grenades and gas.</summary>
+        private static void CreateThrown(PlayerConfig player, ItemConfig cloth, ItemConfig scrap, ItemConfig disinfectant)
+        {
+            ItemConfig liquor = Item("Liquor", ("DisplayName", "Liquor"), ("MaxStack", 3), ("ThirstRestored", 6f), ("PainReliefSeconds", 40f));
+            ItemConfig grenade = Item("Grenade", ("DisplayName", "Grenade"), ("MaxStack", 4), ("Throws", (int)Core.ThrowKind.Grenade));
+            ItemConfig molotov = Item("Molotov", ("DisplayName", "Molotov cocktail"), ("MaxStack", 4), ("Throws", (int)Core.ThrowKind.Molotov));
+            ItemConfig gas = Item("GasBomb", ("DisplayName", "Gas bomb"), ("MaxStack", 4), ("Throws", (int)Core.ThrowKind.Gas));
+            FigureBuilder.ShapeThrown(grenade, molotov, gas);
+            AddRecipe(player, Recipe("MolotovRecipe", molotov, 1, (liquor, 1), (cloth, 1)));
+            AddRecipe(player, Recipe("GasBombRecipe", gas, 1, (disinfectant, 2), (scrap, 2)));
+            foreach ((ItemConfig item, string name, float chance, int most) in new[]
+            {
+                (liquor, "HomeLoot", 0.15f, 1), (liquor, "ApartmentLoot", 0.18f, 1), (liquor, "MotelLoot", 0.35f, 2), (liquor, "DinerLoot", 0.4f, 2), (liquor, "MarketLoot", 0.18f, 2),
+                (liquor, "MarketShelfLoot", 0.14f, 1), (liquor, "GasStationLoot", 0.3f, 2), (liquor, "FridgeLoot", 0.12f, 1), (liquor, "ChurchLoot", 0.3f, 2), (liquor, "DrawersLoot", 0.05f, 1),
+                (liquor, "WarehouseLoot", 0.2f, 2), (liquor, "PrototypeLoot", 0.3f, 2), (liquor, "ZombiePockets", 0.04f, 1), (molotov, "CampLoot", 0.18f, 2),
+                (grenade, "MilitaryLoot", 0.45f, 2), (grenade, "CheckpointLoot", 0.3f, 2), (grenade, "PoliceLoot", 0.15f, 1), (grenade, "CampLoot", 0.12f, 1), (grenade, "LockersLoot", 0.03f, 1),
+                (grenade, "CopPockets", 0.05f, 1), (grenade, "PrototypeLoot", 0.15f, 1), (gas, "PoliceLoot", 0.14f, 1), (gas, "MilitaryLoot", 0.18f, 2), (gas, "HospitalLoot", 0.06f, 1)
+            })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), item, chance, 1, most);
+            }
         }
 
         /// <summary>For medicine from before there were wounds. Does nothing the second time.</summary>
@@ -760,6 +784,7 @@ namespace ProjectZ.Editor
             AddSaverToScene();
             AddRestToScene();
             AddWeatherToScene();
+            AddHazardsToScene();
         }
 
         /// <summary>
@@ -798,10 +823,25 @@ namespace ProjectZ.Editor
             GameObject hud = FindInScene<Transform>("HUD").gameObject;
             // The prototype HUD, whose script no longer exists.
             GameObjectUtility.RemoveMonoBehavioursWithMissingScript(hud);
-            if (hud.GetComponent<GameHud>() != null) return;
+            var view = hud.GetComponent<GameHud>();
+            bool isNew = view == null;
+            if (isNew)
+            {
+                hud.AddComponent<UIDocument>().panelSettings = MenuBuilder.LoadOrCreatePanel();
+                view = hud.AddComponent<GameHud>();
+            }
 
-            hud.AddComponent<UIDocument>().panelSettings = MenuBuilder.LoadOrCreatePanel();
-            var view = hud.AddComponent<GameHud>();
+            Set(view, "hoverSound", LoadSound("UiHover"));
+            Set(view, "clickSound", LoadSound("UiClick"));
+            // In the order of ArrivalKind.
+            Set(view, "films", Array.ConvertAll(new[] { "Plane", "Ship", "Lab" }, name =>
+            {
+                string path = $"{Root}/Video/Arrival{name}.webm";
+                var film = AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>(path);
+                if (film == null) Debug.LogWarning($"No opening film at {path}. There will be a picture instead.");
+                return (Object)film;
+            }));
+            if (!isNew) return;
             Set(view, "session", FindInScene<GameSession>("Game Session"));
             Set(view, "player", FindInScene<PlayerCharacter>("Player"));
         }
@@ -863,6 +903,36 @@ namespace ProjectZ.Editor
             Set(view, "viewCamera", FindInScene<Camera>("Main Camera"));
             Set(view, "rainMaterial", rain);
             Set(view, "fogMaterial", fog);
+        }
+
+        private static void AddHazardsToScene()
+        {
+            if (GameObject.Find("Hazards") != null) return;
+            var hazards = new GameObject("Hazards").AddComponent<Hazards>();
+            Set(hazards, "session", FindInScene<GameSession>("Game Session"));
+            Set(hazards, "spawner", FindInScene<ZombieSpawner>("Zombie Spawner"));
+            Set(hazards, "structures", FindInScene<StructureManager>("Structures"));
+            Set(hazards, "glow", CreateParticleMaterial("FireGlow", true));
+            Set(hazards, "smoke", CreateParticleMaterial("FireSmoke", false));
+            Set(hazards, "held", FigureBuilder.HeldMaterial());
+        }
+
+        /// <summary>Every particle has a colour of its own, which only this shader shows.</summary>
+        private static Material CreateParticleMaterial(string name, bool addsLight)
+        {
+            Material material = CreateMaterial(name, Color.white, "Universal Render Pipeline/Particles/Unlit");
+            material.SetFloat("_Surface", 1f);
+            // As in the list of the inspector: 0 covers, 2 adds.
+            material.SetFloat("_Blend", addsLight ? 2f : 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)(addsLight ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            material.SetFloat("_ZWrite", 0f);
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)RenderQueue.Transparent + (addsLight ? 1 : 0);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static void AddSaverToScene()
@@ -1244,6 +1314,11 @@ namespace ProjectZ.Editor
             FillSet("vault", "Pickup");
             FillSet("chop", "Chop1", "Chop2", "Chop3");
             FillSet("treeFall", "TreeFall");
+            FillSet("throwing", "Throw");
+            FillSet("explosion", "Explosion");
+            FillSet("bottle", "BottleFire");
+            FillSet("gas", "GasLeak");
+            FillSet("grenadeLands", "Clank");
             FillLoop("musicCalm", "MusicCalm");
             FillLoop("musicDanger", "MusicDanger");
             FillLoop("ambienceDay", "AmbienceDay");

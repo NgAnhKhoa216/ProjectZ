@@ -507,6 +507,48 @@ def menu_music():
     return norm(dry) + norm(wet) * 0.55 + wind_ * 0.05
 
 
+def explosion():
+    """A crack, a deep push of air, and earth that falls down again."""
+    seconds = 3.2
+    t = times(seconds)
+    s = band(noise(seconds), 500, 9000) * decay(t, 0.05) * 2.2 + sweep(t, 190, 27, 0.07) * decay(t, 0.42) * 2.4
+    s += band(noise(seconds), 35, 520) * decay(t, 0.36, 0.004) * 5
+    late = np.maximum(t - 0.35, 0)
+    grains = np.interp(t, np.linspace(0, seconds, 150), rng.random(150) ** 4)
+    return np.tanh(s * 1.5) + band(noise(seconds), 700, 6000) * decay(late, 0.55, 0.15) * grains * 1.6
+
+
+def bottle_fire():
+    """Glass, and then the fire that takes a deep breath."""
+    seconds = 2.0
+    t = times(seconds)
+    whoof = band(noise(seconds), 70, 900) * decay(np.maximum(t - 0.06, 0), 0.42, 0.12) * 3.4
+    out = whoof + band(noise(seconds), 900, 5000) * decay(np.maximum(t - 0.06, 0), 0.3, 0.1) * 0.7
+    pieces = glass() * 0.75
+    out[:len(pieces)] += pieces
+    return out
+
+
+def gas_leak():
+    """A knock on the ground, and a valve that empties itself."""
+    seconds = 4.2
+    t = times(seconds)
+    out = band(noise(seconds), 2600, 9500) * np.minimum(t / 0.08, 1) * np.exp(-t / 1.6) * (0.85 + 0.15 * np.sin(2 * np.pi * 9 * t))
+    return out + band(noise(seconds), 250, 1800) * decay(t, 0.05) * 2.4
+
+
+def clank():
+    """A small heavy thing that lands and rolls."""
+    t = times(0.9)
+    s = np.zeros_like(t)
+    for start, loud in ((0.0, 1.0), (0.17, 0.5), (0.28, 0.3), (0.36, 0.2)):
+        late = np.maximum(t - start, 0)
+        for f in (830, 1370, 2210, 3480):
+            s += np.sin(2 * np.pi * f * late) * decay(late, 0.045, 0.001) * (t >= start) * loud * 0.4
+        s += band(noise(0.9), 120, 900) * decay(late, 0.02, 0.001) * (t >= start) * loud * 1.5
+    return s
+
+
 def save(folder, name, signal, peak, rate=RATE):
     if rate == RATE:
         # Ends at silence, or the cut would click.
@@ -600,6 +642,11 @@ def main():
     save(folder, "UiClick", ui_click(), 0.6)
     save(folder, "Wind", blizzard(), 0.6, LOOP_RATE)
     save(folder, "MusicMenu", menu_music(), 0.8, LOOP_RATE)
+    save(folder, "Explosion", explosion(), 0.98)
+    save(folder, "BottleFire", bottle_fire(), 0.92)
+    save(folder, "GasLeak", gas_leak(), 0.75)
+    save(folder, "Clank", clank(), 0.7)
+    save(folder, "Throw", swing(), 0.5)
 
 
 if __name__ == "__main__":

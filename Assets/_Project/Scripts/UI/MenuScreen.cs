@@ -23,9 +23,6 @@ namespace ProjectZ.UI
         [SerializeField] private AudioClip hoverSound;
         [SerializeField] private AudioClip clickSound;
 
-        /// <summary>The music comes slowly, and these must not wait for it.</summary>
-        private AudioSource sounds;
-        private VisualElement hovered;
         private VisualElement shownPage;
         private VisualElement bookPage;
         private Difficulty difficulty;
@@ -88,17 +85,10 @@ namespace ProjectZ.UI
             bookPage.style.backgroundColor = UiStyle.Cover;
             Choose(Difficulty.Baby);
 
-            sounds = gameObject.AddComponent<AudioSource>();
-            sounds.playOnAwake = false;
-            root.RegisterCallback<PointerOverEvent>(over => Hover(ButtonAt(over.target)));
-            // Before the button itself, because a click can take it away.
-            root.RegisterCallback<PointerDownEvent>(down =>
-            {
-                if (ButtonAt(down.target) != null) PlaySound(clickSound, 0.9f);
-            }, TrickleDown.TrickleDown);
-
             music = GetComponent<AudioSource>();
             music.volume = 0f;
+            // After the music was found, because this adds a source of its own.
+            new UiSounds(root, gameObject, hoverSound, clickSound);
 
             // A game that just ended left a message there.
             isLanOpen = session.Message.Length > 0;
@@ -111,29 +101,6 @@ namespace ProjectZ.UI
             backdrop.Advance(Time.unscaledDeltaTime);
             // Comes slowly, and follows the settings.
             music.volume = Mathf.MoveTowards(music.volume, MusicVolume * GameSettings.Music, Time.unscaledDeltaTime / MusicFadeSeconds);
-        }
-
-        /// <summary>The button, tab or link below the pointer, or null.</summary>
-        private static VisualElement ButtonAt(IEventHandler target)
-        {
-            for (var element = target as VisualElement; element != null; element = element.parent)
-            {
-                if (element is Button || element is Toggle || element.ClassListContains("z-bookmark") || element.ClassListContains("z-book-link")) return element.enabledInHierarchy ? element : null;
-            }
-
-            return null;
-        }
-
-        private void Hover(VisualElement button)
-        {
-            if (button == hovered) return;
-            hovered = button;
-            if (button != null) PlaySound(hoverSound, 0.5f);
-        }
-
-        private void PlaySound(AudioClip clip, float volume)
-        {
-            if (clip != null) sounds.PlayOneShot(clip, volume * GameSettings.Effects);
         }
 
         private void Choose(Difficulty wanted)

@@ -86,6 +86,15 @@ namespace ProjectZ.Editor
             }
         }
 
+        /// <summary>What is seen in the hand and in the air.</summary>
+        internal static void ShapeThrown(params ItemConfig[] items)
+        {
+            foreach (ItemConfig item in items) Set(item, "<Model>k__BackingField", SaveWeapon(item.name));
+        }
+
+        /// <summary>The colours of weapons and of what is thrown.</summary>
+        internal static Material HeldMaterial() => Outfit("Weapon");
+
         private static Mesh SaveWeapon(string name)
         {
             Mesh mesh = LoadOrCreateMesh($"Weapon{name}");

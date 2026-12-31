@@ -88,6 +88,13 @@ namespace ProjectZ.Gameplay
         public SoundSet chop = new SoundSet(0.95f, 34f);
         public SoundSet treeFall = new SoundSet(1f, 60f);
 
+        [Header("Thrown")]
+        public SoundSet throwing = new SoundSet(0.6f, 16f);
+        public SoundSet explosion = new SoundSet(1f, 150f);
+        public SoundSet bottle = new SoundSet(1f, 45f);
+        public SoundSet gas = new SoundSet(0.9f, 32f);
+        public SoundSet grenadeLands = new SoundSet(0.7f, 24f);
+
         [Header("Weather and illness")]
         public SoundSet thunder = new SoundSet(1f, 200f);
         public SoundSet cough = new SoundSet(0.75f, 22f);

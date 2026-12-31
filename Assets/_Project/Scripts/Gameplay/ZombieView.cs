@@ -63,6 +63,12 @@ namespace ProjectZ.Gameplay
         private void LateUpdate()
         {
             bool isDead = zombie.Health.IsDead;
+            if (zombie.IsBurning && charred < 1f)
+            {
+                charred = Mathf.Min(1f, charred + Time.deltaTime / SecondsToChar);
+                Paint();
+            }
+
             flinch = Mathf.Max(0f, flinch - Time.deltaTime / FlinchSeconds);
             climbed = zombie.Brain.State == ZombieState.Climbing ? climbed + Time.deltaTime / ZombieController.ClimbSeconds : 0f;
             // It lies still after the fall, so nothing needs to be calculated any more.
@@ -155,6 +161,8 @@ namespace ProjectZ.Gameplay
 
         private void OnDamaged(float amount)
         {
+            // Fire takes a little all the time.
+            if (amount < 1f) return;
             flashLeft = hitFlashSeconds;
             flinch = 1f;
             Paint();
@@ -168,9 +176,20 @@ namespace ProjectZ.Gameplay
             Paint();
         }
 
+        /// <summary>From 0 to 1, how black the fire has made it.</summary>
+        private float charred;
+        private const float SecondsToChar = 7f;
+
         private void Paint()
         {
             bool isWindup = zombie.Brain.State == ZombieState.Windup;
+            if (flashLeft <= 0f && !isWindup && charred > 0f)
+            {
+                block.SetColor(BaseColor, Color.Lerp(Color.white, new Color(0.1f, 0.085f, 0.075f), charred));
+                figure.Skin.SetPropertyBlock(block);
+                return;
+            }
+
             if (flashLeft <= 0f && !isWindup)
             {
                 // Without a block of its own it is drawn together with the others, which is faster.

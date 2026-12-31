@@ -30,6 +30,23 @@ namespace ProjectZ.Tests
             Enumerable.Range(0, 3).Select(storey => Walk(storey * TownLayout.StoreyHeight)).ToArray();
 
         [Test]
+        public void Fires_BurnAtThePlaneAndElsewhere_ButNotWhereSomebodyBegins()
+        {
+            const float safe = 4f;
+            Assert.That(Town.Fires.Count(fire => Math.Abs(fire.X + 72f) < 20f && Math.Abs(fire.Z - 139f) < 12f), Is.GreaterThanOrEqualTo(5), "at the plane");
+            Assert.That(Town.Fires.Count(fire => fire.Y > 3f), Is.EqualTo(15), "on three roofs");
+            Assert.That(Town.Fires.Count, Is.InRange(24, 60));
+            foreach (Spot spot in Town.Arrivals.SelectMany(arrival => arrival.Spots).Concat(Town.SpawnPoints))
+            {
+                foreach (BurningPlace fire in Town.Fires.Where(fire => fire.Y < 3f))
+                {
+                    double away = Math.Sqrt((fire.X - spot.X) * (fire.X - spot.X) + (fire.Z - spot.Z) * (fire.Z - spot.Z)) - fire.Size;
+                    Assert.That(away, Is.GreaterThan(safe), $"({spot.X}, {spot.Z}) next to ({fire.X}, {fire.Z})");
+                }
+            }
+        }
+
+        [Test]
         public void SpawnPointsAndStartingZombies_AreReachableFromThePlayerStart()
         {
             foreach (Spot spot in Town.SpawnPoints.Concat(Town.StartingZombies))

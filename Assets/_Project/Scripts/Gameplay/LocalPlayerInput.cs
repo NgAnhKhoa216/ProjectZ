@@ -25,7 +25,7 @@ namespace ProjectZ.Gameplay
         public const int NumberKeys = 8;
 
         /// <summary>The story of how somebody came here, and then the part in which they get up.</summary>
-        public const float ArrivalSeconds = 18f, WakeSeconds = 4.5f;
+        public const float ArrivalSeconds = 27f + WakeSeconds, WakeSeconds = 4.5f;
 
         private const float TapSeconds = 0.35f;
         private const float ZoomPerSecond = 0.6f;
@@ -50,6 +50,8 @@ namespace ProjectZ.Gameplay
         private InputAction map;
         private InputAction health;
         private InputAction book;
+        private InputAction throwItem;
+        private ItemConfig chosenThrow;
         private bool hasArrived;
         private bool wasPaused;
         private int? requestedUse;
@@ -127,6 +129,7 @@ namespace ProjectZ.Gameplay
             bag = Add("Bag", InputActionType.Button, "<Keyboard>/i");
             map = Add("Map", InputActionType.Button, "<Keyboard>/m");
             health = Add("Health", InputActionType.Button, "<Keyboard>/h");
+            throwItem = Add("Throw", InputActionType.Button, "<Keyboard>/g");
             book = Add("Book", InputActionType.Button, "<Keyboard>/j");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
@@ -286,6 +289,7 @@ namespace ProjectZ.Gameplay
             int? number = ReadNumber();
             bool discarding = discard.IsPressed();
             int? used = discarding ? requestedUse : number ?? requestedUse;
+            used ??= ReadThrow();
             int? discarded = discarding ? number ?? requestedDiscard : requestedDiscard;
             BodyPart? treated = requestedPart;
             requestedUse = requestedDiscard = null;
@@ -373,8 +377,49 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        /// <summary>Uses a slot in the next frame, as its number key would.</summary>
-        public void RequestUse(int slot) => requestedUse = slot;
+        /// <summary>
+        /// Uses a slot in the next frame, as its number key would. Something that is thrown only becomes the
+        /// next one, because the pointer is on the bag and not on a zombie.
+        /// </summary>
+        public void RequestUse(int slot)
+        {
+            ItemConfig item = slot >= 0 && slot < character.Inventory.Slots.Count ? character.Inventory.Slots[slot].Item : null;
+            if (item == null || item.Throws == ThrowKind.None)
+            {
+                requestedUse = slot;
+                return;
+            }
+
+            chosenThrow = item;
+            Panel = GamePanel.None;
+        }
+
+        /// <summary>What the throw key throws, or null: the chosen one, or else the first in the bag.</summary>
+        public ItemConfig NextThrow => FindThrow() is int slot ? character.Inventory.Slots[slot].Item : null;
+
+        private int? FindThrow()
+        {
+            int? first = null;
+            for (int i = 0; i < character.Inventory.Slots.Count; i++)
+            {
+                ItemConfig item = character.Inventory.Slots[i].Item;
+                if (item == null || item.Throws == ThrowKind.None) continue;
+                if (item == chosenThrow) return i;
+                first ??= i;
+            }
+
+            return first;
+        }
+
+        /// <summary>Shows where it would land while the key is held, and throws when it is let go.</summary>
+        private int? ReadThrow()
+        {
+            if (Panel != GamePanel.None || BuildMode.IsOpen || !character.CanThrow || !(FindThrow() is int slot)) return null;
+            if (throwItem.WasReleasedThisFrame()) return slot;
+            if (!throwItem.IsPressed()) return null;
+            if (Hazards.Current != null) Hazards.Current.ShowAim(character, character.Inventory.Slots[slot].Item, ReadAimPoint());
+            return null;
+        }
 
         /// <summary>Moves a slot of the bag into the open storage box in the next frame.</summary>
         public void RequestStore(int slot) => requestedStore = slot;

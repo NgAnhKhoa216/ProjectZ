@@ -19,6 +19,7 @@ namespace ProjectZ.Gameplay
         private const float QuietVolume = 0.35f;
         private const float SecondsBetweenRummages = 0.7f;
         private const float SecondsBetweenHeartbeats = 0.85f;
+        private const float SecondsBetweenScreams = 1.1f;
         private const float SecondsBetweenTails = 0.25f;
         private const float SecondsSawing = 0.3f;
 
@@ -64,6 +65,7 @@ namespace ProjectZ.Gameplay
         private bool wasReloading;
         private float untilRummage;
         private float untilHeartbeat;
+        private float untilScream;
         private WeaponConfig lastWeapon;
         private int lastLevel;
         private readonly Dictionary<ItemConfig, int> lastItems = new Dictionary<ItemConfig, int>();
@@ -104,6 +106,17 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             foreach (PlayerCharacter player in session.Players) Watch(player);
+            Hazards hazards = Hazards.Current;
+            if (hazards != null)
+            {
+                hazards.Exploded += place =>
+                {
+                    Play(bank.explosion, place);
+                    if (BuildingRoof.AreaAround(place) <= 0f) Play(bank.tailFar, place, null, 1f, 0.7f);
+                };
+                hazards.Broke += (place, kind) => Play(kind == ThrowKind.Grenade ? bank.grenadeLands : kind == ThrowKind.Gas ? bank.gas : bank.bottle, place);
+            }
+
             session.HordeComing += direction => StartCoroutine(PlayHorde(direction));
             structures.Worked += position => Play(bank.structureWork, position);
             structures.Hit += position => Play(bank.structureHit, position);
@@ -218,6 +231,7 @@ namespace ProjectZ.Gameplay
                 if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
             };
             player.ItemUsed += item => Play(item.UseSound.Or(bank.use), player.transform.position);
+            player.Thrown += (item, from, to) => Play(bank.throwing, player.transform.position);
             player.Coughed += () => Play(bank.cough, player.transform.position);
             player.Crafted += recipe => Play(recipe.CraftSound, player.transform.position);
             player.Health.Died += () => Play(bank.playerDeath, player.transform.position);
@@ -303,10 +317,10 @@ namespace ProjectZ.Gameplay
         private void OnZombieCreated(ZombieController zombie)
         {
             int hitFrame = -1;
-            zombie.Health.Damaged += _ =>
+            zombie.Health.Damaged += amount =>
             {
-                // Many pellets can hit in one frame.
-                if (hitFrame == Time.frameCount) return;
+                // Fire hurts a little all the time, and many pellets can hit in one frame.
+                if (amount < AudibleDamage || hitFrame == Time.frameCount) return;
                 hitFrame = Time.frameCount;
                 Play(bank.zombieHit, zombie.transform.position);
             };
@@ -434,6 +448,13 @@ namespace ProjectZ.Gameplay
                 Play(isRepairing ? bank.structureWork : bank.search, position);
             }
 
+            untilScream -= Time.deltaTime;
+            if (localPlayer.IsBurning && untilScream <= 0f)
+            {
+                untilScream = SecondsBetweenScreams;
+                Play(bank.playerHurt, position);
+            }
+
             untilHeartbeat -= Time.deltaTime;
             if (localPlayer.IsNearDeath && untilHeartbeat <= 0f)
             {
@@ -510,7 +531,7 @@ namespace ProjectZ.Gameplay
             rain.volume = bank.rainVolume * GameSettings.Effects * session.Weather.Rain * Mathf.Lerp(1f, bank.indoorRain, muffled);
             // A quiet snowfall also has a breath of it.
             wind.volume = bank.rainVolume * GameSettings.Effects * Mathf.Max(session.Weather.Wind, session.Weather.Snowfall * 0.25f) * Mathf.Lerp(1f, bank.indoorRain, muffled);
-            fire.volume = bank.fireVolume * GameSettings.Effects * Campfire.WarmthAt(localPlayer.transform.position);
+            fire.volume = bank.fireVolume * GameSettings.Effects * Mathf.Max(Campfire.WarmthAt(localPlayer.transform.position), Hazards.LoudnessAt(localPlayer.transform.position));
 
             if (session.Story != null) FollowStory(session.Story);
             foreach ((Vehicle car, AudioSource engine) in engines)

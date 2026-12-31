@@ -78,7 +78,8 @@ namespace ProjectZ.Core.Lan
         Vest = 131072,
         Helmet = 262144,
         Refueling = 524288,
-        Repairing = 1048576
+        Repairing = 1048576,
+        Burning = 2097152
     }
 
     /// <summary>What somebody does at a car.</summary>
@@ -106,7 +107,8 @@ namespace ProjectZ.Core.Lan
         TooColdToSleep,
         BearTrap,
         Poisoned,
-        GetOutFirst
+        GetOutFirst,
+        OnFire
     }
 
     /// <summary>One player as everyone sees them.</summary>
@@ -138,6 +140,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>From 0 to 1. For a dead one: 1 while there is still something to take.</summary>
         public float Health;
         public LostParts Lost;
+        public bool IsBurning;
     }
 
     /// <summary>
@@ -311,7 +314,10 @@ namespace ProjectZ.Core.Lan
         Crash,
 
         /// <summary>An axe hits a tree. Player and Subject are its number, FromX is 1 when it falls, and the line is the direction.</summary>
-        Chop
+        Chop,
+
+        /// <summary>Something flies. Subject is the item, and the line goes from the hand to the place where it lands.</summary>
+        Throw
     }
 
     /// <summary>Something a player did that others can see or hear.</summary>
@@ -515,7 +521,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((short)Math.Round(zombie.Z * CentimetresPerMetre));
                 writer.Write((byte)Math.Round(Math.Max(0f, Math.Min(zombie.Y, MaxHeight)) * HeightSteps));
                 writer.Write(PackYaw(zombie.Yaw));
-                writer.Write((byte)zombie.State);
+                writer.Write((byte)((byte)zombie.State | (zombie.IsBurning ? BurningBit : 0)));
                 writer.Write(PackShare(zombie.Health));
                 writer.Write((byte)zombie.Lost);
             }
@@ -541,7 +547,8 @@ namespace ProjectZ.Core.Lan
                         Z = reader.ReadInt16() / CentimetresPerMetre,
                         Y = reader.ReadByte() / HeightSteps,
                         Yaw = reader.ReadByte() / YawSteps,
-                        State = ReadState(reader),
+                        State = ReadState(reader, out bool isBurning),
+                        IsBurning = isBurning,
                         Health = reader.ReadByte() / 255f,
                         Lost = (LostParts)reader.ReadByte()
                     });
@@ -855,7 +862,7 @@ namespace ProjectZ.Core.Lan
             {
                 read.Player = reader.ReadByte();
                 read.Kind = (ActionKind)reader.ReadByte();
-                if (read.Kind > ActionKind.Chop) throw new FormatException("Unknown action");
+                if (read.Kind > ActionKind.Throw) throw new FormatException("Unknown action");
                 read.Subject = reader.ReadByte();
                 read.FromX = ReadFinite(reader);
                 read.FromY = ReadFinite(reader);
@@ -888,9 +895,14 @@ namespace ProjectZ.Core.Lan
             return count;
         }
 
-        private static ZombieState ReadState(BinaryReader reader)
+        /// <summary>Shares a byte with the state of a zombie.</summary>
+        private const int BurningBit = 128;
+
+        private static ZombieState ReadState(BinaryReader reader, out bool isBurning)
         {
-            var state = (ZombieState)reader.ReadByte();
+            byte packed = reader.ReadByte();
+            isBurning = (packed & BurningBit) != 0;
+            var state = (ZombieState)(packed & ~BurningBit);
             if (state > ZombieState.Climbing) throw new FormatException("Unknown zombie state");
             return state;
         }

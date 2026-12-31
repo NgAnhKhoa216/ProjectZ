@@ -71,6 +71,12 @@ lightnings, and blend rain, clouds and fog themselves. It also gives the factors
 `BodyHeat` in Core turns temperature, rain, roofs and fire into wetness, body temperature and illness. `WeatherView`
 draws rain and fog around the local player. A `Campfire` has no fuel of its own: its fuel is the health of the structure.
 
+`Hazards` owns everything thrown, burning or poisonous. The host finds the landing place once (`Hazards.Aim`) and sends one
+`Throw` action with hand and place. Every computer computes the same flight from it (`Throwing` in Core) and shows the same
+fire, so nothing else is sent. Only the host lets it hurt. Whether somebody burns is one bit of the zombie or player state.
+Permanent fires come from `TownLayout.Fires`. The opening films are `Video/Arrival*.webm` (VP8, which Unity plays on Linux
+and Windows), played by `ArrivalFilm`, which silences the game meanwhile.
+
 Snow: `Weather.SnowCover` grows while it snows and melts afterwards. The host sends it, and `WalkFactor` and `RoadState` make
 it slow. `TownView` lays a white copy of the ground, roofs and trees a little above them and grows it with the cover.
 

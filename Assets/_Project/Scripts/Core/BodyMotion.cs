@@ -116,7 +116,10 @@ namespace ProjectZ.Core
 
         /// <summary>Both hands on a can that is poured into a car, and a hand that hammers on an engine.</summary>
         Pour,
-        Hammer
+        Hammer,
+
+        /// <summary>Throws something with the right hand.</summary>
+        Throw
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -957,6 +960,19 @@ namespace ProjectZ.Core
                     pose.Set(Bone.Head, 12f, 8f, 0f);
                     PutHand(pose, true, 0.14f, 0.92f + 0.24f * knock, 0.42f, 30f);
                     PutHand(pose, false, -0.14f, 0.88f, 0.44f, 20f);
+                    break;
+
+                case ArmPose.Throw:
+                    // Far back over the shoulder, then forward with the whole body.
+                    float wind = state.Swing < 0.36f ? state.Swing / 0.36f : 0f, let = Math.Max(0f, Math.Min(1f, (state.Swing - 0.36f) / 0.22f));
+                    float twist = state.Swing < 0.36f ? 34f * wind : 34f - 62f * let;
+                    pose.Set(Bone.Chest, lean - 8f * wind + 20f * let, twist);
+                    pose.Set(Bone.Head, 0f, -twist * 0.7f, 0f);
+                    (float, float, float) hand = Go((0.24f, 1.3f, 0.2f), state.Swing, 0f, 0.36f, (0.36f, 1.72f, -0.26f));
+                    hand = Go(hand, state.Swing, 0.36f, 0.56f, (0.08f, 1.5f, 0.6f));
+                    hand = Go(hand, state.Swing, 0.62f, 1f, (0.22f, 1f, 0.3f));
+                    PutHand(pose, true, hand.Item1, hand.Item2, hand.Item3, 20f);
+                    PutHand(pose, false, -0.2f, 1.36f - 0.3f * let, 0.42f - 0.2f * let, 15f);
                     break;
 
                 case ArmPose.Refuel:

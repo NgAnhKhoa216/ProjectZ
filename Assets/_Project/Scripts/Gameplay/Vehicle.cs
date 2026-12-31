@@ -414,6 +414,16 @@ namespace ProjectZ.Gameplay
             return isSafe;
         }
 
+        /// <summary>A grenade next to it. Whoever sits inside is safe this time, but the windows are not.</summary>
+        /// <param name="share">The part of the full force, from 0 to 1.</param>
+        public void Blast(float share)
+        {
+            motion.Hurt(0.35f * share);
+            motion.Beat(spec.Tuning.glassStrength * 1.2f * share);
+            if (motion.IsGlassBroken) ShowGlass(true);
+            Beaten?.Invoke(transform.position);
+        }
+
         /// <summary>Dark holes instead of windows.</summary>
         private void ShowGlass(bool isLoud)
         {

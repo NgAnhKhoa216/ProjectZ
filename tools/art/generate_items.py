@@ -172,6 +172,43 @@ def make_items():
     m.tube(0, 0.76, 0, 0.19, 0.19, 0.2, "#e6e2d6", sides=20)
     m.tube(0, -0.02, 0, 0.372, 0.372, 0.52, "#ece7da", sides=20)
     m.tube(0, 0.05, 0, 0.38, 0.38, 0.14, "#2f7f8c", sides=20)
+    # What burns, and what is thrown.
+    for name in ("Liquor", "Molotov"):
+        m = item(name)
+        body = "#8a4a1c" if name == "Liquor" else "#5f7a3a"
+        m.tube(0, -0.12, 0, 0.33, 0.33, 0.85, body, sides=20)
+        m.tube(0, 0.4, 0, 0.33, 0.12, 0.2, body, sides=20)
+        m.tube(0, 0.62, 0, 0.12, 0.11, 0.3, body, sides=16)
+        m.tube(0, -0.14, 0, 0.34, 0.34, 0.4, "#e8dcbc", sides=20)
+        m.tube(0, -0.12, 0, 0.347, 0.347, 0.1, "#9c2f22" if name == "Liquor" else "#c9b98c", sides=20)
+        if name == "Liquor":
+            m.tube(0, 0.82, 0, 0.13, 0.13, 0.12, "#231d1a", sides=16)
+            continue
+        m.box(0.03, 0.86, 0, 0.16, 0.24, 0.14, "#d9cfb6", turn(z=-14))
+        m.box(0.16, 0.72, 0.05, 0.12, 0.34, 0.1, "#c4b897", turn(z=22))
+        for x, y, w, h, color in ((0.06, 1.1, 0.34, 0.42, "#f0661a"), (0.02, 1.08, 0.2, 0.3, "#ffb52e"), (0.04, 1.02, 0.1, 0.16, "#fff0b0")):
+            m.tube(x, y, 0.02, w / 2, 0.01, h, color, turn(z=-6), 8)
+    m = item("Grenade")
+    m.tube(0, 0.21, 0, 0.42, 0.3, 0.42, "#4c5a34", sides=12)
+    m.tube(0, -0.2, 0, 0.3, 0.42, 0.42, "#435030", sides=12)
+    for y in (-0.22, 0.0, 0.22):
+        m.tube(0, y, 0, 0.44 - abs(y) * 0.32, 0.44 - abs(y) * 0.32, 0.05, "#2f3a22", sides=12)
+    m.tube(0, 0.5, 0, 0.17, 0.17, 0.18, "#8b8f86", sides=12)
+    m.box(0.24, 0.42, 0, 0.1, 0.62, 0.17, "#9aa094", turn(z=16))
+    m.box(0.1, 0.63, 0, 0.34, 0.08, 0.17, "#9aa094")
+    for i in range(10):
+        a = i * 36
+        m.box(-0.36 + 0.17 * np.cos(np.radians(a)), 0.55 + 0.17 * np.sin(np.radians(a)), 0, 0.12, 0.04, 0.04, "#d8c25a", turn(z=a + 90))
+    m = item("GasBomb")
+    m.tube(0, -0.08, 0, 0.36, 0.36, 1.0, "#7d8468", sides=20)
+    m.tube(0, 0.46, 0, 0.36, 0.2, 0.1, "#9aa088", sides=20)
+    m.tube(0, 0.6, 0, 0.1, 0.1, 0.2, "#33373a", sides=12)
+    m.tube(0, -0.05, 0, 0.37, 0.37, 0.42, "#b9c43a", sides=20)
+    for a in (90, 210, 330):
+        m.box(0.13 * np.cos(np.radians(a)), -0.05 + 0.13 * np.sin(np.radians(a)), 0.37, 0.15, 0.1, 0.02, "#1c1f14", turn(z=a))
+    for y in (-0.42, 0.28):
+        m.tube(0, y, 0, 0.375, 0.375, 0.07, "#4a4f3c", sides=20)
+    m.box(0.2, 0.62, 0, 0.3, 0.05, 0.1, "#c0392b", turn(z=-20))
     m = item("Painkillers")
     m.tube(0, 0, 0, 0.36, 0.36, 0.72, "#d9792b", sides=20)
     m.tube(0, 0.46, 0, 0.41, 0.41, 0.24, "#f0ece2", sides=20)

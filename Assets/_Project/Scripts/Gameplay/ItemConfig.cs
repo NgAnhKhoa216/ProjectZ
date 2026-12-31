@@ -39,6 +39,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Protection that using this item puts on.</summary>
         [field: SerializeField] public Gear Wears { get; private set; }
 
+        /// <summary>What it does when it is thrown. None for everything that is not thrown.</summary>
+        [field: SerializeField] public ThrowKind Throws { get; private set; }
+
+        /// <summary>For something that is thrown: what is seen in the hand and in the air.</summary>
+        [field: SerializeField] public Mesh Model { get; private set; }
+
         /// <summary>Something large needs both hands and a quiet place. Everything else also works while walking.</summary>
         public bool NeedsRest => TreatsWholeBody || HealthRestored > 50f;
 

@@ -27,6 +27,8 @@ loot box, pick something up or use a door, T for crafting (a click, the mouse wh
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 I opens the bag, your equipment and stats, H your body with its wounds, J the survival book with everything a new player has to know, M the map, where a click sets or removes a mark. The tabs at the top go from one to the other. While one is open the mouse belongs to it, so nobody shoots by accident, and Esc the pause menu with the settings.
 
+G throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it lands, and let go. A click on one in the bag makes it the next.
+
 In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and
 scrap repairs the engine, both used from the bag while standing next to the car. It takes 4 seconds, and walking away stops it. A fuel can also fills a chainsaw in your hands.
 

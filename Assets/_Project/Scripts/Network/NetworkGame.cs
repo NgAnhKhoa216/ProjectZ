@@ -252,6 +252,12 @@ namespace ProjectZ.Network
                 {
                     Player = member.Index, Kind = ActionKind.UseItem, Subject = session.Catalog.IdOf(item)
                 });
+                member.Character.Thrown += (item, from, to) => SendAction(new ActionMessage
+                {
+                    Player = member.Index, Kind = ActionKind.Throw, Subject = session.Catalog.IdOf(item),
+                    FromX = from.x, FromY = from.y, FromZ = from.z,
+                    ToX = to.x, ToY = to.y, ToZ = to.z
+                });
                 member.Character.Coughed += () => SendAction(new ActionMessage { Player = member.Index, Kind = ActionKind.Cough });
                 member.Character.Crafted += recipe => SendAction(new ActionMessage
                 {
@@ -469,7 +475,8 @@ namespace ProjectZ.Network
                     Health = zombie.Health.IsDead
                         ? zombie.HasMeat ? 1f : 0f
                         : zombie.Health.Current / zombie.Health.Max,
-                    Lost = zombie.Limbs.Lost
+                    Lost = zombie.Limbs.Lost,
+                    IsBurning = zombie.IsBurning
                 });
             }
 
@@ -669,6 +676,7 @@ namespace ProjectZ.Network
                 member.Position = new Vector3(player.X, player.Y, player.Z);
                 if (member == local)
                 {
+                    local.Character.MirrorBurning((player.Condition & PlayerCondition.Burning) != 0);
                     // Asleep the bed gives the direction, and not the mouse.
                     if (local.Character.IsSleeping) local.Character.transform.rotation = Quaternion.Euler(0f, player.Yaw, 0f);
                     // The car decides, and right after getting out there is nothing yet to compare with.
@@ -763,7 +771,7 @@ namespace ProjectZ.Network
                 reported.Add(snapshot.Id);
                 replica.Position = position;
                 replica.Rotation = rotation;
-                replica.Zombie.Mirror(snapshot.State, snapshot.Health, snapshot.Lost);
+                replica.Zombie.Mirror(snapshot.State, snapshot.Health, snapshot.Lost, snapshot.IsBurning);
             }
         }
 
@@ -866,6 +874,15 @@ namespace ProjectZ.Network
                 case ActionKind.UseItem:
                     ItemConfig item = session.Catalog.ItemAt(action.Subject);
                     if (item != null) character.ShowItemUsed(item);
+                    break;
+
+                case ActionKind.Throw:
+                    ItemConfig thrown = session.Catalog.ItemAt(action.Subject);
+                    if (thrown != null && thrown.Throws != ThrowKind.None)
+                    {
+                        character.ShowThrown(thrown, new Vector3(action.FromX, action.FromY, action.FromZ), new Vector3(action.ToX, action.ToY, action.ToZ));
+                    }
+
                     break;
 
                 case ActionKind.Cough:

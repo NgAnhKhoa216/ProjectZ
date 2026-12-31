@@ -446,6 +446,28 @@ namespace ProjectZ.Editor
                     Part(Dye.Hair, -0.12f, 0.5f, 0.032f, 0.08f, 0.13f);
                     Part(Dye.Skin, -0.19f, 0.5f, 0.016f, 0.08f, 0.19f);
                     break;
+                // Thrown, so with the middle at 0, 0, 0.
+                case "Grenade":
+                    Part(Dye.Dark, -0.05f, 0f, 0.075f, 0.09f, 0.075f);
+                    Part(Dye.Hair, -0.038f, 0f, 0.084f, 0.015f, 0.084f);
+                    Part(Dye.Hair, -0.008f, 0f, 0.084f, 0.015f, 0.084f);
+                    Part(Dye.Hair, 0.04f, 0f, 0.034f, 0.03f, 0.034f);
+                    Part(Dye.Skin, 0f, 0.04f, 0.02f, 0.072f, 0.012f);
+                    Part(Dye.Detail, 0.045f, -0.035f, 0.012f, 0.034f, 0.034f);
+                    break;
+                case "Molotov":
+                    Part(Dye.Shirt, -0.12f, 0f, 0.075f, 0.15f, 0.075f);
+                    Part(Dye.Skin, -0.085f, 0f, 0.079f, 0.07f, 0.079f);
+                    Part(Dye.Shirt, 0.03f, 0f, 0.034f, 0.08f, 0.034f);
+                    Part(Dye.Skin, 0.1f, 0.006f, 0.03f, 0.05f, 0.03f);
+                    Part(Dye.Detail, 0.14f, 0.01f, 0.022f, 0.035f, 0.022f);
+                    break;
+                case "GasBomb":
+                    Part(Dye.Hair, -0.11f, 0f, 0.085f, 0.2f, 0.085f);
+                    Part(Dye.Detail, -0.055f, 0f, 0.09f, 0.08f, 0.09f);
+                    Part(Dye.Dark, 0.09f, 0f, 0.03f, 0.03f, 0.03f);
+                    Part(Dye.Blood, 0.105f, 0.02f, 0.02f, 0.014f, 0.07f);
+                    break;
                 case "Torch":
                     Part(Dye.Dark, -0.02f, 0.02f, 0.04f, 0.04f, 0.17f);
                     Part(Dye.Hair, -0.032f, 0.13f, 0.064f, 0.064f, 0.06f);
