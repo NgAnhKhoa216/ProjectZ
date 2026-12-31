@@ -21,6 +21,8 @@ MonoBehaviour:
   <Treats>k__BackingField: 0
   <TreatsWholeBody>k__BackingField: 0
   <PainReliefSeconds>k__BackingField: 0
+  <FuelRestored>k__BackingField: 0
+  <CarRepair>k__BackingField: 0
   <PickupSound>k__BackingField:
     clips:
     - {fileID: 8300000, guid: b0dfb08a0e202e615a9763eb12f8474d, type: 3}
@@ -60,4 +62,7 @@ MonoBehaviour:
     range: 14
     pitchVariation: 0.08
   <Weapon>k__BackingField: {fileID: 0}
+  <Wears>k__BackingField: 0
+  <Throws>k__BackingField: 0
+  <Model>k__BackingField: {fileID: 4300000, guid: 9aeff1273d5ed57e38124b2b9ce588fe, type: 2}
   <BagSlots>k__BackingField: 0

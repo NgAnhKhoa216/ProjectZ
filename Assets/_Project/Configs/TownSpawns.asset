@@ -43,7 +43,7 @@ MonoBehaviour:
   - prefab: {fileID: 4270010294265354525, guid: 94d435caa20c7d6788897d6a8ca6a8fe, type: 3}
     weight: 1.6
     firstLevel: 5
-    nightOnly: 0
+    nightOnly: 1
   animals:
   - {fileID: 163103739113348209, guid: 36a16d336eac4ac78841fe728c413095, type: 3}
   - {fileID: 5760295299554979918, guid: 7a56386f43cb46e5d820ff0140217b80, type: 3}

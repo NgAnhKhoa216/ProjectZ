@@ -295,6 +295,36 @@ MonoBehaviour:
     volume: 1
     range: 60
     pitchVariation: 0.08
+  throwing:
+    clips:
+    - {fileID: 8300000, guid: 162ce00835eff22e5910da5e8e9f73cc, type: 3}
+    volume: 0.6
+    range: 16
+    pitchVariation: 0.08
+  explosion:
+    clips:
+    - {fileID: 8300000, guid: d6d3df35e5144fee988bd0e8de2b8a7f, type: 3}
+    volume: 1
+    range: 150
+    pitchVariation: 0.08
+  bottle:
+    clips:
+    - {fileID: 8300000, guid: 13c25fef4592ef7dca55edf118c727b2, type: 3}
+    volume: 1
+    range: 45
+    pitchVariation: 0.08
+  gas:
+    clips:
+    - {fileID: 8300000, guid: 02fe40d4f69a6b100a69a92e48f67105, type: 3}
+    volume: 0.9
+    range: 32
+    pitchVariation: 0.08
+  grenadeLands:
+    clips:
+    - {fileID: 8300000, guid: a7941bc713b732a5ca239b7be66c79f0, type: 3}
+    volume: 0.7
+    range: 24
+    pitchVariation: 0.08
   thunder:
     clips:
     - {fileID: 8300000, guid: 9bdf12e835912fe4ab6d90e24999f999, type: 3}
