@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ProjectZ.Core;
+using ProjectZ.TownPlan;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -24,8 +25,15 @@ namespace ProjectZ.Gameplay
         /// <summary>Slots that a number key uses.</summary>
         public const int NumberKeys = 8;
 
-        /// <summary>The story of how somebody came here, and then the part in which they get up.</summary>
-        public const float ArrivalSeconds = 27f + WakeSeconds, WakeSeconds = 4.5f;
+        /// <summary>The scene in which somebody gets up, after the film of how they came here.</summary>
+        public const float SceneSeconds = ArrivalScene.Seconds;
+
+        /// <summary>Of the films, in the order of ArrivalKind.</summary>
+        private static readonly float[] FilmSeconds = { 27f, 27f, 34f };
+        private ArrivalKind arrival;
+
+        /// <summary>Of the film and the scene together.</summary>
+        public float ArrivalSeconds => FilmSeconds[(int)arrival] + SceneSeconds;
 
         private const float TapSeconds = 0.35f;
         private const float ZoomPerSecond = 0.6f;
@@ -56,6 +64,7 @@ namespace ProjectZ.Gameplay
         private bool wasPaused;
         private int? requestedUse;
         private int? requestedDiscard;
+        private Skill? requestedSkill;
         private BodyPart? requestedPart;
         private int? requestedStore;
         private int? requestedTake;
@@ -298,6 +307,8 @@ namespace ProjectZ.Gameplay
             requestedStore = requestedTake = null;
             (int From, int To)? moved = requestedMove;
             requestedMove = null;
+            Skill? raised = requestedSkill;
+            requestedSkill = null;
             bool crafted = requestedCraft;
             requestedCraft = false;
 
@@ -333,6 +344,7 @@ namespace ProjectZ.Gameplay
                 DiscardSlot = discarded,
                 Craft = IsCraftingOpen && (craft.WasPressedThisFrame() || crafted) ? SelectedRecipe : (int?)null,
                 Build = order,
+                RaiseSkill = raised,
                 SwitchWeapon = isMouseFree ? ReadSwitchWeapon() : 0
             };
             Send(intent);
@@ -344,15 +356,24 @@ namespace ProjectZ.Gameplay
             if (!hasArrived && session.Arrival != 0)
             {
                 hasArrived = true;
+                arrival = (ArrivalKind)Mathf.Clamp(session.Arrival - 1, 0, FilmSeconds.Length - 1);
                 ArrivalLeft = ArrivalSeconds;
+                if (ArrivalStage.Current != null) ArrivalStage.Current.Prepare(arrival);
             }
 
             if (ArrivalLeft <= 0f) return false;
             ArrivalLeft = Mathf.Max(0f, ArrivalLeft - Time.deltaTime);
             bool isSkipped = jump.WasPressedThisFrame() || interact.WasPressedThisFrame() || menu.WasPressedThisFrame() || fire.WasPressedThisFrame();
-            if (isSkipped) ArrivalLeft = Mathf.Min(ArrivalLeft, WakeSeconds);
-            character.Waking = Mathf.Clamp01(ArrivalLeft / WakeSeconds);
-            StandStill();
+            // Only the film. The scene also tells how the player is.
+            if (isSkipped) ArrivalLeft = Mathf.Min(ArrivalLeft, SceneSeconds);
+            if (ArrivalStage.Current != null)
+            {
+                // Also below the film, so that the view is there already.
+                if (ArrivalLeft <= 0f) ArrivalStage.Current.End();
+                else if (ArrivalLeft <= SceneSeconds) ArrivalStage.Current.Show(arrival, SceneSeconds - ArrivalLeft);
+            }
+
+            StandStill(ArrivalStage.Current != null ? ArrivalStage.Current.Way : character.transform.forward);
             return true;
         }
 
@@ -440,6 +461,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Throws the content of a slot away in the next frame.</summary>
         public void RequestDiscard(int slot) => requestedDiscard = slot;
 
+        /// <summary>Uses a point on a skill in the next frame.</summary>
+        public void RequestSkill(Skill skill) => requestedSkill = skill;
+
+        /// <summary>Puts a weapon from its slot into the bag in the next frame.</summary>
+        public void RequestStow(int weaponSlot) => requestedUse = PlayerIntent.StowSlot + weaponSlot;
+
         /// <summary>Goes straight to another panel, as its key would.</summary>
         public void Open(GamePanel panel) => Panel = panel;
 
@@ -456,9 +483,11 @@ namespace ProjectZ.Gameplay
             else character.Simulate(intent, Time.deltaTime);
         }
 
-        private void StandStill() => Send(new PlayerIntent
+        private void StandStill() => StandStill(character.transform.forward);
+
+        private void StandStill(Vector3 look) => Send(new PlayerIntent
         {
-            AimPoint = character.ShotOrigin + character.transform.forward,
+            AimPoint = character.ShotOrigin + look * 2f,
             Crouch = isCrouching,
             Light = isLightOn
         });

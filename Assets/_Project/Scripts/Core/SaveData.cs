@@ -102,6 +102,9 @@ namespace ProjectZ.Core
         public float bodyTemperature;
         public float sickness;
         public Gear worn;
+
+        /// <summary>In the order of Skill, or none in an older file.</summary>
+        public List<byte> skills = new List<byte>();
     }
 
     [Serializable]

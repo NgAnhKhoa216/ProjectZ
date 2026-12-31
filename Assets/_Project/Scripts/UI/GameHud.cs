@@ -198,16 +198,25 @@ namespace ProjectZ.UI
             pause.Refresh();
         }
 
+        private const float GoalSeconds = 9f;
+        private bool wasArriving;
+        private int lastLevel;
+        private bool IsStory => session.Story != null && session.Story.Progress.Stage != StoryStage.None;
+
         private void RefreshArrival()
         {
             // The host forgets it before everybody has seen the end.
             if (session.Arrival > 0 && session.Arrival <= 3) arrivalKind = (ArrivalKind)(session.Arrival - 1);
             bool isShown = input.ArrivalLeft > 0f;
             UiStyle.Show(arrival, isShown);
-            bool isFilm = input.ArrivalLeft > LocalPlayerInput.WakeSeconds;
+            bool isFilm = input.ArrivalLeft > LocalPlayerInput.SceneSeconds;
             if (isFilm && film == null && (int)arrivalKind < films.Length && films[(int)arrivalKind] != null) film = new ArrivalFilm(gameObject, films[(int)arrivalKind]);
             film?.SetVolume(1f);
-            if (isShown) arrival.Show(arrivalKind, LocalPlayerInput.ArrivalSeconds - input.ArrivalLeft, input.ArrivalLeft, LocalPlayerInput.WakeSeconds, film);
+            if (isFilm) arrival.Show(arrivalKind, input.ArrivalSeconds - input.ArrivalLeft, film);
+            else if (isShown) arrival.ShowScene(arrivalKind, LocalPlayerInput.SceneSeconds - input.ArrivalLeft, IsStory);
+            // It stays for a while when the game has begun.
+            else if (wasArriving) ShowNotice(ArrivalView.GoalOf(arrivalKind, IsStory), GoalSeconds);
+            wasArriving = isShown;
             if (isFilm || film == null) return;
             film.Stop();
             film = null;
@@ -431,7 +440,7 @@ namespace ProjectZ.UI
 
         private void AddScreens()
         {
-            frame.AddScreen(GamePanel.Bag, survivor = new SurvivorScreen(session, player, input), ("Drag", "move, take or drop"), ("Click", "use, or move while something is open"),
+            frame.AddScreen(GamePanel.Bag, survivor = new SurvivorScreen(session, player, input), ("Drag", "move, take or drop"), ("Click", "look at it"), ("Two clicks", "use, or move while something is open"),
                 ("Right click", "drop"), ("F", "take all"));
             frame.AddScreen(GamePanel.Health, healthScreen = new HealthScreen(player, input), ("Click", "treat a part of the body with what you have"));
             frame.AddScreen(GamePanel.Crafting, crafting = new CraftingScreen(player, input), ("Wheel", "choose"), ("F", "craft"));
@@ -508,7 +517,10 @@ namespace ProjectZ.UI
         private void RefreshStatus()
         {
             vitals.Refresh();
-            experience.SetPlain($"Level {player.Experience.Level}", player.Experience.Points,
+            int free = player.FreePoints;
+            if (lastLevel > 0 && player.Experience.Level > lastLevel) ShowNotice("Level up! Press I and use the point on a skill", NoticeSeconds);
+            lastLevel = player.Experience.Level;
+            experience.SetPlain(free > 0 ? $"Level {player.Experience.Level}   +{free} (I)" : $"Level {player.Experience.Level}", player.Experience.Points,
                 player.Experience.PointsToNextLevel);
             kills.text = $"{session.Kills} zombies killed     {session.Difficulty}";
 
@@ -550,7 +562,7 @@ namespace ProjectZ.UI
             rounds.style.fontSize = rounds.text.Length > 8 ? 26 : 32;
             UiStyle.Show(rounds, rounds.text.Length > 0);
             string others = string.Join(", ",
-                player.Weapons.Owned.Where(weapon => weapon != current).Select(weapon => weapon.Config.DisplayName));
+                player.Weapons.Owned.Where((weapon, i) => weapon != current && (i > 0 || player.Weapons.Owned.Count <= PlayerWeapons.SlotCount)).Select(weapon => weapon.Config.DisplayName));
             owned.text = others.Length > 0 ? $"Q  {others}" : "";
             ItemConfig next = input.NextThrow;
             UiStyle.Show(throwable, next != null);

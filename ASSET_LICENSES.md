@@ -45,7 +45,8 @@ The scenes and zombies behind the menu and the pictures of the arrival (`Assets/
 models. So are the pictures in the survival book (`Assets/_Project/Textures/Book`). Its paper, the arrows of the map and the bear
 trap are drawn by `tools/art/generate_book.py`. The wind and the sounds of the menu (`Wind.wav`, `UiHover.wav`, `UiClick.wav`), the pouring fuel,
 the boar and the snake (`Pour.wav`, `Grunt*.wav`, `Hiss*.wav`) are our own, made by `tools/audio/generate_sounds.py`. So are the sounds of
-thrown things (`Explosion.wav`, `BottleFire.wav`, `GasLeak.wav`, `Clank.wav`, `Throw.wav`).
+thrown things (`Explosion.wav`, `BottleFire.wav`, `GasLeak.wav`, `Clank.wav`, `Throw.wav`) and of the opening scenes (`Gull.wav`, `Ringing.wav`, `Drag.wav`).
+The pictures of the roles (`Assets/_Project/Textures/Roles`) are drawn by `tools/art/generate_roles.py`.
 
 The three opening films (`Assets/_Project/Video`) are our own: scenes, models, camera and sound. They contain no picture and no
 sound of any other film.

@@ -110,12 +110,13 @@ The release waits for these. The order is the wish of the project owner.
 | 10. Rooms | 1036 pieces of furniture can be searched: fridges, wardrobes, drawers, desks, lockers, shelves and more, each with fitting things. A home has 4 to 31 places instead of 1 to 3, and an open door or drawer shows an empty one. New furniture, pictures, shelves, clocks and posters on walls, clothes, bottles and books on floors. Light in the shade comes more from above, so things have edges there. Fix: the top of cupboards and wardrobes flickered, and a test now looks for this in all furniture | Written, not run in Unity |
 | 11. Wild life and wrecks | New: boars that charge, leopards, snakes with venom, rabbits, and the lurker, a silent zombie from level 5 that only moves while nobody looks at it. What was found lies below the bag, and stacks are dragged between the bag, a box and the ground. Pouring fuel into a car and repairing it take 4 seconds and are seen. The plane and the ship have new, much more detailed models. Boxes hold what they look like. Fixes: deer never attack any more, animals always fall over when they die, and shots reach crawling zombies, also from the ground | Written, not run in Unity |
 | 12. Fire and films | Thrown: molotov cocktail (liquor and cloth), grenade (only found) and gas bomb (disinfectant and scrap). Holding G shows the flight and the place, letting go throws. Fire spreads from zombie to zombie, burns players too, and rain shortens it. Permanent fires at the plane, on 6 cars and on 3 roofs. Three opening films of 27 seconds with own sound: the plane in the storm, the ship and the giant wave, and the accident in the laboratory, where the player is a lucky intern. The buttons of the pause menu have the sounds of the main menu | Written, not run in Unity |
+| 13. Three beginnings, skills and roles | After the film the character crawls out of the plane, wakes up on the beach with a gull on the head, or runs from the exploding bunker. Space skips only the film. Each beginning has its own problem (wounds, half the water, smoke in the lungs) and weapon (crash axe, crowbar on the beach, fire extinguisher). The plane crashes on the ground, and a hacker opens the tank. Every level gives a point for one of 6 skills. Two weapon slots, Q changes between them. The inventory has squares, tabs and details. 6 roles in co-op with own clothes. New clothes for everybody. Fix: the edge of axes and machetes goes ahead in a swing | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 259 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 273 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -183,7 +184,11 @@ The release waits for these. The order is the wish of the project owner.
 - Nobody can swim. The water, the rocks and the wild forest are the end of the map.
 
 - In an old saved game there are no bear traps in the woods, the difficulty is Baby, and the arrival is not told.
-- The arrival is a film. If a computer cannot play it, there is a picture with the same story. Only getting up is played by the character itself, and guests see the others standing.
+- The arrival is a film. If a computer cannot play it, there is a picture with the same story. The scene after it is only seen by its own player: teammates already stand there.
+- Old saved games: levels give points instead of health and damage, and weapons beyond two go into the bag or lie at the feet.
+- A role is chosen anew in every room and is not saved. Its things are only for a new game or a new player.
+- The explosion of the bunker is only seen. The bunker still stands and can be searched.
+- A weapon that goes back into the bag remembers its hits and rounds only until the game is loaded again.
 - The opening films were rendered outside of Unity from the models of the game. The program for that is not in the repository.
 - Fires and gas of thrown bottles are not saved. Fire does not damage houses, trees or structures, and grenades do not blow up cars. Zombies walk into fire without fear, also into the permanent ones.
 - The land is flat. The lines of height on the map are only drawn.
@@ -196,7 +201,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 38. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 39. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

@@ -19,12 +19,20 @@ namespace ProjectZ.Core
             this.recoverThreshold = Math.Min(recoverThreshold, max);
         }
 
-        public float Max { get; }
+        public float Max { get; private set; }
         public float Current { get; private set; }
         public bool IsExhausted { get; private set; }
 
         /// <summary>How fast it comes back, as a part of the normal speed.</summary>
         public float RegenFactor { get; set; } = 1f;
+
+        /// <summary>Sets the maximum. More of it is there at once.</summary>
+        public void SetMax(float max)
+        {
+            if (!(max > 0f)) throw new ArgumentOutOfRangeException(nameof(max));
+            Current = Math.Min(max, Current + Math.Max(0f, max - Max));
+            Max = max;
+        }
 
         /// <summary>Copies the host's values.</summary>
         public void Mirror(float current, bool isExhausted)

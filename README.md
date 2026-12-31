@@ -27,7 +27,9 @@ loot box, pick something up or use a door, T for crafting (a click, the mouse wh
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
 I opens the bag, your equipment and stats, H your body with its wounds, J the survival book with everything a new player has to know, M the map, where a click sets or removes a mark. The tabs at the top go from one to the other. While one is open the mouse belongs to it, so nobody shoots by accident, and Esc the pause menu with the settings.
 
-G throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it lands, and let go. A click on one in the bag makes it the next.
+G throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it lands, and let go. Two clicks on one in the bag make it the next.
+
+There are two weapon slots, and Q changes between them. Every level gives one point for a skill: press I and then a plus. In a LAN room everybody can choose one of six roles.
 
 In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and
 scrap repairs the engine, both used from the bag while standing next to the car. It takes 4 seconds, and walking away stops it. A fuel can also fills a chainsaw in your hands.
@@ -39,7 +41,7 @@ In build mode: Tab picks a piece, the mouse wheel or R turns it in steps of 45 d
 takes it down for half the material. Zombies always take the shortest way and break what stands there.
 
 A new game asks for a difficulty: Baby or Nightmare. It begins with the story of the arrival, which Space skips. Everybody starts
-with a knife only, and in co-op apart from each other. Deep snow slows everybody down. A car that is stuck in it gets free by
+with the weapon of the arrival only, and in co-op apart from each other. Deep snow slows everybody down. A car that is stuck in it gets free by
 driving forward and back in turns.
 
 What you find lies below your bag. Drag it up, or press F to take all. Drag something down to leave it there or to drop it. A

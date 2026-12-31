@@ -48,6 +48,12 @@ namespace ProjectZ.Gameplay
         private int currentIndex;
         private readonly Func<float, bool> canSpend;
         private OwnedWeapon lastStand;
+
+        /// <summary>
+        /// Rounds or hits of weapons that went back into the bag, so that this does not repair or reload them.
+        /// shortcut: forgotten after loading and when somebody else picks the weapon up, save it with the item when that is abused.
+        /// </summary>
+        private readonly Dictionary<WeaponConfig, int> stowed = new Dictionary<WeaponConfig, int>();
         private bool wasStrongHeld;
         private bool isSecondSwing;
         private float untilMotorNoise;
@@ -84,12 +90,23 @@ namespace ProjectZ.Gameplay
         /// <summary>Raised once per shot with how far it is heard.</summary>
         public event Action<float> ShotHeard;
 
+        /// <summary>Weapons that can be carried ready, besides the bare hands.</summary>
+        public const int SlotCount = 2;
+
+        /// <summary>The bare hands, and then what is in the slots.</summary>
         public IReadOnlyList<OwnedWeapon> Owned => owned;
+
+        /// <summary>What is in a slot from 0, or null.</summary>
+        public OwnedWeapon InSlot(int slot) => slot >= 0 && slot + 1 < owned.Count ? owned[slot + 1] : null;
         public OwnedWeapon Current => lastStand ?? owned[currentIndex];
 
         /// <summary>Bullets of the last pistol. 0 while standing.</summary>
         public int LastRounds => lastStand?.Gun.Rounds ?? 0;
-        public float DamageMultiplier { get; set; } = 1f;
+        public float GunFactor { get; set; } = 1f;
+        public float MeleeFactor { get; set; } = 1f;
+
+        /// <summary>1 is the usual speed.</summary>
+        public float ReloadSpeed { get; set; } = 1f;
 
         /// <summary>How often a bullet hits the head right now, from 0 to 1.</summary>
         public float HeadChance { get; set; }
@@ -105,22 +122,57 @@ namespace ProjectZ.Gameplay
             lastStand != null ? 0 : Current.Config.Ammo == null ? (int?)null : inventory.Count(Current.Config.Ammo);
 
         /// <summary>
-        /// Adds a weapon, or repairs the one already owned, and by default takes it in hand.
-        /// Returns false when it is owned and needs no repair, so the item is not used up.
+        /// Takes a weapon in hand, or repairs the one already carried. With both slots full it takes the place of
+        /// the one in hand. Returns false when it is carried and needs no repair, so the item is not used up.
         /// </summary>
-        public bool Acquire(WeaponConfig config, bool equip = true)
+        /// <param name="config">What to take.</param>
+        /// <param name="replaced">What has to go back into the bag, or null.</param>
+        public bool Acquire(WeaponConfig config, out WeaponConfig replaced)
         {
+            replaced = null;
             int index = owned.FindIndex(weapon => weapon.Config == config);
             if (index >= 0)
             {
-                if (equip && index != currentIndex) Select(index);
+                if (index != currentIndex) Select(index);
                 return owned[index].Melee != null && owned[index].Melee.Repair();
             }
 
-            owned.Add(new OwnedWeapon(config));
-            if (equip) Select(owned.Count - 1);
+            var added = new OwnedWeapon(config);
+            if (stowed.TryGetValue(config, out int left))
+            {
+                added.Gun?.Mirror(left, false);
+                added.Melee?.Mirror(left);
+                stowed.Remove(config);
+            }
+
+            if (owned.Count <= SlotCount)
+            {
+                owned.Add(added);
+                Select(owned.Count - 1);
+                return true;
+            }
+
+            int place = Mathf.Max(1, currentIndex);
+            Select(place);
+            replaced = owned[place].Config;
+            Remember(owned[place]);
+            owned[place] = added;
             return true;
         }
+
+        /// <summary>Empties a slot from 0. Returns what was in it, or null.</summary>
+        public WeaponConfig Stow(int slot)
+        {
+            OwnedWeapon weapon = InSlot(slot);
+            if (weapon == null) return null;
+            Select(0);
+            owned.Remove(weapon);
+            if (owned.Count > 1) currentIndex = 1;
+            Remember(weapon);
+            return weapon.Config;
+        }
+
+        private void Remember(OwnedWeapon weapon) => stowed[weapon.Config] = weapon.Gun?.Rounds ?? weapon.Melee.HitsLeft;
 
         /// <summary>Copies the host's weapons. Left is the rounds in the magazine or the hits until it breaks.</summary>
         public void Mirror(IReadOnlyList<(WeaponConfig Config, int Left, bool IsReloading)> weapons, int current)
@@ -172,9 +224,8 @@ namespace ProjectZ.Gameplay
         {
             if (intent.SwitchWeapon != 0)
             {
-                // Only the sign counts: an intent from the network is not trusted.
-                int step = Math.Sign(intent.SwitchWeapon);
-                Select((currentIndex + step + owned.Count) % owned.Count);
+                // Between the two. With only one of them, the hands are the other.
+                Select(owned.Count > SlotCount ? currentIndex == 1 ? 2 : 1 : owned.Count == 1 || currentIndex == 1 ? 0 : 1);
             }
 
             if (Current.Melee != null) TickMelee(intent, deltaTime);
@@ -192,7 +243,7 @@ namespace ProjectZ.Gameplay
         {
             Firearm gun = Current.Gun;
             ItemConfig ammo = Current.Config.Ammo;
-            if (gun.Tick(deltaTime))
+            if (gun.Tick(gun.IsReloading ? deltaTime * ReloadSpeed : deltaTime))
             {
                 gun.Load(ammo == null ? gun.MissingRounds : inventory.Take(ammo, gun.MissingRounds));
             }
@@ -274,8 +325,8 @@ namespace ProjectZ.Gameplay
                     continue;
                 }
 
-                if (target is ZombieController shot) shot.TakeHit(config.Damage * DamageMultiplier, ZombieLimbs.Pick(Random.value, HeadChanceOf(config)));
-                else target?.TakeDamage(config.Damage * DamageMultiplier);
+                if (target is ZombieController shot) shot.TakeHit(config.Damage * GunFactor, ZombieLimbs.Pick(Random.value, HeadChanceOf(config)));
+                else target?.TakeDamage(config.Damage * GunFactor);
                 // Glass does not stop a bullet.
                 if (target is WindowPane || (target != null && passes-- > 0))
                 {
@@ -338,7 +389,8 @@ namespace ProjectZ.Gameplay
             if (!melee.IsBroken) return;
 
             owned.RemoveAt(currentIndex);
-            currentIndex = 0;
+            // To the other one, if there is one.
+            currentIndex = owned.Count - 1;
         }
 
         private bool HitEverythingInArc(WeaponConfig config, bool isSneaking, bool isStrong, out bool isStab)
@@ -365,7 +417,7 @@ namespace ProjectZ.Gameplay
                 bool isUnaware = isSneaking && target.IsUnaware;
                 isStab |= isUnaware;
                 float sneak = isUnaware ? config.SneakMultiplier : 1f;
-                float damage = config.Damage * DamageMultiplier * sneak * (isStrong ? config.StrongDamage : 1f);
+                float damage = config.Damage * MeleeFactor * sneak * (isStrong ? config.StrongDamage : 1f);
                 if (target is ZombieController zombie)
                 {
                     zombie.TakeHit(damage, ZombieLimbs.Pick(Random.value, isStrong ? StrongHeadChance : StrikeHeadChance));

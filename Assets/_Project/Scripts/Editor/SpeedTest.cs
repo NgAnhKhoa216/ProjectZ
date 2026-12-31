@@ -95,7 +95,7 @@ namespace ProjectZ.Editor
             isRunning = true;
             Health health = session.Players[0].Health;
             float current = health.Current, max = health.Max;
-            health.RaiseMax(ExtraHealth);
+            health.SetMax(health.Max + ExtraHealth);
             int vSync = QualitySettings.vSyncCount;
             QualitySettings.vSyncCount = 0;
             report.AppendLine($"{SystemInfo.processorType}, {SystemInfo.processorCount} threads");

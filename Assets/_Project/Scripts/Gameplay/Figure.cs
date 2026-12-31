@@ -34,6 +34,7 @@ namespace ProjectZ.Gameplay
         private float drop;
         private float weaponPitch;
         private float weaponYaw;
+        private float weaponRoll;
         private bool isLying;
 
         public Renderer Skin => skin;
@@ -49,7 +50,7 @@ namespace ProjectZ.Gameplay
         public float Speed => speed;
 
         /// <summary>Where the weapon points, from the direction the character looks.</summary>
-        public Quaternion WeaponTurn => Quaternion.Euler(weaponPitch, weaponYaw, 0f);
+        public Quaternion WeaponTurn => Quaternion.Euler(weaponPitch, weaponYaw, 0f) * Quaternion.Euler(0f, 0f, weaponRoll);
 
         private void Awake()
         {
@@ -91,6 +92,21 @@ namespace ProjectZ.Gameplay
 
             state.Speed = speed;
             state.Phase = phase;
+            Take(state, share);
+        }
+
+        /// <summary>Shows a moment of a scene, whose speed and step are already known.</summary>
+        public void ShowExactly(BodyState state)
+        {
+            isLying = false;
+            lastPosition = transform.position;
+            velocity = Vector3.zero;
+            speed = 0f;
+            Take(state, 1f - Mathf.Exp(-FollowRate * Time.deltaTime));
+        }
+
+        private void Take(in BodyState state, float share)
+        {
             if (isAnimal) BodyMotion.PoseAnimal(pose, state, thigh, shin);
             else BodyMotion.PoseHuman(pose, state, thigh, shin);
 
@@ -103,6 +119,7 @@ namespace ProjectZ.Gameplay
             drop = Mathf.Lerp(drop, pose.HipsDrop, share);
             weaponPitch = Mathf.LerpAngle(weaponPitch, pose.WeaponPitch, share);
             weaponYaw = Mathf.LerpAngle(weaponYaw, pose.WeaponYaw, share);
+            weaponRoll = Mathf.LerpAngle(weaponRoll, pose.WeaponRoll, share);
             bones[0].localPosition = hipsAtRest + Vector3.down * drop;
         }
     }

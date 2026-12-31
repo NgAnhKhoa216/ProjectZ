@@ -549,6 +549,43 @@ def clank():
     return s
 
 
+def gull():
+    """Three cries that go up, break and fall."""
+    seconds = 1.7
+    t = times(seconds)
+    out = np.zeros_like(t)
+    for start, length, pitch in ((0.0, 0.42, 1150), (0.5, 0.38, 1240), (0.98, 0.5, 1180)):
+        late = t - start
+        on = (late > 0) & (late < length)
+        x = np.clip(late / length, 0, 1)
+        f = pitch * (0.78 + 0.5 * np.sin(np.pi * x ** 0.7)) * (1 + 0.03 * np.sin(2 * np.pi * 31 * t))
+        phase = 2 * np.pi * np.cumsum(np.where(on, f, 0)) / RATE
+        out += (np.sin(phase) + 0.6 * np.sin(2 * phase) + 0.35 * np.sin(3 * phase)) * np.sin(np.pi * x) ** 0.6 * on
+    return out + band(noise(seconds), 1500, 5000) * 0.05
+
+
+def ringing():
+    """What is left in the ears after an explosion, and a dull heart below it."""
+    seconds = 6.5
+    t = times(seconds)
+    out = (np.sin(2 * np.pi * 3150 * t) + 0.5 * np.sin(2 * np.pi * 3171 * t)) * np.exp(-t / 2.2) * np.minimum(t / 0.05, 1) * 0.5
+    for start in np.arange(0.9, 5.5, 0.92):
+        beat = heartbeat() * 0.55
+        at = int(start * RATE)
+        out[at:at + len(beat)] += beat
+    return out
+
+
+def drag():
+    """A body and cloth over earth, with a breath of pain."""
+    seconds = 1.15
+    t = times(seconds)
+    shape = np.sin(np.pi * np.clip(t / 0.9, 0, 1)) ** 1.5
+    grains = np.interp(t, np.linspace(0, seconds, 70), rng.random(70) ** 2)
+    out = band(noise(seconds), 180, 2600) * shape * (0.3 + grains)
+    return out + voice(seconds, lambda x: 118 - 22 * x, [(520, 1.0), (1000, 0.6), (2500, 0.2)], 0.9, 0.2, 0.2, 0.5) * 0.28
+
+
 def save(folder, name, signal, peak, rate=RATE):
     if rate == RATE:
         # Ends at silence, or the cut would click.
@@ -647,6 +684,9 @@ def main():
     save(folder, "GasLeak", gas_leak(), 0.75)
     save(folder, "Clank", clank(), 0.7)
     save(folder, "Throw", swing(), 0.5)
+    save(folder, "Gull", gull(), 0.7)
+    save(folder, "Ringing", ringing(), 0.6)
+    save(folder, "Drag", drag(), 0.6)
 
 
 if __name__ == "__main__":

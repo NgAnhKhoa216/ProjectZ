@@ -188,6 +188,17 @@ def make_items():
         m.box(0.16, 0.72, 0.05, 0.12, 0.34, 0.1, "#c4b897", turn(z=22))
         for x, y, w, h, color in ((0.06, 1.1, 0.34, 0.42, "#f0661a"), (0.02, 1.08, 0.2, 0.3, "#ffb52e"), (0.04, 1.02, 0.1, 0.16, "#fff0b0")):
             m.tube(x, y, 0.02, w / 2, 0.01, h, color, turn(z=-6), 8)
+    m = item("MedicalKit")
+    m.box(0, 0, 0, 1.3, 0.8, 0.5, "#a8322a", taper=0.03)
+    m.box(0, 0.12, 0, 1.33, 0.06, 0.53, "#6f1f1a")
+    m.box(0, 0.5, 0, 0.5, 0.07, 0.12, "#2a2523")
+    for x in (-0.22, 0.22):
+        m.box(x, 0.44, 0, 0.07, 0.14, 0.12, "#2a2523")
+    m.tube(0, -0.04, 0.26, 0.27, 0.27, 0.03, "#efe9dc", turn(x=90), 20)
+    m.box(0, -0.04, 0.285, 0.34, 0.1, 0.02, "#b5372d")
+    m.box(0, -0.04, 0.285, 0.1, 0.34, 0.02, "#b5372d")
+    for x in (-0.45, 0.45):
+        m.box(x, 0.12, 0.27, 0.12, 0.16, 0.04, "#c9c4b4")
     m = item("Grenade")
     m.tube(0, 0.21, 0, 0.42, 0.3, 0.42, "#4c5a34", sides=12)
     m.tube(0, -0.2, 0, 0.3, 0.42, 0.42, "#435030", sides=12)
@@ -304,7 +315,7 @@ def make_items():
     for x in (-0.5, 0.5):
         m.box(x, -0.34, -0.05, 0.12, 0.42, 0.5, "#454e3d")
 
-    for name in ("Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw"):
+    for name in ("Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw", "Knife", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"):
         model = weapon(name)
         if name == "SpikedBat":
             # In the game they are made in a loop, which is not read.

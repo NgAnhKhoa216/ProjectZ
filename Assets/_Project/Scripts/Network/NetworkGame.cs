@@ -175,8 +175,9 @@ namespace ProjectZ.Network
                 bool isLocal = players[i].Id == room.LocalId;
                 PlayerCharacter character = isLocal ? own : CopyAsTeammate(own);
                 character.DisplayName = players[i].Name;
+                character.TakeRole(players[i].Role);
                 character.Teleport(center + new Vector3(i % 2 == 0 ? -1f : 1f, 0f, i < 2 ? -1f : 1f));
-                character.GetComponentInChildren<PlayerFigure>().Wear(i);
+                character.GetComponentInChildren<PlayerFigure>().Wear(i, players[i].Role);
                 members[i] = new Member
                 {
                     Id = players[i].Id,
@@ -522,6 +523,7 @@ namespace ProjectZ.Network
             }
 
             for (int i = 0; i < state.Wounds.Length; i++) state.Wounds[i] = character.Wounds.Parts[i];
+            for (int i = 0; i < state.Skills.Length; i++) state.Skills[i] = character.Skills.Levels[i];
             foreach (ItemStack<ItemConfig> slot in character.Inventory.Slots)
             {
                 state.Slots.Add(new SlotState { Item = session.Catalog.IdOf(slot.Item), Count = (ushort)slot.Count });
@@ -803,6 +805,8 @@ namespace ProjectZ.Network
                 character.MirrorBoxSlot(i, session.Catalog.ItemAt(state.Box[i].Item), state.Box[i].Count);
             }
 
+            // First, because it sets how much stamina there can be.
+            character.MirrorSkills(state.Skills);
             character.Stamina.Mirror(state.Stamina, state.IsExhausted);
             character.Hunger.Mirror(state.Hunger);
             character.Thirst.Mirror(state.Thirst);
@@ -923,6 +927,7 @@ namespace ProjectZ.Network
             MoveFrom = (sbyte)(intent.MoveFrom ?? InputMessage.None),
             MoveTo = (sbyte)(intent.MoveTo ?? InputMessage.None),
             CloseBox = intent.CloseBox,
+            RaiseSkill = (sbyte)((int?)intent.RaiseSkill ?? InputMessage.None),
             TreatPart = intent.TreatPart.HasValue ? (sbyte)intent.TreatPart.Value : InputMessage.None,
             DiscardSlot = (sbyte)(intent.DiscardSlot ?? InputMessage.None),
             Craft = (sbyte)(intent.Craft ?? InputMessage.None),
@@ -954,6 +959,7 @@ namespace ProjectZ.Network
             MoveFrom = ToNullable(input.MoveFrom),
             MoveTo = ToNullable(input.MoveTo),
             CloseBox = input.CloseBox,
+            RaiseSkill = (Skill?)ToNullable(input.RaiseSkill),
             TreatPart = (BodyPart?)ToNullable(input.TreatPart),
             DiscardSlot = ToNullable(input.DiscardSlot),
             Craft = ToNullable(input.Craft),

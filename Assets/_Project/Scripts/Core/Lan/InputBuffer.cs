@@ -35,6 +35,7 @@ namespace ProjectZ.Core.Lan
             }
 
             merged.CloseBox |= previous.CloseBox;
+            if (input.RaiseSkill == InputMessage.None) merged.RaiseSkill = previous.RaiseSkill;
             if (input.DiscardSlot == InputMessage.None) merged.DiscardSlot = previous.DiscardSlot;
             if (input.Craft == InputMessage.None) merged.Craft = previous.Craft;
             if (input.SwitchWeapon == 0) merged.SwitchWeapon = previous.SwitchWeapon;
@@ -67,6 +68,7 @@ namespace ProjectZ.Core.Lan
             merged.MoveFrom = InputMessage.None;
             merged.MoveTo = InputMessage.None;
             merged.CloseBox = false;
+            merged.RaiseSkill = InputMessage.None;
             merged.Craft = InputMessage.None;
             merged.SwitchWeapon = 0;
             merged.Build = BuildAction.None;

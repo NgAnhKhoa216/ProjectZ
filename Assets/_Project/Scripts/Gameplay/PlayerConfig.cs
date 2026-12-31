@@ -133,16 +133,35 @@ namespace ProjectZ.Gameplay
         /// <summary>Pockets only. Bags are crafted.</summary>
         [field: SerializeField, Range(1, 8)] public int InventorySlots { get; private set; } = 4;
 
-        /// <summary>All that a new game begins with. Use one that never breaks.</summary>
+        /// <summary>What is used without any weapon. Use one that never breaks.</summary>
         [field: SerializeField] public WeaponConfig StartingMelee { get; private set; }
+
+        /// <summary>What somebody has with them.</summary>
+        [Serializable]
+        public sealed class Kit
+        {
+            [Tooltip("In the hand, or none.")]
+            public WeaponConfig weapon;
+            public RecipeConfig.Ingredient[] items = Array.Empty<RecipeConfig.Ingredient>();
+
+            [Tooltip("In a box or on the ground next to the place where the game begins.")]
+            public RecipeConfig.Ingredient[] nearby = Array.Empty<RecipeConfig.Ingredient>();
+        }
+
+        [Tooltip("In the order of ArrivalKind.")]
+        [SerializeField] private Kit[] arrivalKits = Array.Empty<Kit>();
+
+        [Tooltip("In the order of Role. The first one is for nobody.")]
+        [SerializeField] private Kit[] roleKits = Array.Empty<Kit>();
+
+        public IReadOnlyList<Kit> ArrivalKits => arrivalKits;
+        public IReadOnlyList<Kit> RoleKits => roleKits;
 
         [SerializeField] private RecipeConfig[] recipes = Array.Empty<RecipeConfig>();
 
         [field: Header("Progression")]
         [field: SerializeField, Min(1)] public int FirstLevelCost { get; private set; } = 50;
         [field: SerializeField, Min(1f)] public float LevelCostGrowth { get; private set; } = 1.4f;
-        [field: SerializeField, Min(0f)] public float HealthPerLevel { get; private set; } = 5f;
-        [field: SerializeField, Min(0f)] public float DamageBonusPerLevel { get; private set; } = 0.05f;
 
         /// <summary>Tells the setup menu whether these numbers are from an older balance.</summary>
         [SerializeField, HideInInspector] private int balanceVersion;

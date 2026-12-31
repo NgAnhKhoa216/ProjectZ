@@ -18,6 +18,9 @@ namespace ProjectZ.Gameplay
 
         public byte IdOf(ItemConfig item) => (byte)(Array.IndexOf(items, item) + 1);
 
+        /// <summary>The item that puts a weapon in the hand, or null.</summary>
+        public ItemConfig ItemOf(WeaponConfig weapon) => Array.Find(items, item => item != null && item.Weapon == weapon);
+
         public byte IdOf(WeaponConfig weapon) => (byte)(Array.IndexOf(weapons, weapon) + 1);
 
         /// <summary>Null for None and for an unknown id.</summary>

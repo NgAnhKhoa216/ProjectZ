@@ -71,6 +71,14 @@ lightnings, and blend rain, clouds and fog themselves. It also gives the factors
 `BodyHeat` in Core turns temperature, rain, roofs and fire into wetness, body temperature and illness. `WeatherView`
 draws rain and fog around the local player. A `Campfire` has no fuel of its own: its fuel is the health of the structure.
 
+A new game: `GameSaver` picks one of `TownLayout.Arrivals`, gives everybody the `Kit` of the arrival and of the role
+(`PlayerConfig`), and calls `PlayerCharacter.Suffer`. `LocalPlayerInput` counts through film and scene. `ArrivalScene` in Core
+is the whole choreography as a function of time, `ArrivalStage` adds bird, blast and camera, and `PlayerFigure` moves only the
+body: the character itself stands at its place all the time, so the network knows nothing of it.
+
+`Skills` and `RoleTraits` in Core only hold factors. `PlayerCharacter.ApplyTraits` puts them into health, stamina and weapons.
+Free points are calculated from the level, never stored. `PlayerWeapons.Owned` is the bare hands and then up to two slots.
+
 `Hazards` owns everything thrown, burning or poisonous. The host finds the landing place once (`Hazards.Aim`) and sends one
 `Throw` action with hand and place. Every computer computes the same flight from it (`Throwing` in Core) and shows the same
 fire, so nothing else is sent. Only the host lets it hurt. Whether somebody burns is one bit of the zombie or player state.

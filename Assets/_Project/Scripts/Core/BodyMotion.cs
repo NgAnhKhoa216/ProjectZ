@@ -119,7 +119,13 @@ namespace ProjectZ.Core
         Hammer,
 
         /// <summary>Throws something with the right hand.</summary>
-        Throw
+        Throw,
+
+        /// <summary>On the belly, one arm after the other pulls the body on. The phase is the place in this.</summary>
+        Drag,
+
+        /// <summary>On the back, with arms and legs far apart.</summary>
+        Spread
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -137,6 +143,9 @@ namespace ProjectZ.Core
 
         /// <summary>Positive is to the right.</summary>
         public float WeaponYaw { get; set; }
+
+        /// <summary>Around its own length, so that the edge of an axe goes ahead. Positive is to the left, like a wheel.</summary>
+        public float WeaponRoll { get; set; }
 
         public void Set(Bone bone, float x, float y = 0f, float z = 0f)
         {
@@ -238,6 +247,9 @@ namespace ProjectZ.Core
         /// <summary>Part of a strong attack until it lands.</summary>
         public const float StrongWindup = 0.6f;
         private const float RunFloat = 0.45f;
+
+        /// <summary>Degrees between an edge that hangs down and one that cuts to the side.</summary>
+        private const float EdgeTurn = 86f;
         private const float LimpShare = 0.72f;
         private const float CrouchLean = 28f;
 
@@ -281,6 +293,7 @@ namespace ProjectZ.Core
 
         public static void PoseHuman(BodyPose pose, in BodyState state, float thigh, float shin)
         {
+            pose.WeaponRoll = 0f;
             float stride = StrideAngle(state.Speed);
             float left = Step(pose, Bone.LegL, Bone.ShinL, state, stride, 0f, 1f - LimpShare * state.LimpLeft, thigh, shin);
             // The dead drag one leg.
@@ -323,6 +336,48 @@ namespace ProjectZ.Core
             if (state.IsDead && state.FallsForward) DieForward(pose, state);
             else if (state.IsDead) PoseDead(pose);
             else if (state.IsSleeping) PoseAsleep(pose, breath);
+            else if (state.Arms == ArmPose.Drag) PoseDrag(pose, state);
+            else if (state.Arms == ArmPose.Spread) PoseSpread(pose, state, breath);
+        }
+
+        private static void PoseDrag(BodyPose pose, in BodyState state)
+        {
+            // From 0 to 1: the right arm reaches out while the left one pulls.
+            float reach = 0.5f + 0.5f * Wave(state.Phase);
+            pose.HipsDrop = 0f;
+            pose.Set(Bone.Hips, 0f);
+            pose.Set(Bone.Chest, -13f, 0f, 9f - 18f * reach);
+            pose.Set(Bone.Head, -22f, 14f * (reach - 0.5f));
+            Arm(Bone.ArmR, Bone.ForearmR, reach, 1f);
+            Arm(Bone.ArmL, Bone.ForearmL, 1f - reach, -1f);
+            // The left leg is dragged along, and the right one pushes.
+            pose.Set(Bone.LegL, 4f, 0f, -7f);
+            pose.Set(Bone.ShinL, 7f);
+            pose.Set(Bone.LegR, -8f, 0f, 12f + 26f * (1f - reach));
+            pose.Set(Bone.ShinR, 14f + 58f * (1f - reach));
+
+            void Arm(Bone upper, Bone lower, float share, float side)
+            {
+                pose.Set(upper, -118f - 44f * share, 0f, side * (34f - 20f * share));
+                pose.Set(lower, -78f + 62f * share);
+            }
+        }
+
+        private static void PoseSpread(BodyPose pose, in BodyState state, float breath)
+        {
+            pose.HipsDrop = 0f;
+            pose.Set(Bone.Hips, 0f);
+            pose.Set(Bone.Chest, breath, 0f, 4f);
+            // Something pulls at the hair.
+            pose.Set(Bone.Head, -6f + state.Flinch * 16f, 24f - state.Flinch * 40f, 0f);
+            pose.Set(Bone.ArmL, 6f, 0f, -76f);
+            pose.Set(Bone.ForearmL, -18f);
+            pose.Set(Bone.ArmR, 4f, 0f, 92f);
+            pose.Set(Bone.ForearmR, -30f);
+            pose.Set(Bone.LegL, 2f, 0f, -24f);
+            pose.Set(Bone.ShinL, 6f);
+            pose.Set(Bone.LegR, -3f, 0f, 19f);
+            pose.Set(Bone.ShinR, 20f);
         }
 
         public static void PoseAnimal(BodyPose pose, in BodyState state, float thigh, float shin)
@@ -523,7 +578,8 @@ namespace ProjectZ.Core
         private static void Strike(BodyPose pose, in BodyState state, float beat, float stride, float lean)
         {
             float t = Math.Max(0f, Math.Min(1f, state.Swing));
-            bool isTwoHanded = state.Style == MeleeStyle.Bat;
+            MeleeStyle style = state.Style;
+            bool isTwoHanded = style == MeleeStyle.Bat;
             if (state.Move == MeleeMove.Strong)
             {
                 // Far back for as long as the wind-up lasts, then all at once.
@@ -572,6 +628,8 @@ namespace ProjectZ.Core
             void Sweep(float from, float to, float high, float low, float radius, float pitchFrom, float pitchTo, float twist)
             {
                 float angle = from + (to - from) * s;
+                // The edge hangs down at rest. The wrist turns it to the side that it goes to.
+                if (style != MeleeStyle.Knife) pose.WeaponRoll = (to < from ? -EdgeTurn : EdgeTurn) * Smooth(t * 8f) * (1f - Smooth((t - 0.86f) / 0.14f));
                 pose.Set(Bone.Chest, lean + 10f * s, twist * (1f - 2f * s));
                 Hold(Sin(angle) * radius, high + (low - high) * s, Cos(angle) * radius, pitchFrom + (pitchTo - pitchFrom) * s, angle);
             }

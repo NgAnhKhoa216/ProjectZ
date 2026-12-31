@@ -68,7 +68,7 @@ namespace ProjectZ.Editor
         {
             foreach (string name in new[]
             {
-                "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw"
+                "Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Knife", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"
             })
             {
                 Mesh mesh = SaveWeapon(name);
@@ -95,7 +95,7 @@ namespace ProjectZ.Editor
         /// <summary>The colours of weapons and of what is thrown.</summary>
         internal static Material HeldMaterial() => Outfit("Weapon");
 
-        private static Mesh SaveWeapon(string name)
+        internal static Mesh SaveWeapon(string name)
         {
             Mesh mesh = LoadOrCreateMesh($"Weapon{name}");
             TownBuilder.Fill(mesh, BodyModel.Weapon(name));
@@ -153,7 +153,7 @@ namespace ProjectZ.Editor
             Set(view, "fuelStream", stream.transform);
             Set(view, "gear", gear);
             Set(view, "flash", CreateFlash(player.transform));
-            Set(view, "outfits", Enumerable.Range(1, 4).Select(number => (Object)Outfit($"Player{number}")).ToArray());
+            Set(view, "outfits", Enumerable.Range(1, 4).Select(number => (Object)Outfit($"Player{number}")).Concat(Enumerable.Range(1, Core.RoleTraits.Count - 1).Select(role => (Object)Outfit($"Role{role}"))).ToArray());
         }
 
         /// <summary>The fire in front of a gun, with the light that it throws around.</summary>

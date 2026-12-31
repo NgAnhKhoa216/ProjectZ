@@ -106,19 +106,20 @@ namespace ProjectZ.UI
         {
             Head(page, "If you read this, you are still alive");
             Text(page, "Good. Most people were not that lucky. This is all I know. It cost me three friends to learn it.");
-            Point(page, "You start with a knife.", "It never breaks, but it is short. Look for a gun: police, checkpoints, camps and dead cops have most of them.");
-            Point(page, "Do not fight everything.", "Crouch and walk around them. From behind, a knife kills most of them with one stab.");
+            Point(page, "You start with what you grab.", "The crash axe of the plane, a crowbar on the beach, or a fire extinguisher. They never break. Guns: police, checkpoints, camps, dead cops.");
+            Point(page, "Do not fight everything.", "Crouch and walk around them. From behind, a blade kills most of them with one stab.");
             Point(page, "Search everything.", "What you find lies below your bag. Drag it up to take it, or drag things down to leave them. F takes all. An open door or drawer means that nothing is left.");
             Point(page, "Make a bag first.", "Pockets hold only four things. Three pieces of cloth make a small bag.");
             Point(page, "STORY MODE", "Find the parts of the radio in the police station, call for help, and hold out until the helicopter lands.");
             Point(page, "ENDLESS SURVIVAL", "Nobody comes for you. Count the days.");
+            Point(page, "Every level gives one point.", "Open the bag and press + on what you want to be better at.");
         }
 
         private static void WriteKeys(VisualElement page)
         {
             Head(page, "What your hands do");
             Keys(page, ("W A S D", "walk"), ("Shift", "run, which they hear"), ("Ctrl", "walk slowly and quietly"), ("C", "crouch"), ("Space", "jump, climb, go through a window"),
-                ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("R", "reload"), ("Q, wheel", "change the weapon"),
+                ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("R", "reload"), ("Q, wheel", "change between your two weapons"),
                 ("E", "search, open doors, get in a car"), ("F", "light"), ("G", "hold to aim, let go to throw"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("J", "this book"));
         }
 
@@ -221,7 +222,7 @@ namespace ProjectZ.UI
         private static void WriteThrown(VisualElement page)
         {
             Head(page, "What you can throw");
-            Text(page, "Hold G and you see where it lands. Let go, and it flies. A wall stops it, a window does not. Click on one in the bag to throw that one next.");
+            Text(page, "Hold G and you see where it lands. Let go, and it flies. A wall stops it, a window does not. Click twice on one in the bag to throw that one next.");
             Entry(page, "Molotov", "MOLOTOV COCKTAIL", 112f, "One bottle of liquor and one piece of cloth. The ground burns for a quarter of a minute, and so does everything that walks through it.", ("Damage", 3), ("Range", 3), ("Noise", 2));
             Entry(page, "Grenade", "GRENADE", 112f, "Two seconds, then 6 metres of nothing. It takes legs, walls and windows, and yours too. Soldiers and cops had them. Heard 65 m away.", ("Damage", 5), ("Range", 4), ("Noise", 5));
             Entry(page, "GasBomb", "GAS BOMB", 112f, "Two disinfectants and two pieces of scrap. A green cloud that chokes them and makes them slow. Nearly silent. Do not stand in it.", ("Damage", 3), ("Range", 4), ("Noise", 1));

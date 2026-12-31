@@ -24,7 +24,7 @@ Left button      Shoot or hit            C             Crouch
 Right button     Aim, or strong attack   - and =       See more or less
 R                Reload                  Space         Jump, climb, through windows
 E                Search, pick up, doors  F             Flashlight
-Q or wheel       Change weapon           1 to 8        Use an item
+Q or wheel       Other weapon            1 to 8        Use an item
 T                Craft                   X + number    Drop an item
 B                Build                   I             Bag and stats
 M                Map: wheel, drag, click  Esc           Pause and settings
@@ -47,7 +47,7 @@ come more than twice as often.
 
 GOOD TO KNOW
 
-- You start with a knife only. Search police cars, camps and dead cops for a gun.
+- You start with one simple weapon. Search police cars, camps and dead cops for a gun.
 - With friends you wake up apart from each other. The blue arrows on the map (M) are them.
 - What you find lies below your bag (I). Drag it up to take it, or press F for all.
 - Not every animal runs away: boars charge, leopards are fast, and snakes are

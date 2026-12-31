@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using ProjectZ.Core;
 using ProjectZ.Core.Lan;
+using ProjectZ.TownPlan;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -141,8 +142,40 @@ namespace ProjectZ.Gameplay
 
         private bool hasActed;
 
-        /// <summary>From 1, on the ground at the start of a new game, to 0, on the feet. Only shown at this computer.</summary>
-        public float Waking { get; set; }
+        /// <summary>What it does in the scene after the opening film, or null. Only shown at this computer.</summary>
+        public ScenePose? Scene { get; set; }
+
+        /// <summary>What this player learned with the points of the levels.</summary>
+        public Skills Skills { get; } = new Skills();
+        public int FreePoints => Skills.FreePoints(Experience.Level);
+
+        /// <summary>What this player was before. None outside of co-op.</summary>
+        public Role Role { get; private set; }
+        private RoleTraits Traits => RoleTraits.Of(Role);
+
+        /// <summary>Call before the game begins.</summary>
+        public void TakeRole(Role role)
+        {
+            Role = role;
+            ApplyTraits();
+        }
+
+        /// <summary>Copies the skills from the host.</summary>
+        public void MirrorSkills(IReadOnlyList<byte> levels)
+        {
+            Skills.Mirror(levels);
+            ApplyTraits();
+        }
+
+        private void ApplyTraits()
+        {
+            // The health of a guest comes from the host.
+            if (Session == null || !Session.IsReplica) Health.SetMax(config.MaxHealth + Traits.Health + Skills.Health);
+            Stamina.SetMax(config.MaxStamina + Skills.Stamina);
+            Weapons.GunFactor = Traits.Gun * Skills.Gun;
+            Weapons.MeleeFactor = Traits.Melee * Skills.Melee;
+            Weapons.ReloadSpeed = Traits.Reload * Skills.Reload;
+        }
 
         public bool IsSleeping => Has(PlayerCondition.Sleeping, isSleeping);
 
@@ -274,19 +307,20 @@ namespace ProjectZ.Gameplay
         /// <summary>How far zombies notice this player, as a part of their normal range.</summary>
         public float DetectFactor => (IsSleeping ? config.SleepDetectFactor : IsCrouching ? config.CrouchDetectFactor
             : IsWalkingSlowly ? config.SlowWalkDetectFactor : 1f) * (IsBleeding ? config.BleedingDetectFactor : 1f)
-            * Session.Weather.SightFactor;
+            * Session.Weather.SightFactor * Traits.Detect;
 
         public bool IsUnaware => false;
         public bool IsNearDeath => !Health.IsDead && (IsDown || Health.Current < Health.Max * NearDeathShare);
 
         /// <summary>With the weapon in hand.</summary>
         public float WalkSpeed =>
-            config.MoveSpeed * Wounds.SpeedFactor * Heat.SpeedFactor * Session.Weather.WalkFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
+            config.MoveSpeed * Skills.Speed * Wounds.SpeedFactor * Heat.SpeedFactor * Session.Weather.WalkFactor * (Weapons.Current.Melee != null ? config.MeleeSpeedMultiplier : 1f);
 
-        public float SprintSpeed => WalkSpeed * config.SprintMultiplier;
+        public float SprintSpeed => WalkSpeed * SprintFactor;
+        private float SprintFactor => config.SprintMultiplier * Traits.Sprint;
 
-        /// <summary>From levels, as a part of the weapon's damage.</summary>
-        public float DamageBonus => config.DamageBonusPerLevel * (Experience.Level - 1);
+        /// <summary>From skills and the role, as a part of the damage of the weapon in hand.</summary>
+        public float DamageBonus => (Weapons.Current.Gun != null ? Weapons.GunFactor : Weapons.MeleeFactor) - 1f;
 
         public string BagName
         {
@@ -338,12 +372,11 @@ namespace ProjectZ.Gameplay
             Hunger = new Need(config.MaxHunger, config.SecondsToStarve);
             Thirst = new Need(config.MaxThirst, config.SecondsToDehydrate);
             Inventory = new Inventory<ItemConfig>(config.InventorySlots, item => item.MaxStack);
-            // Only a knife. Every gun has to be found.
+            // Bare hands. What else there is depends on the arrival and the role.
             Weapons = new PlayerWeapons(transform, shotOrigin, Inventory, config.StartingMelee != null ? config.StartingMelee : weapon, Stamina.TrySpend);
             Weapons.ShotHeard += range => NoiseMade?.Invoke(transform.position, range);
             Weapons.TreeHit += Chop;
             Experience = new Experience(config.FirstLevelCost, config.LevelCostGrowth);
-            Experience.LeveledUp += OnLeveledUp;
         }
 
         /// <summary>Advances this character by one tick.</summary>
@@ -395,6 +428,7 @@ namespace ProjectZ.Gameplay
             if (intent.MoveFrom.HasValue && intent.MoveTo.HasValue) Inventory.Move(intent.MoveFrom.Value, intent.MoveTo.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
+            if (intent.RaiseSkill.HasValue && Skills.TryRaise(intent.RaiseSkill.Value, Experience.Level)) ApplyTraits();
             if (intent.Build.HasValue && Structures != null) Structures.Execute(this, intent.Build.Value);
 
             PlayerIntent armed = intent;
@@ -810,6 +844,7 @@ namespace ProjectZ.Gameplay
             save.bodyTemperature = Heat.Temperature;
             save.sickness = Heat.Sickness;
             save.worn = worn;
+            save.skills.AddRange(Skills.Levels);
             save.isDown = knockdown.IsDown;
             save.downLeft = knockdown.SecondsLeft;
             save.downCount = knockdown.Count;
@@ -834,7 +869,8 @@ namespace ProjectZ.Gameplay
             Hunger.Mirror(save.hunger);
             Thirst.Mirror(save.thirst);
             Experience.Mirror(save.level, save.points);
-            Weapons.DamageMultiplier = 1f + DamageBonus;
+            Skills.Mirror(save.skills);
+            ApplyTraits();
             for (int i = 0; i < Mathf.Min(save.wounds.Count, Core.Wounds.PartCount); i++) Wounds.Mirror((BodyPart)i, save.wounds[i]);
             Wounds.RelievePain(save.painRelief);
             Heat.Mirror(save.wetness, save.bodyTemperature, save.sickness);
@@ -847,14 +883,64 @@ namespace ProjectZ.Gameplay
                 Inventory.MirrorSlot(i, catalog.ItemAt(save.slots[i].item), save.slots[i].count);
             }
 
-            var owned = new List<(WeaponConfig, int, bool)>();
-            foreach (WeaponSave part in save.weapons)
+            WeaponConfig hands = Weapons.Owned[0].Config;
+            var owned = new List<(WeaponConfig, int, bool)> { (hands, 0, false) };
+            int current = 0;
+            for (int i = 0; i < save.weapons.Count; i++)
             {
-                WeaponConfig config = catalog.WeaponAt(part.weapon);
-                if (config != null) owned.Add((config, part.left, false));
+                WeaponConfig config = catalog.WeaponAt(save.weapons[i].weapon);
+                if (config == null || config == hands) continue;
+                if (owned.Count <= PlayerWeapons.SlotCount)
+                {
+                    if (i == save.currentWeapon) current = owned.Count;
+                    owned.Add((config, save.weapons[i].left, false));
+                }
+                // A file from before there were slots can have more.
+                else if (catalog.ItemOf(config) is ItemConfig item && Inventory.Add(item, 1) != 0) tooMany.Add(item);
             }
 
-            if (owned.Count > 0) Weapons.Mirror(owned, Mathf.Clamp(save.currentWeapon, 0, owned.Count - 1));
+            Weapons.Mirror(owned, current);
+        }
+
+        private readonly List<ItemConfig> tooMany = new List<ItemConfig>();
+
+        /// <summary>Weapons of an old saved game that fit nowhere.</summary>
+        public IReadOnlyList<ItemConfig> Leftover => tooMany;
+
+        /// <summary>Gives somebody new their things.</summary>
+        /// <param name="kit">Null gives nothing.</param>
+        public void Give(PlayerConfig.Kit kit)
+        {
+            if (kit == null) return;
+            foreach (RecipeConfig.Ingredient part in kit.items) if (part.item != null) Inventory.Add(part.item, part.count);
+            if (kit.weapon != null) Weapons.Acquire(kit.weapon, out _);
+        }
+
+        public PlayerConfig Config => config;
+
+        /// <summary>How somebody is after a crash, a night on the beach, or an explosion. Nobody dies of it.</summary>
+        public void Suffer(ArrivalKind arrival)
+        {
+            const float crashHealth = 0.55f, beachThirst = 0.5f, smoke = 0.8f;
+            switch (arrival)
+            {
+                case ArrivalKind.PlaneCrash:
+                    Health.Mirror(Health.Max * crashHealth, Health.Max);
+                    // None of these bleed any more, or the film alone would cost health.
+                    Wounds.Mirror(BodyPart.LeftLeg, new Wound { kind = WoundKind.Fracture, healLeft = config.Wounds.fractureHealSeconds });
+                    Wounds.Mirror(BodyPart.RightArm, new Wound { kind = WoundKind.Cut, healLeft = config.Wounds.cutHealSeconds });
+                    Wounds.Mirror(BodyPart.Head, new Wound { kind = WoundKind.Scratch, healLeft = config.Wounds.scratchHealSeconds });
+                    break;
+                case ArrivalKind.Shipwreck:
+                    Thirst.Mirror(Thirst.Max * beachThirst);
+                    Heat.Mirror(1f, BodyHeat.Normal, 0f);
+                    break;
+                default:
+                    // Coughs, which the dead hear, until it is over or a painkiller calms it.
+                    Heat.Mirror(0f, BodyHeat.Normal, smoke);
+                    Stamina.Mirror(0f, true);
+                    break;
+            }
         }
 
         /// <summary>Copies how far the host is with searching a box.</summary>
@@ -900,7 +986,7 @@ namespace ProjectZ.Gameplay
             }
 
             searchTime += deltaTime;
-            SearchProgress = Mathf.Clamp01(searchTime / searched.Seconds);
+            SearchProgress = Mathf.Clamp01(searchTime / (searched.Seconds * (searched is PlayerCharacter ? Traits.Treat : Traits.Search)));
             if (SearchProgress < 1f) return;
             IInteractable box = searched;
             StopSearch();
@@ -972,7 +1058,7 @@ namespace ProjectZ.Gameplay
             burnLeft = seconds;
             if (wasBurning) return;
             Notice(PlayerNotice.OnFire);
-            TakeDamage(firstPain);
+            TakeDamage(firstPain * Traits.Fire);
         }
 
         /// <summary>Copies from the host whether the player at this computer burns.</summary>
@@ -994,7 +1080,7 @@ namespace ProjectZ.Gameplay
             untilCough -= deltaTime;
             // On the ground the time that is left is punishment enough.
             if (Health.IsDead || knockdown.IsDown) return;
-            if (burnLeft > 0f) Health.TakeDamage(burning * deltaTime);
+            if (burnLeft > 0f) Health.TakeDamage(burning * Traits.Fire * deltaTime);
             if (chokeLeft <= 0f) return;
             Health.TakeDamage(choking * deltaTime);
             if (untilCough > 0f) return;
@@ -1030,7 +1116,7 @@ namespace ProjectZ.Gameplay
 
         private void TickNeeds(float deltaTime)
         {
-            float needs = deltaTime * (isSleeping ? config.SleepNeedsFactor : 1f) * Session.Rules.Needs;
+            float needs = deltaTime * (isSleeping ? config.SleepNeedsFactor : 1f) * Session.Rules.Needs * Traits.Needs * Skills.Needs;
             bool hasMedicine = Wounds.PainReliefLeft > 0f;
             Health.TakeDamage(Heat.Tick(deltaTime, FeelSurroundings(), hasMedicine));
             Hunger.Tick(needs * Heat.HungerFactor);
@@ -1080,7 +1166,7 @@ namespace ProjectZ.Gameplay
             steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
             bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsDown && !IsTreating && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
             isSprinting = sprinting;
-            float factor = sprinting ? config.SprintMultiplier : IsCrouching ? config.CrouchSpeedMultiplier
+            float factor = sprinting ? SprintFactor : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = IsDown ? config.Knockdown.crawlSpeed : WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
             if (IsTreating) speed *= config.TreatSpeedFactor;
@@ -1112,7 +1198,7 @@ namespace ProjectZ.Gameplay
 
             IsAirborne = airTime >= MinAirTime;
             Weapons.HeadChance = Mathf.Lerp(config.HipHeadChance, config.AimHeadChance, steadiness);
-            Weapons.SpreadFactor = Mathf.Lerp(1f, config.AimSpreadFactor, steadiness);
+            Weapons.SpreadFactor = Mathf.Lerp(1f, config.AimSpreadFactor, steadiness) * Traits.Spread;
             Weapons.ExtraSpread = (IsAirborne ? config.AirSpreadDegrees : 0f) + config.HipSpreadDegrees * (1f - steadiness)
                 + Wounds.SpreadDegrees + Heat.SpreadDegrees;
 
@@ -1237,6 +1323,12 @@ namespace ProjectZ.Gameplay
 
         private void UseSlot(int index, BodyPart? part, Vector3 aim = default)
         {
+            if (index >= PlayerIntent.StowSlot)
+            {
+                Stow(index - PlayerIntent.StowSlot);
+                return;
+            }
+
             if (!IsFilledSlot(index) || treatItem != null || Work != PlayerWork.None) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
@@ -1261,17 +1353,30 @@ namespace ProjectZ.Gameplay
             }
 
             // Single | on purpose: every effect must run. An item that would change nothing is kept.
-            bool used = Health.Heal(item.HealthRestored)
+            WeaponConfig replaced = null;
+            bool used = Health.Heal(item.HealthRestored * Traits.Healing)
                 | Hunger.Restore(item.HungerRestored)
                 | Thirst.Restore(item.ThirstRestored)
                 | (item.PainReliefSeconds > 0f && (Wounds.HasAny || Heat.IsSick))
-                | (item.Weapon != null && Weapons.Acquire(item.Weapon))
+                | (item.Weapon != null && Weapons.Acquire(item.Weapon, out replaced))
                 | (worn & item.Wears) != item.Wears;
             if (!used) return;
             worn |= item.Wears;
             if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
             Inventory.RemoveAt(index, 1);
+            // Into the place that just got free.
+            if (replaced != null && Session.Catalog.ItemOf(replaced) is ItemConfig back) Inventory.Add(back, 1);
             ItemUsed?.Invoke(item);
+        }
+
+        /// <summary>Puts a weapon from its slot into the bag.</summary>
+        private void Stow(int slot)
+        {
+            if (knockdown.IsDown || Weapons.InSlot(slot) == null) return;
+            ItemConfig item = Session.Catalog.ItemOf(Weapons.InSlot(slot).Config);
+            if (item == null) return;
+            if (Inventory.Add(item, 1) != 0) Notice(PlayerNotice.BagFull);
+            else Weapons.Stow(slot);
         }
 
         private void UseOnCar(int index, ItemConfig item)
@@ -1317,14 +1422,14 @@ namespace ProjectZ.Gameplay
             }
 
             serviceTime += deltaTime;
-            SearchProgress = Mathf.Clamp01(serviceTime / Mathf.Max(0.1f, config.ServiceSeconds));
+            SearchProgress = Mathf.Clamp01(serviceTime / Mathf.Max(0.1f, config.ServiceSeconds * Traits.Repair));
             if (SearchProgress < 1f) return;
             Vehicle car = serviced;
             ItemConfig item = serviceItem;
             StopWork();
             // It can have been dropped in the meantime.
             if (Inventory.Take(item, 1) == 0) return;
-            car.Service(item);
+            car.Service(item, Traits.RepairShare);
             ItemUsed?.Invoke(item);
         }
 
@@ -1376,7 +1481,7 @@ namespace ProjectZ.Gameplay
             treatTime += deltaTime;
             IsTreating = true;
             SearchProgress = Mathf.Clamp01(treatTime / Mathf.Max(0.01f,
-                config.TreatSeconds * (knockdown.IsDown ? config.Knockdown.aloneFactor : 1f)));
+                config.TreatSeconds * Traits.Treat * (knockdown.IsDown ? config.Knockdown.aloneFactor : 1f)));
             if (SearchProgress < 1f) return;
 
             ItemConfig item = treatItem;
@@ -1391,7 +1496,7 @@ namespace ProjectZ.Gameplay
         private void Apply(ItemConfig item, BodyPart? part)
         {
             StandUp();
-            Health.Heal(item.HealthRestored);
+            Health.Heal(item.HealthRestored * Traits.Healing);
             for (int i = 0; i < Core.Wounds.PartCount; i++)
             {
                 if (item.TreatsWholeBody || (part.HasValue && i == (int)part.Value)) Wounds.Treat((BodyPart)i, item.Treats);
@@ -1424,12 +1529,6 @@ namespace ProjectZ.Gameplay
             RecipeConfig recipe = Recipes[index];
             if (recipe.TryCraft(Inventory)) Crafted?.Invoke(recipe);
             else if (recipe.HasIngredients(Inventory)) Notice(PlayerNotice.BagFull);
-        }
-
-        private void OnLeveledUp()
-        {
-            Health.RaiseMax(config.HealthPerLevel);
-            Weapons.DamageMultiplier += config.DamageBonusPerLevel;
         }
     }
 }

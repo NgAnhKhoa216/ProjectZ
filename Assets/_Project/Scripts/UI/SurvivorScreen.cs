@@ -11,29 +11,43 @@ namespace ProjectZ.UI
     /// <summary>What the local player wears, carries and can do, side by side.</summary>
     internal sealed class SurvivorScreen : VisualElement
     {
-        private const float TileSize = 88f;
+        private const float TileSize = 82f, BagWidth = 8f * (SlotTile.Size + 6f) + 34f;
 
         private readonly GameSession session;
         private readonly PlayerCharacter player;
         private readonly LocalPlayerInput input;
-        private readonly List<SlotRow> slots = new List<SlotRow>();
-        private readonly Dictionary<string, Label> values = new Dictionary<string, Label>();
-        private readonly VisualElement stats;
+        private readonly List<SlotTile> slots = new List<SlotTile>();
         private readonly VisualElement bag;
         private readonly VisualElement list = new VisualElement();
         private readonly Label bagState;
         private readonly Label nextBag;
         private readonly BodyView body;
         private readonly VitalsView vitals;
-        private readonly Tile head, torso, back, hands;
+        private readonly SkillsPanel skills;
+        private readonly Tile head, torso, back;
+        private readonly Tile[] weapons = new Tile[PlayerWeapons.SlotCount];
+
+        // The tabs above the bag. They only make other things faint, so that nothing changes its place.
+        private readonly List<(ItemInfo.Group Group, Button Tab)> tabs = new List<(ItemInfo.Group, Button)>();
+        private ItemInfo.Group shown;
 
         // What lies below the bag: the open box, or the ground.
-        private readonly List<SlotRow> found = new List<SlotRow>();
+        private readonly List<SlotTile> found = new List<SlotTile>();
         private readonly VisualElement below = new VisualElement();
         private readonly VisualElement foundList = new VisualElement();
         private readonly Label belowTitle;
         private readonly Label belowHint;
         private readonly Button takeAll;
+
+        // What was clicked last, and what the pointer is on, which wins.
+        private readonly VisualElement details;
+        private readonly VisualElement detailPicture;
+        private readonly Label detailName, detailKind, detailText;
+        private readonly List<(VisualElement Row, Label Name, Label Value)> numbers = new List<(VisualElement, Label, Label)>();
+        private readonly Button use, move, drop;
+        private int picked = -1, hovered = -1;
+        private bool isPickedInBox, isHoveredInBox;
+        private float clickedAt = -1f;
 
         // The stack that the pointer holds.
         private readonly VisualElement ghost;
@@ -58,28 +72,53 @@ namespace ProjectZ.UI
             style.flexDirection = FlexDirection.Row;
 
             VisualElement gear = UiStyle.CreateSection("Equipment", out _);
-            gear.style.width = 350f;
+            gear.style.width = 312f;
             var places = new VisualElement();
             places.style.flexDirection = FlexDirection.Row;
             places.style.justifyContent = Justify.SpaceBetween;
             places.style.alignItems = Align.Center;
             places.style.flexGrow = 1f;
-            places.Add(CreateColumn(head = CreateTile("Head"), torso = CreateTile("Torso")));
-            places.Add(body = new BodyView(1.3f, null));
-            places.Add(CreateColumn(back = CreateTile("Back"), hands = CreateTile("Hands")));
+            places.Add(body = new BodyView(1.12f, null));
+            places.Add(CreateColumn(head = CreateTile("Head"), torso = CreateTile("Torso"), back = CreateTile("Back")));
             gear.Add(places);
+            VisualElement ready = UiStyle.CreateLine();
+            ready.style.justifyContent = Justify.SpaceBetween;
+            ready.style.marginBottom = 10f;
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                int slot = i;
+                weapons[i] = CreateTile(i == 0 ? "Weapon 1" : "Weapon 2");
+                weapons[i].Root.style.width = 141f;
+                weapons[i].Root.AddToClassList("z-tile");
+                weapons[i].Root.RegisterCallback<PointerDownEvent>(_ => input.RequestStow(slot));
+                ready.Add(weapons[i].Root);
+            }
+
+            gear.Add(ready);
             gear.Add(vitals = new VitalsView(player));
             Add(gear);
 
             Add(bag = UiStyle.CreateSection("Inventory", out bagState));
+            bag.style.width = BagWidth;
             bag.style.flexGrow = 1f;
-            bag.style.flexBasis = 0f;
+            VisualElement line = UiStyle.CreateLine();
+            line.style.marginBottom = 8f;
+            line.style.flexShrink = 0f;
+            foreach (ItemInfo.Group group in Enum.GetValues(typeof(ItemInfo.Group)))
+            {
+                var tab = new Button(() => shown = group) { text = group.ToString().ToUpperInvariant() };
+                tab.AddToClassList("z-filter");
+                tabs.Add((group, tab));
+                line.Add(tab);
+            }
+
+            bag.Add(line);
             bag.Add(list);
             bag.Add(nextBag = UiStyle.CreateFaint("", 13));
-            nextBag.style.marginTop = 6f;
+            nextBag.style.marginTop = 4f;
             nextBag.style.flexShrink = 0f;
-            InTwoColumns(list);
-            InTwoColumns(foundList);
+            InRows(list);
+            InRows(foundList);
 
             below.style.flexGrow = 1f;
             below.style.marginTop = 10f;
@@ -100,8 +139,58 @@ namespace ProjectZ.UI
             belowHint.style.flexGrow = 1f;
             bag.Add(below);
 
-            Add(stats = UiStyle.CreateSection("Survivor", out _));
-            stats.style.width = 250f;
+            VisualElement side = UiStyle.CreateSection("Details", out _);
+            side.style.width = 300f;
+            Add(side);
+            details = new VisualElement();
+            details.style.height = 306f;
+            details.style.flexShrink = 0f;
+            VisualElement top = UiStyle.CreateLine();
+            top.style.marginBottom = 8f;
+            var frame = new VisualElement();
+            frame.AddToClassList("z-tile");
+            frame.AddToClassList("z-tile--picked");
+            frame.style.width = frame.style.height = 78f;
+            frame.style.alignItems = Align.Center;
+            frame.style.justifyContent = Justify.Center;
+            frame.Add(detailPicture = UiStyle.CreatePicture(64f));
+            top.Add(frame);
+            var names = new VisualElement();
+            names.style.marginLeft = 6f;
+            names.style.flexGrow = names.style.flexShrink = 1f;
+            names.Add(detailName = UiStyle.CreateHead("", 21));
+            detailName.style.whiteSpace = WhiteSpace.Normal;
+            names.Add(detailKind = UiStyle.CreateFaint("", 13));
+            top.Add(names);
+            details.Add(top);
+            const int rows = 4;
+            for (int i = 0; i < rows; i++)
+            {
+                VisualElement row = UiStyle.CreateLine();
+                row.style.justifyContent = Justify.SpaceBetween;
+                row.style.height = 23f;
+                Label name = UiStyle.CreateFaint("", 13), value = UiStyle.CreateText("", 13, TextAnchor.MiddleRight);
+                row.Add(name);
+                row.Add(value);
+                details.Add(row);
+                numbers.Add((row, name, value));
+            }
+
+            details.Add(detailText = UiStyle.CreateFaint("", 12, TextAnchor.UpperLeft));
+            detailText.style.whiteSpace = WhiteSpace.Normal;
+            detailText.style.marginTop = 6f;
+            detailText.style.flexGrow = 1f;
+            details.Add(use = UiStyle.CreateButton("", UsePicked, true));
+            VisualElement others = UiStyle.CreateLine();
+            others.Add(move = UiStyle.CreateButton("", MovePicked));
+            others.Add(drop = UiStyle.CreateButton("Drop", () => input.RequestDiscard(picked)));
+            move.style.flexGrow = drop.style.flexGrow = 1f;
+            move.style.flexBasis = drop.style.flexBasis = 0f;
+            drop.style.marginLeft = 6f;
+            details.Add(others);
+            side.Add(details);
+            side.Add(skills = new SkillsPanel(player, input));
+            skills.style.marginTop = 12f;
 
             Add(ghost = UiStyle.CreatePicture(46f));
             ghost.style.position = Position.Absolute;
@@ -123,12 +212,17 @@ namespace ProjectZ.UI
         public void Refresh()
         {
             vitals.Refresh();
+            skills.Refresh();
             body.Refresh(player.Wounds);
-            ShowStats();
             ShowGear();
             while (slots.Count < player.Inventory.Slots.Count) AddSlot();
-            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i]);
+            // Another box, or none: what was picked in it is gone.
+            if (isPickedInBox && player.OpenBox == null) picked = -1;
+            if (isHoveredInBox && player.OpenBox == null) hovered = -1;
+            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i], picked == i && !isPickedInBox, IsOther(player.Inventory.Slots[i]));
+            foreach ((ItemInfo.Group group, Button tab) in tabs) tab.EnableInClassList("z-filter--picked", group == shown);
             ShowBelow();
+            ShowDetails();
 
             int used = player.Inventory.Slots.Count(slot => !slot.IsEmpty);
             bagState.text = $"{player.BagName}     {used} / {slots.Count}";
@@ -139,11 +233,60 @@ namespace ProjectZ.UI
                     $"{part.item.DisplayName} {player.Inventory.Count(part.item)}/{part.count}"));
         }
 
-        private static void InTwoColumns(VisualElement rows)
+        private bool IsOther(in ItemStack<ItemConfig> stack) =>
+            shown != ItemInfo.Group.All && !stack.IsEmpty && ItemInfo.GroupOf(stack.Item, session.Catalog) != shown;
+
+        private static void InRows(VisualElement tiles)
         {
-            rows.style.flexDirection = FlexDirection.Row;
-            rows.style.flexWrap = Wrap.Wrap;
-            rows.style.flexShrink = 0f;
+            tiles.style.flexDirection = FlexDirection.Row;
+            tiles.style.flexWrap = Wrap.Wrap;
+            tiles.style.flexShrink = 0f;
+        }
+
+        private ItemStack<ItemConfig> StackAt(int index, bool isBox)
+        {
+            IReadOnlyList<ItemStack<ItemConfig>> from = isBox ? player.OpenBox : player.Inventory.Slots;
+            return from != null && index >= 0 && index < from.Count ? from[index] : default;
+        }
+
+        private void ShowDetails()
+        {
+            ItemStack<ItemConfig> hover = StackAt(hovered, isHoveredInBox), pick = StackAt(picked, isPickedInBox);
+            ItemConfig item = !hover.IsEmpty ? hover.Item : pick.IsEmpty ? null : pick.Item;
+            UiStyle.SetPicture(detailPicture, item == null ? null : item.Picture);
+            detailName.text = item == null ? "Nothing chosen" : item.DisplayName;
+            detailKind.text = item == null ? "" : ItemInfo.KindOf(item, session.Catalog);
+            detailText.text = item == null ? "Click on something in the bag. Two clicks use it at once." : ItemInfo.TextOf(item, session.Catalog);
+            (string Name, string Value)[] lines = item == null ? new (string, string)[0] : ItemInfo.NumbersOf(item).ToArray();
+            for (int i = 0; i < numbers.Count; i++)
+            {
+                UiStyle.Show(numbers[i].Row, i < lines.Length);
+                if (i >= lines.Length) continue;
+                numbers[i].Name.text = lines[i].Name;
+                numbers[i].Value.text = lines[i].Value;
+            }
+
+            // The buttons are for what was clicked, because the pointer has to leave it on the way to them.
+            bool isMine = !pick.IsEmpty && !isPickedInBox, isBoxOpen = player.OpenBox != null;
+            string action = isMine ? ItemInfo.ActionOf(pick.Item) : null;
+            use.text = action ?? "";
+            use.style.visibility = action != null ? Visibility.Visible : Visibility.Hidden;
+            move.text = isPickedInBox ? "Take" : "Put away";
+            UiStyle.Show(move, !pick.IsEmpty && isBoxOpen);
+            UiStyle.Show(drop, isMine);
+            drop.style.marginLeft = isBoxOpen ? 6f : 0f;
+        }
+
+        private void UsePicked()
+        {
+            if (picked >= 0 && !isPickedInBox) input.RequestUse(picked);
+        }
+
+        private void MovePicked()
+        {
+            if (picked < 0) return;
+            if (isPickedInBox) input.RequestTake(picked);
+            else input.RequestStore(picked);
         }
 
         private void ShowBelow()
@@ -153,14 +296,13 @@ namespace ProjectZ.UI
             int count = 0;
             for (int i = 0; box != null && i < box.Count; i++)
             {
-                if (i == found.Count) found.Add(CreateRow(foundList, "", i, true));
-                found[i].Set(box[i]);
+                if (i == found.Count) found.Add(CreateSlot(foundList, "", i, true));
+                found[i].Set(box[i], picked == i && isPickedInBox, IsOther(box[i]));
                 if (!box[i].IsEmpty) count++;
             }
 
             // A box has many empty slots, which nobody needs to see.
             for (int i = 0; i < found.Count; i++) UiStyle.Show(found[i], box != null && i < box.Count && !box[i].IsEmpty);
-            for (int i = 0; i < found.Count; i++) found[i].style.width = new Length(count > 6 ? 50f : 100f, LengthUnit.Percent);
             UiStyle.Show(takeAll, count > 0);
             belowHint.text = box == null ? "Drag something here to drop it" : count > 0 ? "" : "Nothing left. Drag something here to leave it";
             below.style.borderTopColor = below.style.borderBottomColor = below.style.borderLeftColor = below.style.borderRightColor = isDragging && !isFromBox ? UiStyle.Accent : UiStyle.Line;
@@ -169,28 +311,23 @@ namespace ProjectZ.UI
             if (held >= 0 && HeldStack.IsEmpty) LetGo();
         }
 
-        private ItemStack<ItemConfig> HeldStack
+        private ItemStack<ItemConfig> HeldStack => StackAt(held, isFromBox);
+
+        private void AddSlot() => slots.Add(CreateSlot(list, slots.Count < LocalPlayerInput.NumberKeys ? $"{slots.Count + 1}" : "", slots.Count, false));
+
+        private SlotTile CreateSlot(VisualElement parent, string number, int index, bool isBox)
         {
-            get
+            var tile = new SlotTile(number);
+            tile.RegisterCallback<PointerEnterEvent>(_ =>
             {
-                IReadOnlyList<ItemStack<ItemConfig>> from = isFromBox ? player.OpenBox : player.Inventory.Slots;
-                return from != null && held < from.Count ? from[held] : default;
-            }
-        }
-
-        private void AddSlot()
-        {
-            int index = slots.Count;
-            slots.Add(CreateRow(list, index < LocalPlayerInput.NumberKeys ? $"{index + 1}" : "", index, false));
-            // A large bag would not leave any room below it.
-            const int oneColumn = 8;
-            foreach (SlotRow row in slots) row.style.width = new Length(slots.Count > oneColumn ? 50f : 100f, LengthUnit.Percent);
-        }
-
-        private SlotRow CreateRow(VisualElement parent, string number, int index, bool isBox)
-        {
-            var row = new SlotRow(number, session.Catalog);
-            row.RegisterCallback<PointerDownEvent>(press =>
+                hovered = index;
+                isHoveredInBox = isBox;
+            });
+            tile.RegisterCallback<PointerLeaveEvent>(_ =>
+            {
+                if (hovered == index && isHoveredInBox == isBox) hovered = -1;
+            });
+            tile.RegisterCallback<PointerDownEvent>(press =>
             {
                 if (press.button == 1 && !isBox) input.RequestDiscard(index);
                 if (press.button != 0) return;
@@ -201,8 +338,8 @@ namespace ProjectZ.UI
                 if (HeldStack.IsEmpty) held = -1;
                 else this.CapturePointer(press.pointerId);
             });
-            parent.Add(row);
-            return row;
+            parent.Add(tile);
+            return tile;
         }
 
         private void Drag(Vector2 pointer)
@@ -231,10 +368,15 @@ namespace ProjectZ.UI
             bool isBoxOpen = player.OpenBox != null;
             if (!wasDragging)
             {
-                // A click moves it to the other side, or uses it when there is none.
-                if (wasFromBox) input.RequestTake(index);
-                else if (isBoxOpen) input.RequestStore(index);
-                else input.RequestUse(index);
+                // The first click shows it. The second one moves it to the other side, or uses it when there is none.
+                const float twice = 0.35f;
+                bool isSecond = index == picked && wasFromBox == isPickedInBox && Time.unscaledTime - clickedAt < twice;
+                picked = index;
+                isPickedInBox = wasFromBox;
+                clickedAt = isSecond ? -1f : Time.unscaledTime;
+                if (!isSecond) return;
+                if (isBoxOpen) MovePicked();
+                else UsePicked();
                 return;
             }
 
@@ -269,13 +411,16 @@ namespace ProjectZ.UI
 
         private void ShowGear()
         {
-            WeaponConfig weapon = player.Weapons.Current.Config;
             Show(head, (player.Worn & Gear.Helmet) != 0, item => (item.Wears & Gear.Helmet) != 0);
             Show(torso, (player.Worn & Gear.Vest) != 0, item => (item.Wears & Gear.Vest) != 0);
             Show(back, player.BagLevel > 0, item => item.BagSlots > 0 && item.BagSlots == player.Inventory.Slots.Count);
-            Show(hands, true, item => item.Weapon == weapon);
-            // Some weapons never were an item.
-            hands.Name.text = weapon.DisplayName;
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                OwnedWeapon owned = player.Weapons.InSlot(i);
+                Show(weapons[i], owned != null, item => item.Weapon == owned.Config);
+                weapons[i].Name.text = owned == null ? "Empty" : owned.Config.DisplayName;
+                weapons[i].Root.EnableInClassList("z-tile--picked", owned != null && owned == player.Weapons.Current);
+            }
         }
 
         private void Show(Tile tile, bool isWorn, Func<ItemConfig, bool> isIt)
@@ -302,8 +447,8 @@ namespace ProjectZ.UI
         {
             var tile = new Tile { Root = new VisualElement() };
             tile.Root.style.width = TileSize;
-            tile.Root.style.height = TileSize + 26f;
-            tile.Root.style.marginTop = tile.Root.style.marginBottom = 8f;
+            tile.Root.style.height = TileSize + 20f;
+            tile.Root.style.marginTop = tile.Root.style.marginBottom = 4f;
             tile.Root.style.paddingLeft = tile.Root.style.paddingRight = 4f;
             tile.Root.style.paddingTop = 3f;
             tile.Root.style.alignItems = Align.Center;
@@ -313,47 +458,10 @@ namespace ProjectZ.UI
             Label place = UiStyle.CreateFaint(title.ToUpperInvariant(), 10);
             place.style.alignSelf = Align.FlexStart;
             tile.Root.Add(place);
-            tile.Root.Add(tile.Picture = UiStyle.CreatePicture(56f));
+            tile.Root.Add(tile.Picture = UiStyle.CreatePicture(52f));
             tile.Root.Add(tile.Name = UiStyle.CreateText("", 11));
-            tile.Name.style.height = 28f;
+            tile.Name.style.height = 20f;
             return tile;
-        }
-
-        private void ShowStats()
-        {
-            WeaponConfig weapon = player.Weapons.Current.Config;
-            float bonus = player.DamageBonus;
-            string pellets = weapon.Pellets > 1 && weapon.Kind == WeaponKind.Gun ? $" x {weapon.Pellets}" : "";
-            Show("Level", $"{player.Experience.Level}");
-            Show("Experience", $"{player.Experience.Points} / {player.Experience.PointsToNextLevel}");
-            Show("Kills", $"{session.Kills}");
-            Show("Walking", $"{player.WalkSpeed:0.0} m/s");
-            Show("Sprinting", $"{player.SprintSpeed:0.0} m/s");
-            Show("Damage bonus", $"+{bonus * 100f:0}%");
-            Show("Protection", $"{(1f - Armor.DamageFactor(player.Worn)) * 100f:0}%");
-            Show("Weapon", weapon.DisplayName);
-            Show("Weapon damage", $"{weapon.Damage * (1f + bonus):0}{pellets}");
-            Show("Attacks", $"{1f / Mathf.Max(0.01f, weapon.SecondsBetweenShots):0.0} per second");
-            Show("Zombies hear it", weapon.IsLoud ? $"{weapon.NoiseRange:0} m away" : "no");
-            Show("Sneak attack", weapon.Kind == WeaponKind.Melee ? $"x {weapon.SneakMultiplier:0.#}" : "melee only");
-        }
-
-        private void Show(string title, string value)
-        {
-            if (!values.TryGetValue(title, out Label label))
-            {
-                VisualElement row = UiStyle.CreateLine();
-                row.style.justifyContent = Justify.SpaceBetween;
-                row.style.height = 28f;
-                row.style.borderBottomWidth = 1f;
-                row.style.borderBottomColor = new Color(1f, 1f, 1f, 0.05f);
-                row.Add(UiStyle.CreateFaint(title, 14));
-                row.Add(label = UiStyle.CreateText("", 14, TextAnchor.MiddleRight));
-                stats.Add(row);
-                values.Add(title, label);
-            }
-
-            label.text = value;
         }
     }
 }

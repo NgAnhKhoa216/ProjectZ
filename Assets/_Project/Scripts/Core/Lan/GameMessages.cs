@@ -35,6 +35,9 @@ namespace ProjectZ.Core.Lan
         public sbyte MoveFrom, MoveTo;
         public bool CloseBox;
 
+        /// <summary>The skill to use a point on.</summary>
+        public sbyte RaiseSkill;
+
         public BuildAction Build;
 
         /// <summary>What to place, where, and turned by how many steps of 45 degrees.</summary>
@@ -46,7 +49,7 @@ namespace ProjectZ.Core.Lan
         public ushort BuildTarget;
 
         public static InputMessage Idle => new InputMessage { UseSlot = None, DiscardSlot = None, Craft = None, TreatPart = None,
-            StoreSlot = None, TakeSlot = None, MoveFrom = None, MoveTo = None };
+            StoreSlot = None, TakeSlot = None, MoveFrom = None, MoveTo = None, RaiseSkill = None };
     }
 
     /// <summary>What teammates see of somebody's wounds, and can help with.</summary>
@@ -238,6 +241,9 @@ namespace ProjectZ.Core.Lan
         public ushort Level = 1;
         public int Points;
 
+        /// <summary>In the order of Skill.</summary>
+        public readonly byte[] Skills = new byte[Core.Skills.Count];
+
         /// <summary>Goes up with every notice, so that the same one can come twice.</summary>
         public byte NoticeCount;
         public PlayerNotice Notice;
@@ -401,6 +407,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(input.MoveFrom);
                 writer.Write(input.MoveTo);
                 writer.Write(input.CloseBox);
+                writer.Write(input.RaiseSkill);
                 writer.Write((byte)input.Build);
                 writer.Write(input.BuildType);
                 writer.Write(input.BuildX);
@@ -441,6 +448,8 @@ namespace ProjectZ.Core.Lan
                 read.MoveFrom = reader.ReadSByte();
                 read.MoveTo = reader.ReadSByte();
                 read.CloseBox = reader.ReadBoolean();
+                read.RaiseSkill = reader.ReadSByte();
+                if (read.RaiseSkill < InputMessage.None || read.RaiseSkill >= Skills.Count) throw new FormatException("No such skill");
                 if (read.TreatPart < InputMessage.None || read.TreatPart >= Wounds.PartCount) throw new FormatException("No such part");
                 read.Build = (BuildAction)reader.ReadByte();
                 if (read.Build > BuildAction.TakeDown) throw new FormatException("Unknown build action");
@@ -643,6 +652,7 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.Thirst);
             writer.Write(state.Level);
             writer.Write(state.Points);
+            writer.Write(state.Skills);
             writer.Write(state.NoticeCount);
             writer.Write((byte)state.Notice);
             writer.Write(PackShare(state.SearchProgress));
@@ -709,6 +719,7 @@ namespace ProjectZ.Core.Lan
                 read.Thirst = ReadFinite(reader);
                 read.Level = reader.ReadUInt16();
                 read.Points = reader.ReadInt32();
+                for (int i = 0; i < read.Skills.Length; i++) read.Skills[i] = reader.ReadByte();
                 read.NoticeCount = reader.ReadByte();
                 read.Notice = (PlayerNotice)reader.ReadByte();
                 read.SearchProgress = reader.ReadByte() / 255f;

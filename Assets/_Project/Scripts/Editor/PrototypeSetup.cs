@@ -380,7 +380,26 @@ namespace ProjectZ.Editor
                 ("DisplayName", "Machete"), ("MaxStack", 1), ("Weapon", machete));
 
             var player = LoadOrCreate<PlayerConfig>($"{Root}/Configs/Player.asset");
-            if (player.StartingMelee == null) Set(player, "<StartingMelee>k__BackingField", knife);
+            WeaponConfig fists = Weapon("Fists", ("DisplayName", "Fists"), ("Kind", (int)WeaponKind.Melee), ("Damage", 14f), ("Range", 1.25f), ("SecondsBetweenShots", 0.5f), ("ArcDegrees", 70f),
+                ("StrongDamage", 1.8f), ("StrongPush", 6f));
+            // Everybody had the knife before the start depended on the arrival.
+            if (player.StartingMelee == null || player.StartingMelee == knife) Set(player, "<StartingMelee>k__BackingField", fists);
+            WeaponConfig crashAxe = Weapon("CrashAxe", ("DisplayName", "Crash axe"), ("Kind", (int)WeaponKind.Melee), ("Damage", 38f), ("Range", 1.65f), ("SecondsBetweenShots", 0.65f),
+                ("ArcDegrees", 80f), ("ChopPower", 1), ("ChopItem", wood));
+            WeaponConfig crowbar = Weapon("Crowbar", ("DisplayName", "Crowbar"), ("Kind", (int)WeaponKind.Melee), ("Damage", 42f), ("Range", 1.75f), ("SecondsBetweenShots", 0.72f), ("ArcDegrees", 90f));
+            WeaponConfig extinguisher = Weapon("Extinguisher", ("DisplayName", "Fire extinguisher"), ("Kind", (int)WeaponKind.Melee), ("Damage", 36f), ("Range", 1.6f),
+                ("SecondsBetweenShots", 0.95f), ("ArcDegrees", 115f));
+            WeaponConfig wrench = Weapon("Wrench", ("DisplayName", "Wrench"), ("Kind", (int)WeaponKind.Melee), ("Damage", 36f), ("Range", 1.55f), ("SecondsBetweenShots", 0.58f), ("ArcDegrees", 80f));
+            FightProperly(crashAxe, Core.MeleeStyle.Blade, 5.5f, 1.2f);
+            FightProperly(crowbar, Core.MeleeStyle.Bat, 6.5f, 1.4f);
+            // Heavy and slow, but nothing stands for long after it.
+            FightProperly(extinguisher, Core.MeleeStyle.Bat, 9.5f, 1.8f);
+            FightProperly(wrench, Core.MeleeStyle.Blade, 5f, 1.2f);
+            ItemConfig knifeItem = Item("KnifeItem", ("DisplayName", "Survival knife"), ("MaxStack", 1), ("Weapon", knife));
+            ItemConfig crashAxeItem = Item("CrashAxeItem", ("DisplayName", "Crash axe"), ("MaxStack", 1), ("Weapon", crashAxe));
+            ItemConfig crowbarItem = Item("CrowbarItem", ("DisplayName", "Crowbar"), ("MaxStack", 1), ("Weapon", crowbar));
+            ItemConfig extinguisherItem = Item("ExtinguisherItem", ("DisplayName", "Fire extinguisher"), ("MaxStack", 1), ("Weapon", extinguisher));
+            ItemConfig wrenchItem = Item("WrenchItem", ("DisplayName", "Wrench"), ("MaxStack", 1), ("Weapon", wrench));
             if (player.Recipes.Count == 0)
             {
                 Set(player, "recipes",
@@ -501,6 +520,56 @@ namespace ProjectZ.Editor
 
             FigureBuilder.DressZombies();
             CreateThrown(player, cloth, scrap, disinfectant);
+            foreach ((string name, ItemConfig item, float chance) in new[]
+            {
+                ("HomeLoot", knifeItem, 0.12f), ("ApartmentLoot", knifeItem, 0.12f), ("DinerLoot", knifeItem, 0.25f), ("DrawersLoot", knifeItem, 0.03f), ("CampLoot", knifeItem, 0.2f),
+                ("GarageLoot", crowbarItem, 0.18f), ("WarehouseLoot", crowbarItem, 0.12f), ("ToolsLoot", crowbarItem, 0.03f), ("GarageLoot", wrenchItem, 0.2f), ("ToolsLoot", wrenchItem, 0.05f),
+                ("HospitalLoot", extinguisherItem, 0.06f), ("SchoolLoot", extinguisherItem, 0.06f), ("FactoryLoot", extinguisherItem, 0.08f), ("MilitaryLoot", crashAxeItem, 0.08f)
+            })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), item, chance, 1, 1);
+            }
+
+            ItemConfig medicalKit = Item("MedicalKit", ("DisplayName", "Medical kit"), ("MaxStack", 3), ("HealthRestored", 100f),
+                ("Treats", (int)(Core.Treatment.Bandage | Core.Treatment.Disinfect | Core.Treatment.Splint)), ("TreatsWholeBody", true));
+            // In the order of ArrivalKind: the plane, the ship and the bunker.
+            SetKits(player, "arrivalKits",
+                (crashAxe, new (ItemConfig, int)[0], new[] { (bandage, 3), (disinfectant, 1), (splint, 1), (pills, 1), (food, 1), (water, 1) }),
+                (null, new (ItemConfig, int)[0], new[] { (crowbarItem, 1) }),
+                (extinguisher, new[] { (pills, 1) }, new (ItemConfig, int)[0]));
+            // In the order of Role.
+            var none = new (ItemConfig, int)[0];
+            SetKits(player, "roleKits", (null, none, none), (pistol, new[] { (ammo, 24) }, none), (null, new[] { (medicalKit, 3), (bandage, 1) }, none), (wrench, new[] { (scrap, 4) }, none),
+                (knife, none, none), (axe, none, none), (rifle, new[] { (rifleAmmo, 10) }, none));
+        }
+
+        /// <summary>Once. Later changes made by hand stay.</summary>
+        private static void SetKits(PlayerConfig player, string field, params (WeaponConfig Weapon, (ItemConfig, int)[] Items, (ItemConfig, int)[] Nearby)[] kits)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty list = Property(serialized, field);
+            if (list.arraySize > 0) return;
+            foreach ((WeaponConfig weapon, (ItemConfig, int)[] items, (ItemConfig, int)[] nearby) in kits)
+            {
+                SerializedProperty kit = Append(list);
+                kit.FindPropertyRelative("weapon").objectReferenceValue = weapon;
+                Fill(kit.FindPropertyRelative("items"), items);
+                Fill(kit.FindPropertyRelative("nearby"), nearby);
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            void Fill(SerializedProperty parts, (ItemConfig Item, int Count)[] from)
+            {
+                // A new element is a copy of the one before.
+                parts.ClearArray();
+                foreach ((ItemConfig item, int count) in from)
+                {
+                    SerializedProperty part = Append(parts);
+                    part.FindPropertyRelative("item").objectReferenceValue = item;
+                    part.FindPropertyRelative("count").intValue = count;
+                }
+            }
         }
 
         /// <summary>Bottles that burn, grenades and gas.</summary>
@@ -785,6 +854,20 @@ namespace ProjectZ.Editor
             AddRestToScene();
             AddWeatherToScene();
             AddHazardsToScene();
+            AddArrivalToScene();
+        }
+
+        private static void AddArrivalToScene()
+        {
+            GameObject existing = GameObject.Find("Arrival");
+            var stage = existing != null ? existing.GetComponent<ArrivalStage>() : new GameObject("Arrival").AddComponent<ArrivalStage>();
+            Set(stage, "player", FindInScene<PlayerCharacter>("Player"));
+            Set(stage, "birdBody", FigureBuilder.SaveWeapon("GullBody"));
+            Set(stage, "birdWing", FigureBuilder.SaveWeapon("GullWing"));
+            Set(stage, "birdMaterial", FigureBuilder.HeldMaterial());
+            Set(stage, "gull", LoadSound("Gull"));
+            Set(stage, "ringing", LoadSound("Ringing"));
+            Set(stage, "drag", LoadSound("Drag"));
         }
 
         /// <summary>
@@ -1336,6 +1419,7 @@ namespace ProjectZ.Editor
             FillWeapon("AssaultRifle", "AssaultRifle");
             FillWeapon("SniperRifle", "Rifle");
             FillWeapon("Chainsaw", "Swing");
+            foreach (string blunt in new[] { "Fists", "CrashAxe", "Crowbar", "Extinguisher", "Wrench" }) FillWeapon(blunt, "Swing");
             SoundPacks.UseGunMixes();
 
             void GiveVoice(string animal, params string[] sounds)

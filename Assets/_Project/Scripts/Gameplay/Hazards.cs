@@ -296,6 +296,19 @@ namespace ProjectZ.Gameplay
             Strike(place);
         }
 
+        /// <summary>An explosion that hurts nobody, and leaves a fire above everybody's heads for a while.</summary>
+        public void StageBlast(Vector3 ground)
+        {
+            const float roof = 3.2f, seconds = 90f;
+            Vector3 place = ground + Vector3.up * roof;
+            Exploded?.Invoke(place);
+            TopDownCamera.Shake(place, 1f);
+            flash.transform.position = place + Vector3.up * 1.6f;
+            flash.intensity = 400f;
+            for (int i = 0; i < 3; i++) ShowBlast(place + new Vector3((i - 1) * 2.2f, 0f, i % 2));
+            for (int i = 0; i < 3; i++) Patches.Add(new Patch { Place = place + new Vector3((i - 1) * 3.4f, 0f, -1.5f + i % 2 * 2f), Size = 1.5f, Seconds = seconds - i * 15f });
+        }
+
         private void ShowBlast(Vector3 place)
         {
             for (int i = 0; i < 75; i++)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using NUnit.Framework;
+using ProjectZ.Core;
 using ProjectZ.Core.Lan;
 
 namespace ProjectZ.Tests
@@ -30,11 +31,22 @@ namespace ProjectZ.Tests
         {
             var players = new List<LobbyPlayer>
             {
-                new LobbyPlayer(0, "Nguyễn", true, true), new LobbyPlayer(3, "Bob", false, false)
+                new LobbyPlayer(0, "Nguyễn", true, true), new LobbyPlayer(3, "Bob", false, false, Role.Hunter)
             };
 
             Assert.That(LanMessages.TryReadLobby(LanMessages.WriteLobby(players), out List<LobbyPlayer> read), Is.True);
             Assert.That(read, Is.EqualTo(players));
+        }
+
+        [Test]
+        public void Ready_RoundTrip_AndRejectsWhatIsNoRole()
+        {
+            Assert.That(LanMessages.TryReadReady(LanMessages.WriteReady(true, Role.Doctor), out bool isReady, out Role role), Is.True);
+            Assert.That((isReady, role), Is.EqualTo((true, Role.Doctor)));
+            foreach (byte[] bad in new[] { null, new byte[0], new byte[] { 1 }, new byte[] { 2, 0 }, new byte[] { 1, 99 } })
+            {
+                Assert.That(LanMessages.TryReadReady(bad, out _, out _), Is.False);
+            }
         }
 
         [Test]

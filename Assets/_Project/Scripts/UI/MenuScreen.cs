@@ -288,6 +288,7 @@ namespace ProjectZ.UI
             page.Add(readyButton = UiStyle.CreateButton("Ready", ToggleReady, true));
             page.Add(startButton = UiStyle.CreateButton("", StartRoom));
             page.Add(UiStyle.CreateButton("Leave Room", session.Leave));
+            page.Add(CreateRoles());
             return page;
         }
 
@@ -308,6 +309,7 @@ namespace ProjectZ.UI
             }
 
             if (inRoom) RefreshLobby();
+            else hasChosenRole = false;
         }
 
         /// <summary>The new page slides in from the left.</summary>
@@ -333,13 +335,23 @@ namespace ProjectZ.UI
                 : session.CanStartGame ? "Start Game" : "Start Game (everyone must be ready)";
             startButton.SetEnabled(session.CanStartGame);
 
+            // The one from the last time, as soon as the host knows this player.
+            if (!hasChosenRole && session.Players.Any(player => player.Id == session.LocalId))
+            {
+                hasChosenRole = true;
+                int last = PlayerPrefs.GetInt(RoleKey, 0);
+                if (last > 0 && last < RoleTraits.Count) session.SetReady(false, (Role)last);
+            }
+
+            foreach ((Role one, VisualElement card) in roleCards) card.EnableInClassList("z-role--picked", one == LocalRole());
             playerList.Clear();
             foreach (LobbyPlayer player in session.Players)
             {
                 string role = player.IsHost ? "   Host" : "";
                 string self = player.Id == session.LocalId ? "   (you)" : "";
                 string ready = player.IsReady ? "Ready" : "Not ready";
-                playerList.Add(Text($"{player.Name}{self}{role}   -   {ready}", 20));
+                string job = player.Role == Role.None ? "" : $"\n{RoleTraits.Of(player.Role).Name}";
+                playerList.Add(Text($"{player.Name}{self}{role}   -   {ready}{job}", 18));
             }
         }
 
@@ -363,7 +375,66 @@ namespace ProjectZ.UI
             session.StartGame();
         }
 
-        private void ToggleReady() => session.SetReady(!IsLocalReady());
+        private const string RoleKey = "PlayerRole";
+
+        private void ToggleReady() => session.SetReady(!IsLocalReady(), LocalRole());
+
+        private Role LocalRole() => session.Players.FirstOrDefault(player => player.Id == session.LocalId).Role;
+
+        private void ChooseRole(Role role)
+        {
+            // A second click on the same one takes it back.
+            role = LocalRole() == role ? Role.None : role;
+            PlayerPrefs.SetInt(RoleKey, (int)role);
+            session.SetReady(IsLocalReady(), role);
+        }
+
+        /// <summary>One card for each role, next to the list of players.</summary>
+        private VisualElement CreateRoles()
+        {
+            var panel = new VisualElement();
+            panel.style.position = Position.Absolute;
+            panel.style.left = 462f;
+            panel.style.top = panel.style.bottom = 0f;
+            panel.style.width = 580f;
+            panel.style.paddingLeft = panel.style.paddingRight = 14f;
+            panel.style.backgroundColor = new Color(0.02f, 0.024f, 0.024f, 0.86f);
+            panel.style.justifyContent = Justify.Center;
+            panel.Add(UiStyle.CreateHead("CHOOSE A ROLE", 20));
+            for (int i = 1; i < RoleTraits.Count; i++)
+            {
+                var role = (Role)i;
+                RoleTraits traits = RoleTraits.Of(role);
+                var card = new Button(() => ChooseRole(role)) { text = "" };
+                card.AddToClassList("z-role");
+                var picture = UiStyle.CreatePicture(74f);
+                picture.AddToClassList("z-photo");
+                picture.AddToClassList($"z-role-{role.ToString().ToLowerInvariant()}");
+                card.Add(picture);
+                var words = new VisualElement { pickingMode = PickingMode.Ignore };
+                words.style.marginLeft = 12f;
+                words.style.flexGrow = 1f;
+                words.Add(UiStyle.CreateHead(traits.Name.ToUpperInvariant(), 18));
+                words.Add(Line(traits.Special, UiStyle.Accent));
+                words.Add(Line("+  " + traits.Pros, UiStyle.Good));
+                words.Add(Line("-  " + traits.Cons, UiStyle.Bad));
+                card.Add(words);
+                panel.Add(card);
+                roleCards.Add((role, card));
+            }
+
+            return panel;
+
+            Label Line(string text, Color color)
+            {
+                Label label = UiStyle.CreateText(text, 13, TextAnchor.MiddleLeft);
+                label.style.color = color;
+                return label;
+            }
+        }
+
+        private readonly List<(Role Role, VisualElement Card)> roleCards = new List<(Role, VisualElement)>();
+        private bool hasChosenRole;
 
         private bool IsLocalReady() => session.Players.Any(player => player.Id == session.LocalId && player.IsReady);
 

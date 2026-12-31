@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using ProjectZ.Core;
 using ProjectZ.Core.Lan;
 using Unity.Collections;
 using Unity.Netcode;
@@ -150,17 +151,17 @@ namespace ProjectZ.Network
             }
         }
 
-        public void SetReady(bool isReady)
+        /// <summary>Tells everybody whether this player is ready, and what they want to be.</summary>
+        public void SetReady(bool isReady, Role role)
         {
             if (State != RoomState.InRoom) return;
             if (IsHost)
             {
-                SetReady(LocalId, isReady);
+                SetReady(LocalId, isReady, role);
                 return;
             }
 
-            Send(ReadyMessage, NetworkManager.ServerClientId, new[] { isReady ? (byte)1 : (byte)0 },
-                NetworkDelivery.ReliableSequenced);
+            Send(ReadyMessage, NetworkManager.ServerClientId, LanMessages.WriteReady(isReady, role), NetworkDelivery.ReliableSequenced);
         }
 
         public bool CanStartGame => State == RoomState.InRoom && IsHost && players.All(player => player.IsReady);
@@ -437,11 +438,11 @@ namespace ProjectZ.Network
             SetState(RoomState.Offline, endMessage);
         }
 
-        private void SetReady(ulong id, bool isReady)
+        private void SetReady(ulong id, bool isReady, Role role)
         {
             int index = players.FindIndex(player => player.Id == id);
             if (index < 0) return;
-            players[index] = new LobbyPlayer(id, players[index].Name, isReady, players[index].IsHost);
+            players[index] = new LobbyPlayer(id, players[index].Name, isReady, players[index].IsHost, role);
             SendLobby();
         }
 
@@ -454,7 +455,7 @@ namespace ProjectZ.Network
         // The sender's id comes from Netcode, so a client can only change its own state.
         private void OnReadyMessage(ulong sender, byte[] bytes)
         {
-            if (bytes.Length == 1 && !isPlaying) SetReady(sender, bytes[0] == 1);
+            if (!isPlaying && LanMessages.TryReadReady(bytes, out bool isReady, out Role role)) SetReady(sender, isReady, role);
         }
 
         private void OnLobbyMessage(ulong sender, byte[] bytes)

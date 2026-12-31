@@ -368,3 +368,109 @@
 .z-book-lurker {
     background-image: url("../Textures/Book/Lurker.png");
 }
+
+/* The squares of the inventory. */
+.z-tile {
+    margin: 0 6px 6px 0;
+    background-color: rgba(8, 9, 9, 0.72);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+}
+
+.z-tile--full {
+    background-color: rgba(38, 33, 27, 0.78);
+    border-color: rgba(200, 170, 130, 0.34);
+}
+
+.z-tile:hover {
+    border-color: rgba(232, 150, 62, 0.75);
+}
+
+.z-tile--picked {
+    background-color: rgba(92, 54, 20, 0.62);
+    border-color: rgb(232, 150, 62);
+}
+
+.z-filter.unity-button {
+    -unity-font: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    -unity-font-definition: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    height: 27px;
+    margin: 0 6px 0 0;
+    padding: 0 16px;
+    font-size: 15px;
+    color: rgb(150, 147, 140);
+    background-color: rgba(255, 255, 255, 0.03);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+}
+
+.z-filter.unity-button:hover {
+    color: rgb(255, 255, 255);
+}
+
+.z-filter--picked.unity-button {
+    color: rgb(255, 214, 165);
+    background-color: rgba(120, 68, 22, 0.55);
+    border-color: rgb(232, 150, 62);
+}
+
+.z-plus.unity-button {
+    -unity-font: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    -unity-font-definition: url("../Fonts/BarlowCondensed-SemiBold.ttf");
+    width: 26px;
+    height: 24px;
+    margin: 0 0 0 8px;
+    padding: 0;
+    font-size: 19px;
+    color: rgb(255, 214, 165);
+    -unity-text-align: middle-center;
+    background-color: rgba(232, 150, 62, 0.28);
+    border-width: 1px;
+    border-color: rgb(232, 150, 62);
+    border-radius: 3px;
+}
+
+.z-plus.unity-button:hover {
+    background-color: rgba(232, 150, 62, 0.6);
+}
+
+.z-role {
+    margin: 6px 0 0 0;
+    padding: 6px;
+    flex-direction: row;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    border-radius: 2px;
+}
+
+.z-role--picked {
+    background-color: rgba(120, 68, 22, 0.45);
+    border-color: rgb(232, 150, 62);
+}
+
+.z-role-police {
+    background-image: url("../Textures/Roles/Police.png");
+}
+
+.z-role-doctor {
+    background-image: url("../Textures/Roles/Doctor.png");
+}
+
+.z-role-mechanic {
+    background-image: url("../Textures/Roles/Mechanic.png");
+}
+
+.z-role-scavenger {
+    background-image: url("../Textures/Roles/Scavenger.png");
+}
+
+.z-role-firefighter {
+    background-image: url("../Textures/Roles/Firefighter.png");
+}
+
+.z-role-hunter {
+    background-image: url("../Textures/Roles/Hunter.png");
+}

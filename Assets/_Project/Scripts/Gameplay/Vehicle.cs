@@ -442,9 +442,11 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>Fills the tank or repairs the engine. Returns false when that was of no use.</summary>
-        public bool Service(ItemConfig item)
+        /// <param name="item">Fuel or scrap.</param>
+        /// <param name="repairShare">How much more or less a repair restores.</param>
+        public bool Service(ItemConfig item, float repairShare)
         {
-            bool isUseful = motion.Service(item.FuelRestored, item.CarRepair);
+            bool isUseful = motion.Service(item.FuelRestored, item.CarRepair * repairShare);
             ShowGlass(false);
             return isUseful;
         }

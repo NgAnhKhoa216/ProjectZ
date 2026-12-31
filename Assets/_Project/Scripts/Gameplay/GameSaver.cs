@@ -31,7 +31,7 @@ namespace ProjectZ.Gameplay
         private static Difficulty difficulty;
 
         /// <summary>Seconds in which guests that load slower than the host still see how everybody came here.</summary>
-        private const float ArrivalSeconds = 60f;
+        private const float ArrivalSeconds = 80f;
 
 
         [SerializeField] private GameSession session;
@@ -158,12 +158,44 @@ namespace ProjectZ.Gameplay
             for (int i = 0; i < session.Players.Count; i++)
             {
                 Spot spot = arrival.Spots[i % arrival.Spots.Length];
-                session.Players[i].Teleport(new Vector3(spot.X, session.Players[i].transform.position.y, spot.Z));
+                PlayerCharacter one = session.Players[i];
+                one.Teleport(new Vector3(spot.X, one.transform.position.y, spot.Z));
+                PlayerConfig.Kit kit = KitOf(one.Config.ArrivalKits, (int)arrival.Kind);
+                one.Give(kit);
+                // Last, because it is in the hand then.
+                one.Give(KitOf(one.Config.RoleKits, (int)one.Role));
+                one.Suffer(arrival.Kind);
+                if (kit != null) LeaveNearby(kit, one.transform.position, i == 0 && arrival.Kind == ArrivalKind.PlaneCrash);
             }
 
             session.Arrival = (byte)(arrival.Kind + 1);
             StartCoroutine(EndArrival());
             spawner.KeepsAwayAtStart = true;
+        }
+
+        private static PlayerConfig.Kit KitOf(IReadOnlyList<PlayerConfig.Kit> kits, int number) => number < kits.Count ? kits[number] : null;
+
+        /// <summary>Into the nearest box, such as one in the plane, or on the ground.</summary>
+        private void LeaveNearby(PlayerConfig.Kit kit, Vector3 place, bool isInBox)
+        {
+            if (kit.nearby.Length == 0) return;
+            LootContainer nearest = null;
+            foreach (LootContainer box in ArenaNavMesh.World.GetComponentsInChildren<LootContainer>())
+            {
+                if (nearest == null || (box.transform.position - place).sqrMagnitude < (nearest.transform.position - place).sqrMagnitude) nearest = box;
+            }
+
+            var save = new LootSave();
+            for (int i = 0; i < kit.nearby.Length; i++)
+            {
+                RecipeConfig.Ingredient part = kit.nearby[i];
+                if (part.item == null) continue;
+                if (isInBox && nearest != null) save.contents.Add(new StackSave { item = session.Catalog.IdOf(part.item), count = part.count });
+                // Around the feet, two steps away.
+                else drops.Restore(part.item, part.count, place + Quaternion.Euler(0f, 40f + i * 47f, 0f) * Vector3.right * 1.9f);
+            }
+
+            if (save.contents.Count > 0) nearest.Restore(save, session.Catalog);
         }
 
         private System.Collections.IEnumerator EndArrival()
@@ -333,10 +365,17 @@ namespace ProjectZ.Gameplay
                 }
 
                 one.Restore(save, catalog);
+                foreach (ItemConfig item in one.Leftover) drops.Restore(item, 1, one.transform.position);
                 if (known == null || one == player) known = one;
             }
 
             absent.AddRange(data.team);
+            foreach (PlayerCharacter one in fresh)
+            {
+                // Without a role somebody new still gets the weapon of the first arrival.
+                one.Give(one.Role == Role.None ? KitOf(one.Config.ArrivalKits, 0) : KitOf(one.Config.RoleKits, (int)one.Role));
+            }
+
             if (known == null) return;
             for (int i = 0; i < fresh.Count; i++)
             {

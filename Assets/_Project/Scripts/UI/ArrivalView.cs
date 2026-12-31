@@ -1,3 +1,4 @@
+using ProjectZ.Core;
 using ProjectZ.TownPlan;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -29,15 +30,29 @@ namespace ProjectZ.UI
             }),
             ("z-arrival-bunker", new[]
             {
-                (0.8f, "Your third week as an intern in the laboratory. You carry samples and make coffee."),
-                (6.2f, "Nobody ever told you what was in the tank."),
-                (10.2f, "It took ten seconds. Everybody in the room breathed it in."),
-                (14.9f, "You stood next to the storage room. You are not immune. You were only lucky."),
-                (19.4f, "Yesterday they knew your name. Now they beat on the door."),
-                (23.8f, "In the morning it is silent. The way out is open.")
+                (1f, "Somebody paid a stranger a lot of money to open one door."),
+                (7.6f, "Your third week as an intern in the laboratory. You carry samples and make coffee."),
+                (13.2f, "Nobody ever told you what was in the tank. Then the computers stopped listening."),
+                (17.4f, "It took ten seconds. Everybody in the room breathed it in."),
+                (21.9f, "You stood next to the storage room. You are not immune. You were only lucky."),
+                (26.4f, "Yesterday they knew your name. Now they beat on the door."),
+                (30.8f, "At dawn it is silent. Then you hear the fire. Run.")
             })
         };
 
+        /// <summary>What to do first, in the order of ArrivalKind.</summary>
+        public static string GoalOf(ArrivalKind kind, bool isStory)
+        {
+            switch (kind)
+            {
+                case ArrivalKind.PlaneCrash: return "You are injured. Find something to heal yourself. There is medicine in the wreck";
+                case ArrivalKind.Shipwreck: return "You are thirsty. Find something to drink before you do anything else";
+                default: return isStory ? "You are the only one left. Find a way to call for help" : "You are the only one left. Find a way to survive this";
+            }
+        }
+
+        private const float GoalAt = 7.8f, BarHeight = 74f;
+        private readonly VisualElement upperBar = CreateBar(), lowerBar = CreateBar();
         private readonly VisualElement picture = new VisualElement();
         private readonly VisualElement screen = new VisualElement();
         private readonly Label line;
@@ -63,6 +78,9 @@ namespace ProjectZ.UI
             UiStyle.Fill(screen);
             screen.AddToClassList("z-photo");
             Add(screen);
+            Add(upperBar);
+            Add(lowerBar);
+            upperBar.style.top = lowerBar.style.bottom = 0f;
             Add(line = UiStyle.CreateHead("", 25, TextAnchor.MiddleCenter));
             line.style.whiteSpace = WhiteSpace.Normal;
             line.style.width = 860f;
@@ -72,18 +90,41 @@ namespace ProjectZ.UI
             hint.style.marginBottom = 14f;
         }
 
+        private static VisualElement CreateBar()
+        {
+            var bar = new VisualElement();
+            bar.style.position = Position.Absolute;
+            bar.style.left = bar.style.right = 0f;
+            bar.style.backgroundColor = Color.black;
+            return bar;
+        }
+
+        /// <summary>Over the scene in which the character gets up, between two black bars. It cannot be skipped.</summary>
+        /// <param name="kind">How they came here.</param>
+        /// <param name="time">Seconds since the scene began.</param>
+        /// <param name="isStory">Whether there is somebody to call.</param>
+        public void ShowScene(ArrivalKind kind, float time, bool isStory)
+        {
+            UiStyle.Show(screen, false);
+            UiStyle.Show(picture, false);
+            UiStyle.Show(hint, false);
+            style.backgroundColor = new Color(0f, 0f, 0f, ArrivalScene.Dark(kind, time));
+            // They open when the game begins.
+            upperBar.style.height = lowerBar.style.height = BarHeight * Mathf.Clamp01((ArrivalScene.Seconds - time) / 0.8f);
+            line.text = GoalOf(kind, isStory);
+            line.style.opacity = Mathf.Clamp01((time - GoalAt) / 0.6f) * Mathf.Clamp01((ArrivalScene.Seconds - time) / 0.5f);
+        }
+
         /// <param name="kind">How they came here.</param>
         /// <param name="elapsed">Seconds since the story began.</param>
-        /// <param name="left">Seconds until the player can move.</param>
-        /// <param name="wakeSeconds">How long opening the eyes and getting up takes.</param>
         /// <param name="film">What is played, or null when there is only the picture.</param>
-        public void Show(ArrivalKind kind, float elapsed, float left, float wakeSeconds, ArrivalFilm film)
+        public void Show(ArrivalKind kind, float elapsed, ArrivalFilm film)
         {
             (string look, (float At, string Text)[] lines) = Stories[(int)kind];
             bool hasFilm = film != null && film.IsShown;
             if (hasFilm && !isFilmShown) screen.style.backgroundImage = Background.FromRenderTexture(film.Picture);
             isFilmShown = hasFilm;
-            UiStyle.Show(screen, hasFilm && left > wakeSeconds);
+            UiStyle.Show(screen, hasFilm);
             // Black until the film begins, and only then a picture.
             UiStyle.Show(picture, !hasFilm && (film == null || elapsed > SecondsToWait));
             if (shownStory != (int)kind)
@@ -103,12 +144,6 @@ namespace ProjectZ.UI
             float larger = elapsed * 0.25f;
             picture.style.left = picture.style.right = picture.style.top = picture.style.bottom = new Length(-larger, LengthUnit.Percent);
             picture.style.opacity = Mathf.Clamp01(elapsed / 2f) * 0.85f;
-            // Two heavy blinks, then the world.
-            float open = 1f - left / wakeSeconds;
-            style.opacity = left > wakeSeconds ? 1f : open < 0.18f ? 1f - open * 3f : open < 0.3f ? 1f : open < 0.45f ? 1f - (open - 0.3f) * 5f : open < 0.52f ? 0.8f : Mathf.Clamp01(1f - (open - 0.52f) * 2.6f);
-            bool isWaking = left <= wakeSeconds;
-            UiStyle.Show(hint, !isWaking);
-            if (isWaking) picture.style.opacity = line.style.opacity = 0f;
         }
     }
 }

@@ -77,6 +77,12 @@ namespace ProjectZ.Gameplay
             transform.position = smooth + transform.right * ((Mathf.PerlinNoise(Time.time * 28f, 0f) - 0.5f) * strength)
                 + transform.up * ((Mathf.PerlinNoise(0f, Time.time * 28f) - 0.5f) * strength);
 
+            if (player.Scene.HasValue && ArrivalStage.Current != null)
+            {
+                view.orthographicSize = halfHeight * ArrivalStage.Current.View;
+                return;
+            }
+
             float wanted = halfHeight * GameSettings.View;
             if (player.Car == null && BuildingRoof.AreaAround(target.position) > 0f) wanted *= indoorView;
             if (player.IsAiming && player.Weapons.Current.Config.HasScope) wanted *= scopeView;
@@ -89,7 +95,9 @@ namespace ProjectZ.Gameplay
         private Vector3 Goal()
         {
             Vector3 middle = target.position;
-            if (player.IsAiming)
+            // The body is not where the character already stands.
+            if (player.Scene.HasValue && ArrivalStage.Current != null) middle -= ArrivalStage.Current.Way * player.Scene.Value.Back;
+            else if (player.IsAiming)
             {
                 // From the place on the screen and not in the world, or the view would run after itself.
                 Vector2 pointer = Vector2.ClampMagnitude(input.PointerFromMiddle, 1f);

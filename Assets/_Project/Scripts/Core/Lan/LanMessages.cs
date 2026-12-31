@@ -9,7 +9,7 @@ namespace ProjectZ.Core.Lan
     public static class LanProtocol
     {
         /// <summary>Raise it whenever a message changes, so different versions refuse each other clearly.</summary>
-        public const ushort Version = 38;
+        public const ushort Version = 39;
 
         public const int MaxPlayers = 4;
         public const ushort GamePort = 7777;
@@ -31,8 +31,9 @@ namespace ProjectZ.Core.Lan
     /// <summary>One line of the lobby.</summary>
     public readonly struct LobbyPlayer
     {
-        public LobbyPlayer(ulong id, string name, bool isReady, bool isHost)
+        public LobbyPlayer(ulong id, string name, bool isReady, bool isHost, Role role = Role.None)
         {
+            Role = role;
             Id = id;
             Name = name;
             IsReady = isReady;
@@ -43,6 +44,7 @@ namespace ProjectZ.Core.Lan
         public string Name { get; }
         public bool IsReady { get; }
         public bool IsHost { get; }
+        public Role Role { get; }
     }
 
     /// <summary>
@@ -149,6 +151,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Name);
                 writer.Write(player.IsReady);
                 writer.Write(player.IsHost);
+                writer.Write((byte)player.Role);
             }
         });
 
@@ -162,12 +165,25 @@ namespace ProjectZ.Core.Lan
                 for (int i = 0; i < count; i++)
                 {
                     read.Add(new LobbyPlayer(reader.ReadUInt64(), PlayerName.Clean(reader.ReadString()),
-                        reader.ReadBoolean(), reader.ReadBoolean()));
+                        reader.ReadBoolean(), reader.ReadBoolean(), ReadRole(reader.ReadByte())));
                 }
             });
             players = ok ? read : null;
             return ok;
         }
+
+        /// <summary>What a guest tells the host about itself: whether it is ready, and its role.</summary>
+        public static byte[] WriteReady(bool isReady, Role role) => new[] { isReady ? (byte)1 : (byte)0, (byte)role };
+
+        public static bool TryReadReady(byte[] bytes, out bool isReady, out Role role)
+        {
+            bool ok = bytes != null && bytes.Length == 2 && bytes[0] <= 1 && bytes[1] < RoleTraits.Count;
+            isReady = ok && bytes[0] == 1;
+            role = ok ? (Role)bytes[1] : Role.None;
+            return ok;
+        }
+
+        private static Role ReadRole(byte number) => number < RoleTraits.Count ? (Role)number : throw new FormatException("Unknown role");
 
         internal static byte[] Write(Kind kind, Action<BinaryWriter> body)
         {

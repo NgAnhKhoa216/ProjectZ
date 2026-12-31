@@ -13,13 +13,17 @@ namespace ProjectZ.TownPlan
     /// <summary>A way to come here, with one place to wake up at for each player.</summary>
     public readonly struct Arrival
     {
-        public Arrival(ArrivalKind kind, params Spot[] spots)
+        public Arrival(ArrivalKind kind, Spot origin, params Spot[] spots)
         {
             Kind = kind;
+            Origin = origin;
             Spots = spots;
         }
 
         public ArrivalKind Kind { get; }
+
+        /// <summary>The hole in the plane, the ship, or the room behind the door of the bunker.</summary>
+        public Spot Origin { get; }
 
         /// <summary>The first one is right at the wreck. The others are a walk away from it.</summary>
         public Spot[] Spots { get; }
@@ -31,9 +35,9 @@ namespace ProjectZ.TownPlan
         /// <summary>One of these begins a new game.</summary>
         public IReadOnlyList<Arrival> Arrivals { get; } = new[]
         {
-            new Arrival(ArrivalKind.PlaneCrash, new Spot(-70f, 134f), new Spot(-34f, 137f), new Spot(-100f, 133f), new Spot(-47f, 104f)),
-            new Arrival(ArrivalKind.Shipwreck, new Spot(260f, 108f), new Spot(247f, 128f), new Spot(262f, 72f), new Spot(248f, 84f)),
-            new Arrival(ArrivalKind.Bunker, new Spot(-182f, 175f), new Spot(-206f, 154f), new Spot(-150f, 184f), new Spot(-166f, 152f))
+            new Arrival(ArrivalKind.PlaneCrash, new Spot(-67f, 138.6f), new Spot(-70f, 134f), new Spot(-34f, 137f), new Spot(-100f, 133f), new Spot(-47f, 104f)),
+            new Arrival(ArrivalKind.Shipwreck, new Spot(270f, 108f), new Spot(260f, 108f), new Spot(247f, 128f), new Spot(262f, 72f), new Spot(248f, 84f)),
+            new Arrival(ArrivalKind.Bunker, new Spot(-182f, 187f), new Spot(-182f, 175f), new Spot(-206f, 154f), new Spot(-150f, 184f), new Spot(-166f, 152f))
         };
 
         /// <summary>Hunters set them up, and nobody came back for them.</summary>

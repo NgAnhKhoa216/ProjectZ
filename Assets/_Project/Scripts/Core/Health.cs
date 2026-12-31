@@ -45,12 +45,12 @@ namespace ProjectZ.Core
             if (IsDead && !wasDead) Died?.Invoke();
         }
 
-        /// <summary>Raises the maximum and heals by the same amount. Does nothing to the dead.</summary>
-        public void RaiseMax(float amount)
+        /// <summary>Sets the maximum. More of it also heals by the difference. Nobody dies from less.</summary>
+        public void SetMax(float max)
         {
-            if (IsDead || !(amount > 0f)) return;
-            Max += amount;
-            Current += amount;
+            if (!(max > 0f)) throw new ArgumentOutOfRangeException(nameof(max));
+            if (!IsDead) Current = Math.Min(max, Current + Math.Max(0f, max - Max));
+            Max = max;
         }
 
         /// <summary>Returns false when nothing changed: a non-positive amount, full health, or dead.</summary>

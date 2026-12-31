@@ -86,31 +86,65 @@ namespace ProjectZ.Editor
             return model;
         }
 
-        /// <summary>A living person. Outfits only change the colours.</summary>
+        /// <summary>
+        /// Somebody who has been on the road for a while: a hooded jacket, a scarf, a belt with pouches, wrapped
+        /// arms and shins, and one knee pad. Outfits only change the colours. Blood is the colour of the scarf.
+        /// </summary>
         public static BodyModel Human()
         {
-            const float hip = 0.9f, thigh = 0.43f, shin = 0.47f, elbow = 1.13f, width = 1f;
-            BodyModel model = Skeleton(width);
-            float side = 0.215f * width, legSide = 0.095f * width;
+            const float hip = 0.9f, thigh = 0.43f, shin = 0.47f, elbow = 1.13f, side = 0.215f, legSide = 0.095f;
+            BodyModel model = Skeleton(1f);
 
-            model.Box(Bone.Hips, Dye.Trousers, 0f, 0.84f, 0f, 0.33f * width, 0.17f, 0.21f, (0.01f, 0.01f));
-            model.Box(Bone.Hips, Dye.Dark, 0f, 0.98f, 0f, 0.335f * width, 0.045f, 0.215f);
-            model.Box(Bone.Chest, Dye.Shirt, 0f, 1f, 0f, 0.31f * width, 0.3f, 0.2f, (-0.045f * width, -0.02f));
-            model.Box(Bone.Chest, Dye.Shirt, 0f, 1.3f, 0f, 0.4f * width, 0.17f, 0.24f, (0.09f, 0.05f));
+            model.Box(Bone.Hips, Dye.Trousers, 0f, 0.84f, 0f, 0.33f, 0.17f, 0.21f, (0.01f, 0.01f));
+            // The jacket ends below the belt, open in front.
+            foreach (float s in new[] { -1f, 1f }) model.Box(Bone.Hips, Dye.Shirt, s * 0.115f, 0.86f, 0f, 0.13f, 0.13f, 0.235f, (-0.005f, 0.005f));
+            model.Box(Bone.Hips, Dye.Shirt, 0f, 0.86f, -0.07f, 0.34f, 0.13f, 0.1f);
+            model.Box(Bone.Hips, Dye.Shoes, 0f, 0.965f, 0f, 0.352f, 0.05f, 0.24f);
+            model.Box(Bone.Hips, Dye.Detail, 0f, 0.968f, 0.12f, 0.055f, 0.044f, 0.012f);
+            // Pouches, and a holster at the right leg.
+            model.Box(Bone.Hips, Dye.Shoes, -0.135f, 0.9f, 0.115f, 0.085f, 0.09f, 0.05f, (0.004f, 0.008f));
+            model.Box(Bone.Hips, Dye.Shoes, -0.19f, 0.885f, -0.04f, 0.05f, 0.11f, 0.1f, (0.008f, 0.008f));
+            model.Box(Bone.Hips, Dye.Dark, 0.11f, 0.895f, -0.125f, 0.11f, 0.09f, 0.045f, (0.006f, 0.008f));
+
+            model.Box(Bone.Chest, Dye.Shirt, 0f, 1f, 0f, 0.325f, 0.3f, 0.215f, (-0.04f, -0.02f));
+            model.Box(Bone.Chest, Dye.Shirt, 0f, 1.3f, 0f, 0.41f, 0.16f, 0.25f, (0.08f, 0.05f));
+            // What is worn below the jacket, and its zip on both sides.
+            model.Box(Bone.Chest, Dye.Detail, 0f, 1.01f, 0.012f, 0.105f, 0.4f, 0.235f, (0.012f, 0.004f));
+            foreach (float s in new[] { -1f, 1f }) model.Box(Bone.Chest, Dye.Dark, s * 0.062f, 1f, 0.02f, 0.016f, 0.4f, 0.232f);
+            // A chest pocket, a patch, and a strap over the shoulder.
+            model.Box(Bone.Chest, Dye.Dark, -0.125f, 1.245f, 0.122f, 0.075f, 0.075f, 0.014f);
+            model.Box(Bone.Chest, Dye.Detail, -0.125f, 1.3f, 0.127f, 0.075f, 0.02f, 0.012f);
+            for (int i = 0; i < 6; i++)
+            {
+                // In steps, because a box cannot stand at an angle.
+                float x = -0.145f + i * 0.056f, y = 1.02f + i * 0.068f;
+                model.Box(Bone.Chest, Dye.Shoes, x, y, 0.121f, 0.06f, 0.08f, 0.018f);
+                model.Box(Bone.Chest, Dye.Shoes, x, y, -0.121f, 0.06f, 0.08f, 0.018f);
+            }
+
+            // The scarf, and the hood on the back.
             model.Box(Bone.Chest, Dye.Skin, 0f, 1.45f, 0.005f, 0.1f, 0.08f, 0.1f);
-            model.Box(Bone.Chest, Dye.Detail, 0f, 1.08f, 0.02f, 0.13f, 0.34f, 0.235f, (0.02f, 0f));
+            model.Box(Bone.Chest, Dye.Blood, 0f, 1.435f, 0.012f, 0.19f, 0.075f, 0.185f, (0.018f, 0.018f));
+            model.Box(Bone.Chest, Dye.Blood, 0.035f, 1.31f, 0.13f, 0.075f, 0.14f, 0.022f, (-0.01f, 0f));
+            model.Box(Bone.Chest, Dye.Shirt, 0f, 1.4f, -0.125f, 0.24f, 0.13f, 0.1f, (0.03f, 0.02f));
+            model.Box(Bone.Chest, Dye.Shirt, 0f, 1.33f, -0.15f, 0.17f, 0.09f, 0.07f, (-0.02f, 0f));
 
-            // The head: jaw, skull, nose, eyes and hair.
+            // The head: jaw, skull, nose, eyes, eyebrows, stubble and hair that nobody has cut for months.
             model.Box(Bone.Head, Dye.Skin, 0f, 1.52f, 0.015f, 0.14f, 0.09f, 0.16f, (-0.02f, -0.015f));
             model.Box(Bone.Head, Dye.Skin, 0f, 1.61f, 0.01f, 0.18f, 0.15f, 0.19f, (0.02f, 0.02f));
+            model.Box(Bone.Head, Dye.Hair, 0f, 1.512f, 0.02f, 0.146f, 0.05f, 0.163f, (-0.012f, -0.008f));
             model.Box(Bone.Head, Dye.Skin, 0f, 1.6f, 0.115f, 0.035f, 0.05f, 0.04f, (0.01f, 0.012f));
             foreach (float eye in new[] { -0.045f, 0.045f })
             {
                 model.Box(Bone.Head, Dye.Dark, eye, 1.645f, 0.098f, 0.03f, 0.02f, 0.02f);
+                model.Box(Bone.Head, Dye.Hair, eye, 1.675f, 0.1f, 0.05f, 0.013f, 0.02f);
             }
 
-            model.Box(Bone.Head, Dye.Hair, 0f, 1.7f, 0f, 0.2f, 0.09f, 0.22f, (0.035f, 0.035f));
-            model.Box(Bone.Head, Dye.Hair, 0f, 1.58f, -0.075f, 0.19f, 0.15f, 0.06f);
+            model.Box(Bone.Head, Dye.Hair, 0f, 1.7f, -0.005f, 0.205f, 0.075f, 0.225f, (0.02f, 0.02f));
+            model.Box(Bone.Head, Dye.Hair, 0.02f, 1.765f, -0.02f, 0.15f, 0.04f, 0.16f, (0.03f, 0.03f));
+            model.Box(Bone.Head, Dye.Hair, -0.05f, 1.69f, 0.105f, 0.08f, 0.045f, 0.03f, (0.01f, 0.005f));
+            model.Box(Bone.Head, Dye.Hair, 0f, 1.55f, -0.08f, 0.195f, 0.17f, 0.065f, (-0.004f, 0f));
+            foreach (float s in new[] { -1f, 1f }) model.Box(Bone.Head, Dye.Hair, s * 0.092f, 1.6f, -0.015f, 0.022f, 0.11f, 0.07f);
 
             foreach (float left in new[] { -1f, 1f })
             {
@@ -118,16 +152,44 @@ namespace ProjectZ.Editor
                 Bone arm = isLeft ? Bone.ArmL : Bone.ArmR, forearm = isLeft ? Bone.ForearmL : Bone.ForearmR;
                 Bone leg = isLeft ? Bone.LegL : Bone.LegR, lower = isLeft ? Bone.ShinL : Bone.ShinR;
                 float x = left * side, legX = left * legSide;
-                float thick = 0.1f * (0.6f + 0.4f * width);
+                const float thick = 0.1f;
                 // Slightly over the joint, so that no gap opens when it bends.
                 model.Box(arm, Dye.Shirt, x, elbow - 0.01f, 0f, thick, 0.32f, thick + 0.01f, (-0.012f, -0.012f));
-                model.Box(forearm, Dye.Shirt, x, 0.93f, 0f, thick * 0.8f, 0.22f, thick * 0.85f,
-                    (-0.008f, -0.008f));
-                model.Box(forearm, Dye.Skin, x, 0.83f, 0.005f, thick * 0.65f, 0.11f, thick * 0.95f);
-                model.Box(leg, Dye.Trousers, legX, hip - thigh - 0.02f, 0f, 0.125f * width, thigh + 0.05f, 0.15f,
-                    (-0.018f, -0.018f));
-                model.Box(lower, Dye.Trousers, legX, 0.09f, -0.005f, 0.105f * width, shin - 0.07f, 0.12f, (-0.012f, -0.014f));
-                model.Box(lower, Dye.Shoes, legX, 0f, 0.045f, 0.11f * width, 0.1f, 0.27f, (0.008f, 0.04f));
+                if (isLeft)
+                {
+                    // An old leather pad, tied around the shoulder.
+                    model.Box(arm, Dye.Shoes, x - 0.012f, 1.31f, 0f, 0.125f, 0.12f, 0.14f, (0.014f, 0.014f));
+                    model.Box(arm, Dye.Dark, x, 1.235f, 0f, 0.115f, 0.025f, 0.125f);
+                }
+
+                // One sleeve is rolled up, and the other arm is wrapped.
+                model.Box(forearm, isLeft ? Dye.Shirt : Dye.Skin, x, 0.93f, 0f, thick * (isLeft ? 0.8f : 0.66f), 0.2f, thick * (isLeft ? 0.85f : 0.72f), (-0.008f, -0.008f));
+                if (!isLeft) model.Box(forearm, Dye.Shirt, x, 1.085f, 0f, 0.105f, 0.055f, 0.112f, (-0.002f, -0.002f));
+                for (int i = 0; i < 3 && isLeft; i++) model.Box(forearm, Dye.Detail, x, 0.94f + i * 0.045f, 0f, 0.09f, 0.022f, 0.096f);
+                model.Box(forearm, Dye.Dark, x, 0.865f, 0.005f, thick * 0.7f, 0.085f, thick * 0.98f);
+                model.Box(forearm, Dye.Skin, x, 0.828f, 0.008f, thick * 0.6f, 0.045f, thick * 0.88f);
+
+                model.Box(leg, Dye.Trousers, legX, hip - thigh - 0.02f, 0f, 0.13f, thigh + 0.05f, 0.155f, (-0.018f, -0.018f));
+                if (isLeft)
+                {
+                    // A hole in the trousers.
+                    model.Box(leg, Dye.Skin, legX - 0.01f, 0.6f, 0.066f, 0.05f, 0.045f, 0.028f);
+                }
+                else
+                {
+                    // The strap of the holster, and what is in it.
+                    model.Box(leg, Dye.Dark, legX, 0.68f, 0f, 0.158f, 0.026f, 0.178f);
+                    model.Box(leg, Dye.Dark, legX + 0.088f, 0.62f, 0f, 0.035f, 0.16f, 0.085f, (0f, 0.006f));
+                    model.Box(leg, Dye.Dark, legX, 0.46f, 0.06f, 0.115f, 0.11f, 0.05f, (0.012f, 0.012f));
+                }
+
+                model.Box(lower, Dye.Trousers, legX, 0.2f, -0.005f, 0.108f, shin - 0.18f, 0.124f, (-0.01f, -0.012f));
+                for (int i = 0; i < 2 && isLeft; i++) model.Box(lower, Dye.Detail, legX, 0.25f + i * 0.05f, -0.005f, 0.122f, 0.026f, 0.138f);
+                // High boots with a thick sole.
+                model.Box(lower, Dye.Shoes, legX, 0.05f, -0.005f, 0.12f, 0.18f, 0.135f, (-0.004f, -0.002f));
+                model.Box(lower, Dye.Shoes, legX, 0.02f, 0.045f, 0.12f, 0.085f, 0.27f, (0.01f, 0.03f));
+                model.Box(lower, Dye.Dark, legX, 0f, 0.045f, 0.126f, 0.026f, 0.28f);
+                model.Box(lower, Dye.Detail, legX, 0.1f, 0.068f, 0.05f, 0.09f, 0.012f);
             }
 
             return model;
@@ -446,6 +508,52 @@ namespace ProjectZ.Editor
                     Part(Dye.Hair, -0.12f, 0.5f, 0.032f, 0.08f, 0.13f);
                     Part(Dye.Skin, -0.19f, 0.5f, 0.016f, 0.08f, 0.19f);
                     break;
+                case "CrashAxe":
+                    Part(Dye.Dark, -0.02f, 0.02f, 0.038f, 0.045f, 0.2f);
+                    Part(Dye.Blood, -0.018f, 0.27f, 0.032f, 0.04f, 0.32f);
+                    Part(Dye.Hair, -0.045f, 0.43f, 0.04f, 0.09f, 0.075f);
+                    Part(Dye.Skin, -0.13f, 0.43f, 0.018f, 0.09f, 0.14f);
+                    Part(Dye.Hair, 0.045f, 0.43f, 0.022f, 0.09f, 0.028f);
+                    break;
+                case "Crowbar":
+                    Part(Dye.Blood, -0.015f, 0.2f, 0.03f, 0.03f, 0.62f);
+                    Part(Dye.Dark, -0.018f, 0f, 0.036f, 0.036f, 0.16f);
+                    Part(Dye.Hair, -0.03f, 0.52f, 0.034f, 0.05f, 0.05f);
+                    Part(Dye.Hair, -0.08f, 0.545f, 0.032f, 0.07f, 0.035f);
+                    Part(Dye.Skin, -0.11f, 0.52f, 0.032f, 0.032f, 0.07f);
+                    Part(Dye.Hair, -0.012f, -0.13f, 0.04f, 0.018f, 0.07f);
+                    break;
+                case "Extinguisher":
+                    Part(Dye.Dark, -0.02f, 0.02f, 0.035f, 0.04f, 0.16f);
+                    Part(Dye.Hair, -0.03f, 0.12f, 0.05f, 0.05f, 0.06f);
+                    Part(Dye.Dark, -0.075f, 0.14f, 0.025f, 0.05f, 0.09f);
+                    Part(Dye.Blood, -0.075f, 0.37f, 0.15f, 0.15f, 0.42f);
+                    Part(Dye.Skin, -0.078f, 0.36f, 0.156f, 0.156f, 0.13f);
+                    Part(Dye.Dark, -0.078f, 0.56f, 0.156f, 0.156f, 0.03f);
+                    break;
+                case "Wrench":
+                    Part(Dye.Hair, -0.015f, 0.14f, 0.022f, 0.034f, 0.42f);
+                    Part(Dye.Skin, -0.045f, 0.37f, 0.034f, 0.09f, 0.075f);
+                    Part(Dye.Skin, -0.065f, 0.43f, 0.032f, 0.035f, 0.07f);
+                    Part(Dye.Skin, 0.012f, 0.43f, 0.032f, 0.03f, 0.06f);
+                    Part(Dye.Blood, -0.02f, 0f, 0.028f, 0.044f, 0.15f);
+                    break;
+                // The bird at the beach, standing on 0, 0, 0 and looking along z, and its right wing.
+                case "GullBody":
+                    Part(Dye.Skin, 0.08f, -0.01f, 0.11f, 0.12f, 0.26f);
+                    Part(Dye.Skin, 0.1f, -0.17f, 0.07f, 0.045f, 0.1f);
+                    Part(Dye.Dark, 0.105f, -0.235f, 0.06f, 0.03f, 0.05f);
+                    Part(Dye.Skin, 0.17f, 0.11f, 0.075f, 0.1f, 0.08f);
+                    Part(Dye.Detail, 0.205f, 0.175f, 0.024f, 0.026f, 0.07f);
+                    Part(Dye.Dark, 0.228f, 0.128f, 0.08f, 0.016f, 0.018f);
+                    Part(Dye.Detail, 0f, 0f, 0.016f, 0.09f, 0.016f, -0.028f);
+                    Part(Dye.Detail, 0f, 0f, 0.016f, 0.09f, 0.016f, 0.028f);
+                    break;
+                case "GullWing":
+                    Part(Dye.Hair, 0f, 0f, 0.2f, 0.016f, 0.13f, 0.13f);
+                    Part(Dye.Hair, 0f, -0.012f, 0.18f, 0.014f, 0.1f, 0.3f);
+                    Part(Dye.Dark, 0f, -0.03f, 0.13f, 0.012f, 0.07f, 0.44f);
+                    break;
                 // Thrown, so with the middle at 0, 0, 0.
                 case "Grenade":
                     Part(Dye.Dark, -0.05f, 0f, 0.075f, 0.09f, 0.075f);
@@ -515,10 +623,10 @@ namespace ProjectZ.Editor
         // Skin, hair, shirt, trousers, shoes, detail, dark, blood.
         private static readonly (string Name, string Colors)[] All =
         {
-            ("Player1", "c99c7a 3a2a20 4a6580 3d4148 2a2522 6f8296 1f1f22 6a1f1a"),
-            ("Player2", "8d6148 1f1a18 96603c 4a4236 2a2522 b78557 1f1f22 6a1f1a"),
-            ("Player3", "d8b08e 7a5530 55734c 3b3f4a 33291f 7d9a70 1f1f22 6a1f1a"),
-            ("Player4", "b98564 2a2320 6d4a70 3f3a35 2a2522 93709a 1f1f22 6a1f1a"),
+            ("Player1", "c99c7a 3a2a20 5f5b3d 454338 3f2c1f b7a98c 1f1f1e 7a2a22"),
+            ("Player2", "8d6148 1f1a18 6e4c31 3b3f46 33271f 9a9484 1f1f22 40576b"),
+            ("Player3", "d8b08e 7a5530 4b575e 4d4539 463122 c2b79f 1f1f22 8c6a2c"),
+            ("Player4", "b98564 2a2320 63403a 3c3f38 2f241d a8a394 1f1f22 6f7450"),
             ("Zombie1", "8f9582 2c2620 7b4038 3f434d 26221f e6dfa6 141414 7a120d"),
             ("Zombie2", "9a9c8a 5a4a30 4d6172 4b4436 26221f e6dfa6 141414 7a120d"),
             ("Zombie3", "868d7e 24211d 6e6a5c 34373d 2b241d e6dfa6 141414 7a120d"),
@@ -545,6 +653,13 @@ namespace ProjectZ.Editor
             ("Snake", "c8b27a 3d3322 7d7440 6b4a32 1f1712 b9ad76 15120d 8c2a22"),
             ("Rabbit", "d8c8b0 6e5a47 8b7560 6b4a32 1f1712 d9d0c0 15120f 6a1f1a"),
             ("Lurker", "a9ab9f 0c0c0d 19181b 131214 0d0d0d e9e4cc 050505 5e0f0c"),
+            // In the order of Role.
+            ("Role1", "c99c7a 2a2320 28344f 232a38 1c1a19 b9a24e 151619 3a4866"),
+            ("Role2", "d8b08e 5a3d28 c9cdc4 5a6b74 4a3a2e 7fa6a0 26282b a5352a"),
+            ("Role3", "b98564 1f1a18 a8602a 3f4a56 3a2a1e c9b48a 1f1f22 4a5a66"),
+            ("Role4", "8d6148 3a2a20 6a5a42 4b4a3c 4a3322 a59a80 211f1d 7d3b24"),
+            ("Role5", "c99c7a 6a4426 8f7a34 4a4334 26211d d8d24a 1b1b1c 9a3020"),
+            ("Role6", "d8b08e 7a5530 4a5334 5a4d36 3e2c1e 8d8a5c 1f201c b0622a"),
             ("Weapon", "b4b8ba 4a4e52 7a5636 6b4a32 2a2018 a8894c 232426 6a1f1a"),
             // Skin is not used. Hair is the blanket and Shoes the mat.
             ("GearSmallBag", "c99c7a c9b276 6d5a3c 7f6a48 4d6a78 c9a14a 4e3f29 6a1f1a"),

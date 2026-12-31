@@ -239,5 +239,16 @@ namespace ProjectZ.Tests
             double shin = thigh + pose.Angles[(int)lower * 3] * Math.PI / 180.0;
             return (float)(Thigh * Math.Cos(thigh) + Shin * Math.Cos(shin));
         }
+
+        [TestCase(MeleeMove.First, -1)]
+        [TestCase(MeleeMove.Second, 1)]
+        public void Swing_WithAnAxe_TurnsTheEdgeToWhereItGoes(MeleeMove move, int side)
+        {
+            var pose = new BodyPose();
+            BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.Swing, Style = MeleeStyle.Bat, Move = move, Swing = 0.45f }, 0.43f, 0.47f);
+            Assert.That(pose.WeaponRoll * side, Is.GreaterThan(80f));
+            BodyMotion.PoseHuman(pose, new BodyState { Arms = ArmPose.Swing, Style = MeleeStyle.Bat, Move = MeleeMove.Strong, Swing = 0.45f }, 0.43f, 0.47f);
+            Assert.That(pose.WeaponRoll, Is.Zero, "from above the edge already points down");
+        }
     }
 }
