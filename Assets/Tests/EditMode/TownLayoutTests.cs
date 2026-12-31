@@ -15,7 +15,9 @@ namespace ProjectZ.Tests
         private const float Cell = 0.25f;
 
         private const float BodyRadius = 0.5f;
-        private const float LootReach = 1.5f;
+
+        /// <summary>From somebody to the side of a box, like PlayerConfig.LootRange.</summary>
+        private const float LootReach = 1f;
         private const int Columns = (int)(TownLand.HalfWidth * 2f / Cell) + 1, Lines = (int)(TownLand.HalfDepth * 2f / Cell) + 1;
 
         private static readonly TownLayout Town = new TownLayout();
@@ -60,14 +62,14 @@ namespace ProjectZ.Tests
         {
             foreach ((Place place, Spot spot) in Town.Loot.Where(box => !IsOnRoof(box.Spot)))
             {
-                Assert.That(CanReachLoot(spot), Is.True, $"{place} ({spot.X}, {spot.Y}, {spot.Z})");
+                Assert.That(CanReachLoot(spot, FurnitureModel.LootSize(place, spot)), Is.True, $"{place} ({spot.X}, {spot.Y}, {spot.Z})");
             }
         }
 
         [Test]
         public void Furniture_ThatCanBeSearchedCanBeReached()
         {
-            string[] blocked = Town.Searches.Select(one => Town.Blocks[one.Block]).Where(block => !CanReachLoot(new Spot(block.X, block.Z, block.Bottom)))
+            string[] blocked = Town.Searches.Select(one => Town.Blocks[one.Block]).Where(block => !CanReachLoot(new Spot(block.X, block.Z, block.Bottom), (block.Width, block.Height, block.Depth)))
                 .Select(block => $"{block.Kind} ({block.X}, {block.Bottom}, {block.Z})").ToArray();
             Assert.That(blocked, Is.Empty);
         }
@@ -543,16 +545,17 @@ namespace ProjectZ.Tests
         private static bool IsReachable(float x, float z, float y) =>
             Reachable[(int)Math.Round(y / TownLayout.StoreyHeight)][ToColumn(x), ToLine(z)];
 
-        private static bool CanReachLoot(Spot loot)
+        private static bool CanReachLoot(Spot loot, (float Width, float Height, float Depth) size)
         {
-            int range = (int)(LootReach / Cell);
+            int range = (int)((LootReach + Math.Max(size.Width, size.Depth) / 2f) / Cell);
             for (int i = -range; i <= range; i++)
             {
                 for (int j = -range; j <= range; j++)
                 {
                     float x = loot.X + i * Cell;
                     float z = loot.Z + j * Cell;
-                    if (i * i + j * j > range * range) continue;
+                    double aside = Math.Max(0f, Math.Abs(i * Cell) - size.Width / 2f), ahead = Math.Max(0f, Math.Abs(j * Cell) - size.Depth / 2f);
+                    if (aside * aside + ahead * ahead > LootReach * LootReach) continue;
                     if (IsReachable(x, z, loot.Y) && HasClearLine(x, z, loot)) return true;
                 }
             }

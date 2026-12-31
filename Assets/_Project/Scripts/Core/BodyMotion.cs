@@ -824,6 +824,14 @@ namespace ProjectZ.Core
                 z + Cos(yaw) * Cos(pitch) * ForeGrip, 20f);
         }
 
+        /// <summary>Something long with a handle. The left hand is so many metres further along it, or holds the torch.</summary>
+        private static void HoldWithBoth(BodyPose pose, in BodyState state, float x, float y, float z, float pitch, float yaw, float along)
+        {
+            HoldInRight(pose, x, y, z, pitch, yaw, 20f);
+            if (state.HasTorch) PutHand(pose, false, -0.17f, 1.33f, 0.38f);
+            else PutHand(pose, false, x + Sin(yaw) * Cos(pitch) * along, y - Sin(pitch) * along, z + Cos(yaw) * Cos(pitch) * along, 20f);
+        }
+
         private static void HoldInRight(BodyPose pose, float x, float y, float z, float pitch, float yaw, float elbow = 0f)
         {
             pose.WeaponPitch = pitch;
@@ -1081,9 +1089,20 @@ namespace ProjectZ.Core
                     HoldLongGun(pose, 0.2f, 1.05f + bob, 0.04f, 12f, -40f);
                     break;
 
+                case ArmPose.BladeRest when state.Style == MeleeStyle.Bat:
+                    // Over the shoulder.
+                    HoldInRight(pose, 0.23f, 1.14f + bob, 0.21f, -126f, 0f, 14f);
+                    FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
                 case ArmPose.BladeRest:
                     HoldInRight(pose, 0.31f, 0.9f + bob, 0.12f + beat * stride * 0.004f, 58f, 0f, 20f);
                     FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
+                case ArmPose.BladeGuard when state.Style == MeleeStyle.Bat:
+                    // Next to the shoulder, ready to swing, with the other hand below on the handle.
+                    HoldWithBoth(pose, state, 0.2f, 1.24f + bob, 0.28f, -66f, 75f, -0.12f);
                     break;
 
                 case ArmPose.BladeGuard:
@@ -1092,13 +1111,29 @@ namespace ProjectZ.Core
                     else PutHand(pose, false, -0.16f, 1.45f + bob, 0.27f);
                     break;
 
+                case ArmPose.BladeRun when state.Style == MeleeStyle.Bat:
+                    HoldWithBoth(pose, state, 0.2f, 1.02f + bob * 2f, 0.24f, -34f, -62f, 0.32f);
+                    break;
+
+                case ArmPose.BladeRun when state.Style == MeleeStyle.Blade:
+                    // Low, because it is long.
+                    HoldInRight(pose, 0.38f, 1f + bob * 2f, 0.1f, 24f, 14f);
+                    FreeLeft(pose, state, beat, stride, lean);
+                    break;
+
                 case ArmPose.BladeRun:
                     HoldInRight(pose, 0.44f, 1.2f + bob * 2f, 0.2f, -62f, 12f);
                     FreeLeft(pose, state, beat, stride, lean);
                     break;
 
+                case ArmPose.BladeSneak when state.Style == MeleeStyle.Bat:
+                    HoldWithBoth(pose, state, 0.2f, 1.04f + bob, 0.34f, -24f, -46f, 0.3f);
+                    break;
+
                 case ArmPose.BladeSneak:
-                    HoldInRight(pose, -0.02f, 1.27f + bob, 0.34f, 22f, 105f);
+                    bool isLong = state.Style == MeleeStyle.Blade;
+                    if (isLong) HoldInRight(pose, 0.25f, 1.02f + bob, 0.34f, 8f, -10f);
+                    else HoldInRight(pose, -0.02f, 1.27f + bob, 0.34f, 22f, 105f);
                     if (state.HasTorch) PutHand(pose, false, -0.17f, 1.33f + bob, 0.38f);
                     else PutHand(pose, false, -0.17f, 1.18f + bob, 0.34f);
                     break;

@@ -1289,6 +1289,7 @@ namespace ProjectZ.Gameplay
             for (int i = 0; i < count; i++)
             {
                 if (!nearby[i].TryGetComponent(out IInteractable loot) || loot.IsEmpty) continue;
+                if (!(loot is Door || loot is WindowPane || loot is Vehicle) && !IsWithinReach(nearby[i])) continue;
 
                 float distance = Vector3.Distance(transform.position, nearby[i].transform.position);
                 // A box below a window is meant more often than the window.
@@ -1299,6 +1300,14 @@ namespace ProjectZ.Gameplay
             }
 
             return nearest;
+        }
+
+        /// <summary>Along the ground, because something can hang on a wall.</summary>
+        private bool IsWithinReach(Collider loot)
+        {
+            Vector3 offset = loot.bounds.ClosestPoint(transform.position) - transform.position;
+            offset.y = 0f;
+            return offset.magnitude <= config.LootRange;
         }
 
         private bool IsBehindWall(Collider loot) =>

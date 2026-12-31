@@ -23,6 +23,9 @@ namespace ProjectZ.Gameplay
         [field: SerializeField, Min(0f)] public float TurnDegreesPerSecond { get; private set; } = 270f;
         [field: SerializeField, Min(0f)] public float InteractRange { get; private set; } = 2f;
 
+        /// <summary>From the middle of the body to the side of what is searched or picked up. Doors, windows and cars use the longer one.</summary>
+        [field: SerializeField, Min(0f)] public float LootRange { get; private set; } = 1f;
+
         [field: Header("Walking slowly")]
         [field: SerializeField, Range(0.1f, 1f)] public float SlowWalkMultiplier { get; private set; } = 0.45f;
 
