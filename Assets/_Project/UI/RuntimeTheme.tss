@@ -392,6 +392,12 @@
     border-color: rgb(232, 150, 62);
 }
 
+/* Below the pointer while something is dragged. */
+.z-tile--target {
+    background-color: rgba(70, 110, 50, 0.55);
+    border-color: rgb(140, 190, 105);
+}
+
 .z-filter.unity-button {
     -unity-font: url("../Fonts/BarlowCondensed-SemiBold.ttf");
     -unity-font-definition: url("../Fonts/BarlowCondensed-SemiBold.ttf");

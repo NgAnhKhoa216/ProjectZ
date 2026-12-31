@@ -83,20 +83,24 @@ namespace ProjectZ.Core
         public bool IsEmpty => Array.TrueForAll(slots, slot => slot.IsEmpty);
 
         /// <summary>Moves a stack to another slot. The same things go together, and different ones change places.</summary>
-        public void Move(int from, int to)
+        /// <param name="from">A slot of this one.</param>
+        /// <param name="other">Can be this one as well.</param>
+        /// <param name="to">A slot of the other one.</param>
+        public void Move(int from, Inventory<T> other, int to)
         {
             // From the network it can be any number.
-            if (from < 0 || to < 0 || from >= slots.Length || to >= slots.Length || from == to || slots[from].IsEmpty) return;
-            if (!slots[to].IsEmpty && slots[to].Item == slots[from].Item)
+            if (from < 0 || to < 0 || from >= slots.Length || to >= other.slots.Length || (other == this && from == to) || slots[from].IsEmpty) return;
+            ItemStack<T> target = other.slots[to];
+            if (!target.IsEmpty && target.Item == slots[from].Item)
             {
-                int moved = Math.Min(slots[from].Count, maxStack(slots[to].Item) - slots[to].Count);
+                int moved = Math.Min(slots[from].Count, maxStack(target.Item) - target.Count);
                 if (moved <= 0) return;
-                slots[to] = new ItemStack<T>(slots[to].Item, slots[to].Count + moved);
+                other.slots[to] = new ItemStack<T>(target.Item, target.Count + moved);
                 RemoveAt(from, moved);
                 return;
             }
 
-            (slots[from], slots[to]) = (slots[to], slots[from]);
+            (slots[from], other.slots[to]) = (target, slots[from]);
         }
 
         /// <summary>Removes from one slot. The slot must hold at least that many.</summary>

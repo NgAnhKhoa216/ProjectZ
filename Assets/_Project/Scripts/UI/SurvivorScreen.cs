@@ -17,7 +17,7 @@ namespace ProjectZ.UI
         private readonly PlayerCharacter player;
         private readonly LocalPlayerInput input;
         private readonly List<SlotTile> slots = new List<SlotTile>();
-        private readonly VisualElement bag;
+        private readonly VisualElement bag, gear;
         private readonly VisualElement list = new VisualElement();
         private readonly Label bagState;
         private readonly Label nextBag;
@@ -45,14 +45,14 @@ namespace ProjectZ.UI
         private readonly Label detailName, detailKind, detailText;
         private readonly List<(VisualElement Row, Label Name, Label Value)> numbers = new List<(VisualElement, Label, Label)>();
         private readonly Button use, move, drop;
+        // All of these are an ItemPlace, or -1.
         private int picked = -1, hovered = -1;
-        private bool isPickedInBox, isHoveredInBox;
         private float clickedAt = -1f;
 
         // The stack that the pointer holds.
         private readonly VisualElement ghost;
         private int held = -1;
-        private bool isFromBox;
+        private VisualElement target;
         private bool isDragging;
         private Vector2 pressedAt;
 
@@ -71,7 +71,7 @@ namespace ProjectZ.UI
             this.input = input;
             style.flexDirection = FlexDirection.Row;
 
-            VisualElement gear = UiStyle.CreateSection("Equipment", out _);
+            gear = UiStyle.CreateSection("Equipment", out _);
             gear.style.width = 312f;
             var places = new VisualElement();
             places.style.flexDirection = FlexDirection.Row;
@@ -80,17 +80,17 @@ namespace ProjectZ.UI
             places.style.flexGrow = 1f;
             places.Add(body = new BodyView(1.12f, null));
             places.Add(CreateColumn(head = CreateTile("Head"), torso = CreateTile("Torso"), back = CreateTile("Back")));
+            Watch(head.Root, ItemPlace.Head);
+            Watch(torso.Root, ItemPlace.Torso);
             gear.Add(places);
             VisualElement ready = UiStyle.CreateLine();
             ready.style.justifyContent = Justify.SpaceBetween;
             ready.style.marginBottom = 10f;
             for (int i = 0; i < weapons.Length; i++)
             {
-                int slot = i;
                 weapons[i] = CreateTile(i == 0 ? "Weapon 1" : "Weapon 2");
                 weapons[i].Root.style.width = 141f;
-                weapons[i].Root.AddToClassList("z-tile");
-                weapons[i].Root.RegisterCallback<PointerDownEvent>(_ => input.RequestStow(slot));
+                Watch(weapons[i].Root, ItemPlace.Weapon + i);
                 ready.Add(weapons[i].Root);
             }
 
@@ -183,7 +183,7 @@ namespace ProjectZ.UI
             details.Add(use = UiStyle.CreateButton("", UsePicked, true));
             VisualElement others = UiStyle.CreateLine();
             others.Add(move = UiStyle.CreateButton("", MovePicked));
-            others.Add(drop = UiStyle.CreateButton("Drop", () => input.RequestDiscard(picked)));
+            others.Add(drop = UiStyle.CreateButton("Drop", DropPicked));
             move.style.flexGrow = drop.style.flexGrow = 1f;
             move.style.flexBasis = drop.style.flexBasis = 0f;
             drop.style.marginLeft = 6f;
@@ -217,9 +217,8 @@ namespace ProjectZ.UI
             ShowGear();
             while (slots.Count < player.Inventory.Slots.Count) AddSlot();
             // Another box, or none: what was picked in it is gone.
-            if (isPickedInBox && player.OpenBox == null) picked = -1;
-            if (isHoveredInBox && player.OpenBox == null) hovered = -1;
-            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i], picked == i && !isPickedInBox, IsOther(player.Inventory.Slots[i]));
+            if (StackAt(picked).IsEmpty) picked = -1;
+            for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i], picked == i, IsOther(player.Inventory.Slots[i]));
             foreach ((ItemInfo.Group group, Button tab) in tabs) tab.EnableInClassList("z-filter--picked", group == shown);
             ShowBelow();
             ShowDetails();
@@ -243,15 +242,26 @@ namespace ProjectZ.UI
             tiles.style.flexShrink = 0f;
         }
 
-        private ItemStack<ItemConfig> StackAt(int index, bool isBox)
+        private ItemStack<ItemConfig> StackAt(int place)
         {
-            IReadOnlyList<ItemStack<ItemConfig>> from = isBox ? player.OpenBox : player.Inventory.Slots;
-            return from != null && index >= 0 && index < from.Count ? from[index] : default;
+            if (ItemPlace.IsWorn(place)) return player.WornAt(place) is ItemConfig worn ? new ItemStack<ItemConfig>(worn, 1) : default;
+            IReadOnlyList<ItemStack<ItemConfig>> from = ItemPlace.IsBox(place) ? player.OpenBox : ItemPlace.IsBag(place) ? player.Inventory.Slots : null;
+            int index = ItemPlace.IsBox(place) ? place - ItemPlace.Box : place;
+            return from != null && index < from.Count ? from[index] : default;
+        }
+
+        /// <summary>Where something is worn, or null. A weapon goes into a free slot, or takes the place of the one in the hand.</summary>
+        private int? WearPlaceOf(ItemConfig item)
+        {
+            if (item.Wears != Gear.None) return item.Wears == Gear.Helmet ? ItemPlace.Head : ItemPlace.Torso;
+            if (item.Weapon == null) return null;
+            for (int i = 0; i < weapons.Length; i++) if (player.Weapons.InSlot(i) == null) return ItemPlace.Weapon + i;
+            return ItemPlace.Weapon + (player.Weapons.Current == player.Weapons.InSlot(1) ? 1 : 0);
         }
 
         private void ShowDetails()
         {
-            ItemStack<ItemConfig> hover = StackAt(hovered, isHoveredInBox), pick = StackAt(picked, isPickedInBox);
+            ItemStack<ItemConfig> hover = StackAt(hovered), pick = StackAt(picked);
             ItemConfig item = !hover.IsEmpty ? hover.Item : pick.IsEmpty ? null : pick.Item;
             UiStyle.SetPicture(detailPicture, item == null ? null : item.Picture);
             detailName.text = item == null ? "Nothing chosen" : item.DisplayName;
@@ -267,26 +277,36 @@ namespace ProjectZ.UI
             }
 
             // The buttons are for what was clicked, because the pointer has to leave it on the way to them.
-            bool isMine = !pick.IsEmpty && !isPickedInBox, isBoxOpen = player.OpenBox != null;
-            string action = isMine ? ItemInfo.ActionOf(pick.Item) : null;
+            bool isBox = ItemPlace.IsBox(picked), isWorn = ItemPlace.IsWorn(picked), isBoxOpen = player.OpenBox != null;
+            string action = pick.IsEmpty ? null : isWorn ? "Put into the bag" : !isBox || WearPlaceOf(pick.Item).HasValue ? ItemInfo.ActionOf(pick.Item) : null;
             use.text = action ?? "";
             use.style.visibility = action != null ? Visibility.Visible : Visibility.Hidden;
-            move.text = isPickedInBox ? "Take" : "Put away";
+            move.text = isBox ? "Take" : "Put away";
             UiStyle.Show(move, !pick.IsEmpty && isBoxOpen);
-            UiStyle.Show(drop, isMine);
+            UiStyle.Show(drop, !pick.IsEmpty && !isBox && !(isWorn && isBoxOpen));
             drop.style.marginLeft = isBoxOpen ? 6f : 0f;
         }
 
         private void UsePicked()
         {
-            if (picked >= 0 && !isPickedInBox) input.RequestUse(picked);
+            ItemStack<ItemConfig> stack = StackAt(picked);
+            if (stack.IsEmpty) return;
+            if (ItemPlace.IsWorn(picked)) input.RequestMove(picked, ItemPlace.AnyInBag);
+            else if (ItemPlace.IsBag(picked)) input.RequestUse(picked);
+            else if (WearPlaceOf(stack.Item) is int place) input.RequestMove(picked, place);
         }
 
         private void MovePicked()
         {
-            if (picked < 0) return;
-            if (isPickedInBox) input.RequestTake(picked);
-            else input.RequestStore(picked);
+            if (ItemPlace.IsBox(picked)) input.RequestTake(picked - ItemPlace.Box);
+            else if (ItemPlace.IsBag(picked)) input.RequestStore(picked);
+            else if (ItemPlace.IsWorn(picked)) input.RequestMove(picked, ItemPlace.Below);
+        }
+
+        private void DropPicked()
+        {
+            if (ItemPlace.IsBag(picked)) input.RequestDiscard(picked);
+            else if (ItemPlace.IsWorn(picked)) input.RequestMove(picked, ItemPlace.Below);
         }
 
         private void ShowBelow()
@@ -296,8 +316,8 @@ namespace ProjectZ.UI
             int count = 0;
             for (int i = 0; box != null && i < box.Count; i++)
             {
-                if (i == found.Count) found.Add(CreateSlot(foundList, "", i, true));
-                found[i].Set(box[i], picked == i && isPickedInBox, IsOther(box[i]));
+                if (i == found.Count) found.Add(CreateSlot(foundList, "", ItemPlace.Box + i));
+                found[i].Set(box[i], picked == ItemPlace.Box + i, IsOther(box[i]));
                 if (!box[i].IsEmpty) count++;
             }
 
@@ -305,41 +325,61 @@ namespace ProjectZ.UI
             for (int i = 0; i < found.Count; i++) UiStyle.Show(found[i], box != null && i < box.Count && !box[i].IsEmpty);
             UiStyle.Show(takeAll, count > 0);
             belowHint.text = box == null ? "Drag something here to drop it" : count > 0 ? "" : "Nothing left. Drag something here to leave it";
-            below.style.borderTopColor = below.style.borderBottomColor = below.style.borderLeftColor = below.style.borderRightColor = isDragging && !isFromBox ? UiStyle.Accent : UiStyle.Line;
+            below.style.borderTopColor = below.style.borderBottomColor = below.style.borderLeftColor = below.style.borderRightColor = isDragging && !ItemPlace.IsBox(held) ? UiStyle.Accent : UiStyle.Line;
             below.style.borderTopWidth = below.style.borderBottomWidth = below.style.borderLeftWidth = below.style.borderRightWidth = 1f;
             // Something can have taken it in the meantime.
             if (held >= 0 && HeldStack.IsEmpty) LetGo();
         }
 
-        private ItemStack<ItemConfig> HeldStack => StackAt(held, isFromBox);
+        private ItemStack<ItemConfig> HeldStack => StackAt(held);
 
-        private void AddSlot() => slots.Add(CreateSlot(list, slots.Count < LocalPlayerInput.NumberKeys ? $"{slots.Count + 1}" : "", slots.Count, false));
+        private void AddSlot() => slots.Add(CreateSlot(list, slots.Count < LocalPlayerInput.NumberKeys ? $"{slots.Count + 1}" : "", slots.Count));
 
-        private SlotTile CreateSlot(VisualElement parent, string number, int index, bool isBox)
+        private SlotTile CreateSlot(VisualElement parent, string number, int place)
         {
             var tile = new SlotTile(number);
-            tile.RegisterCallback<PointerEnterEvent>(_ =>
-            {
-                hovered = index;
-                isHoveredInBox = isBox;
-            });
+            Watch(tile, place);
+            parent.Add(tile);
+            return tile;
+        }
+
+        /// <summary>Lets the pointer look at a place, pick it and drag from it.</summary>
+        private void Watch(VisualElement tile, int place)
+        {
+            tile.RegisterCallback<PointerEnterEvent>(_ => hovered = place);
             tile.RegisterCallback<PointerLeaveEvent>(_ =>
             {
-                if (hovered == index && isHoveredInBox == isBox) hovered = -1;
+                if (hovered == place) hovered = -1;
             });
             tile.RegisterCallback<PointerDownEvent>(press =>
             {
-                if (press.button == 1 && !isBox) input.RequestDiscard(index);
+                if (StackAt(place).IsEmpty) return;
+                if (press.button == 1 && ItemPlace.IsBag(place)) input.RequestDiscard(place);
                 if (press.button != 0) return;
-                held = index;
-                isFromBox = isBox;
+                held = place;
                 isDragging = false;
                 pressedAt = press.position;
-                if (HeldStack.IsEmpty) held = -1;
-                else this.CapturePointer(press.pointerId);
+                this.CapturePointer(press.pointerId);
             });
-            parent.Add(tile);
-            return tile;
+        }
+
+        /// <summary>The tile below the pointer with its place, or null.</summary>
+        private (VisualElement Tile, int Place)? TileAt(Vector2 pointer)
+        {
+            for (int i = 0; i < slots.Count; i++) if (slots[i].worldBound.Contains(pointer)) return (slots[i], i);
+            // Empty ones in a box are not shown.
+            for (int i = 0; i < found.Count; i++) if (!StackAt(ItemPlace.Box + i).IsEmpty && found[i].worldBound.Contains(pointer)) return (found[i], ItemPlace.Box + i);
+            for (int i = 0; i < weapons.Length; i++) if (weapons[i].Root.worldBound.Contains(pointer)) return (weapons[i].Root, ItemPlace.Weapon + i);
+            if (head.Root.worldBound.Contains(pointer)) return (head.Root, ItemPlace.Head);
+            return torso.Root.worldBound.Contains(pointer) ? (torso.Root, ItemPlace.Torso) : ((VisualElement, int)?)null;
+        }
+
+        private void Mark(VisualElement tile)
+        {
+            if (tile == target) return;
+            target?.RemoveFromClassList("z-tile--target");
+            target = tile;
+            target?.AddToClassList("z-tile--target");
         }
 
         private void Drag(Vector2 pointer)
@@ -354,6 +394,7 @@ namespace ProjectZ.UI
                 UiStyle.Show(ghost, true);
             }
 
+            Mark(TileAt(pointer)?.Tile);
             Vector2 place = this.WorldToLocal(pointer);
             ghost.style.left = place.x - 23f;
             ghost.style.top = place.y - 23f;
@@ -361,48 +402,55 @@ namespace ProjectZ.UI
 
         private void Drop(Vector2 pointer)
         {
-            int index = held;
-            bool wasDragging = isDragging, wasFromBox = isFromBox;
+            int from = held;
+            bool wasDragging = isDragging;
+            ItemStack<ItemConfig> stack = StackAt(from);
             LetGo();
-            if (index < 0) return;
+            if (from < 0 || stack.IsEmpty) return;
             bool isBoxOpen = player.OpenBox != null;
             if (!wasDragging)
             {
                 // The first click shows it. The second one moves it to the other side, or uses it when there is none.
                 const float twice = 0.35f;
-                bool isSecond = index == picked && wasFromBox == isPickedInBox && Time.unscaledTime - clickedAt < twice;
-                picked = index;
-                isPickedInBox = wasFromBox;
+                bool isSecond = from == picked && Time.unscaledTime - clickedAt < twice;
+                picked = from;
                 clickedAt = isSecond ? -1f : Time.unscaledTime;
                 if (!isSecond) return;
-                if (isBoxOpen) MovePicked();
+                if (isBoxOpen && !ItemPlace.IsWorn(from)) MovePicked();
                 else UsePicked();
                 return;
             }
 
-            if (below.worldBound.Contains(pointer))
+            // Onto another place, from where the other thing comes back.
+            if (TileAt(pointer) is (VisualElement _, int to))
             {
-                if (wasFromBox) return;
-                if (isBoxOpen) input.RequestStore(index);
-                else input.RequestDiscard(index);
-                return;
+                if (to != from) input.RequestMove(from, to);
             }
-
-            if (bag.worldBound.Contains(pointer))
+            else if (below.worldBound.Contains(pointer))
             {
-                if (wasFromBox) input.RequestTake(index);
-                else for (int i = 0; i < slots.Count; i++) if (slots[i].worldBound.Contains(pointer)) input.RequestMove(index, i);
-                return;
+                if (ItemPlace.IsBag(from) && isBoxOpen) input.RequestStore(from);
+                else if (ItemPlace.IsBag(from)) input.RequestDiscard(from);
+                else if (ItemPlace.IsWorn(from)) input.RequestMove(from, ItemPlace.Below);
             }
-
+            else if (bag.worldBound.Contains(pointer))
+            {
+                if (ItemPlace.IsBox(from)) input.RequestTake(from - ItemPlace.Box);
+                else if (ItemPlace.IsWorn(from)) input.RequestMove(from, ItemPlace.AnyInBag);
+            }
+            else if (gear.worldBound.Contains(pointer))
+            {
+                // Anywhere on the body is good enough.
+                if (!ItemPlace.IsWorn(from) && WearPlaceOf(stack.Item) is int place) input.RequestMove(from, place);
+            }
             // Out of everything: thrown away.
-            if (!wasFromBox) input.RequestDiscard(index);
+            else if (ItemPlace.IsBag(from)) input.RequestDiscard(from);
         }
 
         private void LetGo()
         {
             held = -1;
             isDragging = false;
+            Mark(null);
             UiStyle.Show(ghost, false);
         }
 
@@ -453,8 +501,9 @@ namespace ProjectZ.UI
             tile.Root.style.paddingTop = 3f;
             tile.Root.style.alignItems = Align.Center;
             tile.Root.style.justifyContent = Justify.SpaceBetween;
-            tile.Root.style.backgroundColor = new Color(0f, 0f, 0f, 0.35f);
-            UiStyle.SetBorder(tile.Root, 1f, UiStyle.Line);
+            // Its colours are in the style sheet, or it could not light up.
+            tile.Root.AddToClassList("z-tile");
+            tile.Root.style.marginRight = 0f;
             Label place = UiStyle.CreateFaint(title.ToUpperInvariant(), 10);
             place.style.alignSelf = Align.FlexStart;
             tile.Root.Add(place);

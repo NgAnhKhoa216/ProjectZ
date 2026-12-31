@@ -425,7 +425,7 @@ namespace ProjectZ.Gameplay
 
             if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart, intent.AimPoint);
             TickStorage(intent);
-            if (intent.MoveFrom.HasValue && intent.MoveTo.HasValue) Inventory.Move(intent.MoveFrom.Value, intent.MoveTo.Value);
+            if (intent.MoveFrom.HasValue && intent.MoveTo.HasValue) MoveThing(intent.MoveFrom.Value, intent.MoveTo.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
             if (intent.Craft.HasValue) Craft(intent.Craft.Value);
             if (intent.RaiseSkill.HasValue && Skills.TryRaise(intent.RaiseSkill.Value, Experience.Level)) ApplyTraits();
@@ -1323,12 +1323,6 @@ namespace ProjectZ.Gameplay
 
         private void UseSlot(int index, BodyPart? part, Vector3 aim = default)
         {
-            if (index >= PlayerIntent.StowSlot)
-            {
-                Stow(index - PlayerIntent.StowSlot);
-                return;
-            }
-
             if (!IsFilledSlot(index) || treatItem != null || Work != PlayerWork.None) return;
 
             ItemConfig item = Inventory.Slots[index].Item;
@@ -1369,14 +1363,100 @@ namespace ProjectZ.Gameplay
             ItemUsed?.Invoke(item);
         }
 
-        /// <summary>Puts a weapon from its slot into the bag.</summary>
-        private void Stow(int slot)
+        /// <summary>Drags something from one place to another. Whatever is there comes back the same way.</summary>
+        private void MoveThing(int from, int to)
         {
-            if (knockdown.IsDown || Weapons.InSlot(slot) == null) return;
-            ItemConfig item = Session.Catalog.ItemOf(Weapons.InSlot(slot).Config);
+            if (from == to) return;
+            bool isFromSlot = FindSlot(from, out Inventory<ItemConfig> source, out int first), isToSlot = FindSlot(to, out Inventory<ItemConfig> target, out int second);
+            if (isFromSlot && isToSlot) source.Move(first, target, second);
+            else if (isFromSlot && ItemPlace.IsWorn(to)) PutOn(source, first, to);
+            else if (ItemPlace.IsWorn(from) && ItemPlace.IsWorn(to))
+            {
+                if (from < ItemPlace.Head && to < ItemPlace.Head) Weapons.SwapSlots();
+            }
+            else if (ItemPlace.IsWorn(from))
+            {
+                // Onto something that fits there: they change places.
+                if (isToSlot && !target.Slots[second].IsEmpty && Fits(target.Slots[second].Item, from)) PutOn(target, second, from);
+                else if (isToSlot || to == ItemPlace.AnyInBag || to == ItemPlace.Below) TakeOff(from, to, isToSlot ? target : null, second);
+            }
+
+            storage?.OnItemsMoved();
+        }
+
+        /// <summary>The slot of the bag or of the open box at a place. From the network it can be any number.</summary>
+        private bool FindSlot(int place, out Inventory<ItemConfig> items, out int index)
+        {
+            items = ItemPlace.IsBag(place) ? Inventory : ItemPlace.IsBox(place) ? storage?.Items : null;
+            index = ItemPlace.IsBox(place) ? place - ItemPlace.Box : place;
+            return items != null && index < items.Slots.Count;
+        }
+
+        /// <summary>What is worn or carried ready at a place, or null.</summary>
+        public ItemConfig WornAt(int place)
+        {
+            if (place >= ItemPlace.Weapon && place < ItemPlace.Head)
+            {
+                OwnedWeapon weapon = Weapons.InSlot(place - ItemPlace.Weapon);
+                return weapon == null ? null : Session.Catalog.ItemOf(weapon.Config);
+            }
+
+            Gear gear = GearAt(place);
+            return gear != Gear.None && (Worn & gear) != 0 ? Session.Catalog.ItemOf(gear) : null;
+        }
+
+        private static Gear GearAt(int place) => place == ItemPlace.Head ? Gear.Helmet : place == ItemPlace.Torso ? Gear.Vest : Gear.None;
+
+        private static bool Fits(ItemConfig item, int place) =>
+            place < ItemPlace.Head ? item.Weapon != null && place < ItemPlace.Weapon + PlayerWeapons.SlotCount : item.Wears != Gear.None && item.Wears == GearAt(place);
+
+        private void PutOn(Inventory<ItemConfig> from, int index, int place)
+        {
+            ItemConfig item = from.Slots[index].Item;
+            if (item == null || !Fits(item, place)) return;
+            ItemConfig back = null;
+            if (item.Weapon != null)
+            {
+                if (Weapons.Has(item.Weapon))
+                {
+                    // The same one again only repairs it.
+                    if (!Weapons.Acquire(item.Weapon, out _)) return;
+                }
+                else
+                {
+                    WeaponConfig replaced = Weapons.Put(place - ItemPlace.Weapon, item.Weapon);
+                    back = replaced == null ? null : Session.Catalog.ItemOf(replaced);
+                }
+            }
+            else
+            {
+                if ((worn & item.Wears) != 0) return;
+                worn |= item.Wears;
+            }
+
+            from.RemoveAt(index, 1);
+            if (back != null) from.MirrorSlot(index, back, 1);
+            ItemUsed?.Invoke(item);
+        }
+
+        private void TakeOff(int place, int to, Inventory<ItemConfig> target, int slot)
+        {
+            ItemConfig item = WornAt(place);
             if (item == null) return;
-            if (Inventory.Add(item, 1) != 0) Notice(PlayerNotice.BagFull);
-            else Weapons.Stow(slot);
+            if (target != null && target.Slots[slot].IsEmpty) target.MirrorSlot(slot, item, 1);
+            else if (target == null && to == ItemPlace.Below && storage == null)
+            {
+                if (Drops == null) return;
+                Drops.Drop(this, item, 1);
+            }
+            else if ((target ?? (to == ItemPlace.Below ? storage.Items : Inventory)).Add(item, 1) != 0)
+            {
+                Notice(PlayerNotice.BagFull);
+                return;
+            }
+
+            if (place < ItemPlace.Head) Weapons.Stow(place - ItemPlace.Weapon);
+            else worn &= ~GearAt(place);
         }
 
         private void UseOnCar(int index, ItemConfig item)

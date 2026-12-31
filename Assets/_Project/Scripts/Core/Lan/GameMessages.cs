@@ -31,7 +31,7 @@ namespace ProjectZ.Core.Lan
         /// <summary>Slots of the bag and of the open storage box to move to the other side.</summary>
         public sbyte StoreSlot, TakeSlot;
 
-        /// <summary>Slots of the bag: this one goes to that one.</summary>
+        /// <summary>Something goes from this ItemPlace to that one.</summary>
         public sbyte MoveFrom, MoveTo;
         public bool CloseBox;
 

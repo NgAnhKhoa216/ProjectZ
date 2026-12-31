@@ -61,9 +61,6 @@ namespace ProjectZ.Gameplay
         /// <summary>Positive for the next weapon, negative for the previous, 0 to keep the current one.</summary>
         public int SwitchWeapon { get; set; }
 
-        /// <summary>UseSlot with this and the number of a weapon slot puts that weapon back into the bag.</summary>
-        public const int StowSlot = 110;
-
         /// <summary>Uses a point on this.</summary>
         public Skill? RaiseSkill { get; set; }
     }

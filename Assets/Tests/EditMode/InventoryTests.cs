@@ -23,6 +23,23 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Move_BetweenTwoFullOnes_ChangesPlacesAndLosesNothing()
+        {
+            Inventory<string> bag = Create(1), box = Create(1);
+            bag.Add(Ammo, 7);
+            box.Add(Food, 2);
+
+            box.Move(0, bag, 0);
+            Assert.That((bag.Slots[0].Item, bag.Slots[0].Count, box.Slots[0].Item, box.Slots[0].Count), Is.EqualTo((Food, 2, Ammo, 7)));
+
+            box.MirrorSlot(0, Food, MaxStack - 1);
+            box.Move(0, bag, 0);
+            Assert.That((bag.Slots[0].Count, box.Slots[0].Count), Is.EqualTo((MaxStack, 1)), "the same things go together as far as they fit");
+            foreach (int bad in new[] { -1, 1, 99 }) box.Move(0, bag, bad);
+            Assert.That(box.Slots[0].Count, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Add_StackExistsAfterEmptySlot_FillsTheStackFirst()
         {
             Inventory<string> bag = Create(2);
@@ -149,16 +166,16 @@ namespace ProjectZ.Tests
             bag.Add(Ammo, MaxStack - 2);
             bag.Add(Food, 4);
 
-            bag.Move(0, 2);
+            bag.Move(0, bag, 2);
             Assert.That(bag.Slots[0].IsEmpty, Is.True);
             Assert.That(bag.Slots[2].Count, Is.EqualTo(MaxStack - 2));
 
-            bag.Move(2, 1);
+            bag.Move(2, bag, 1);
             Assert.That(bag.Slots[1].Item, Is.EqualTo(Ammo));
             Assert.That(bag.Slots[2].Item, Is.EqualTo(Food));
 
             bag.MirrorSlot(0, Ammo, 5);
-            bag.Move(0, 1);
+            bag.Move(0, bag, 1);
             Assert.That(bag.Slots[1].Count, Is.EqualTo(MaxStack));
             Assert.That(bag.Slots[0].Count, Is.EqualTo(3));
             Assert.That(bag.IsEmpty, Is.False);
@@ -173,7 +190,7 @@ namespace ProjectZ.Tests
             Inventory<string> bag = Create(2);
             bag.Add(Ammo, 5);
 
-            bag.Move(from, to);
+            bag.Move(from, bag, to);
 
             Assert.That(bag.Slots[0].Count, Is.EqualTo(5));
             Assert.That(bag.Slots[1].IsEmpty, Is.True);

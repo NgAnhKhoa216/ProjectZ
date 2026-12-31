@@ -137,6 +137,15 @@ namespace ProjectZ.Gameplay
                 return owned[index].Melee != null && owned[index].Melee.Repair();
             }
 
+            replaced = Put(owned.Count <= SlotCount ? owned.Count - 1 : currentIndex - 1, config);
+            return true;
+        }
+
+        public bool Has(WeaponConfig config) => owned.Exists(weapon => weapon.Config == config);
+
+        /// <summary>Puts a weapon that is not carried yet into a slot from 0, and takes it in hand. Returns what was there, or null.</summary>
+        public WeaponConfig Put(int slot, WeaponConfig config)
+        {
             var added = new OwnedWeapon(config);
             if (stowed.TryGetValue(config, out int left))
             {
@@ -145,19 +154,28 @@ namespace ProjectZ.Gameplay
                 stowed.Remove(config);
             }
 
-            if (owned.Count <= SlotCount)
+            // The first slot fills first.
+            int place = Mathf.Clamp(slot + 1, 1, Mathf.Min(owned.Count, SlotCount));
+            if (place == owned.Count)
             {
                 owned.Add(added);
-                Select(owned.Count - 1);
-                return true;
+                Select(place);
+                return null;
             }
 
-            int place = Mathf.Max(1, currentIndex);
             Select(place);
-            replaced = owned[place].Config;
-            Remember(owned[place]);
+            OwnedWeapon before = owned[place];
+            Remember(before);
             owned[place] = added;
-            return true;
+            return before.Config;
+        }
+
+        /// <summary>The two weapons change places. What is in the hand stays there.</summary>
+        public void SwapSlots()
+        {
+            if (owned.Count <= SlotCount) return;
+            (owned[1], owned[2]) = (owned[2], owned[1]);
+            if (currentIndex > 0) currentIndex = 3 - currentIndex;
         }
 
         /// <summary>Empties a slot from 0. Returns what was in it, or null.</summary>

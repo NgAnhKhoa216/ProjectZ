@@ -448,7 +448,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Moves a slot of the open storage box into the bag in the next frame.</summary>
         public void RequestTake(int slot) => requestedTake = slot;
 
-        /// <summary>Moves a stack within the bag in the next frame.</summary>
+        /// <summary>Drags something from one ItemPlace to another in the next frame.</summary>
         public void RequestMove(int from, int to) => requestedMove = (from, to);
 
         /// <summary>Uses a slot on a part of the body in the next frame.</summary>
@@ -463,9 +463,6 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Uses a point on a skill in the next frame.</summary>
         public void RequestSkill(Skill skill) => requestedSkill = skill;
-
-        /// <summary>Puts a weapon from its slot into the bag in the next frame.</summary>
-        public void RequestStow(int weaponSlot) => requestedUse = PlayerIntent.StowSlot + weaponSlot;
 
         /// <summary>Goes straight to another panel, as its key would.</summary>
         public void Open(GamePanel panel) => Panel = panel;

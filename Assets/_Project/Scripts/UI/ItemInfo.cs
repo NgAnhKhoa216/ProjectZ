@@ -71,7 +71,8 @@ namespace ProjectZ.UI
             if (item.Wears != Gear.None) return "Keeps a part of every bite away from the skin.";
             if (item.BagSlots > 0) return "More room for everything else.";
             if (item.Treats != Treatment.None) return item.TreatsWholeBody ? "Treats every wound at once. Stand still for it." : "For one wound. Click the wound on the health page to choose.";
-            if (item.HungerRestored > 0f || item.ThirstRestored > 0f || item.PainReliefSeconds > 0f) return "Use it before the bar is empty, not after.";
+            if (item.PainReliefSeconds > 0f && item.HungerRestored <= 0f && item.ThirstRestored <= 0f) return "Run and aim as if nothing hurt, for a while. It also calms a cough.";
+            if (item.HungerRestored > 0f || item.ThirstRestored > 0f) return "Use it before the bar is empty, not after.";
             if (item.FuelRestored > 0f) return "Stand next to a car and do not move until it is poured in.";
             if (IsAmmo(item, catalog)) return "Goes into the gun when you reload.";
             return item.CarRepair > 0f ? "For building, crafting, and engines." : "For building and crafting.";

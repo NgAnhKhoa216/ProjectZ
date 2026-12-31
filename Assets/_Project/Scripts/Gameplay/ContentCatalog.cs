@@ -1,4 +1,5 @@
 using System;
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -20,6 +21,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>The item that puts a weapon in the hand, or null.</summary>
         public ItemConfig ItemOf(WeaponConfig weapon) => Array.Find(items, item => item != null && item.Weapon == weapon);
+
+        /// <summary>The item that is worn as this protection, or null.</summary>
+        public ItemConfig ItemOf(Gear gear) => Array.Find(items, item => item != null && item.Wears == gear);
 
         public byte IdOf(WeaponConfig weapon) => (byte)(Array.IndexOf(weapons, weapon) + 1);
 
