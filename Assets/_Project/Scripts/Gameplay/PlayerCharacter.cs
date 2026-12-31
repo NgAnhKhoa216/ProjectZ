@@ -48,6 +48,9 @@ namespace ProjectZ.Gameplay
 
         // The item that is being used on a wound, or null. Without a part it only gives health.
         private ItemConfig treatItem;
+
+        /// <summary>The box that holds what is being used, or null for the bag.</summary>
+        private IContainer usedFrom;
         private BodyPart? treatPart;
         private float treatTime;
         private Knockdown knockdown;
@@ -1332,22 +1335,25 @@ namespace ProjectZ.Gameplay
             Thrown?.Invoke(item, from, to);
         }
 
-        private void UseSlot(int index, BodyPart? part, Vector3 aim = default)
+        /// <summary>Uses something in the bag, or in the open box without taking it first.</summary>
+        private void UseSlot(int place, BodyPart? part, Vector3 aim = default)
         {
-            if (!IsFilledSlot(index) || treatItem != null || Work != PlayerWork.None) return;
+            if (treatItem != null || Work != PlayerWork.None || !FindSlot(place, out Inventory<ItemConfig> from, out int index) || from.Slots[index].IsEmpty) return;
 
-            ItemConfig item = Inventory.Slots[index].Item;
+            ItemConfig item = from.Slots[index].Item;
+            usedFrom = from == Inventory ? null : storage;
             // On the ground only what stops the bleeding.
             if (knockdown.IsDown && (item.Treats & Treatment.Bandage) == 0) return;
             if (item.Throws != ThrowKind.None)
             {
-                Throw(index, item, aim);
+                // The throw key only knows the bag.
+                if (usedFrom == null) Throw(index, item, aim);
                 return;
             }
 
             if (item.FuelRestored > 0f || item.CarRepair > 0f)
             {
-                UseOnCar(index, item);
+                UseOnCar(item);
                 return;
             }
 
@@ -1368,9 +1374,10 @@ namespace ProjectZ.Gameplay
             if (!used) return;
             worn |= item.Wears;
             if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
-            Inventory.RemoveAt(index, 1);
+            from.RemoveAt(index, 1);
             // Into the place that just got free.
-            if (replaced != null && Session.Catalog.ItemOf(replaced) is ItemConfig back) Inventory.Add(back, 1);
+            if (replaced != null && Session.Catalog.ItemOf(replaced) is ItemConfig back) from.Add(back, 1);
+            usedFrom?.OnItemsMoved();
             ItemUsed?.Invoke(item);
         }
 
@@ -1470,7 +1477,17 @@ namespace ProjectZ.Gameplay
             else worn &= ~GearAt(place);
         }
 
-        private void UseOnCar(int index, ItemConfig item)
+        /// <summary>Takes one of what was used from where it was. False when it is gone.</summary>
+        private bool TakeUsed(ItemConfig item)
+        {
+            if (usedFrom == null) return Inventory.Take(item, 1) > 0;
+            // An interface does not know that Unity has destroyed it.
+            if ((MonoBehaviour)usedFrom == null || usedFrom.Items.Take(item, 1) == 0) return false;
+            usedFrom.OnItemsMoved();
+            return true;
+        }
+
+        private void UseOnCar(ItemConfig item)
         {
             Vehicle car = Car != null ? Car : Vehicle.FindNear(transform.position, config.InteractRange);
             if (Car != null)
@@ -1497,7 +1514,7 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
-            Inventory.RemoveAt(index, 1);
+            TakeUsed(item);
             ItemUsed?.Invoke(item);
         }
 
@@ -1519,7 +1536,7 @@ namespace ProjectZ.Gameplay
             ItemConfig item = serviceItem;
             StopWork();
             // It can have been dropped in the meantime.
-            if (Inventory.Take(item, 1) == 0) return;
+            if (!TakeUsed(item)) return;
             car.Service(item, Traits.RepairShare);
             ItemUsed?.Invoke(item);
         }
@@ -1579,7 +1596,7 @@ namespace ProjectZ.Gameplay
             BodyPart? part = treatPart;
             StopTreatment();
             // It can have been dropped in the meantime.
-            if (Inventory.Take(item, 1) == 0) return;
+            if (!TakeUsed(item)) return;
             Apply(item, part);
             ItemUsed?.Invoke(item);
         }

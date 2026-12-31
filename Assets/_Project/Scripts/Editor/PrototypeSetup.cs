@@ -394,7 +394,7 @@ namespace ProjectZ.Editor
             WeaponConfig extinguisher = Weapon("Extinguisher", ("DisplayName", "Fire extinguisher"), ("Kind", (int)WeaponKind.Melee), ("Damage", 36f), ("Range", 1.6f),
                 ("SecondsBetweenShots", 0.95f), ("ArcDegrees", 115f));
             WeaponConfig wrench = Weapon("Wrench", ("DisplayName", "Wrench"), ("Kind", (int)WeaponKind.Melee), ("Damage", 36f), ("Range", 1.55f), ("SecondsBetweenShots", 0.58f), ("ArcDegrees", 80f));
-            FightProperly(crashAxe, Core.MeleeStyle.Blade, 5.5f, 1.2f);
+            FightProperly(crashAxe, Core.MeleeStyle.Bat, 5.5f, 1.2f);
             FightProperly(crowbar, Core.MeleeStyle.Bat, 6.5f, 1.4f);
             // Heavy and slow, but nothing stands for long after it.
             FightProperly(extinguisher, Core.MeleeStyle.Bat, 9.5f, 1.8f);
@@ -538,13 +538,27 @@ namespace ProjectZ.Editor
                 ("Treats", (int)(Core.Treatment.Bandage | Core.Treatment.Disinfect | Core.Treatment.Splint)), ("TreatsWholeBody", true));
             // In the order of ArrivalKind: the plane, the ship and the bunker.
             SetKits(player, "arrivalKits",
-                (crashAxe, new (ItemConfig, int)[0], new[] { (bandage, 3), (disinfectant, 1), (splint, 1), (pills, 1), (food, 1), (water, 1) }),
+                (null, new (ItemConfig, int)[0], new[] { (crashAxeItem, 1), (bandage, 3), (disinfectant, 1), (splint, 1), (pills, 1), (food, 1), (water, 1) }),
                 (null, new (ItemConfig, int)[0], new[] { (crowbarItem, 1) }),
                 (extinguisher, new[] { (pills, 1) }, new (ItemConfig, int)[0]));
+            LayDown(player, crashAxe, crashAxeItem);
             // In the order of Role.
             var none = new (ItemConfig, int)[0];
             SetKits(player, "roleKits", (null, none, none), (pistol, new[] { (ammo, 24) }, none), (null, new[] { (medicalKit, 3), (bandage, 1) }, none), (wrench, new[] { (scrap, 4) }, none),
                 (knife, none, none), (axe, none, none), (rifle, new[] { (rifleAmmo, 10) }, none));
+        }
+
+        /// <summary>At first the axe of the plane was in the hand without anybody seeing where it came from.</summary>
+        private static void LayDown(PlayerConfig player, WeaponConfig weapon, ItemConfig item)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty kit = Property(serialized, "arrivalKits").GetArrayElementAtIndex(0);
+            if (kit.FindPropertyRelative("weapon").objectReferenceValue != weapon) return;
+            kit.FindPropertyRelative("weapon").objectReferenceValue = null;
+            SerializedProperty part = Append(kit.FindPropertyRelative("nearby"));
+            part.FindPropertyRelative("item").objectReferenceValue = item;
+            part.FindPropertyRelative("count").intValue = 1;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Once. Later changes made by hand stay.</summary>

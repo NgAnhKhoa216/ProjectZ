@@ -278,7 +278,7 @@ namespace ProjectZ.UI
 
             // The buttons are for what was clicked, because the pointer has to leave it on the way to them.
             bool isBox = ItemPlace.IsBox(picked), isWorn = ItemPlace.IsWorn(picked), isBoxOpen = player.OpenBox != null;
-            string action = pick.IsEmpty ? null : isWorn ? "Put into the bag" : !isBox || WearPlaceOf(pick.Item).HasValue ? ItemInfo.ActionOf(pick.Item) : null;
+            string action = pick.IsEmpty ? null : isWorn ? "Put into the bag" : isBox && pick.Item.Throws != ThrowKind.None ? null : ItemInfo.ActionOf(pick.Item);
             use.text = action ?? "";
             use.style.visibility = action != null ? Visibility.Visible : Visibility.Hidden;
             move.text = isBox ? "Take" : "Put away";
@@ -292,8 +292,8 @@ namespace ProjectZ.UI
             ItemStack<ItemConfig> stack = StackAt(picked);
             if (stack.IsEmpty) return;
             if (ItemPlace.IsWorn(picked)) input.RequestMove(picked, ItemPlace.AnyInBag);
-            else if (ItemPlace.IsBag(picked)) input.RequestUse(picked);
-            else if (WearPlaceOf(stack.Item) is int place) input.RequestMove(picked, place);
+            else if (ItemPlace.IsBox(picked) && WearPlaceOf(stack.Item) is int place) input.RequestMove(picked, place);
+            else input.RequestUse(picked);
         }
 
         private void MovePicked()

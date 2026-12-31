@@ -52,7 +52,7 @@ namespace ProjectZ.Core
                     // It goes on with every pull, and rests in between.
                     float pulled = (float)Math.Floor(way) + Smooth(way - (float)Math.Floor(way), 0.15f, 0.85f);
                     pose.Back = lies + (metres - lies) * (1f - pulled / pulls);
-                    pose.State.Phase = way * (float)Math.PI;
+                    pose.State.Phase = pulled * (float)Math.PI;
                     GetUp(ref pose, t, 8f, ArmPose.Drag, lies);
                     break;
 

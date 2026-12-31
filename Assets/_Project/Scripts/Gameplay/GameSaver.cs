@@ -190,9 +190,10 @@ namespace ProjectZ.Gameplay
             {
                 RecipeConfig.Ingredient part = kit.nearby[i];
                 if (part.item == null) continue;
-                if (isInBox && nearest != null) save.contents.Add(new StackSave { item = session.Catalog.IdOf(part.item), count = part.count });
-                // Around the feet, two steps away.
-                else drops.Restore(part.item, part.count, place + Quaternion.Euler(0f, 40f + i * 47f, 0f) * Vector3.right * 1.9f);
+                // A weapon is seen better on the ground.
+                if (isInBox && nearest != null && part.item.Weapon == null) save.contents.Add(new StackSave { item = session.Catalog.IdOf(part.item), count = part.count });
+                // Around the feet, a step away.
+                else drops.Restore(part.item, part.count, place + Quaternion.Euler(0f, 40f + i * 47f, 0f) * Vector3.right * 1.3f);
             }
 
             if (save.contents.Count > 0) nearest.Restore(save, session.Catalog);

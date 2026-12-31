@@ -399,7 +399,7 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>
-        /// Uses a slot in the next frame, as its number key would. Something that is thrown only becomes the
+        /// Uses a slot of the bag or of the open box, as an ItemPlace, in the next frame, as its number key would. Something that is thrown only becomes the
         /// next one, because the pointer is on the bag and not on a zombie.
         /// </summary>
         public void RequestUse(int slot)

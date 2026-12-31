@@ -363,24 +363,24 @@ namespace ProjectZ.Core
 
         private static void PoseDrag(BodyPose pose, in BodyState state)
         {
-            // From 0 to 1: the right arm reaches out while the left one pulls.
-            float reach = 0.5f + 0.5f * Wave(state.Phase);
+            // From 1 to 0 the right arm pulls, while the left one reaches out and the left knee comes up.
+            float reach = 0.5f + 0.5f * Wave(state.Phase + (float)Math.PI / 2f);
+            float bend = 2f * reach - 1f;
             pose.HipsDrop = 0f;
-            pose.Set(Bone.Hips, 0f);
-            pose.Set(Bone.Chest, -13f, 0f, 9f - 18f * reach);
-            pose.Set(Bone.Head, -22f, 14f * (reach - 0.5f));
-            Arm(Bone.ArmR, Bone.ForearmR, reach, 1f);
-            Arm(Bone.ArmL, Bone.ForearmL, 1f - reach, -1f);
-            // The left leg is dragged along, and the right one pushes.
-            pose.Set(Bone.LegL, 4f, 0f, -7f);
-            pose.Set(Bone.ShinL, 7f);
-            pose.Set(Bone.LegR, -8f, 0f, 12f + 26f * (1f - reach));
-            pose.Set(Bone.ShinR, 14f + 58f * (1f - reach));
+            pose.Set(Bone.Hips, 0f, 9f * bend, -7f * bend);
+            pose.Set(Bone.Chest, -15f, -14f * bend, 15f * bend);
+            pose.Set(Bone.Head, -30f, 0f, -10f * bend);
+            Side(Bone.ArmR, Bone.ForearmR, Bone.LegR, Bone.ShinR, reach, 1f - reach, 1f);
+            // The left leg is hurt, so its knee does not come up as far.
+            Side(Bone.ArmL, Bone.ForearmL, Bone.LegL, Bone.ShinL, 1f - reach, 0.6f * reach, -1f);
 
-            void Arm(Bone upper, Bone lower, float share, float side)
+            // All of it stays flat on the ground: the elbow and the knee go out to the side.
+            void Side(Bone upper, Bone lower, Bone leg, Bone foot, float arm, float knee, float side)
             {
-                pose.Set(upper, -118f - 44f * share, 0f, side * (34f - 20f * share));
-                pose.Set(lower, -78f + 62f * share);
+                pose.Set(upper, 40f * arm - 14f, 0f, side * (48f + 108f * arm));
+                pose.Set(lower, 0f, 0f, side * (104f - 92f * arm));
+                pose.Set(leg, 2f, 0f, side * (6f + 62f * knee));
+                pose.Set(foot, 6f, 0f, side * -88f * knee);
             }
         }
 
