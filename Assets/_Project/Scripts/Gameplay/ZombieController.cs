@@ -72,6 +72,7 @@ namespace ProjectZ.Gameplay
         private float chargeRest;
         private Vector3 chargeWay;
         private bool isWatched;
+        private readonly Ambush ambush = new Ambush();
 
         // Seconds of fire and of poisonous air that are left, and what a guest was told.
         private float burnLeft;
@@ -204,7 +205,12 @@ namespace ProjectZ.Gameplay
 
             if (config.ChargeRange > 0f && Charge(target, visible, distance)) return;
             // It creeps up only behind a back, or when somebody has other things to do.
-            isWatched = config.IsAmbusher && !isProvoked && visible && distance > config.AttackReach && target.Watches(transform.position);
+            if (config.IsAmbusher)
+            {
+                if (Brain.State == ZombieState.Idle) ambush.Reset();
+                isWatched = ambush.Tick(Time.deltaTime, visible && target.Watches(transform.position), distance);
+            }
+
 
             // Only the infected have the stubbornness to break things.
             bool isBlocked = (blocker != null || pane != null && !pane.IsBroken) && config.Kind == CreatureKind.Zombie;
@@ -396,6 +402,7 @@ namespace ProjectZ.Gameplay
             }
 
             isProvoked = true;
+            ambush.Stop();
             fleeLeft = 0f;
             lastKnownTarget = target.transform.position;
             Brain.Alert();

@@ -47,6 +47,7 @@ namespace ProjectZ.Editor
             CreateContent();
             UpdateCatalog();
             AddPictures();
+            FigureBuilder.ShapeThings();
             CreateSounds();
             CreateStructures();
             AssetDatabase.SaveAssets();
@@ -158,7 +159,7 @@ namespace ProjectZ.Editor
                 AddSpawn(entries, tank, 1f, 7);
                 AddSpawn(entries, bloater, 2f, 3);
                 AddSpawn(entries, stalker, 2.5f, 6, true);
-                AddSpawn(entries, lurker, 1.6f, 5);
+                AddSpawn(entries, lurker, 1.6f, 5, true);
                 spawns.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -251,8 +252,11 @@ namespace ProjectZ.Editor
             // At the end, because the place in the list is the type in network messages.
             for (int i = 0; i < entries.arraySize; i++)
             {
-                SerializedProperty listed = entries.GetArrayElementAtIndex(i).FindPropertyRelative("prefab");
-                if (listed.objectReferenceValue == prefab) return;
+                SerializedProperty listed = entries.GetArrayElementAtIndex(i);
+                if (listed.FindPropertyRelative("prefab").objectReferenceValue != prefab) continue;
+                // The lurker came by day as well at first.
+                if (nightOnly) listed.FindPropertyRelative("nightOnly").boolValue = true;
+                return;
             }
 
             SerializedProperty entry = Append(entries);
@@ -1059,31 +1063,30 @@ namespace ProjectZ.Editor
 
         private static void AddDropsToScene()
         {
-            if (GameObject.Find("Dropped Items") != null) return;
-            var drops = new GameObject("Dropped Items").AddComponent<DroppedItems>();
+            GameObject existing = GameObject.Find("Dropped Items");
+            DroppedItems drops = existing != null ? existing.GetComponent<DroppedItems>() : new GameObject("Dropped Items").AddComponent<DroppedItems>();
             Set(drops, "session", FindInScene<GameSession>("Game Session"));
             Set(drops, "prefab", CreateDropPrefab());
         }
 
-        /// <summary>A small sack, so that everybody sees at once that it can be picked up.</summary>
+        /// <summary>Shows the thing itself. At first it was a small sack for everything.</summary>
         private static DroppedItem CreateDropPrefab()
         {
             string path = $"{Root}/Prefabs/DroppedItem.prefab";
-            var existing = AssetDatabase.LoadAssetAtPath<DroppedItem>(path);
-            if (existing != null) return existing;
-
             var root = new GameObject("DroppedItem");
             var reach = root.AddComponent<BoxCollider>();
             reach.isTrigger = true;
             reach.center = Vector3.up * 0.2f;
             reach.size = new Vector3(0.6f, 0.4f, 0.6f);
-            root.AddComponent<DroppedItem>();
-            Material cloth = CreateMaterial("Sack", new Color(0.62f, 0.52f, 0.34f));
-            Shape(PrimitiveType.Sphere, root.transform, "Sack", Vector3.up * 0.17f, new Vector3(0.46f, 0.36f, 0.42f),
-                cloth, false);
-            Shape(PrimitiveType.Cylinder, root.transform, "Knot", Vector3.up * 0.38f, new Vector3(0.12f, 0.06f, 0.12f),
-                cloth, false);
+            var item = root.AddComponent<DroppedItem>();
+            var shape = new GameObject("Shape").AddComponent<MeshFilter>();
+            shape.transform.SetParent(root.transform, false);
+            Set(item, "shape", shape);
+            Set(item, "skin", shape.gameObject.AddComponent<MeshRenderer>());
+            Set(item, "weaponMaterial", FigureBuilder.HeldMaterial());
+            Set(item, "thingMaterial", FigureBuilder.ThingMaterial());
 
+            // The scene is told again, because the parts of the prefab are new ones.
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             return prefab.GetComponent<DroppedItem>();

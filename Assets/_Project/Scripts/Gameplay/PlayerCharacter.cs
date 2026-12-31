@@ -713,6 +713,8 @@ namespace ProjectZ.Gameplay
             }
 
             if (intent.StoreSlot.HasValue || intent.TakeSlot.HasValue) storage.OnItemsMoved();
+            // Nothing is left to look at. The inventory closes with it.
+            if (intent.TakeSlot == PlayerIntent.TakeAll && storage.Items.IsEmpty) storage = null;
         }
 
         /// <summary>Moves what fits. Returns false when something had to stay.</summary>

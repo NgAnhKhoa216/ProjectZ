@@ -111,7 +111,7 @@ namespace ProjectZ.Gameplay
             if (bird == null) return;
             Quaternion facing = Quaternion.LookRotation(Way);
             // On the back the head is behind the feet.
-            Vector3 head = player.transform.position - Way * 1.62f + Vector3.up * 0.3f;
+            Vector3 head = player.transform.position - Way * (1.62f + GettingUp.BackOnBack) + Vector3.up * 0.3f;
             const float arrives = ArrivalScene.PerchAt, leaves = ArrivalScene.ScareAt;
             float coming = Mathf.Clamp01((arrives - time) / 2f), going = Mathf.Clamp01((time - leaves) / 2.6f);
             float away = Mathf.Max(coming, going);

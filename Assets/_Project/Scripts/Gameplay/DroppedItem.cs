@@ -1,4 +1,5 @@
 using System;
+using ProjectZ.Core;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -7,6 +8,11 @@ namespace ProjectZ.Gameplay
     [RequireComponent(typeof(Collider))]
     public sealed class DroppedItem : MonoBehaviour, IInteractable
     {
+        [SerializeField] private MeshFilter shape;
+        [SerializeField] private MeshRenderer skin;
+        [SerializeField] private Material weaponMaterial;
+        [SerializeField] private Material thingMaterial;
+
         /// <summary>Raised on the host when somebody took all or a part of it.</summary>
         public event Action<DroppedItem> Taken;
 
@@ -23,6 +29,24 @@ namespace ProjectZ.Gameplay
             Id = id;
             Item = item;
             Count = count;
+            Show();
+        }
+
+        private void Show()
+        {
+            // A little larger than real, or nobody finds a knife in the grass.
+            const float size = 1.35f;
+            Mesh mesh = Item.Weapon != null ? Item.Weapon.Model : Item.Model;
+            if (mesh == null || shape.sharedMesh == mesh) return;
+            shape.sharedMesh = mesh;
+            skin.sharedMaterial = Item.Weapon != null || Item.Throws != ThrowKind.None ? weaponMaterial : thingMaterial;
+            // A weapon lies on its side. Its model has the grip in the middle, and stands on nothing.
+            Quaternion turn = Quaternion.Euler(0f, 0f, Item.Weapon != null ? 90f : 0f);
+            Vector3 middle = turn * mesh.bounds.center;
+            float bottom = middle.y - (Item.Weapon != null ? mesh.bounds.extents.x : mesh.bounds.extents.y);
+            shape.transform.localScale = Vector3.one * size;
+            shape.transform.localRotation = turn;
+            shape.transform.localPosition = new Vector3(-middle.x, 0.01f - bottom, -middle.z) * size;
         }
 
         public bool Interact(PlayerCharacter player)

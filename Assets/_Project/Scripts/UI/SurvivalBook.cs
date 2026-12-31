@@ -159,7 +159,7 @@ namespace ProjectZ.UI
             Entry(page, "Tank", "TANK", 114f, "A mountain of meat. Nothing pushes it back. Only shots in the head hurt it much. Keep walking and never stand in a corner.", ("Speed", 1), ("Strength", 5), ("Health", 5));
             Entry(page, "Bloater", "BLOATER", 114f, "Full of gas. When it dies it bursts and hurts everything within 3 metres: you, your walls, and the other dead.", ("Speed", 1), ("Strength", 4), ("Health", 3));
             Entry(page, "Stalker", "STALKER", 114f, "Comes only at night, and makes no sound at all. Look for two orange eyes.", ("Speed", 4), ("Strength", 3), ("Health", 2));
-            Entry(page, "Lurker", "LURKER", 114f, "Black, and silent. While you look at it, it does not move. It comes when you turn your back, search a box or bandage a wound. Turn around often.", ("Speed", 3), ("Strength", 4), ("Health", 2));
+            Entry(page, "Lurker", "LURKER", 114f, "Black, silent, and only out at night. It creeps up when you turn your back, search a box or bandage a wound. Look at it and it freezes, but not for long. Go near and it attacks.", ("Speed", 3), ("Strength", 4), ("Health", 2));
         }
 
         private static void WriteAnimals(VisualElement page)

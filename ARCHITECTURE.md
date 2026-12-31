@@ -103,7 +103,7 @@ Work on cars: `PlayerCharacter.Work` says what somebody does, with its flag in `
 the car meanwhile, on the host and in the prediction.
 
 Animals: everything from `SpawnConfig.FirstAnimalType` on is one, also when it is infected. They lose no limbs. `ZombieConfig` has
-`ChargeRange` for a boar, `IsVenomous` for a snake and `IsAmbusher` for the lurker, which asks `PlayerCharacter.Watches`.
+`ChargeRange` for a boar, `IsVenomous` for a snake and `IsAmbusher` for the lurker, which asks `PlayerCharacter.Watches` and hides as long as `Core/Ambush` allows.
 
 Wrecks: `WreckModel` builds the plane from rings of plates with holes, and the ship from cuts through its hull.
 

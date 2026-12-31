@@ -92,6 +92,22 @@ namespace ProjectZ.Editor
             foreach (ItemConfig item in items) Set(item, "<Model>k__BackingField", SaveWeapon(item.name));
         }
 
+        /// <summary>What lies on the ground after somebody dropped it. Weapons and what is thrown have a model already.</summary>
+        internal static void ShapeThings()
+        {
+            foreach (string guid in AssetDatabase.FindAssets($"t:{nameof(ItemConfig)}", new[] { $"{Root}/Configs" }))
+            {
+                var item = AssetDatabase.LoadAssetAtPath<ItemConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (item.Weapon != null || item.Throws != Core.ThrowKind.None) continue;
+                Mesh mesh = LoadOrCreateMesh($"Thing{item.name}");
+                TownBuilder.Fill(mesh, BodyModel.Thing(item.name));
+                EditorUtility.SetDirty(mesh);
+                Set(item, "<Model>k__BackingField", mesh);
+            }
+        }
+
+        internal static Material ThingMaterial() => Outfit("Things");
+
         /// <summary>The colours of weapons and of what is thrown.</summary>
         internal static Material HeldMaterial() => Outfit("Weapon");
 

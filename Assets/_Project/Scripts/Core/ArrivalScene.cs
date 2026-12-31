@@ -8,7 +8,7 @@ namespace ProjectZ.Core
     {
         public BodyState State;
 
-        /// <summary>Metres behind the place where the game begins.</summary>
+        /// <summary>Metres behind the place where the game begins. Below 0 it is ahead.</summary>
         public float Back;
 
         /// <summary>Metres above the ground.</summary>
@@ -42,6 +42,8 @@ namespace ProjectZ.Core
         public static ScenePose At(ArrivalKind kind, float t, float metres)
         {
             var pose = new ScenePose { State = new BodyState { Time = t } };
+            // It gets up a step ahead of where its feet lay.
+            float lies = Math.Min(metres, GettingUp.BackOnBelly);
             switch (kind)
             {
                 case ArrivalKind.PlaneCrash:
@@ -49,18 +51,19 @@ namespace ProjectZ.Core
                     float way = Limit((t - start) / (end - start)) * pulls;
                     // It goes on with every pull, and rests in between.
                     float pulled = (float)Math.Floor(way) + Smooth(way - (float)Math.Floor(way), 0.15f, 0.85f);
-                    pose.Back = metres * (1f - pulled / pulls);
+                    pose.Back = lies + (metres - lies) * (1f - pulled / pulls);
                     pose.State.Phase = way * (float)Math.PI;
-                    GetUp(ref pose, t, 8f, 90f, ArmPose.Drag);
+                    GetUp(ref pose, t, 8f, ArmPose.Drag, lies);
                     break;
 
                 case ArrivalKind.Shipwreck:
                     pose.State.Flinch = t > 5f && t < ScareAt ? Math.Max(0f, (float)Math.Sin((t - 5f) * 5f)) * 0.5f : 0f;
-                    GetUp(ref pose, t, 7.5f, -90f, ArmPose.Spread);
+                    pose.Back = GettingUp.BackOnBack;
+                    GetUp(ref pose, t, 7.5f, ArmPose.Spread, pose.Back);
                     break;
 
                 default:
-                    const float landed = BlastAt + 0.75f, thrown = 1.4f;
+                    const float landed = BlastAt + 0.75f, thrown = 2f;
                     float run = Limit(t / BlastAt);
                     pose.Back = Math.Min(metres, thrown) + Math.Max(0f, metres - thrown) * (1f - run);
                     if (t < BlastAt)
@@ -71,7 +74,7 @@ namespace ProjectZ.Core
                     }
 
                     float flight = Limit((t - BlastAt) / (landed - BlastAt));
-                    pose.Back = Math.Min(metres, thrown) * (1f - flight);
+                    pose.Back = Math.Min(metres, thrown) + (lies - Math.Min(metres, thrown)) * flight;
                     if (t < landed)
                     {
                         pose.Pitch = 90f * flight * flight;
@@ -80,7 +83,7 @@ namespace ProjectZ.Core
                         break;
                     }
 
-                    GetUp(ref pose, t, 8.4f, 90f, ArmPose.Drag);
+                    GetUp(ref pose, t, 8.4f, ArmPose.Drag, lies);
                     break;
             }
 
@@ -97,14 +100,28 @@ namespace ProjectZ.Core
             return dark;
         }
 
-        private static void GetUp(ref ScenePose pose, float t, float at, float lying, ArmPose arms)
+        /// <param name="pose">Gets everything but the crawl or the flight before.</param>
+        /// <param name="t">Seconds since the scene began.</param>
+        /// <param name="at">When it begins to get up.</param>
+        /// <param name="arms">How it lies.</param>
+        /// <param name="lies">Metres behind the place until then.</param>
+        private static void GetUp(ref ScenePose pose, float t, float at, ArmPose arms, float lies)
         {
-            const float toKnees = 1.5f, toFeet = 3f;
-            float up = Smooth(t, at, at + toKnees);
-            pose.Pitch = lying * (1f - up);
-            pose.Height = 0.14f * (1f - up);
-            if (up < 0.35f) pose.State.Arms = arms;
-            else pose.State.IsCrouching = t < at + toFeet;
+            float share = Limit((t - at) / GettingUp.Seconds);
+            if (share >= 1f)
+            {
+                pose.Back = 0f;
+                return;
+            }
+
+            pose.State.Arms = arms;
+            pose.State.Rise = share;
+            bool isOnBack = arms == ArmPose.Spread;
+            (float pitch, float height, float back) = GettingUp.Root(isOnBack, share);
+            pose.Pitch = pitch;
+            pose.Height = height;
+            // Less when there is no room behind.
+            if (share > 0f) pose.Back = back * lies / (isOnBack ? GettingUp.BackOnBack : GettingUp.BackOnBelly);
         }
 
         private static float Limit(float share) => Math.Max(0f, Math.Min(1f, share));

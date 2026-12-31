@@ -29,7 +29,6 @@ namespace ProjectZ.Tests
                 Assert.That(now.Back, Is.EqualTo(before.Back).Within(step * metresPerSecond), $"back at {t}");
                 Assert.That(now.Height, Is.EqualTo(before.Height).Within(step * metresPerSecond), $"height at {t}");
                 Assert.That(now.Pitch, Is.EqualTo(before.Pitch).Within(7f), $"pitch at {t}");
-                Assert.That(now.Height, Is.GreaterThanOrEqualTo(0f));
                 before = now;
             }
         }
@@ -42,10 +41,37 @@ namespace ProjectZ.Tests
                 for (float t = 0f; t < ArrivalScene.Seconds; t += 0.25f)
                 {
                     ScenePose pose = ArrivalScene.At(kind, t, 0f);
-                    Assert.That(pose.Back, Is.Zero);
+                    // At the beach it gets up towards the land, so nothing has to be free behind it.
+                    if (kind != ArrivalKind.Shipwreck) Assert.That(pose.Back, Is.Zero);
                     Assert.That(float.IsNaN(pose.State.Phase), Is.False);
                 }
             }
         }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void GettingUp_AnyMoment_TouchesTheGroundAndMovesWithoutJumps(bool isOnBack)
+        {
+            const float step = 0.005f, thigh = 0.43f, shin = 0.47f;
+            float[] before = null;
+            for (float share = step; share < 1f; share += step)
+            {
+                var pose = new BodyPose();
+                BodyMotion.PoseHuman(pose, new BodyState { Arms = isOnBack ? ArmPose.Spread : ArmPose.Drag, Rise = share }, thigh, shin);
+                (float pitch, float height, _) = GettingUp.Root(isOnBack, share);
+                float hips = height + (thigh + shin) * Cos(pitch) - pose.HipsDrop, lowest = hips;
+                foreach (Bone leg in new[] { Bone.LegL, Bone.LegR })
+                {
+                    float upper = pitch + pose.Angles[(int)leg * 3], knee = hips - thigh * Cos(upper);
+                    lowest = System.Math.Min(lowest, System.Math.Min(knee, knee - shin * Cos(upper + pose.Angles[(int)leg * 3 + 3])));
+                }
+
+                Assert.That(lowest, Is.InRange(-0.07f, 0.2f), $"at {share}");
+                if (before != null) for (int i = 0; i < before.Length; i++) Assert.That(pose.Angles[i], Is.EqualTo(before[i]).Within(6f), $"angle {i} at {share}");
+                before = pose.Angles;
+            }
+        }
+
+        private static float Cos(float degrees) => (float)System.Math.Cos(degrees * System.Math.PI / 180);
     }
 }

@@ -42,7 +42,7 @@ namespace ProjectZ.Gameplay
         /// <summary>What it does when it is thrown. None for everything that is not thrown.</summary>
         [field: SerializeField] public ThrowKind Throws { get; private set; }
 
-        /// <summary>For something that is thrown: what is seen in the hand and in the air.</summary>
+        /// <summary>What is seen on the ground, and in the hand and in the air when it is thrown. A weapon has its own.</summary>
         [field: SerializeField] public Mesh Model { get; private set; }
 
         /// <summary>Something large needs both hands and a quiet place. Everything else also works while walking.</summary>

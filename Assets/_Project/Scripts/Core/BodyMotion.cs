@@ -231,6 +231,9 @@ namespace ProjectZ.Core
         /// <summary>Progress of climbing from 0 to 1.</summary>
         public float Climb;
 
+        /// <summary>Progress of getting up from the ground from 0 to 1, out of the pose of the arms.</summary>
+        public float Rise;
+
         /// <summary>Seconds, for breathing and swaying.</summary>
         public float Time;
     }
@@ -293,6 +296,12 @@ namespace ProjectZ.Core
 
         public static void PoseHuman(BodyPose pose, in BodyState state, float thigh, float shin)
         {
+            if (state.Rise > 0f)
+            {
+                GetUp(pose, state, thigh, shin);
+                return;
+            }
+
             pose.WeaponRoll = 0f;
             float stride = StrideAngle(state.Speed);
             float left = Step(pose, Bone.LegL, Bone.ShinL, state, stride, 0f, 1f - LimpShare * state.LimpLeft, thigh, shin);
@@ -338,6 +347,18 @@ namespace ProjectZ.Core
             else if (state.IsSleeping) PoseAsleep(pose, breath);
             else if (state.Arms == ArmPose.Drag) PoseDrag(pose, state);
             else if (state.Arms == ArmPose.Spread) PoseSpread(pose, state, breath);
+        }
+
+        private static void GetUp(BodyPose pose, BodyState state, float thigh, float shin)
+        {
+            float share = state.Rise;
+            bool isOnBack = state.Arms == ArmPose.Spread;
+            state.Rise = 0f;
+            PoseHuman(pose, state, thigh, shin);
+            var lying = (float[])pose.Angles.Clone();
+            state.Arms = ArmPose.Relaxed;
+            PoseHuman(pose, state, thigh, shin);
+            GettingUp.Pose(pose, lying, isOnBack, share);
         }
 
         private static void PoseDrag(BodyPose pose, in BodyState state)
