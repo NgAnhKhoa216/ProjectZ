@@ -2,7 +2,7 @@
 
 Usage: python3 tools/art/generate_items.py
 Needs numpy and Pillow. Every item is built of a few solid shapes and drawn from the same side with the same light.
-The weapons are read from BodyModel.cs, so they look like the ones in the hand. A picture has the name of its config.
+The weapons, except guns, are read from BodyModel.cs, so they look like the ones in the hand. A picture has the name of its config.
 """
 import os
 import re
@@ -315,7 +315,8 @@ def make_items():
     for x in (-0.5, 0.5):
         m.box(x, -0.34, -0.05, 0.12, 0.42, 0.5, "#454e3d")
 
-    for name in ("Pistol", "Shotgun", "Smg", "HuntingRifle", "AssaultRifle", "Machete", "SpikedBat", "Axe", "SniperRifle", "Chainsaw", "Knife", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"):
+    # Guns are made of curved outlines, which are not read here. Their pictures were drawn once from the finished models.
+    for name in ("Machete", "SpikedBat", "Axe", "Chainsaw", "Knife", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"):
         model = weapon(name)
         if name == "SpikedBat":
             # In the game they are made in a loop, which is not read.

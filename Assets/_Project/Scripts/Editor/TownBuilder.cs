@@ -312,7 +312,9 @@ namespace ProjectZ.Editor
             (string texture, string hex, float metres) = TownLooks.Of(look);
             ColorUtility.TryParseHtmlString(hex, out Color color);
             Material material = CreateMaterial($"Town{look}", color);
-            material.SetFloat("_Smoothness", 0.08f);
+            // Paint and windows shine, and everything else is dusty.
+            bool isPaint = look == Look.CarRed || look == Look.CarBlue || look == Look.CarWhite || look == Look.ArmyGreen;
+            material.SetFloat("_Smoothness", look == Look.Glass ? 0.82f : isPaint ? 0.42f : 0.08f);
             if (look == Look.WindowGlass) MakeTransparent(material, 0.32f);
             if (look == Look.Water) material.SetFloat("_Smoothness", 0.82f);
             if (texture == null) return material;

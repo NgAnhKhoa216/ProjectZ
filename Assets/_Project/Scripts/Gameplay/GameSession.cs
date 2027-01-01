@@ -37,6 +37,9 @@ namespace ProjectZ.Gameplay
         /// <summary>True on a guest's computer, where the host's game is only shown.</summary>
         public bool IsReplica { get; private set; }
 
+        /// <summary>A guest does not know yet where everybody is, and must not show anything.</summary>
+        public bool IsWaitingForHost { get; private set; }
+
         /// <summary>Set in co-op, where only the host can restart. Null restarts this scene.</summary>
         public Action RestartHandler { get; set; }
 
@@ -183,11 +186,12 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>From now on time and kills only change through Mirror.</summary>
-        public void BecomeReplica() => IsReplica = true;
+        public void BecomeReplica() => IsReplica = IsWaitingForHost = true;
 
         /// <summary>Copies the host's values.</summary>
         public void Mirror(int day, float hour, int kills)
         {
+            IsWaitingForHost = false;
             Clock.Mirror(day, hour);
             Kills = kills;
         }

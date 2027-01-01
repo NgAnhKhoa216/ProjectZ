@@ -63,8 +63,11 @@ namespace ProjectZ.Gameplay
         // The dead and sleepers have no collider, so a hidden floor does not find them.
         private void LateUpdate()
         {
-            if (isLying) skin.forceRenderingOff = BuildingRoof.Hides(transform.position);
+            if (isLying) skin.forceRenderingOff = BuildingRoof.Hides(bones[0].position);
         }
+
+        /// <summary>From now on something else moves the bones of a dead body.</summary>
+        public void LetGo() => isLying = true;
 
         /// <summary>The speed and the step are filled in here.</summary>
         /// <param name="state">What it does.</param>

@@ -392,6 +392,43 @@
     border-color: rgb(232, 150, 62);
 }
 
+/* The dashboards of the vehicles. tools/art/generate_dashboards.py draws them. */
+.z-dash-standard {
+    background-image: url("../Textures/Dashboard/Standard.png");
+}
+
+.z-dash-heavy {
+    background-image: url("../Textures/Dashboard/Heavy.png");
+}
+
+.z-dash-sports {
+    background-image: url("../Textures/Dashboard/Sports.png");
+}
+
+.z-lamp-light {
+    background-image: url("../Textures/Dashboard/LampLight.png");
+}
+
+.z-lamp-battery {
+    background-image: url("../Textures/Dashboard/LampBattery.png");
+}
+
+.z-lamp-engine {
+    background-image: url("../Textures/Dashboard/LampEngine.png");
+}
+
+.z-lamp-fuel {
+    background-image: url("../Textures/Dashboard/LampFuel.png");
+}
+
+.z-lamp-window {
+    background-image: url("../Textures/Dashboard/LampWindow.png");
+}
+
+.z-lamp-snow {
+    background-image: url("../Textures/Dashboard/LampSnow.png");
+}
+
 /* Below the pointer while something is dragged. */
 .z-tile--target {
     background-color: rgba(70, 110, 50, 0.55);

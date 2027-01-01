@@ -184,6 +184,11 @@ Items are `ItemConfig` assets, and an inventory slot refers to one directly. `Co
 
 All tuning lives in assets under `Assets/_Project/Configs/`.
 
+Vehicles are built by `VehicleModel` and guns by `BodyModel.Weapon` from `MeshShape.AddProfile`, which cuts an outline
+seen from the side and gives it a width. `DashboardView` turns needles over a picture; the places of its dials are also in
+`tools/art/generate_dashboards.py`. `Vehicle.RunOver` tells the zombie how fast it is thrown (`ZombieController.Ram`), and
+`Ragdoll` lets go of its bones when it dies. Guests work the speed out from the car next to it, so no message changed.
+
 ## Networking
 
 Netcode for GameObjects 2.14 over Unity Transport, with the host authoritative.

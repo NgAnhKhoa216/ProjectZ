@@ -58,11 +58,11 @@ namespace ProjectZ.UI
         private Label promptKey;
         private Label prompt;
         private VisualElement car;
-        private Label carSpeed;
+        private DashboardView dashboard;
+        private float drivenSeconds;
         private Label carProblem;
-        private StatBar fuel;
-        private StatBar engine;
         private VisualElement driverKeys;
+        private VisualElement carWords;
         private VisualElement messages;
         private VisualElement noticePanel;
         private VisualElement searchBar;
@@ -169,6 +169,8 @@ namespace ProjectZ.UI
             CountFrames();
             RefreshMaps();
             RefreshArrival();
+            // Needles must not jump.
+            RefreshCar();
             untilRefresh -= Time.unscaledDeltaTime;
             if (untilRefresh > 0f) return;
             untilRefresh = SecondsBetweenRefreshes;
@@ -180,7 +182,6 @@ namespace ProjectZ.UI
             RefreshMoods();
             RefreshBuilding();
             RefreshMessages();
-            RefreshCar();
             GamePanel open = player.Health.IsDead ? GamePanel.None : input.Panel;
             UiStyle.Show(play, open == GamePanel.None && input.ArrivalLeft <= 0f && !player.Health.IsDead && !session.IsRescued);
             // What the story says comes later.
@@ -208,7 +209,14 @@ namespace ProjectZ.UI
             // The host forgets it before everybody has seen the end.
             if (session.Arrival > 0 && session.Arrival <= 3) arrivalKind = (ArrivalKind)(session.Arrival - 1);
             bool isShown = input.ArrivalLeft > 0f;
-            UiStyle.Show(arrival, isShown);
+            UiStyle.Show(arrival, isShown || input.IsArrivalDue);
+            if (!isShown && input.IsArrivalDue)
+            {
+                // Without it a guest saw the whole team stand in the street for a moment.
+                arrival.ShowWaiting(session.IsWaitingForHost);
+                return;
+            }
+
             bool isFilm = input.ArrivalLeft > LocalPlayerInput.SceneSeconds;
             if (isFilm && film == null && (int)arrivalKind < films.Length && films[(int)arrivalKind] != null) film = new ArrivalFilm(gameObject, films[(int)arrivalKind]);
             film?.SetVolume(1f);
@@ -411,31 +419,18 @@ namespace ProjectZ.UI
 
         private VisualElement CreateDashboard()
         {
-            VisualElement panel = UiStyle.CreatePanel(10f);
-            panel.style.width = 400f;
-            panel.style.marginBottom = 8f;
-            panel.style.alignItems = Align.Center;
-            VisualElement line = UiStyle.CreateLine();
-            fuel = new StatBar("FUEL %");
-            engine = new StatBar("ENGINE %");
-            fuel.style.width = engine.style.width = 110f;
-            carSpeed = UiStyle.CreateHead("", 36, TextAnchor.MiddleCenter);
-            carSpeed.style.width = 70f;
-            Label unit = UiStyle.CreateFaint("km/h", 12, TextAnchor.MiddleCenter);
-            var middle = new VisualElement();
-            middle.style.marginLeft = middle.style.marginRight = 22f;
-            middle.Add(carSpeed);
-            middle.Add(unit);
-            line.Add(fuel);
-            line.Add(middle);
-            line.Add(engine);
-            panel.Add(line);
-            panel.Add(carProblem = UiStyle.CreateText("", 14));
+            var column = new VisualElement();
+            column.style.marginBottom = 6f;
+            column.style.alignItems = Align.Center;
+            VisualElement words = UiStyle.CreatePanel(6f);
+            words.Add(carProblem = UiStyle.CreateText("", 14));
             carProblem.style.color = UiStyle.Warning;
-            carProblem.style.marginTop = 6f;
-            panel.Add(driverKeys = UiStyle.CreateKeys(("W S", "drive"), ("A D", "steer"), ("Space", "brake"), ("F", "light")));
-            driverKeys.style.marginTop = 6f;
-            return panel;
+            words.Add(driverKeys = UiStyle.CreateKeys(("W S", "drive"), ("A D", "steer"), ("Space", "brake"), ("F", "light")));
+            words.style.alignItems = Align.Center;
+            words.style.marginBottom = 6f;
+            column.Add(carWords = words);
+            column.Add(dashboard = new DashboardView());
+            return column;
         }
 
         private void AddScreens()
@@ -791,11 +786,14 @@ namespace ProjectZ.UI
         {
             Vehicle used = player.Car;
             UiStyle.Show(car, used != null && !player.Health.IsDead);
-            messages.style.marginBottom = used != null ? 96f : 0f;
-            if (used == null) return;
-            carSpeed.text = $"{Mathf.Abs(used.Speed) * 3.6f:0}";
-            fuel.Set(used.Fuel * 100f, 100f);
-            engine.Set(used.Health * 100f, 100f);
+            drivenSeconds = used == null ? 0f : drivenSeconds + Time.deltaTime;
+            if (used == null)
+            {
+                messages.style.marginBottom = 0f;
+                return;
+            }
+
+            dashboard.Refresh(used, session.Clock.Hour, session.Weather.Temperature(session.Clock.Hour));
             string problem = used.Health <= 0f ? "The engine is broken. Use scrap to repair it"
                 : used.Fuel <= 0f ? "The tank is empty. Use a fuel can"
                 : used.IsStarting ? (used.Road.IsCold ? "The engine is cold and does not start yet..." : "Starting...")
@@ -806,7 +804,13 @@ namespace ProjectZ.UI
                 : used.Road.IsWet ? "The road is wet and slippery" : "";
             carProblem.text = problem;
             UiStyle.Show(carProblem, problem.Length > 0);
-            UiStyle.Show(driverKeys, used.Driver == player);
+            // Long enough to read them.
+            const float secondsWithKeys = 12f;
+            bool hasKeys = used.Driver == player && drivenSeconds < secondsWithKeys;
+            UiStyle.Show(driverKeys, hasKeys);
+            UiStyle.Show(carWords, hasKeys || problem.Length > 0);
+            // Above everything that belongs to the car.
+            messages.style.marginBottom = 132f + (problem.Length > 0 ? 30f : 0f) + (hasKeys ? 30f : 0f);
         }
 
         private void ShowEnd()

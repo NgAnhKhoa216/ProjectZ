@@ -44,6 +44,7 @@ namespace ProjectZ.Gameplay
         private float flinch;
         private float fallen;
         private bool fallsForward;
+        private Ragdoll ragdoll;
 
         private void Start()
         {
@@ -71,6 +72,13 @@ namespace ProjectZ.Gameplay
 
             flinch = Mathf.Max(0f, flinch - Time.deltaTime / FlinchSeconds);
             climbed = zombie.Brain.State == ZombieState.Climbing ? climbed + Time.deltaTime / ZombieController.ClimbSeconds : 0f;
+            if (ragdoll != null)
+            {
+                flashLeft -= Time.deltaTime;
+                if (flashLeft <= 0f) Paint();
+                return;
+            }
+
             // It lies still after the fall, so nothing needs to be calculated any more.
             if (isDead && fallen >= 1f && flashLeft <= 0f) return;
             if (isDead) Fall();
@@ -159,6 +167,12 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        // It hangs on nothing any more.
+        private void OnDestroy()
+        {
+            if (ragdoll != null) Destroy(ragdoll.gameObject);
+        }
+
         private void OnDamaged(float amount)
         {
             // Fire takes a little all the time.
@@ -172,6 +186,11 @@ namespace ProjectZ.Gameplay
         {
             // Nothing is left of it. The blood does the rest.
             if (to == ZombieState.Dead && zombie.BurstRange > 0f) body.gameObject.SetActive(false);
+            else if (to == ZombieState.Dead && zombie.Ram != Vector3.zero && !zombie.IsAnimal)
+            {
+                ragdoll = Ragdoll.Throw(figure, transform, zombie.Ram, zombie.IsReplica);
+                if (ragdoll != null) figure.LetGo();
+            }
 
             Paint();
         }

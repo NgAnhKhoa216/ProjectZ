@@ -350,6 +350,9 @@ namespace ProjectZ.Gameplay
             Send(intent);
         }
 
+        /// <summary>The story begins in this frame, or the host has not said yet whether there is one.</summary>
+        public bool IsArrivalDue => session.IsWaitingForHost || !hasArrived && session.Arrival != 0;
+
         /// <summary>At the start of a new game the character lies there, and only the story can be skipped.</summary>
         private bool IsArriving()
         {
@@ -359,6 +362,13 @@ namespace ProjectZ.Gameplay
                 arrival = (ArrivalKind)Mathf.Clamp(session.Arrival - 1, 0, FilmSeconds.Length - 1);
                 ArrivalLeft = ArrivalSeconds;
                 if (ArrivalStage.Current != null) ArrivalStage.Current.Prepare(arrival);
+            }
+
+            if (session.IsWaitingForHost)
+            {
+                if (menu.WasPressedThisFrame()) session.ReturnToMenu();
+                StandStill();
+                return true;
             }
 
             if (ArrivalLeft <= 0f) return false;

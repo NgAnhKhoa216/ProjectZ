@@ -67,6 +67,119 @@ namespace ProjectZ.TownPlan
             AddFace((0f, 0f, 1f), (x0, y0, z1), (x1, y0, z1), (a1, y1, b1), (a0, y1, b1));
         }
 
+        /// <summary>
+        /// Cuts an outline that is seen from the side, and gives it a width. With an inner side it becomes two
+        /// plates, one on the left and one on the right.
+        /// </summary>
+        /// <param name="outline">z and y of the corners in order. It may have dents, but must not cross itself.</param>
+        /// <param name="outer">From the middle to the outer side at a z and y.</param>
+        /// <param name="inner">The same for the inner side, or null for a solid piece.</param>
+        public void AddProfile((float Z, float Y)[] outline, Func<float, float, float> outer, Func<float, float, float> inner = null)
+        {
+            float area = 0f;
+            for (int i = 0; i < outline.Length; i++)
+            {
+                (float Z, float Y) a = outline[i], b = outline[(i + 1) % outline.Length];
+                area += a.Z * b.Y - b.Z * a.Y;
+            }
+
+            if (area < 0f) Array.Reverse(outline = ((float, float)[])outline.Clone());
+            List<int> ears = CutEars(outline);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                if (side < 0f && inner == null) continue;
+                Func<float, float, float> far = (z, y) => side * outer(z, y), near = (z, y) => inner == null ? -outer(z, y) : side * inner(z, y);
+                for (int i = 0; i < outline.Length; i++)
+                {
+                    (float Z, float Y) a = outline[i], b = outline[(i + 1) % outline.Length];
+                    AddFace((0f, a.Z - b.Z, b.Y - a.Y), (near(a.Z, a.Y), a.Y, a.Z), (far(a.Z, a.Y), a.Y, a.Z), (far(b.Z, b.Y), b.Y, b.Z), (near(b.Z, b.Y), b.Y, b.Z));
+                }
+
+                AddSide(far, side > 0f);
+                AddSide(near, side < 0f);
+            }
+
+            void AddSide(Func<float, float, float> x, bool isRight)
+            {
+                int first = Positions.Count / 3;
+                foreach ((float z, float y) in outline)
+                {
+                    Positions.Add(x(z, y));
+                    Positions.Add(y);
+                    Positions.Add(z);
+                    Uvs.Add(z);
+                    Uvs.Add(y);
+                }
+
+                for (int i = 0; i < ears.Count; i += 3)
+                {
+                    Triangles.Add(first + ears[i]);
+                    Triangles.Add(first + ears[isRight ? i + 2 : i + 1]);
+                    Triangles.Add(first + ears[isRight ? i + 1 : i + 2]);
+                }
+            }
+        }
+
+        /// <summary>Divides an outline, counterclockwise with z to the right, into triangles.</summary>
+        private static List<int> CutEars((float Z, float Y)[] outline)
+        {
+            var left = new List<int>();
+            var result = new List<int>();
+            for (int i = 0; i < outline.Length; i++) left.Add(i);
+            while (left.Count > 2)
+            {
+                int ear = -1;
+                float widest = 0f;
+                for (int i = 0; i < left.Count; i++)
+                {
+                    int a = left[(i + left.Count - 1) % left.Count], b = left[i], c = left[(i + 1) % left.Count];
+                    float area = Cross(a, b, c);
+                    if (area <= 1e-9f) continue;
+                    bool isFree = true;
+                    foreach (int other in left)
+                    {
+                        if (other == a || other == b || other == c) continue;
+                        if (Cross(a, b, other) >= 0f && Cross(b, c, other) >= 0f && Cross(c, a, other) >= 0f) isFree = false;
+                    }
+
+                    // The one with the widest corner, or there would be long splinters.
+                    float around = Length(a, b) + Length(b, c) + Length(c, a), shape = area / (around * around);
+                    if (!isFree || shape <= widest) continue;
+                    widest = shape;
+                    ear = i;
+                }
+
+                // Only what lies on a line is left.
+                if (ear < 0) break;
+                result.Add(left[(ear + left.Count - 1) % left.Count]);
+                result.Add(left[ear]);
+                result.Add(left[(ear + 1) % left.Count]);
+                left.RemoveAt(ear);
+            }
+
+            return result;
+
+            float Cross(int a, int b, int c) => (outline[b].Z - outline[a].Z) * (outline[c].Y - outline[a].Y) - (outline[b].Y - outline[a].Y) * (outline[c].Z - outline[a].Z);
+
+            float Length(int a, int b) => (float)Math.Sqrt((outline[a].Z - outline[b].Z) * (outline[a].Z - outline[b].Z) + (outline[a].Y - outline[b].Y) * (outline[a].Y - outline[b].Y));
+        }
+
+        /// <summary>Adds another shape at a place on the ground.</summary>
+        /// <param name="isTurned">Whether what looked along z looks along x.</param>
+        public void AddShape(MeshShape other, float x, float z, bool isTurned)
+        {
+            int first = Positions.Count / 3;
+            for (int i = 0; i < other.Positions.Count; i += 3)
+            {
+                Positions.Add(x + (isTurned ? other.Positions[i + 2] : other.Positions[i]));
+                Positions.Add(other.Positions[i + 1]);
+                Positions.Add(z + (isTurned ? -other.Positions[i] : other.Positions[i + 2]));
+            }
+
+            Uvs.AddRange(other.Uvs);
+            foreach (int corner in other.Triangles) Triangles.Add(first + corner);
+        }
+
         /// <summary>A rectangle that lies flat.</summary>
         public void AddFlat(float x, float y, float z, float width, float depth) => AddFace((0f, 1f, 0f),
             (x - width / 2f, y, z - depth / 2f), (x - width / 2f, y, z + depth / 2f),

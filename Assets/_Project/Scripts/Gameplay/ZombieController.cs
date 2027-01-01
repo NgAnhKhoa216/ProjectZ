@@ -79,6 +79,10 @@ namespace ProjectZ.Gameplay
         private float chokeLeft;
         private bool isShownBurning;
 
+        /// <summary>The speed that a car gave it just now, or zero. A dead one flies with it.</summary>
+        public Vector3 Ram { get; private set; }
+        public bool IsReplica => isReplica;
+
         /// <summary>Raised when it screams, with the place and how far it carries.</summary>
         public event Action<Vector3, float> Screamed;
 
@@ -163,6 +167,8 @@ namespace ProjectZ.Gameplay
                 // Of a dead one it tells whether there is meat.
                 if (carcass != null) carcass.Mirror(health > 0f);
                 health = 0f;
+                // The host only says that it is dead. What else it was can be seen.
+                if (Brain.State != ZombieState.Dead) Ram = Vehicle.ThrowAt(transform.position);
             }
 
             Health.Mirror(health * Health.Max, Health.Max);
@@ -372,6 +378,20 @@ namespace ProjectZ.Gameplay
             if (Health.IsDead || config.IsUnstoppable) return;
             push = away;
             Brain.Stagger(seconds);
+        }
+
+        /// <summary>A car hits it. Whoever survives is thrown back.</summary>
+        /// <param name="amount">Of damage.</param>
+        /// <param name="speed">That it gets, in metres per second.</param>
+        public void TakeRam(float amount, Vector3 speed)
+        {
+            const float mostPush = 7f, seconds = 1.3f;
+            Ram = speed;
+            TakeHit(amount, Random.value < 0.4f ? HitZone.Leg : HitZone.Body);
+            if (Health.IsDead) return;
+            Ram = Vector3.zero;
+            speed.y = 0f;
+            Stagger(Vector3.ClampMagnitude(speed, mostPush), seconds);
         }
 
         public void TakeDamage(float amount) => TakeHit(amount, HitZone.Body);

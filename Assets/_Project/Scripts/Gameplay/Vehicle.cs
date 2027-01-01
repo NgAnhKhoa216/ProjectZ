@@ -103,6 +103,7 @@ namespace ProjectZ.Gameplay
         /// <summary>The key is turned, but the engine does not run yet. In the cold that takes longer.</summary>
         public bool IsStarting => Driver != null && motion.CanRun && untilStarted > 0f;
         public bool IsOpen => spec.IsOpen;
+        public VehicleKind Kind => kind;
         public float EnginePitch => spec.EnginePitch;
 
         /// <summary>The weather around the driver, or a mild day without one.</summary>
@@ -391,9 +392,27 @@ namespace ProjectZ.Gameplay
             // Those who are gone would stay in the list forever.
             if (lastHits.Count > 40) lastHits.Clear();
             lastHits[victim] = Time.time;
-            victim.TakeHit(ramDamage * spec.Ram * speed * speed, UnityEngine.Random.value < 0.4f ? HitZone.Leg : HitZone.Body);
+            victim.TakeRam(ramDamage * spec.Ram * speed * speed, ThrowOf(victim.transform.position));
             motion.SlowDown(1f - 0.1f / spec.Ram);
             motion.Hurt(spec.Tuning.victimDamage);
+        }
+
+        /// <summary>Ahead of it and to the nearer side, a little faster than it drives.</summary>
+        private Vector3 ThrowOf(Vector3 place)
+        {
+            const float most = 17f;
+            float speed = Mathf.Min(most, Mathf.Abs(motion.Speed)), side = Mathf.Clamp(transform.InverseTransformPoint(place).x / (spec.Width / 2f), -1f, 1f);
+            // A tall front throws ahead, and a low one over the bonnet.
+            float up = spec.Height > 2f ? 0.12f : 0.3f;
+            return transform.forward * (Mathf.Sign(motion.Speed) * speed * 1.1f) + transform.right * (side * speed * 0.4f) + Vector3.up * (1f + speed * up);
+        }
+
+        /// <summary>What a car does to somebody who dies at a place, or zero when none is there. For guests.</summary>
+        public static Vector3 ThrowAt(Vector3 place)
+        {
+            const float range = 2.5f;
+            foreach (Vehicle car in Cars) if (Mathf.Abs(car.motion.Speed) >= car.minRamSpeed && car.DistanceTo(place) <= range) return car.ThrowOf(place);
+            return Vector3.zero;
         }
 
         private void MakeNoise(float deltaTime)

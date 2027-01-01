@@ -99,6 +99,17 @@ namespace ProjectZ.UI
             return bar;
         }
 
+        /// <summary>Black, until it is known what to show.</summary>
+        public void ShowWaiting(bool isForHost)
+        {
+            UiStyle.Show(screen, false);
+            UiStyle.Show(picture, false);
+            UiStyle.Show(hint, false);
+            style.backgroundColor = Color.black;
+            line.text = isForHost ? "Waiting for the host...     Esc   Menu" : "";
+            line.style.opacity = 0.6f;
+        }
+
         /// <summary>Over the scene in which the character gets up, between two black bars. It cannot be skipped.</summary>
         /// <param name="kind">How they came here.</param>
         /// <param name="time">Seconds since the scene began.</param>
@@ -122,6 +133,7 @@ namespace ProjectZ.UI
         {
             (string look, (float At, string Text)[] lines) = Stories[(int)kind];
             bool hasFilm = film != null && film.IsShown;
+            UiStyle.Show(hint, true);
             if (hasFilm && !isFilmShown) screen.style.backgroundImage = Background.FromRenderTexture(film.Picture);
             isFilmShown = hasFilm;
             UiStyle.Show(screen, hasFilm);

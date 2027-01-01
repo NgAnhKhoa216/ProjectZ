@@ -384,42 +384,145 @@ namespace ProjectZ.Editor
             void Part(Dye dye, float y, float z, float width, float height, float depth, float x = 0f) =>
                 model.Box(Bone.Hips, dye, x, y, z, width, height, depth);
 
+            void Cut(Dye dye, float halfWidth, params (float Z, float Y)[] outline)
+            {
+                int first = model.Shape.Uvs.Count;
+                model.Shape.AddProfile(outline, (z, y) => halfWidth);
+                model.Paint(Bone.Hips, dye, first);
+            }
+
+            void Tube(Dye dye, float y, float from, float to, float radius, float x = 0f)
+            {
+                int first = model.Shape.Uvs.Count;
+                model.Shape.AddCylinder(x, y, (from + to) / 2f, radius, to - from, 2, 10);
+                model.Paint(Bone.Hips, dye, first);
+            }
+
+            // Round the trigger, which is in it.
+            void Guard(float back, float front, float top, float bottom)
+            {
+                Cut(Dye.Hair, 0.006f, (back, bottom), (front - 0.012f, bottom), (front, bottom + 0.016f), (front, top), (front - 0.006f, top), (front - 0.007f, bottom + 0.018f), (front - 0.016f, bottom + 0.006f), (back, bottom + 0.006f));
+                float middle = (back + front) / 2f;
+                Cut(Dye.Skin, 0.004f, (middle, top), (middle + 0.01f, top), (middle + 0.006f, bottom + 0.012f), (middle - 0.002f, bottom + 0.014f));
+            }
+
+            // Wood from the grip to the shoulder, with a pad.
+            void Stock(Dye dye, float halfWidth, float end)
+            {
+                Cut(dye, halfWidth, (-0.03f, 0.036f), (-0.01f, -0.014f), (-0.05f, -0.03f), (-0.1f, -0.044f), (end + 0.016f, -0.098f), (end + 0.012f, 0.014f), (-0.14f, 0.012f), (-0.08f, 0.026f));
+                Cut(Dye.Dark, halfWidth + 0.001f, (end, 0.016f), (end + 0.016f, 0.014f), (end + 0.018f, -0.098f), (end + 0.004f, -0.1f));
+            }
+
+            void Bolt(float z, float y)
+            {
+                Part(Dye.Skin, y - 0.006f, z, 0.05f, 0.011f, 0.012f, 0.03f);
+                Part(Dye.Dark, y - 0.02f, z - 0.004f, 0.02f, 0.02f, 0.02f, 0.06f);
+            }
+
+            // Wider at both ends, with knobs and two rings.
+            void Scope(float y, float from, float to, float radius, float wide)
+            {
+                float length = to - from;
+                Tube(Dye.Dark, y, from, to, radius);
+                Tube(Dye.Dark, y, from, from + length * 0.2f, radius * 1.35f);
+                Tube(Dye.Dark, y, to - length * 0.24f, to, wide);
+                Tube(Dye.Dark, y, to - length * 0.32f, to - length * 0.24f, (radius + wide) / 2f);
+                Tube(Dye.Shirt, y, to, to + 0.002f, wide * 0.85f);
+                Part(Dye.Hair, y + radius - 0.004f, from + length * 0.46f, 0.02f, 0.016f, 0.022f);
+                Part(Dye.Hair, y - 0.01f, from + length * 0.46f, 0.016f, 0.02f, 0.022f, radius + 0.006f);
+                foreach (float share in new[] { 0.3f, 0.62f }) Part(Dye.Hair, y - radius - 0.034f, from + length * share, radius * 2.3f, radius * 2f + 0.032f, 0.018f);
+            }
+
             // Steel is Hair, wood is Trousers, black is Dark, light steel is Skin and brass is Detail.
             switch (name)
             {
                 case "Pistol":
-                    Part(Dye.Dark, -0.07f, 0f, 0.035f, 0.12f, 0.055f);
-                    Part(Dye.Hair, 0.045f, 0.055f, 0.04f, 0.045f, 0.21f);
+                    // The slide with its grooves, the frame, a leaning grip, and the sights.
+                    Cut(Dye.Hair, 0.019f, (-0.062f, 0.046f), (0.16f, 0.046f), (0.166f, 0.056f), (0.162f, 0.084f), (-0.05f, 0.088f), (-0.066f, 0.074f));
+                    for (int i = 0; i < 5; i++) Cut(Dye.Dark, 0.0195f, (-0.05f + i * 0.011f, 0.052f), (-0.046f + i * 0.011f, 0.052f), (-0.042f + i * 0.011f, 0.082f), (-0.046f + i * 0.011f, 0.082f));
+                    Part(Dye.Dark, 0.062f, 0.055f, 0.012f, 0.018f, 0.045f, 0.015f);
+                    Cut(Dye.Dark, 0.016f, (-0.07f, 0.03f), (0.15f, 0.026f), (0.158f, 0.046f), (-0.066f, 0.05f));
+                    Cut(Dye.Dark, 0.018f, (-0.066f, 0.04f), (-0.008f, 0.034f), (-0.024f, -0.078f), (-0.034f, -0.084f), (-0.08f, -0.078f), (-0.056f, -0.01f));
+                    Cut(Dye.Trousers, 0.0205f, (-0.054f, 0.014f), (-0.02f, 0.014f), (-0.033f, -0.06f), (-0.07f, -0.06f));
+                    Guard(-0.01f, 0.052f, 0.032f, -0.012f);
+                    Part(Dye.Dark, 0.084f, -0.045f, 0.026f, 0.01f, 0.012f);
+                    Part(Dye.Skin, 0.082f, 0.15f, 0.006f, 0.011f, 0.01f);
+                    Tube(Dye.Dark, 0.064f, 0.155f, 0.17f, 0.009f);
+                    Cut(Dye.Hair, 0.006f, (-0.078f, 0.07f), (-0.062f, 0.076f), (-0.062f, 0.056f), (-0.07f, 0.05f));
                     break;
                 case "Shotgun":
-                    Part(Dye.Trousers, -0.06f, -0.17f, 0.045f, 0.1f, 0.3f);
-                    Part(Dye.Hair, 0f, 0.08f, 0.05f, 0.08f, 0.24f);
-                    Part(Dye.Hair, 0.04f, 0.45f, 0.03f, 0.03f, 0.55f);
-                    Part(Dye.Trousers, 0f, 0.4f, 0.055f, 0.045f, 0.22f);
+                    Stock(Dye.Trousers, 0.022f, -0.34f);
+                    Cut(Dye.Hair, 0.022f, (-0.05f, -0.012f), (0.17f, -0.012f), (0.2f, 0.004f), (0.2f, 0.062f), (-0.02f, 0.066f), (-0.055f, 0.04f));
+                    Part(Dye.Dark, 0.024f, 0.09f, 0.012f, 0.024f, 0.075f, 0.018f);
+                    Guard(0.01f, 0.085f, -0.01f, -0.052f);
+                    Tube(Dye.Hair, 0.048f, 0.2f, 0.72f, 0.0135f);
+                    Tube(Dye.Dark, 0.018f, 0.2f, 0.64f, 0.0125f);
+                    Tube(Dye.Hair, 0.018f, 0.64f, 0.665f, 0.0155f);
+                    Part(Dye.Hair, 0.008f, 0.6f, 0.014f, 0.05f, 0.022f);
+                    // The pump with its grooves.
+                    Cut(Dye.Trousers, 0.024f, (0.29f, 0.002f), (0.3f, -0.014f), (0.49f, -0.014f), (0.5f, 0.002f), (0.5f, 0.032f), (0.29f, 0.032f));
+                    for (int i = 0; i < 7; i++) Part(Dye.Dark, -0.0155f, 0.315f + i * 0.027f, 0.05f, 0.04f, 0.006f);
+                    Part(Dye.Detail, 0.06f, 0.705f, 0.008f, 0.01f, 0.008f);
                     break;
                 case "Smg":
-                    Part(Dye.Dark, -0.08f, 0f, 0.035f, 0.12f, 0.05f);
-                    Part(Dye.Hair, 0.02f, 0.08f, 0.05f, 0.075f, 0.34f);
-                    Part(Dye.Dark, -0.17f, 0.13f, 0.03f, 0.2f, 0.05f);
-                    Part(Dye.Hair, 0.045f, 0.32f, 0.024f, 0.024f, 0.16f);
-                    Part(Dye.Dark, 0.02f, -0.19f, 0.03f, 0.05f, 0.2f);
+                    Cut(Dye.Hair, 0.02f, (-0.1f, 0.018f), (0.2f, 0.018f), (0.215f, 0.03f), (0.215f, 0.072f), (-0.09f, 0.076f), (-0.105f, 0.06f));
+                    Cut(Dye.Dark, 0.018f, (-0.085f, 0.022f), (0.1f, 0.022f), (0.095f, -0.004f), (-0.04f, -0.004f));
+                    Cut(Dye.Dark, 0.018f, (-0.042f, 0.008f), (0.008f, 0.004f), (-0.006f, -0.09f), (-0.052f, -0.09f));
+                    Guard(0.005f, 0.072f, 0f, -0.04f);
+                    // The magazine bends forward.
+                    Cut(Dye.Dark, 0.0155f, (0.095f, 0.024f), (0.14f, 0.024f), (0.146f, -0.06f), (0.164f, -0.13f), (0.19f, -0.185f), (0.148f, -0.198f), (0.118f, -0.13f), (0.1f, -0.06f));
+                    for (int i = 0; i < 3; i++) Cut(Dye.Hair, 0.0165f, (0.108f + i * 0.007f, -0.04f - i * 0.045f), (0.15f + i * 0.007f, -0.04f - i * 0.045f), (0.15f + i * 0.007f, -0.046f - i * 0.045f), (0.108f + i * 0.007f, -0.046f - i * 0.045f));
+                    Cut(Dye.Dark, 0.024f, (0.215f, 0.018f), (0.235f, 0.006f), (0.35f, 0.006f), (0.372f, 0.022f), (0.372f, 0.064f), (0.215f, 0.068f));
+                    for (int i = 0; i < 5; i++) Part(Dye.Hair, 0.04f, 0.24f + i * 0.026f, 0.05f, 0.016f, 0.01f);
+                    Tube(Dye.Hair, 0.044f, 0.37f, 0.425f, 0.012f);
+                    Tube(Dye.Dark, 0.044f, 0.425f, 0.445f, 0.016f);
+                    // Two rails and a plate at the shoulder, a cocking handle, and the sights.
+                    foreach (float y in new[] { 0.028f, 0.06f }) Tube(Dye.Hair, y, -0.29f, -0.1f, 0.007f);
+                    Cut(Dye.Dark, 0.018f, (-0.3f, 0.08f), (-0.285f, 0.082f), (-0.28f, -0.03f), (-0.3f, -0.04f));
+                    Part(Dye.Hair, 0.056f, 0.18f, 0.03f, 0.01f, 0.018f, -0.03f);
+                    Part(Dye.Dark, 0.074f, -0.06f, 0.022f, 0.016f, 0.022f);
+                    Cut(Dye.Dark, 0.006f, (0.345f, 0.062f), (0.375f, 0.062f), (0.366f, 0.09f), (0.354f, 0.09f));
                     break;
                 case "HuntingRifle":
-                    Part(Dye.Trousers, -0.05f, -0.2f, 0.045f, 0.1f, 0.34f);
-                    Part(Dye.Trousers, 0f, 0.18f, 0.05f, 0.05f, 0.5f);
-                    Part(Dye.Hair, 0.045f, 0.42f, 0.026f, 0.026f, 0.85f);
-                    Part(Dye.Dark, 0.095f, 0.08f, 0.04f, 0.04f, 0.26f);
+                    Stock(Dye.Trousers, 0.021f, -0.37f);
+                    Cut(Dye.Trousers, 0.024f, (-0.06f, 0.034f), (0.44f, 0.036f), (0.46f, 0.022f), (0.44f, 0.004f), (0.2f, -0.012f), (0.02f, -0.018f), (-0.06f, -0.02f));
+                    Guard(0f, 0.07f, -0.016f, -0.05f);
+                    Tube(Dye.Hair, 0.044f, -0.07f, 0.2f, 0.018f);
+                    Tube(Dye.Hair, 0.046f, 0.2f, 0.845f, 0.0115f);
+                    Tube(Dye.Dark, 0.046f, 0.835f, 0.85f, 0.013f);
+                    Part(Dye.Dark, 0.052f, 0.06f, 0.012f, 0.016f, 0.07f, 0.014f);
+                    Bolt(-0.03f, 0.044f);
+                    Scope(0.1f, -0.06f, 0.21f, 0.0125f, 0.021f);
+                    Cut(Dye.Hair, 0.004f, (0.8f, 0.056f), (0.83f, 0.056f), (0.826f, 0.074f), (0.816f, 0.074f));
                     break;
                 case "SniperRifle":
-                    Part(Dye.Dark, -0.06f, -0.22f, 0.05f, 0.12f, 0.36f);
-                    Part(Dye.Dark, 0f, 0.14f, 0.055f, 0.065f, 0.46f);
-                    Part(Dye.Hair, 0.045f, 0.55f, 0.03f, 0.03f, 1f);
-                    Part(Dye.Hair, 0.035f, 1.08f, 0.05f, 0.05f, 0.1f);
-                    Part(Dye.Hair, 0.11f, 0.08f, 0.055f, 0.055f, 0.36f);
-                    Part(Dye.Dark, 0.1f, 0.28f, 0.075f, 0.075f, 0.07f);
-                    Part(Dye.Dark, -0.1f, 0.12f, 0.035f, 0.1f, 0.08f);
-                    Part(Dye.Hair, -0.03f, 0.42f, 0.016f, 0.03f, 0.3f, 0.04f);
-                    Part(Dye.Hair, -0.03f, 0.42f, 0.016f, 0.03f, 0.3f, -0.04f);
+                    // A stock with a hole, a cheek rest and a pad.
+                    Cut(Dye.Dark, 0.02f, (-0.06f, 0.05f), (-0.06f, 0.014f), (-0.28f, 0f), (-0.28f, 0.05f));
+                    Cut(Dye.Dark, 0.02f, (-0.1f, 0.014f), (-0.05f, -0.03f), (-0.3f, -0.082f), (-0.3f, -0.045f));
+                    Cut(Dye.Dark, 0.023f, (-0.42f, 0.055f), (-0.27f, 0.055f), (-0.27f, -0.084f), (-0.41f, -0.1f));
+                    Cut(Dye.Hair, 0.018f, (-0.36f, 0.054f), (-0.34f, 0.08f), (-0.18f, 0.08f), (-0.16f, 0.05f));
+                    Cut(Dye.Trousers, 0.025f, (-0.435f, 0.06f), (-0.415f, 0.06f), (-0.405f, -0.105f), (-0.425f, -0.108f));
+                    Cut(Dye.Dark, 0.019f, (-0.05f, 0.01f), (0.004f, 0.008f), (-0.014f, -0.086f), (-0.064f, -0.086f));
+                    Cut(Dye.Dark, 0.026f, (-0.08f, 0.046f), (0.5f, 0.046f), (0.52f, 0.034f), (0.5f, 0.008f), (0.2f, -0.004f), (-0.07f, 0.002f));
+                    for (int i = 0; i < 4; i++) Part(Dye.Hair, 0.018f, 0.28f + i * 0.055f, 0.054f, 0.014f, 0.034f);
+                    Guard(0.006f, 0.07f, 0.004f, -0.032f);
+                    Cut(Dye.Hair, 0.016f, (0.085f, 0.004f), (0.165f, 0.004f), (0.17f, -0.09f), (0.09f, -0.096f));
+                    Tube(Dye.Hair, 0.058f, -0.08f, 0.22f, 0.02f);
+                    Tube(Dye.Hair, 0.058f, 0.22f, 0.56f, 0.0155f);
+                    Tube(Dye.Hair, 0.058f, 0.56f, 1.02f, 0.0125f);
+                    // A brake with three chambers.
+                    for (int i = 0; i < 3; i++) Part(Dye.Dark, 0.038f, 1.035f + i * 0.033f, 0.05f, 0.04f, 0.022f);
+                    Tube(Dye.Hair, 0.058f, 1.01f, 1.13f, 0.0145f);
+                    Bolt(-0.04f, 0.058f);
+                    Scope(0.13f, -0.1f, 0.3f, 0.017f, 0.031f);
+                    // Two legs, folded forward.
+                    Part(Dye.Dark, -0.004f, 0.46f, 0.05f, 0.016f, 0.03f);
+                    foreach (float x in new[] { -0.024f, 0.024f })
+                    {
+                        Tube(Dye.Hair, -0.006f, 0.46f, 0.66f, 0.0065f, x);
+                        Tube(Dye.Dark, -0.006f, 0.66f, 0.7f, 0.009f, x);
+                    }
+
                     break;
                 case "Chainsaw":
                     Part(Dye.Detail, -0.09f, 0.1f, 0.15f, 0.16f, 0.3f);
@@ -433,12 +536,26 @@ namespace ProjectZ.Editor
                     Part(Dye.Dark, -0.05f, 0.885f, 0.03f, 0.1f, 0.018f);
                     break;
                 case "AssaultRifle":
-                    Part(Dye.Dark, -0.08f, 0f, 0.035f, 0.12f, 0.05f);
-                    Part(Dye.Hair, 0.02f, 0.08f, 0.05f, 0.08f, 0.36f);
-                    Part(Dye.Dark, -0.15f, 0.14f, 0.032f, 0.18f, 0.07f);
-                    Part(Dye.Trousers, 0.025f, 0.36f, 0.052f, 0.06f, 0.22f);
-                    Part(Dye.Hair, 0.05f, 0.56f, 0.024f, 0.024f, 0.22f);
-                    Part(Dye.Dark, -0.01f, -0.22f, 0.04f, 0.09f, 0.26f);
+                    Stock(Dye.Trousers, 0.02f, -0.34f);
+                    Cut(Dye.Hair, 0.021f, (-0.07f, -0.006f), (0.2f, -0.006f), (0.215f, 0.01f), (0.215f, 0.045f), (-0.07f, 0.045f));
+                    // The lid is round, and its ribs catch the light.
+                    Cut(Dye.Hair, 0.018f, (-0.072f, 0.044f), (0.14f, 0.044f), (0.14f, 0.066f), (0.12f, 0.076f), (-0.05f, 0.076f), (-0.072f, 0.06f));
+                    for (int i = 0; i < 4; i++) Part(Dye.Dark, 0.05f, -0.03f + i * 0.035f, 0.038f, 0.02f, 0.006f);
+                    Cut(Dye.Trousers, 0.017f, (-0.045f, 0f), (0.004f, -0.002f), (-0.016f, -0.094f), (-0.03f, -0.1f), (-0.064f, -0.094f));
+                    Guard(0.004f, 0.078f, -0.004f, -0.044f);
+                    Cut(Dye.Dark, 0.0165f, (0.1f, 0f), (0.165f, 0f), (0.174f, -0.06f), (0.196f, -0.12f), (0.23f, -0.172f), (0.18f, -0.196f), (0.142f, -0.14f), (0.112f, -0.066f));
+                    for (int i = 0; i < 3; i++) Cut(Dye.Hair, 0.018f, (0.12f + i * 0.014f, -0.05f - i * 0.038f), (0.172f + i * 0.014f, -0.04f - i * 0.038f), (0.174f + i * 0.014f, -0.046f - i * 0.038f), (0.122f + i * 0.014f, -0.056f - i * 0.038f));
+                    // Wood below and above the barrel, the tube for the gas, and a front sight.
+                    Cut(Dye.Trousers, 0.024f, (0.215f, 0.002f), (0.24f, -0.014f), (0.4f, -0.008f), (0.42f, 0.006f), (0.42f, 0.034f), (0.215f, 0.036f));
+                    Cut(Dye.Trousers, 0.019f, (0.225f, 0.05f), (0.4f, 0.05f), (0.395f, 0.074f), (0.235f, 0.078f));
+                    Tube(Dye.Hair, 0.04f, 0.2f, 0.65f, 0.011f);
+                    Tube(Dye.Hair, 0.064f, 0.4f, 0.52f, 0.0095f);
+                    Part(Dye.Dark, 0.03f, 0.5f, 0.026f, 0.05f, 0.034f);
+                    Cut(Dye.Dark, 0.0065f, (0.575f, 0.046f), (0.615f, 0.046f), (0.606f, 0.094f), (0.586f, 0.094f));
+                    Cut(Dye.Dark, 0.0145f, (0.65f, 0.024f), (0.675f, 0.03f), (0.67f, 0.056f), (0.65f, 0.056f));
+                    Part(Dye.Dark, 0.04f, 0.18f, 0.02f, 0.046f, 0.05f);
+                    Part(Dye.Hair, 0.046f, 0.1f, 0.024f, 0.01f, 0.012f, 0.03f);
+                    Tube(Dye.Hair, 0.018f, 0.42f, 0.62f, 0.004f);
                     break;
                 // In the left hand, so with the middle at 0, 0, 0.
                 case "PistolMagazine":

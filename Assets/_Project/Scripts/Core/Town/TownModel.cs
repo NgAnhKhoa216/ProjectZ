@@ -454,44 +454,9 @@ namespace ProjectZ.TownPlan
         private static void AddCar(Model model, in Block block, int seed)
         {
             bool alongX = block.Width > block.Depth;
-            float length = alongX ? block.Width : block.Depth;
-            float width = alongX ? block.Depth : block.Width;
-            float x = block.X, z = block.Z;
             Look paint = block.Look != Look.None ? block.Look : new[] { Look.CarRed, Look.CarBlue, Look.CarWhite, Look.CarRust }[
                 (int)(MeshShape.Noise(seed) * 3.99f)];
-            Part(model.Of(paint), 0f, 0.32f, length, 0.5f, width, 0.05f, 0.06f);
-            Part(model.Of(Look.Glass), -0.15f, 0.82f, length * 0.56f, 0.5f, width * 0.92f, 0.45f, 0.14f);
-            Part(model.Of(paint), -0.15f, 1.32f, length * 0.56f - 0.88f, 0.06f, width * 0.92f - 0.26f, 0f, 0f);
-            Part(model.Of(Look.DarkMetal), length / 2f, 0.32f, 0.12f, 0.16f, width * 0.96f, 0f, 0f);
-            Part(model.Of(Look.DarkMetal), -length / 2f, 0.32f, 0.12f, 0.16f, width * 0.96f, 0f, 0f);
-            foreach (float side in new[] { -0.36f, 0.36f })
-            {
-                foreach (float end in new[] { -0.5f, 0.5f })
-                {
-                    float along = end * length, across = side * width;
-                    // White in front and red behind.
-                    MeshShape lamp = model.Of(end > 0f ? Look.Trim : Look.Hydrant);
-                    if (alongX) lamp.AddBox(x + along, 0.56f, z + across, 0.05f, 0.13f, 0.3f);
-                    else lamp.AddBox(x + across, 0.56f, z + along, 0.3f, 0.13f, 0.05f);
-                }
-            }
-
-            foreach (float end in new[] { -0.31f, 0.31f })
-            {
-                foreach (float side in new[] { -0.44f, 0.44f })
-                {
-                    float along = end * length, across = side * width;
-                    model.Of(Look.Rubber).AddCylinder(alongX ? x + along : x + across, 0.33f,
-                        alongX ? z + across : z + along, 0.33f, 0.24f, alongX ? 2 : 0, 10);
-                }
-            }
-
-            void Part(MeshShape shape, float along, float bottom, float partLength, float height, float partWidth,
-                float taperLong, float taperWide)
-            {
-                if (alongX) shape.AddBox(x + along, bottom, z, partLength, height, partWidth, (taperLong, taperWide));
-                else shape.AddBox(x, bottom, z + along, partWidth, height, partLength, (taperWide, taperLong));
-            }
+            foreach (KeyValuePair<Look, MeshShape> part in VehicleModel.Abandoned(paint, Math.Abs(seed))) model.Of(part.Key).AddShape(part.Value, block.X, block.Z, alongX);
         }
 
         /// <summary>One around its own middle, with or without goods.</summary>
