@@ -64,7 +64,7 @@ namespace ProjectZ.Editor
             // Everything that stands around is made from the plan when the game starts.
             var town = new GameObject("Town").AddComponent<TownView>();
             var navMesh = new SerializedObject(town.gameObject.AddComponent<ArenaNavMesh>());
-            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.zero, new Vector3(TownLand.HalfWidth * 2f + 10f, 40f, TownLand.HalfDepth * 2f + 10f));
+            Property(navMesh, "bounds").boundsValue = new Bounds(Vector3.up * 10f, new Vector3(TownLand.HalfWidth * 2f + 10f, 60f, TownLand.HalfDepth * 2f + 10f));
             navMesh.ApplyModifiedPropertiesWithoutUndo();
 
             PlayerCharacter player = CreateGame(
@@ -219,7 +219,7 @@ namespace ProjectZ.Editor
         private static string LootTablePath(Place place) => $"{Root}/Configs/{place}Loot.asset";
 
         private static Vector3[] ToPositions(System.Collections.Generic.IReadOnlyList<Spot> spots) =>
-            spots.Select(spot => new Vector3(spot.X, spot.Y, spot.Z)).ToArray();
+            spots.Select(spot => new Vector3(spot.X, spot.Y + TownView.Layout.GroundAt(spot.X, spot.Z), spot.Z)).ToArray();
 
         /// <summary>Gives the town the materials and the loot, which it cannot find by itself.</summary>
         private static void FillTown(TownView town)
@@ -360,7 +360,7 @@ namespace ProjectZ.Editor
             {
                 Transform point = new GameObject("Door Point").transform;
                 point.SetParent(manager.transform, false);
-                point.SetPositionAndRotation(new Vector3(door.X, 0f, door.Z),
+                point.SetPositionAndRotation(new Vector3(door.X, TownView.Layout.GroundAt(door.X, door.Z), door.Z),
                     Quaternion.Euler(0f, door.IsAlongX ? 0f : 90f, 0f));
                 return (UnityEngine.Object)point;
             }).ToArray());

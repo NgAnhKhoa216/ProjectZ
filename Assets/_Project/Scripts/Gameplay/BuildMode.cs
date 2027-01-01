@@ -57,7 +57,7 @@ namespace ProjectZ.Gameplay
         /// <param name="ground">The point on the ground under the cursor.</param>
         public void Aim(Vector3 ground)
         {
-            place = new Vector3(StructureManager.Snap(ground.x), 0f, StructureManager.Snap(ground.z));
+            place = StructureManager.OnGround(StructureManager.Snap(ground.x), StructureManager.Snap(ground.z));
             Target = Structures.FindAt(player, ground);
             CanPlace = Target == null && Structures.Types[Selected].CanAfford(player.Inventory)
                 && Structures.CanPlace(player, Selected, place.x, place.z, turn);

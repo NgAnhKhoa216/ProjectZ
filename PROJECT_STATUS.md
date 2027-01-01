@@ -118,6 +118,7 @@ The release waits for these. The order is the wish of the project owner.
 | 18. Sight, windows, doors | Everything behind the back of the player is pitch black with a sharp edge that begins at the shoes, and the own body stays bright. Zombies dive head first through a broken window, land on the face and get up; until then every hit counts twice, and a killed one falls out of the frame. Doors and windows look different for homes, shops, schools and hospitals, army and industry, farms, and gates of halls. The bunker has no door any more: it lies blown off in front. The extinguisher lies on the ground there. The rattle of the snake is new, drier, quieter and heard only 12 m away | Written, not run in Unity. Dive and doors drawn and looked at |
 | 19. First hours and guide book | After the scene of the arrival a scenario leads through 7 to 8 steps with a story of its own for plane, ship and bunker: open the guide (G), pick up the weapon, fight the one who comes along, heal, drink, make a bag, find a house (ring on the map), sleep. The guide book only shows what the player has fought, picked up or seen, with a new chapter of all things. Throwing moved from G to V. The book of the menu can be emptied | Steps tested, the rest not run in Unity |
 | 20. A denser town | 285 buildings instead of 141. `TownInfill` goes along both sides of every street: narrow shops wall to wall around the crossings of the main streets, homes with a drive, a parked car and a fenced garden elsewhere, and a trailer park in the south east. 19 new side streets make blocks between the lake, the old town and the harbour, in the north and in the south. Windows 1280, loot 6144 and structures 736 fit in the messages | Plan tested, drawn and looked at, not run in Unity |
+| 21. Hills | The land goes up to 12 m above the water, highest in the woods between the districts. Below every building, yard and fence it is level, and nothing is steeper than 26 %. Streets, grass, snow and everything on the ground follow it. Cars, abandoned cars and tents lean with the hill, shots follow the slope, and the lines of height on the map are real now. The land is drawn in 192 parts, so that only the near ones cost anything | Ground and draping tested, drawn and looked at, not run in Unity |
 
 ## Test results
 
@@ -202,7 +203,7 @@ The release waits for these. The order is the wish of the project owner.
 - A weapon that goes back into the bag remembers its hits and rounds only until the game is loaded again.
 - The opening films were rendered outside of Unity from the models of the game. The program for that is not in the repository.
 - Fires and gas of thrown bottles are not saved. Fire does not damage houses, trees or structures, and grenades do not blow up cars. Zombies walk into fire without fear, also into the permanent ones.
-- The land is flat. The lines of height on the map are only drawn.
+- Cars are as fast uphill as downhill, and what players build stands upright, also on a slope.
 - Teammates see the pouring, but do not hear it. Animals never attack each other or zombies.
 - Whoever clicks on something in the bag while a box is open moves it. The number keys still use it.
 - The dark is only behind the character. Ahead, rooms behind a wall are seen, but not the zombies in them. In a car there is no dark side.
@@ -213,8 +214,8 @@ The release waits for these. The order is the wish of the project owner.
 
 ## Next tasks
 
-1. Run **Project Z > Rebuild Town**, which also does what Set Up Prototype does, because all buildings are new, and
-   playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
+1. Run **Project Z > Rebuild Town**, which also does what Set Up Prototype does, because of the new buildings and hills, and
+   playtest the hills, the new streets, the cars and both modes, alone and with two computers. New builds, because the LAN
    version is 44. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the

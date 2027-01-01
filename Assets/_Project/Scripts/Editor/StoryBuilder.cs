@@ -21,7 +21,7 @@ namespace ProjectZ.Editor
 
             Set(manager, "radio", CreateRadio(manager, layout.Radio));
 
-            Transform landing = Child(root, "Landing Place", new Vector3(layout.Landing.X, 0f, layout.Landing.Z));
+            Transform landing = Child(root, "Landing Place", new Vector3(layout.Landing.X, layout.GroundAt(layout.Landing.X, layout.Landing.Z), layout.Landing.Z));
             TownBuilder.Show(landing, "Landing", StoryModel.OfLandingPlace(), false);
             Set(manager, "landing", landing);
 
@@ -48,7 +48,7 @@ namespace ProjectZ.Editor
 
         private static StoryItem CreateRadio(StoryManager manager, Spot spot)
         {
-            Transform root = Child(manager.transform, "Radio", new Vector3(spot.X, spot.Y, spot.Z));
+            Transform root = Child(manager.transform, "Radio", new Vector3(spot.X, spot.Y + TownView.Layout.GroundAt(spot.X, spot.Z), spot.Z));
             // Nothing that walks may get stuck on it.
             var reach = root.gameObject.AddComponent<BoxCollider>();
             reach.isTrigger = true;

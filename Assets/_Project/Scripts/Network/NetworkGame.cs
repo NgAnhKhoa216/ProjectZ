@@ -176,7 +176,9 @@ namespace ProjectZ.Network
                 PlayerCharacter character = isLocal ? own : CopyAsTeammate(own);
                 character.DisplayName = players[i].Name;
                 character.TakeRole(players[i].Role);
-                character.Teleport(center + new Vector3(i % 2 == 0 ? -1f : 1f, 0f, i < 2 ? -1f : 1f));
+                Vector3 place = center + new Vector3(i % 2 == 0 ? -1f : 1f, 0f, i < 2 ? -1f : 1f);
+                place.y += TownView.GroundAt(place.x, place.z) - TownView.GroundAt(center.x, center.z);
+                character.Teleport(place);
                 character.GetComponentInChildren<PlayerFigure>().Wear(i, players[i].Role);
                 members[i] = new Member
                 {
@@ -470,7 +472,8 @@ namespace ProjectZ.Network
                     Id = zombie.Id,
                     Type = zombie.Type,
                     X = position.x,
-                    Y = position.y,
+                    // Above the land, because one byte does not reach over a hill and a house.
+                    Y = position.y - TownView.GroundAt(position.x, position.z),
                     Z = position.z,
                     Yaw = zombie.transform.eulerAngles.y,
                     State = zombie.Brain.State,
@@ -775,7 +778,7 @@ namespace ProjectZ.Network
         {
             foreach (ZombieSnapshot snapshot in snapshots)
             {
-                var position = new Vector3(snapshot.X, snapshot.Y, snapshot.Z);
+                var position = new Vector3(snapshot.X, snapshot.Y + TownView.GroundAt(snapshot.X, snapshot.Z), snapshot.Z);
                 Quaternion rotation = Quaternion.Euler(0f, snapshot.Yaw, 0f);
                 if (!zombies.TryGetValue(snapshot.Id, out ZombieReplica replica))
                 {

@@ -119,6 +119,8 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        internal static Vector3 OnGround(float x, float z) => new Vector3(x, TownView.GroundAt(x, z), z);
+
         public static float Snap(float value) => Mathf.Round(value / GridSize) * GridSize;
 
         /// <summary>Whether this player could build it there. Does not look at the cost.</summary>
@@ -126,12 +128,14 @@ namespace ProjectZ.Gameplay
         {
             if (type >= types.Length || structures.Count >= GameMessages.MaxStructures) return false;
 
-            var place = new Vector3(Snap(x), 0f, Snap(z));
+            Vector3 place = OnGround(Snap(x), Snap(z));
             if (!IsInRange(builder, place)) return false;
 
             Vector3 size = types[type].Size;
             var half = new Vector3(size.x / 2f - Tolerance, (size.y - GroundClearance) / 2f, size.z / 2f - Tolerance);
-            Vector3 center = place + Vector3.up * (GroundClearance + half.y);
+            // On a hill its upper side is lower than the ground there.
+            float slope = TownLayout.SteepestGround * Mathf.Max(half.x, half.z), rise = TownView.IsLevelAt(place, Mathf.Max(half.x, half.z)) ? 0f : slope;
+            Vector3 center = place + Vector3.up * (GroundClearance + rise + half.y);
             Quaternion rotation = RotationOf(turn);
 
             // Triggers count, because traps are triggers. All layers: nobody may be walled in.
@@ -295,7 +299,7 @@ namespace ProjectZ.Gameplay
         private Structure Create(ushort id, byte type, float x, float z, byte turn)
         {
             Structure structure = Instantiate(
-                types[type].Prefab, new Vector3(x, 0f, z), RotationOf(turn), transform);
+                types[type].Prefab, OnGround(x, z), RotationOf(turn), transform);
             structure.Initialize(id, type, types[type], turn);
             structures.Add(structure);
             if (structure.TryGetComponent(out Door door)) door.Used += player => Move(structure, door, player);

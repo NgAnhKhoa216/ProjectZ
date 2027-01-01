@@ -178,7 +178,6 @@ namespace ProjectZ.UI
             // The land is flat, but a map without hills looks empty. They are only drawn.
             void PaintHeights()
             {
-                const float steps = 9f;
                 int[] below = new int[width];
                 for (int row = 0; row < height; row++)
                 {
@@ -186,7 +185,8 @@ namespace ProjectZ.UI
                     for (int column = 0; column < width; column++)
                     {
                         float x = column / (float)scale, z = row / (float)scale;
-                        int level = (int)((Noise(x * 0.012f + 9f, z * 0.012f) * 0.75f + Noise(x * 0.035f, z * 0.035f + 5f) * 0.25f) * steps);
+                        // One line for every metre and a half.
+                        int level = (int)(town.GroundAt(x - TownLand.HalfWidth, z - TownLand.HalfDepth) / 1.5f);
                         bool isEdge = column > 0 && row > 0 && (level != before || level != below[column]);
                         before = below[column] = level;
                         if (!isEdge) continue;

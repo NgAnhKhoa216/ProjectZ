@@ -316,7 +316,7 @@ namespace ProjectZ.TownPlan
             }
         }
 
-        /// <summary>Roads, floors and signs of the whole town, which nobody bumps into.</summary>
+        /// <summary>Roads, floors and signs of the whole town, which nobody bumps into. Flat, without the grass: see Draping.</summary>
         public static Model OfStreets(TownLayout layout)
         {
             var model = new Model();
@@ -670,8 +670,6 @@ namespace ProjectZ.TownPlan
         private static void AddLand(Model model, TownLayout layout)
         {
             Block[] roofs = layout.Roofs.Concat(layout.WalkableRoofs).ToArray();
-            const float margin = 60f;
-            model.Of(Look.Grass).AddFlat(0f, 0f, 0f, (TownLand.HalfWidth + margin) * 2f, (TownLand.HalfDepth + margin) * 2f);
             for (int row = -3; row < TownLand.RowCount + 3; row++)
             {
                 for (int column = -3; column < TownLand.Columns + 3; column++)

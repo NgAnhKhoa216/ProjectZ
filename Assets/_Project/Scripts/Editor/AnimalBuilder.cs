@@ -72,10 +72,10 @@ namespace ProjectZ.Editor
             foreach ((Species species, Spot spot, int count) in new TownLayout().AnimalHomes)
             {
                 // Those of an older town stay as they are.
-                if (parent.Cast<Transform>().Any(old => old.name.StartsWith(species.ToString()) && Vector3.Distance(old.position, new Vector3(spot.X, 0f, spot.Z)) < 1f)) continue;
+                if (parent.Cast<Transform>().Any(old => old.name.StartsWith(species.ToString()) && Vector3.Distance(old.position, new Vector3(spot.X, old.position.y, spot.Z)) < 1f)) continue;
                 var home = new GameObject($"{species} Home").AddComponent<AnimalHome>();
                 home.transform.SetParent(parent, false);
-                home.transform.position = new Vector3(spot.X, 0f, spot.Z);
+                home.transform.position = new Vector3(spot.X, TownView.Layout.GroundAt(spot.X, spot.Z), spot.Z);
                 Set(home, "spawner", spawner);
                 Set(home, "session", session);
                 Set(home, "normal", AssetDatabase.LoadAssetAtPath<ZombieController>(PrefabPath(species, false)));

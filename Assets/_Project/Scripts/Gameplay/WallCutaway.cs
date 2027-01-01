@@ -90,6 +90,8 @@ namespace ProjectZ.Gameplay
 
         private bool IsInTheWay(Collider other, Vector3 chest, Vector3 toCamera)
         {
+            // The land itself.
+            if (other is MeshCollider) return false;
             Bounds bounds = other.bounds;
             if (bounds.max.y < target.position.y + MinHeight) return false;
             if (Mathf.Max(bounds.size.x, bounds.size.z) < MinWidth) return false;

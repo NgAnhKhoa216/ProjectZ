@@ -44,7 +44,8 @@ namespace ProjectZ.Gameplay
             GeometryUtility.CalculateFrustumPlanes(view, planes);
             Transform eye = view.transform;
             // Where the view meets the ground.
-            Vector3 middle = eye.position + eye.forward * (eye.position.y / Mathf.Max(0.1f, -eye.forward.y));
+            Vector3 middle = eye.position;
+            for (int i = 0; i < 3; i++) middle = eye.position + eye.forward * ((eye.position.y - TownView.GroundAt(middle.x, middle.z)) / Mathf.Max(0.1f, -eye.forward.y));
             int reach = Mathf.CeilToInt(ViewDistance / CellsPerChunk);
             Vector2Int center = new Vector2Int(Mathf.FloorToInt((middle.x + size / 2f) / CellsPerChunk), Mathf.FloorToInt((middle.z + rows / 2f) / CellsPerChunk));
             for (int x = center.x - reach; x <= center.x + reach; x++)
@@ -57,7 +58,7 @@ namespace ProjectZ.Gameplay
         {
             if (chunk.x < 0 || chunk.y < 0 || chunk.x * CellsPerChunk >= size || chunk.y * CellsPerChunk >= rows) return;
             var corner = new Vector3(chunk.x * CellsPerChunk - size / 2f, 0f, chunk.y * CellsPerChunk - rows / 2f);
-            var bounds = new Bounds(corner + new Vector3(CellsPerChunk / 2f, 0.4f, CellsPerChunk / 2f), new Vector3(CellsPerChunk + 1f, 1f, CellsPerChunk + 1f));
+            var bounds = new Bounds(corner + new Vector3(CellsPerChunk / 2f, 0.4f + TownView.GroundAt(corner.x + CellsPerChunk / 2f, corner.z + CellsPerChunk / 2f), CellsPerChunk / 2f), new Vector3(CellsPerChunk + 1f, 1f + CellsPerChunk * TownLayout.SteepestGround * 2f, CellsPerChunk + 1f));
             if (!GeometryUtility.TestPlanesAABB(planes, bounds)) return;
             if (!chunks.TryGetValue(chunk, out List<Matrix4x4>[] plants)) chunks.Add(chunk, plants = Grow(chunk));
             for (int kind = 0; kind < shapes.Length; kind++)
@@ -87,6 +88,7 @@ namespace ProjectZ.Gameplay
                         float what = Roll(bit * 7 + i * 5 + 1);
                         int kind = what > 0.992f ? Bush : what < 0.03f ? 3 : what < 0.08f && lush > 0.5f ? 2 : what < (lush - 0.35f) * 1.1f ? 1 : 0;
                         var place = new Vector3(x + Roll(bit * 7 + i * 5 + 2) - size / 2f, 0f, z + Roll(bit * 7 + i * 5 + 3) - rows / 2f);
+                        place.y = TownView.GroundAt(place.x, place.z);
                         plants[kind].Add(Matrix4x4.TRS(place, Quaternion.Euler(0f, Roll(bit * 7 + i * 5 + 4) * 360f, 0f), Vector3.one * (0.8f + 0.6f * roll)));
                     }
                 }

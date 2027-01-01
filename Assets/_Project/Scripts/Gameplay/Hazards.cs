@@ -152,7 +152,7 @@ namespace ProjectZ.Gameplay
             if (ArenaNavMesh.World.GetComponent<TownView>() == null) return;
             foreach (BurningPlace fire in TownView.Layout.Fires)
             {
-                Patches.Add(new Patch { Place = new Vector3(fire.X, fire.Y, fire.Z), Size = fire.Size, Seconds = float.PositiveInfinity, Age = 1f });
+                Patches.Add(new Patch { Place = new Vector3(fire.X, fire.Y + TownView.GroundAt(fire.X, fire.Z), fire.Z), Size = fire.Size, Seconds = float.PositiveInfinity, Age = 1f });
             }
         }
 

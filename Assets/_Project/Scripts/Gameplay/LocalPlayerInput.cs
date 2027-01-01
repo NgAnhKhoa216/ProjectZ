@@ -517,7 +517,9 @@ namespace ProjectZ.Gameplay
             if (reload.WasPressedThisFrame()) BuildMode.Turn(1);
             BuildMode.Turn(ReadScroll());
 
-            BuildMode.Aim(ReadCursorAt(0f));
+            Vector3 ground = ReadCursorAt(character.transform.position.y);
+            for (int i = 0; i < 3; i++) ground = ReadCursorAt(TownView.GroundAt(ground.x, ground.z));
+            BuildMode.Aim(ground);
             if (craft.WasPressedThisFrame()) return BuildMode.TakeDown();
             return fire.WasPressedThisFrame() ? BuildMode.Click() : null;
         }
@@ -577,6 +579,9 @@ namespace ProjectZ.Gameplay
 
             float shotHeight = character.ShotOrigin.y - feet;
             Vector3 level = ReadCursorAt(character.ShotOrigin.y);
+            // Uphill and downhill the shots follow the land, as high above it as the character stands.
+            float above = character.ShotOrigin.y - TownView.GroundAt(character.transform.position.x, character.transform.position.z);
+            for (int i = 0; i < 3; i++) level = ReadCursorAt(TownView.GroundAt(level.x, level.z) + above);
             // From there on, because a hidden roof can be in the way further up.
             bool isLower = Physics.Raycast(level, ray.direction, out RaycastHit ground, farAway,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && ground.point.y < feet - otherLevel;

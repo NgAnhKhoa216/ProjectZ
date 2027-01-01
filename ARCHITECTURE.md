@@ -176,6 +176,12 @@ stairs in `TownLayout` have a solid roof that is part of the NavMesh. Other roof
 only leave that plane for a target on another level. `Reach` says how far someone standing higher is for an attacker.
 Guests predict jumps and climbs, and take over the host's height only when a difference lasts.
 
+Hills: the plan of the town is flat, and every height in it counts from the ground below. `TownLayout.GroundAt` knows how high
+that is, from a grid of 2.5 m that `TownGround` shapes: level below buildings, gentle in between. `TownView` adds it when it
+places something, and everybody else asks `TownView.GroundAt`, which is 0 in the small arena. `Draping` lays streets and grass
+over it, cut along the same triangles that the `MeshCollider` has, so that nothing flickers. Whatever is saved or sent with only
+x and z gets its height from there, and a zombie is sent with its height above the ground.
+
 Sight: `ViewCone` says how much is seen in a direction, and `Sight` draws the dark part as one flat mesh in front of the
 camera and answers for `ZombieView` whether a zombie is drawn. It is only for the eyes of the local player and changes no rule.
 `TrapJaws` and the pose `Free` follow `PlayerWork.Freeing`, which the host sets in `PlayerCharacter.StepIntoTrap`.

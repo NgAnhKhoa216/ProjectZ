@@ -26,7 +26,7 @@ namespace ProjectZ.Gameplay
     /// <summary>The weapons of one player: switching, shooting, swinging and wear.</summary>
     public sealed class PlayerWeapons
     {
-        private const float MinAimHeight = 0.5f;
+        private const float MinAimHeight = 0.25f;
         private const float MaxSlope = 1.5f;
 
         /// <summary>Ignore Raycast. Characters are on it.</summary>

@@ -87,7 +87,7 @@ namespace ProjectZ.Gameplay
                     Vector2 aside = Random.insideUnitCircle * 1.6f;
                     water.Emit(new ParticleSystem.EmitParams
                     {
-                        position = new Vector3(place.x, 0.1f, place.z), velocity = new Vector3(aside.x, Random.Range(8f, 11f) * power, aside.y),
+                        position = new Vector3(place.x, TownView.GroundAt(place.x, place.z) + 0.1f, place.z), velocity = new Vector3(aside.x, Random.Range(8f, 11f) * power, aside.y),
                         startSize = Random.Range(0.05f, 0.11f), startLifetime = 2.1f * power
                     }, 1);
                 }
@@ -123,7 +123,9 @@ namespace ProjectZ.Gameplay
                 var ground = new Vector3(player.x + aside.x, 0f, player.z + aside.y);
                 // A roof that is hidden still keeps the rain off.
                 if (!BuildingRoof.IsOpenToSky(ground, out ground.y)) continue;
-                float seconds = (RainHeight - ground.y) / -Fall.y;
+                ground.y = Mathf.Max(ground.y, TownView.GroundAt(ground.x, ground.z));
+                float seconds = (player.y + RainHeight - ground.y) / -Fall.y;
+                if (seconds <= 0f) continue;
                 rain.Emit(new ParticleSystem.EmitParams
                 {
                     position = ground - Fall * seconds, velocity = Fall, startSize = 0.022f, startLifetime = seconds
@@ -158,7 +160,8 @@ namespace ProjectZ.Gameplay
                 Vector2 aside = Random.insideUnitCircle * radius;
                 var ground = new Vector3(player.x + aside.x, 0f, player.z + aside.y);
                 if (!BuildingRoof.IsOpenToSky(ground, out ground.y)) continue;
-                float life = (height - ground.y) / -way.y;
+                ground.y = Mathf.Max(ground.y, TownView.GroundAt(ground.x, ground.z));
+                float life = (player.y + height - ground.y) / -way.y;
                 if (life <= 0f) continue;
                 Vector3 own = way + new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(-0.3f, 0.3f), Random.Range(-0.4f, 0.4f));
                 snow.Emit(new ParticleSystem.EmitParams { position = ground - own * life, velocity = own, startSize = Random.Range(0.035f, 0.085f), startLifetime = life }, 1);

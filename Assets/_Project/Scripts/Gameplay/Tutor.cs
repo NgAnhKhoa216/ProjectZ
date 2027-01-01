@@ -173,7 +173,7 @@ namespace ProjectZ.Gameplay
         private static Vector3 OriginOf(ArrivalKind kind)
         {
             Spot origin = TownView.Layout.Arrivals.First(one => one.Kind == kind).Origin;
-            return new Vector3(origin.X, 0f, origin.Z);
+            return new Vector3(origin.X, TownView.GroundAt(origin.X, origin.Z), origin.Z);
         }
 
         /// <summary>The nearest one to where the player stands, but not one at the doorstep.</summary>
@@ -183,7 +183,7 @@ namespace ProjectZ.Gameplay
             Vector3? best = null;
             foreach ((Place place, Spot spot) in TownView.Layout.Loot)
             {
-                var there = new Vector3(spot.X, player.transform.position.y, spot.Z);
+                var there = new Vector3(spot.X, TownView.GroundAt(spot.X, spot.Z), spot.Z);
                 float distance = Vector3.Distance(there, player.transform.position);
                 if (place == Place.Home && spot.Y < 2f && distance > nearest && (best == null || distance < Vector3.Distance(best.Value, player.transform.position))) best = there;
             }

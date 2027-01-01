@@ -125,6 +125,8 @@ namespace ProjectZ.Gameplay
         // The network game has marked its session by now.
         private void Start()
         {
+            // The scene only knows the plan, and that is flat.
+            foreach (PlayerCharacter one in session.Players) one.Teleport(OnGround(one.transform.position));
             SaveData data = toLoad;
             toLoad = null;
             Status = "";
@@ -160,7 +162,7 @@ namespace ProjectZ.Gameplay
             {
                 Spot spot = arrival.Spots[i % arrival.Spots.Length];
                 PlayerCharacter one = session.Players[i];
-                one.Teleport(new Vector3(spot.X, one.transform.position.y, spot.Z));
+                one.Teleport(OnGround(new Vector3(spot.X, 0f, spot.Z)));
                 PlayerConfig.Kit kit = KitOf(one.Config.ArrivalKits, (int)arrival.Kind);
                 one.Give(kit);
                 // Last, because it is in the hand then.
@@ -173,6 +175,8 @@ namespace ProjectZ.Gameplay
             StartCoroutine(EndArrival());
             spawner.KeepsAwayAtStart = true;
         }
+
+        private static Vector3 OnGround(Vector3 place) => new Vector3(place.x, TownView.GroundAt(place.x, place.z) + 0.05f, place.z);
 
         private static PlayerConfig.Kit KitOf(IReadOnlyList<PlayerConfig.Kit> kits, int number) => number < kits.Count ? kits[number] : null;
 
@@ -343,7 +347,7 @@ namespace ProjectZ.Gameplay
             foreach (StackSave drop in data.drops)
             {
                 ItemConfig item = catalog.ItemAt(drop.item);
-                if (item != null && drop.count > 0) drops.Restore(item, drop.count, ToVector(drop.place));
+                if (item != null && drop.count > 0) drops.Restore(item, drop.count, isOldTown ? OnGround(ToVector(drop.place)) : ToVector(drop.place));
             }
 
             // Boxes, windows and trees of the old town are gone.
@@ -405,11 +409,11 @@ namespace ProjectZ.Gameplay
         private static void Settle(PlayerCharacter one)
         {
             const float reach = 20f;
-            if (NavMesh.SamplePosition(one.transform.position, out NavMeshHit hit, reach, NavMesh.AllAreas)) one.Teleport(hit.position);
+            if (NavMesh.SamplePosition(OnGround(one.transform.position), out NavMeshHit hit, reach, NavMesh.AllAreas)) one.Teleport(hit.position);
         }
 
         private static bool IsFree(Vector3 place, float radius) =>
-            !Physics.CheckSphere(new Vector3(place.x, radius + 0.2f, place.z), radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            !Physics.CheckSphere(new Vector3(place.x, TownView.GroundAt(place.x, place.z) + radius + 0.35f, place.z), radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         private static T FindAt<T>(IReadOnlyList<T> all, PlaceSave place) where T : Component
         {

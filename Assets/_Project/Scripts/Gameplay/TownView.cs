@@ -20,7 +20,7 @@ namespace ProjectZ.Gameplay
     {
         /// <summary>Ignore Raycast. Characters, window glass and cars are on it.</summary>
         private const int CharacterLayer = 2;
-        private const float BorderHeight = 12f;
+        private const float BorderHeight = 34f;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
@@ -88,6 +88,27 @@ namespace ProjectZ.Gameplay
             return false;
         }
 
+        /// <summary>How high the land is at a place. In the small arena it is flat.</summary>
+        public static float GroundAt(float x, float z) => current == null ? 0f : Layout.GroundAt(x, z);
+
+        public static bool IsLevelAt(Vector3 place, float radius) =>
+            current == null || Layout.IsLevel(place.x - radius, place.x + radius, place.z - radius, place.z + radius);
+
+        /// <summary>How something that stands there leans, so that it follows the hill.</summary>
+        /// <param name="place">Its middle.</param>
+        /// <param name="yaw">Where it looks, in degrees.</param>
+        /// <param name="width">From side to side.</param>
+        /// <param name="length">From end to end.</param>
+        public static Quaternion LeanAt(Vector3 place, float yaw, float width, float length)
+        {
+            if (current == null) return Quaternion.identity;
+            Quaternion facing = Quaternion.Euler(0f, yaw, 0f);
+            Vector3 ahead = facing * Vector3.forward * (length / 2f), aside = facing * Vector3.right * (width / 2f);
+            float pitch = Mathf.Atan2(GroundAt(place.x - ahead.x, place.z - ahead.z) - GroundAt(place.x + ahead.x, place.z + ahead.z), length);
+            float roll = Mathf.Atan2(GroundAt(place.x + aside.x, place.z + aside.z) - GroundAt(place.x - aside.x, place.z - aside.z), width);
+            return Quaternion.Euler(pitch * Mathf.Rad2Deg, 0f, roll * Mathf.Rad2Deg);
+        }
+
         /// <summary>The plan, which is the same on every computer.</summary>
         public static TownLayout Layout => layout ??= new TownLayout();
 
@@ -150,27 +171,22 @@ namespace ProjectZ.Gameplay
         private void Build()
         {
             Transform town = transform;
-            foreach ((float x, float z, float width, float depth) in TownLand.Pieces)
+            TownModel.Model[] land = Draping.OfGrass(Layout);
+            Draping.Lay(TownModel.OfStreets(Layout), Layout, land);
+            for (int i = 0; i < Draping.Parts; i++) Draping.Lay(TownModel.OfNature(Layout, i), Layout, land);
+            for (int i = 0; i < Draping.Parts; i++)
             {
-                CreateSolid(town, "Ground", new Vector3(x, -0.5f, z), new Vector3(width, 1f, depth));
-            }
-
-            TownModel.Model streets = TownModel.OfStreets(Layout);
-            Show(Child(town, "Streets", Vector3.zero), streets, Vector3.zero);
-            AddSnow(town, MeshOf(TownModel.SnowOnGround(streets)), false);
-            for (int i = 0; i < TownModel.NatureColumns * TownModel.NatureRows; i++)
-            {
-                TownModel.Model nature = TownModel.OfNature(Layout, i);
-                Show(Child(town, "Nature", Vector3.zero), nature, Vector3.zero);
-                MeshShape patches = TownModel.SnowOnGround(nature);
-                if (patches.Triangles.Count > 0) AddSnow(town, MeshOf(patches), false);
+                CreateGround(town, i);
+                if (land[i] == null) continue;
+                Show(Child(town, "Land", Vector3.zero), land[i], Vector3.zero);
+                AddSnow(town, MeshOf(TownModel.SnowOnGround(land[i])), false);
             }
 
             Transform[] solids = Layout.Blocks.Select(block => CreateBlock(town, block)).ToArray();
             foreach ((Place holds, int block) in Layout.Searches) MakeSearchable(solids[block], Layout.Blocks[block], holds);
             foreach ((int wall, Block thing) in Layout.WallThings)
             {
-                Transform look = Child(solids[wall], thing.Kind.ToString(), new Vector3(thing.X, thing.Bottom, thing.Z) - solids[wall].localPosition);
+                Transform look = Child(solids[wall], thing.Kind.ToString(), new Vector3(thing.X, thing.Bottom, thing.Z) - MiddleOf(Layout.Blocks[wall]));
                 ShowShared(look, thing);
                 look.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
@@ -186,7 +202,7 @@ namespace ProjectZ.Gameplay
             Transform roofs = CreateRoot("Roofs");
             foreach (Block roof in Layout.Roofs) CreateRoof(roofs, roof, false);
             Transform wild = CreateRoot("Wild");
-            foreach (Block block in Layout.Wild) ShowShared(Child(wild, block.Kind.ToString(), new Vector3(block.X, 0f, block.Z)), block);
+            foreach (Block block in Layout.Wild) ShowShared(Child(wild, block.Kind.ToString(), On(block.X, 0f, block.Z)), block);
             CreateBorder(CreateRoot("Border"));
             for (int i = 0; i < Layout.Cars.Count; i++) CreateCar(Layout.Cars[i], i);
         }
@@ -214,12 +230,39 @@ namespace ProjectZ.Gameplay
             return solid;
         }
 
+        /// <summary>From the plan, where every height counts from the ground, to the world.</summary>
+        private static Vector3 On(float x, float y, float z) => new Vector3(x, y + Layout.GroundAt(x, z), z);
+
+        /// <summary>What people, cars and shots touch.</summary>
+        private void CreateGround(Transform parent, int part)
+        {
+            MeshShape shape = Draping.Walkable(Layout, part);
+            if (shape.Triangles.Count == 0) return;
+            var corners = new Vector3[shape.Positions.Count / 3];
+            for (int i = 0; i < corners.Length; i++) corners[i] = new Vector3(shape.Positions[i * 3], shape.Positions[i * 3 + 1], shape.Positions[i * 3 + 2]);
+            var mesh = new Mesh { vertices = corners };
+            mesh.SetTriangles(shape.Triangles, 0);
+            mesh.RecalculateBounds();
+            made.Add(mesh);
+            Child(parent, "Ground", Vector3.zero).gameObject.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
         private static Vector3 MiddleOf(Block block) => new Vector3(block.X, block.Bottom + block.Height / 2f, block.Z);
 
         private Transform CreateBlock(Transform parent, Block block)
         {
             Vector3 middle = MiddleOf(block);
-            Transform solid = CreateSolid(parent, block.Kind.ToString(), middle, new Vector3(block.Width, block.Height, block.Depth));
+            Transform solid = CreateSolid(parent, block.Kind.ToString(), middle + Vector3.up * Layout.GroundAt(block.X, block.Z), new Vector3(block.Width, block.Height, block.Depth));
+            // Trees and lamps grow straight up on every hill.
+            bool canLean = block.Bottom < 0.1f && block.Height < 2.3f && block.Kind != BlockKind.Tree && block.Kind != BlockKind.Wall;
+            if (canLean && !Layout.IsLevel(block.X - block.Width / 2f, block.X + block.Width / 2f, block.Z - block.Depth / 2f, block.Z + block.Depth / 2f))
+            {
+                Quaternion lean = LeanAt(middle, 0f, block.Width, block.Depth);
+                solid.localRotation = lean;
+                // Around its foot and not around its middle.
+                solid.localPosition += lean * Vector3.up * (block.Height / 2f) - Vector3.up * (block.Height / 2f);
+            }
+
             if (block.Kind == BlockKind.Tree || ThingModel.Knows(block.Kind))
             {
                 Transform look = Child(solid, "Look", Vector3.down * block.Height / 2f);
@@ -359,7 +402,7 @@ namespace ProjectZ.Gameplay
             var direction = new Vector3(flight.DirectionX, 0f, flight.DirectionZ);
             Vector3 way = direction * Flight.Length + Vector3.up * TownLayout.RoofTop;
             Quaternion rotation = Quaternion.LookRotation(way);
-            Transform slope = CreateSolid(parent, "Slope", new Vector3(flight.X, flight.Y, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f),
+            Transform slope = CreateSolid(parent, "Slope", On(flight.X, flight.Y, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f),
                 new Vector3(Flight.Width, thickness, way.magnitude));
             slope.localRotation = rotation;
         }
@@ -368,7 +411,7 @@ namespace ProjectZ.Gameplay
         private static void CreateLadder(Transform parent, Climb ladder)
         {
             const float reach = 1.8f;
-            var foot = new Vector3(ladder.X, 0f, ladder.Z);
+            Vector3 foot = On(ladder.X, 0f, ladder.Z);
             var direction = new Vector3(ladder.DirectionX, 0f, ladder.DirectionZ);
             foreach (bool isTop in new[] { false, true })
             {
@@ -384,7 +427,7 @@ namespace ProjectZ.Gameplay
         private void CreateLootBox(Transform parent, Place place, Spot spot)
         {
             (float width, float height, float depth) = FurnitureModel.LootSize(place, spot);
-            Transform box = CreateSolid(parent, $"{place} Loot", new Vector3(spot.X, spot.Y + height / 2f, spot.Z), new Vector3(width, height, depth));
+            Transform box = CreateSolid(parent, $"{place} Loot", On(spot.X, spot.Y + height / 2f, spot.Z), new Vector3(width, height, depth));
             // Every second shelf is turned, so that they do not look like copies.
             bool isTurned = place == Place.MarketShelf ? (int)spot.Z % 2 == 0 : FurnitureModel.FacesNorth(Layout, spot);
             if (isTurned) box.localRotation = Quaternion.Euler(0f, 180f, 0f);
@@ -410,7 +453,7 @@ namespace ProjectZ.Gameplay
 
         private void CreatePane(Transform parent, Pane pane)
         {
-            Transform window = Child(parent, "Window", new Vector3(pane.X, pane.Y, pane.Z));
+            Transform window = Child(parent, "Window", On(pane.X, pane.Y, pane.Z));
             window.localRotation = Quaternion.Euler(0f, pane.IsAlongX ? 0f : 90f, 0f);
             var reach = window.gameObject.AddComponent<BoxCollider>();
             reach.isTrigger = true;
@@ -429,7 +472,8 @@ namespace ProjectZ.Gameplay
 
         private void CreateRoof(Transform parent, Block roof, bool isSolid)
         {
-            Transform root = Child(parent, "Roof", Vector3.zero);
+            float ground = Layout.GroundAt(roof.X, roof.Z);
+            Transform root = Child(parent, "Roof", Vector3.up * ground);
             TownModel.Model model = TownModel.OfRoof(roof);
             Show(root, model, Vector3.zero);
             // Before the roof looks for its parts, so that it hides with them.
@@ -441,12 +485,12 @@ namespace ProjectZ.Gameplay
                     new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth));
             }
 
-            root.gameObject.AddComponent<BuildingRoof>().Setup(viewer, isSolid ? float.PositiveInfinity : roof.Height - Headroom.Needed);
+            root.gameObject.AddComponent<BuildingRoof>().Setup(viewer, isSolid ? float.PositiveInfinity : ground + roof.Height - Headroom.Needed);
         }
 
         private void CreateFloor(Transform parent, Block[] pieces)
         {
-            Transform root = Child(parent, "Floor", Vector3.zero);
+            Transform root = Child(parent, "Floor", Vector3.up * Layout.GroundAt(pieces[0].X, pieces[0].Z));
             Show(root, TownModel.OfFloor(pieces, Layout.Details), Vector3.zero);
             foreach (Block piece in pieces) CreateSolid(root, "Piece", MiddleOf(piece), new Vector3(piece.Width, piece.Height, piece.Depth));
             root.gameObject.AddComponent<BuildingRoof>().Setup(viewer);
@@ -475,7 +519,7 @@ namespace ProjectZ.Gameplay
             Transform root = CreateRoot("Car");
             // Its scripts start once it is complete.
             root.gameObject.SetActive(false);
-            root.SetPositionAndRotation(new Vector3(car.X, 0f, car.Z), Quaternion.Euler(0f, car.Yaw, 0f));
+            root.SetPositionAndRotation(On(car.X, 0f, car.Z), Quaternion.Euler(0f, car.Yaw, 0f));
             var reach = root.gameObject.AddComponent<BoxCollider>();
             reach.isTrigger = true;
             reach.center = Vector3.up * height / 2f;

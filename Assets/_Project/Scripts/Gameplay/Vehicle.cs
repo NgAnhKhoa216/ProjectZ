@@ -72,6 +72,7 @@ namespace ProjectZ.Gameplay
         private bool wasGlassBroken;
         private Light[] headlights;
         private Vector3 shownPosition;
+        private Quaternion onHill = Quaternion.identity;
         private Quaternion shownRotation;
 
         /// <summary>In the order of their numbers.</summary>
@@ -222,7 +223,7 @@ namespace ProjectZ.Gameplay
             if (lost > beating && lost < crash) Beaten?.Invoke(position);
             motion.MirrorGlass(isGlassBroken ? 1f : 0f);
             ShowGlass(true);
-            shownPosition = position;
+            shownPosition = OnGround(position);
             shownRotation = Quaternion.Euler(0f, yaw, 0f);
             motion.Mirror(speed, fuel, health);
             IsLightOn = isLightOn;
@@ -243,7 +244,7 @@ namespace ProjectZ.Gameplay
 
         public void Restore(in CarSave save)
         {
-            transform.SetPositionAndRotation(GameSaver.ToVector(save.place), Quaternion.Euler(0f, save.yaw, 0f));
+            transform.SetPositionAndRotation(OnGround(GameSaver.ToVector(save.place)), Quaternion.Euler(0f, save.yaw, 0f));
             motion.Mirror(0f, save.fuel, save.health);
             motion.MirrorGlass(save.glassDamage);
             ShowGlass(false);
@@ -262,7 +263,7 @@ namespace ProjectZ.Gameplay
                 if (seats[i] == null) continue;
                 // On a motorbike they are seen, one behind the other, and lean with it.
                 const float seatBack = 0.16f, seatDistance = 0.42f;
-                Quaternion rotation = IsOpen ? transform.rotation * Quaternion.Euler(0f, 0f, leaning) : transform.rotation;
+                Quaternion rotation = IsOpen ? transform.rotation * body.localRotation : transform.rotation;
                 Vector3 offset = IsOpen ? rotation * Vector3.back * (seatBack + i * seatDistance) : Vector3.zero;
                 seats[i].transform.SetPositionAndRotation(transform.position + offset, rotation);
             }
@@ -274,20 +275,25 @@ namespace ProjectZ.Gameplay
             float yaw = transform.eulerAngles.y;
             float turned = Mathf.DeltaAngle(lastYaw, yaw);
             lastYaw = yaw;
+            // The root only turns, so that everything else can go on counting on a flat plan.
+            onHill = Quaternion.Slerp(onHill, TownView.LeanAt(transform.position, yaw, spec.Width, spec.Length), 1f - Mathf.Exp(-9f * Time.deltaTime));
+            if (!IsOpen) body.localRotation = onHill;
             if (!IsOpen || Time.deltaTime <= 0f) return;
             const float maxLean = 38f, onStand = 9f, leanRate = 7f, gravity = 9.8f;
             float sideways = motion.Speed * turned / Time.deltaTime * Mathf.Deg2Rad;
             float wanted = Driver == null ? onStand : -Mathf.Clamp(Mathf.Atan(sideways / gravity) * Mathf.Rad2Deg, -maxLean, maxLean);
             leaning = Mathf.Lerp(leaning, wanted, 1f - Mathf.Exp(-leanRate * Time.deltaTime));
-            body.localRotation = Quaternion.Euler(0f, 0f, leaning);
+            body.localRotation = onHill * Quaternion.Euler(0f, 0f, leaning);
         }
+
+        private static Vector3 OnGround(Vector3 place) => new Vector3(place.x, TownView.GroundAt(place.x, place.z), place.z);
 
         private void Follow()
         {
             const float jump = 6f;
             bool isFar = (shownPosition - transform.position).sqrMagnitude > jump * jump;
             float share = isFar ? 1f : 1f - Mathf.Exp(-FollowRate * Time.deltaTime);
-            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, shownPosition, share),
+            transform.SetPositionAndRotation(OnGround(Vector3.Lerp(transform.position, shownPosition, share)),
                 Quaternion.Slerp(transform.rotation, shownRotation, share));
         }
 
@@ -299,7 +305,7 @@ namespace ProjectZ.Gameplay
             if (motion.Speed == 0f) return;
 
             Quaternion rotation = transform.rotation * Quaternion.Euler(0f, turn, 0f);
-            Vector3 position = transform.position + rotation * Quaternion.Euler(0f, motion.Slide, 0f) * Vector3.forward * (motion.Speed * deltaTime);
+            Vector3 position = OnGround(transform.position + rotation * Quaternion.Euler(0f, motion.Slide, 0f) * Vector3.forward * (motion.Speed * deltaTime));
             Collider obstacle = FindObstacle(position, rotation);
             if (obstacle == null)
             {
@@ -362,12 +368,14 @@ namespace ProjectZ.Gameplay
             // Over the curb and whatever else is flat.
             const float lift = 0.35f;
             const float halfHeight = 0.55f;
+            Quaternion tilted = rotation * TownView.LeanAt(position, rotation.eulerAngles.y, spec.Width, spec.Length);
             int count = Physics.OverlapBoxNonAlloc(position + Vector3.up * (lift + halfHeight),
-                new Vector3(spec.Width / 2f, halfHeight, spec.Length / 2f), Found, rotation, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+                new Vector3(spec.Width / 2f, halfHeight, spec.Length / 2f), Found, tilted, Physics.AllLayers, QueryTriggerInteraction.Ignore);
             Collider obstacle = null;
             for (int i = 0; i < count; i++)
             {
-                if (Found[i].transform.IsChildOf(transform) || Found[i].gameObject.layer == LooseProp.DebrisLayer) continue;
+                // A mesh is the land, which is only ever below.
+                if (Found[i] is MeshCollider || Found[i].transform.IsChildOf(transform) || Found[i].gameObject.layer == LooseProp.DebrisLayer) continue;
                 if (Mathf.Abs(motion.Speed) >= minRamSpeed && Found[i].TryGetComponent(out LooseProp prop))
                 {
                     prop.Knock(transform.forward * motion.Speed);
@@ -516,7 +524,7 @@ namespace ProjectZ.Gameplay
             })
             {
                 const float radius = 0.4f;
-                Vector3 place = transform.TransformPoint(offset);
+                Vector3 place = OnGround(transform.TransformPoint(offset)) + Vector3.up * 0.1f;
                 Vector3 middle = transform.position + Vector3.up;
                 bool isFree = !Physics.CheckCapsule(place + Vector3.up * (radius + 0.1f), place + Vector3.up * 1.5f, radius,
                         Physics.AllLayers, QueryTriggerInteraction.Ignore)
