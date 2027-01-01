@@ -380,7 +380,7 @@ namespace ProjectZ.Gameplay
                     new Vector3(roof.Width, TownLayout.RoofThickness, roof.Depth));
             }
 
-            root.gameObject.AddComponent<BuildingRoof>().Setup(viewer);
+            root.gameObject.AddComponent<BuildingRoof>().Setup(viewer, isSolid ? float.PositiveInfinity : roof.Height - Headroom.Needed);
         }
 
         private void CreateFloor(Transform parent, Block[] pieces)

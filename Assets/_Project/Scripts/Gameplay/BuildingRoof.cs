@@ -29,6 +29,7 @@ namespace ProjectZ.Gameplay
         private BuildingRoof lower;
         private bool isFloor;
         private bool isHidden;
+        private float feetLimit = float.PositiveInfinity;
         private Transform view;
 
         private void Awake()
@@ -39,7 +40,21 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>For one that the game makes itself. Call right after it is created.</summary>
-        public void Setup(Transform hidesFor) => viewer = hidesFor;
+        /// <param name="hidesFor">Whoever is below it.</param>
+        /// <param name="highestFeet">How high somebody can stand below one that is not solid.</param>
+        public void Setup(Transform hidesFor, float highestFeet = float.PositiveInfinity)
+        {
+            viewer = hidesFor;
+            feetLimit = highestFeet;
+        }
+
+        /// <summary>How high feet can be at a place, because of a roof that is not solid. Infinity where there is none.</summary>
+        public static float FeetLimitAt(Vector3 position)
+        {
+            float lowest = float.PositiveInfinity;
+            foreach (BuildingRoof building in All) if (building.feetLimit < lowest && building.IsWithin(position)) lowest = building.feetLimit;
+            return lowest;
+        }
 
         private void OnEnable() => All.Add(this);
 

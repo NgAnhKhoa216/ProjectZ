@@ -1188,8 +1188,11 @@ namespace ProjectZ.Gameplay
                 bool isJumping = intent.Jump && !IsDown && vertical.IsGrounded && jumpRestLeft <= 0f
                     && Stamina.TrySpend(config.JumpStamina);
                 step.y = vertical.Tick(deltaTime, isJumping);
+                float wanted = step.y;
+                (float rise, bool isFree) = Headroom.Limit(transform.position.y, wanted, BuildingRoof.FeetLimitAt(transform.position), BuildingRoof.FeetLimitAt(transform.position + step));
+                step = isFree ? new Vector3(step.x, rise, step.z) : Vector3.up * rise;
                 CollisionFlags touched = controller.Move(step);
-                fallen = vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0,
+                fallen = vertical.Moved((touched & CollisionFlags.Below) != 0, (touched & CollisionFlags.Above) != 0 || rise < wanted,
                     transform.position.y);
                 airTime = vertical.IsGrounded ? 0f : isJumping ? MinAirTime : airTime + deltaTime;
                 hasJumped |= isJumping;
@@ -1254,6 +1257,8 @@ namespace ProjectZ.Gameplay
         {
             Vector3 direction = move == Vector3.zero ? transform.forward : move.normalized;
             if (!Ledge.TryFind(controller, direction, config.MaxClimbHeight, out climbTo)) return;
+            // Up the wall and through the roof.
+            if (climbTo.y > BuildingRoof.FeetLimitAt(climbTo)) return;
             WindowPane.SmashAt(climbTo);
             // Something thin, such as a fence, is not a place to stand on.
             if (climbTo.y - transform.position.y <= config.MaxVaultHeight
