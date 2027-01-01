@@ -131,6 +131,7 @@ The release waits for these. The order is the wish of the project owner.
 | Phase 3 step 2 in Unity | Works, reported by the project owner |
 | Phase 4 step 1 in Unity | Works, reported by the project owner |
 | Own review of `b158c00..4cc4a41` for version 1.0.0, by reading networking, saving, player, vehicles, story, zombies and structures | 4 findings fixed: the sound of a zombie beating on a window with a number above 255 came from another window for guests, a motorbike above 54 km/h was too slow for guests, one click on Restart in the pause menu threw the game away, and all 44 animals of the map were calculated all the time |
+| Codex review of `3465776..bee6364` | 1 finding rejected: medicine in a searched box does work. Every box, body and storage box calls `ToggleBox`, which sets `storage`. `shownBox` only exists on a guest, whose click goes to the host, and there `storage` is set |
 | Codex review of `2480871..db5fe65` | 1 finding confirmed: the committed Town scene has 19 loot tables, and 25 are needed, so the town stopped with an error before Set Up Prototype had run. The snow materials had the same problem. Fixed: the town is built without them and says what to do. The scene itself is still old until Set Up Prototype has run and its files are committed |
 | Codex review of `b158c00..db359b6` | 1 finding confirmed and fixed: Build Both from a shell stopped after the Windows build |
 | Codex review of `2e31baf..b158c00` | The same finding about comparing enum values as before, rejected for the same reason |
