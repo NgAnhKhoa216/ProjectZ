@@ -72,6 +72,10 @@ namespace ProjectZ.Gameplay
 
             flinch = Mathf.Max(0f, flinch - Time.deltaTime / FlinchSeconds);
             climbed = zombie.Brain.State == ZombieState.Climbing ? climbed + Time.deltaTime / ZombieController.ClimbSeconds : 0f;
+            // Behind the back of the player it is only heard.
+            bool isSeen = isDead || Sight.Sees(transform.position);
+            if (figure.Skin.enabled != isSeen) figure.Skin.enabled = isSeen;
+
             if (ragdoll != null)
             {
                 flashLeft -= Time.deltaTime;

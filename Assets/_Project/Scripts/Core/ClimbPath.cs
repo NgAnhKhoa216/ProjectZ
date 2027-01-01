@@ -12,8 +12,10 @@ namespace ProjectZ.Core
         /// <param name="to">Height at the end. The same as the top to stay up there.</param>
         public static (float Forward, float Height) At(float share, float from, float top, float to)
         {
-            float up = Smooth(share / 0.42f), down = Smooth((share - 0.6f) / 0.4f);
-            return (Smooth((share - 0.2f) / 0.65f), from + (top - from) * up + (to - top) * down);
+            // Onto something it first goes up along the wall. Over something, one movement leads into the next one.
+            bool stays = to >= top;
+            float up = stays ? Smooth((share - 0.1f) / 0.6f) : Smooth(share / 0.5f), down = Smooth((share - 0.5f) / 0.5f);
+            return (stays ? Smooth((share - 0.45f) / 0.5f) : Smooth((share - 0.14f) / 0.72f), from + (top - from) * up + (to - top) * down);
         }
 
         private static float Smooth(float share)

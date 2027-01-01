@@ -82,7 +82,10 @@ namespace ProjectZ.Core.Lan
         Helmet = 262144,
         Refueling = 524288,
         Repairing = 1048576,
-        Burning = 2097152
+        Burning = 2097152,
+
+        /// <summary>Sits in a bear trap.</summary>
+        Trapped = 4194304
     }
 
     /// <summary>What somebody does at a car.</summary>
@@ -90,7 +93,10 @@ namespace ProjectZ.Core.Lan
     {
         None,
         Refueling,
-        Repairing
+        Repairing,
+
+        /// <summary>A leg out of a bear trap.</summary>
+        Freeing
     }
 
     /// <summary>Short messages to one player.</summary>

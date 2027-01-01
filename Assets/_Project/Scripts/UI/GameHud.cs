@@ -294,7 +294,7 @@ namespace ProjectZ.UI
                 case PlayerNotice.TooColdToSleep: return "You are freezing. Get warm before you sleep";
                 case PlayerNotice.NoCar: return "That is for a car or a chainsaw. Stand next to a car, or take the saw";
                 case PlayerNotice.CarIsFine: return "This car does not need that now";
-                case PlayerNotice.BearTrap: return "A bear trap! Look at your leg (H)";
+                case PlayerNotice.BearTrap: return "A bear trap! Sit down and pull it open";
                 case PlayerNotice.Poisoned: return "Venom! Disinfect the bite before the fever comes (H)";
                 case PlayerNotice.OnFire: return "You are on fire! Get out of the flames";
                 case PlayerNotice.GetOutFirst: return "Get out of the car first";
@@ -759,7 +759,7 @@ namespace ProjectZ.UI
 
             if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
             else if (isSearching && !player.IsTreating && player.ReachableLoot is StoryItem) prompt.text = "Repairing the radio...";
-            else if (isSearching && player.Work != PlayerWork.None) prompt.text = player.Work == PlayerWork.Refueling ? "Pouring fuel into the tank..." : "Repairing the car...";
+            else if (isSearching && player.Work != PlayerWork.None) prompt.text = player.Work == PlayerWork.Refueling ? "Pouring fuel into the tank..." : player.Work == PlayerWork.Freeing ? "Pulling the jaws apart..." : "Repairing the car...";
             else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
             else if (player.Car != null) prompt.text = "Get out";
             else if (verb != null) prompt.text = verb;

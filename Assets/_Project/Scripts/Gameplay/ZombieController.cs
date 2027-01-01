@@ -23,11 +23,11 @@ namespace ProjectZ.Gameplay
         /// <summary>Far away a rough direction is enough, and a crowd has less to calculate.</summary>
         private const float RepathShare = 0.08f;
 
-        public const float ClimbSeconds = 1.3f;
+        public const float ClimbSeconds = 2.5f;
         private const float ClimbHeight = 1.02f;
 
         /// <summary>After this the next one can follow through the same window.</summary>
-        private const float SecondsInWindow = 0.8f;
+        private const float SecondsInWindow = 1.6f;
         private const float ArriveDistance = 0.6f;
 
         // A ball in front of the chest that finds what stands in the way.

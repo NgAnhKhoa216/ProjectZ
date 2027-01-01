@@ -66,10 +66,10 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Crates are up to 2 m high.</summary>
         [field: SerializeField, Min(0f)] public float MaxClimbHeight { get; private set; } = 2.05f;
-        [field: SerializeField, Min(0.1f)] public float MinClimbSeconds { get; private set; } = 0.3f;
-        [field: SerializeField, Min(0f)] public float ClimbSecondsPerMetre { get; private set; } = 0.35f;
+        [field: SerializeField, Min(0.1f)] public float MinClimbSeconds { get; private set; } = 1.1f;
+        [field: SerializeField, Min(0f)] public float ClimbSecondsPerMetre { get; private set; } = 0.95f;
 
-        [field: SerializeField, Min(0.1f)] public float VaultSeconds { get; private set; } = 0.9f;
+        [field: SerializeField, Min(0.1f)] public float VaultSeconds { get; private set; } = 1.6f;
 
         /// <summary>Up to here somebody goes over a fence in one move.</summary>
         [field: SerializeField, Min(0f)] public float MaxVaultHeight { get; private set; } = 1.5f;

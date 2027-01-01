@@ -64,6 +64,7 @@ namespace ProjectZ.Gameplay
         private float collapse = 1f;
         private float deadFor;
         private float climbed;
+        private float trapTime;
         private MeleeMove move;
 
         /// <summary>The whole movement of a throw. The item leaves the hand in the middle of it.</summary>
@@ -223,11 +224,11 @@ namespace ProjectZ.Gameplay
             {
                 Arms = PickArms(),
                 Swing = throwLeft > 0f ? 1f - throwLeft / ThrowLength : swingLeft > 0f ? 1f - swingLeft / SwingLength : 0f,
-                Style = shownWeapon.MeleeStyle,
+                Style = shownWeapon.Kind == WeaponKind.Melee && shownWeapon.Model == null ? MeleeStyle.Fist : shownWeapon.MeleeStyle,
                 Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
-                Reload = character.Work == PlayerWork.Refueling ? Poured : Reloaded,
+                Reload = character.Work == PlayerWork.Freeing ? Freed : character.Work == PlayerWork.Refueling ? Poured : Reloaded,
                 Cycle = Mathf.InverseLerp(CycleStart, shownWeapon.SecondsBetweenShots * CycleEnd, shotAge) % 1f,
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching || character.IsKneeling,
@@ -240,6 +241,7 @@ namespace ProjectZ.Gameplay
                 HurtsArmLeft = character.Hurts(BodyPart.LeftArm),
                 HurtsArmRight = character.Hurts(BodyPart.RightArm),
                 Climb = climbed,
+                ClimbRise = character.ClimbRise,
                 LimpLeft = character.LimpLeft,
                 LimpRight = character.LimpRight,
                 IsAirborne = character.IsAirborne && !character.IsClimbing,
@@ -269,6 +271,7 @@ namespace ProjectZ.Gameplay
             if (throwLeft > 0f) return ArmPose.Throw;
             if (character.Work == PlayerWork.Refueling) return ArmPose.Pour;
             if (character.Work == PlayerWork.Repairing) return ArmPose.Hammer;
+            if (character.Work == PlayerWork.Freeing) return ArmPose.Free;
             if (character.IsSearching) return character.IsKneeling ? ArmPose.SearchLow : ArmPose.Search;
             if (drawLeft > 0f) return ArmPose.Relaxed;
 
@@ -296,9 +299,13 @@ namespace ProjectZ.Gameplay
         /// <summary>From 0 to 1. For a teammate it is only known that it goes on, so it is counted here.</summary>
         private float Poured => character.SearchProgress > 0f ? character.SearchProgress : Mathf.Clamp(pourTime / PourSeconds, 0f, 0.8f);
 
+        /// <summary>The same for a leg in a trap.</summary>
+        private float Freed => character.SearchProgress > 0f ? character.SearchProgress : Mathf.Clamp(trapTime / PlayerCharacter.TrapSeconds, 0f, 0.99f);
+
         private void Pour()
         {
             bool isPouring = character.Work == PlayerWork.Refueling;
+            trapTime = character.Work == PlayerWork.Freeing ? trapTime + Time.deltaTime : 0f;
             pourTime = isPouring ? pourTime + Time.deltaTime : 0f;
             if (fuelCan == null) return;
             fuelCan.gameObject.SetActive(isPouring);

@@ -125,7 +125,10 @@ namespace ProjectZ.Core
         Drag,
 
         /// <summary>On the back, with arms and legs far apart.</summary>
-        Spread
+        Spread,
+
+        /// <summary>Sitting on the ground, with both hands at the jaws around the left foot.</summary>
+        Free
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -228,8 +231,8 @@ namespace ProjectZ.Core
         /// <summary>Wounds that somebody holds with a free hand.</summary>
         public bool HurtsHead, HurtsChest, HurtsBelly, HurtsArmLeft, HurtsArmRight;
 
-        /// <summary>Progress of climbing from 0 to 1.</summary>
-        public float Climb;
+        /// <summary>Progress of climbing from 0 to 1, and the height of the edge in metres, or 0 for a usual one.</summary>
+        public float Climb, ClimbRise;
 
         /// <summary>Progress of getting up from the ground from 0 to 1, out of the pose of the arms.</summary>
         public float Rise;
@@ -312,6 +315,11 @@ namespace ProjectZ.Core
             float run = Math.Min(1f, Math.Abs(state.Speed) / 6f);
             // Faster than a walk both feet leave the ground, so the body does not sink with every long step.
             pose.HipsDrop = (thigh + shin - Math.Max(left, right)) * (state.IsCrouching ? 1f : 1f - RunFloat * AirShare(state.Speed));
+
+            // It sits down on the edge for a moment, with one foot on each side.
+            if (state.Arms == ArmPose.Vault) pose.HipsDrop += 0.26f * Smooth((state.Climb - 0.28f) / 0.2f) * (1f - Smooth((state.Climb - 0.54f) / 0.2f));
+
+            if (state.Arms == ArmPose.Free) SitInTrap(pose, state, thigh, shin);
 
             float beat = Wave(state.Phase);
             float breath = Wave(state.Time * 1.6f);
@@ -488,12 +496,11 @@ namespace ProjectZ.Core
 
             if (state.Arms == ArmPose.Climb || state.Arms == ArmPose.Vault)
             {
-                // One leg after the other comes up, and both stretch again for the ground.
-                bool isVault = state.Arms == ArmPose.Vault;
-                float up = Tuck(state.Climb - (isLeft ? 0f : 0.13f));
-                swing = up * (isVault ? isLeft ? -105f : -84f : isLeft ? -95f : -52f);
-                knee = 4f + up * (isVault ? isLeft ? 62f : 104f : isLeft ? 100f : 70f);
-                aside = up * (isVault ? isLeft ? -6f : 16f : 0f);
+                // One leg after the other.
+                float[][] keys = state.Arms == ArmPose.Vault ? isLeft ? VaultLeft : VaultRight : isLeft ? ClimbLeft : ClimbRight;
+                swing = Keys.At(keys, state.Climb, 1);
+                knee = Keys.At(keys, state.Climb, 2);
+                aside = Keys.At(keys, state.Climb, 3) * (isLeft ? -1f : 1f);
             }
 
             pose.Set(upper, swing, (isLeft ? -24f : 24f) * limp, aside);
@@ -601,6 +608,12 @@ namespace ProjectZ.Core
             float t = Math.Max(0f, Math.Min(1f, state.Swing));
             MeleeStyle style = state.Style;
             bool isTwoHanded = style == MeleeStyle.Bat;
+            if (style == MeleeStyle.Fist)
+            {
+                Punch(pose, state, t, lean);
+                return;
+            }
+
             if (state.Move == MeleeMove.Strong)
             {
                 // Far back for as long as the wind-up lasts, then all at once.
@@ -664,6 +677,30 @@ namespace ProjectZ.Core
             }
         }
 
+        /// <summary>The right fist, then the left one, and a strong one from far behind. The other fist stays at the chin.</summary>
+        private static void Punch(BodyPose pose, in BodyState state, float t, float lean)
+        {
+            if (state.Move == MeleeMove.Strong)
+            {
+                float back = Smooth(t / (StrongWindup * 0.8f)), hit = Smooth((t - StrongWindup) / 0.13f), rest = Smooth((t - 0.82f) / 0.18f);
+                pose.Set(Bone.Chest, lean - 6f * back + 24f * hit * (1f - rest), 46f * back - 88f * hit + 42f * rest);
+                pose.Set(Bone.Head, 2f, -34f * back + 66f * hit - 32f * rest, 0f);
+                (float, float, float) fist = Go((0.14f, 1.36f, 0.26f), back, 0f, 1f, (0.38f, 1.16f, -0.12f));
+                fist = Go(fist, hit, 0f, 1f, (-0.02f, 1.5f, 0.62f));
+                fist = Go(fist, rest, 0f, 1f, (0.14f, 1.36f, 0.26f));
+                PutHand(pose, true, fist.Item1, fist.Item2, fist.Item3, 30f);
+                PutHand(pose, false, -0.11f, 1.42f, 0.3f, 12f);
+                return;
+            }
+
+            bool isLeft = state.Move == MeleeMove.Second;
+            float side = isLeft ? -1f : 1f, reach = Smooth(t / 0.3f) * (1f - Smooth((t - 0.42f) / 0.5f));
+            pose.Set(Bone.Chest, lean + 8f * reach, side * (14f - 48f * reach));
+            pose.Set(Bone.Head, 2f, side * (-12f + 42f * reach), 0f);
+            PutHand(pose, !isLeft, side * (0.12f - 0.08f * reach), 1.38f + 0.1f * reach, 0.26f + 0.4f * reach, 16f);
+            PutHand(pose, isLeft, side * -0.11f, 1.42f, 0.26f, 12f);
+        }
+
         /// <summary>Balances. The torch would light everything but the enemy now.</summary>
         private static void FreeHand(BodyPose pose, float beat, float stride, float lean)
         {
@@ -672,8 +709,6 @@ namespace ProjectZ.Core
         }
 
         /// <summary>From 0 up to 1 and back to 0 during a climb.</summary>
-        private static float Tuck(float share) => Smooth(share / 0.38f) * (1f - Smooth((share - 0.62f) / 0.3f));
-
         private static float Smooth(float share)
         {
             share = Math.Max(0f, Math.Min(1f, share));
@@ -754,7 +789,7 @@ namespace ProjectZ.Core
         /// place is in metres from the ground below the figure, as if it stood upright and looked along z.
         /// The elbow points down, and this many degrees further out to its side.
         /// </summary>
-        private static void PutHand(BodyPose pose, bool isRight, float x, float y, float z, float elbow = 0f)
+        private static void PutHand(BodyPose pose, bool isRight, float x, float y, float z, float elbow = 0f, bool isSoft = false)
         {
             // Into the space of the chest, which leans and turns.
             int chest = (int)Bone.Chest * 3;
@@ -763,6 +798,9 @@ namespace ProjectZ.Core
             y -= ShoulderHeight - ChestHeight;
 
             float reach = (float)Math.Sqrt(x * x + y * y + z * z);
+            // An elbow snaps when it gets straight at full speed, so a soft arm never gets quite straight.
+            const float soft = 0.42f, rest = UpperArm + Forearm - 0.01f - soft;
+            if (isSoft && reach > soft) reach = soft + rest * (1f - (float)Math.Exp((soft - reach) / rest));
             reach = Math.Max(0.12f, Math.Min(UpperArm + Forearm - 0.005f, reach));
             // The law of cosines gives the bend of the elbow.
             float bend = 180f - Degrees(Math.Acos(Clamp(
@@ -1089,6 +1127,38 @@ namespace ProjectZ.Core
                     HoldLongGun(pose, 0.2f, 1.05f + bob, 0.04f, 12f, -40f);
                     break;
 
+                case ArmPose.BladeRest when state.Style == MeleeStyle.Fist:
+                    goto default;
+
+                case ArmPose.BladeGuard when state.Style == MeleeStyle.Fist:
+                    // Both fists in front of the chin, the left one further ahead.
+                    pose.Set(Bone.Chest, lean + breath, 18f);
+                    pose.Set(Bone.Head, 4f, -18f, 0f);
+                    PutHand(pose, true, 0.1f, 1.4f + bob, 0.27f, 12f);
+                    if (state.HasTorch) PutHand(pose, false, -0.15f, 1.36f + bob, 0.38f);
+                    else PutHand(pose, false, -0.09f, 1.43f + bob, 0.4f, 12f);
+                    break;
+
+                case ArmPose.BladeRun when state.Style == MeleeStyle.Fist:
+                    // Bent elbows that swing against the legs.
+                    pose.Set(Bone.ArmR, -beat * stride * 1.05f - lean * 0.5f + 4f, 0f, 9f);
+                    pose.Set(Bone.ForearmR, -84f - beat * 14f);
+                    if (state.HasTorch) FreeLeft(pose, state, beat, stride, lean);
+                    else
+                    {
+                        pose.Set(Bone.ArmL, beat * stride * 1.05f - lean * 0.5f + 4f, 0f, -9f);
+                        pose.Set(Bone.ForearmL, -84f + beat * 14f);
+                    }
+
+                    break;
+
+                case ArmPose.BladeSneak when state.Style == MeleeStyle.Fist:
+                    // Open hands at the sides, ready to catch the body.
+                    PutHand(pose, true, 0.29f, 1.02f + bob, 0.3f - beat * stride * 0.003f, 24f);
+                    if (state.HasTorch) PutHand(pose, false, -0.17f, 1.33f + bob, 0.38f);
+                    else PutHand(pose, false, -0.29f, 1.04f + bob, 0.32f + beat * stride * 0.003f, 24f);
+                    break;
+
                 case ArmPose.BladeRest when state.Style == MeleeStyle.Bat:
                     // Over the shoulder.
                     HoldInRight(pose, 0.23f, 1.14f + bob, 0.21f, -126f, 0f, 14f);
@@ -1251,25 +1321,54 @@ namespace ProjectZ.Core
                     break;
 
                 case ArmPose.Vault:
-                    // The hands reach for the edge, carry the weight, and stay behind as the body goes over.
-                    float over = Tuck(state.Climb + 0.06f), past = Smooth((state.Climb - 0.34f) / 0.36f);
-                    pose.Set(Bone.Chest, 40f * over, -10f * over, 8f * over);
-                    pose.Set(Bone.Head, -26f * over, 8f * over);
-                    pose.Set(Bone.ArmL, (-86f + 96f * past) * over, -6f, -10f - 16f * over);
-                    pose.Set(Bone.ForearmL, -10f - 14f * (1f - over));
-                    pose.Set(Bone.ArmR, (-78f + 70f * past) * over, 6f, 10f + 26f * past * over);
-                    pose.Set(Bone.ForearmR, -10f - 14f * (1f - over));
+                    float c = state.Climb;
+                    (float gone, float lifted) = ClimbPath.At(c, 0f, 1f, 0f);
+                    float over = Smooth(c / 0.3f) * (1f - Smooth((c - 0.62f) / 0.34f));
+                    if (state.IsUndead)
+                    {
+                        // It does not hold on to anything. It falls over the edge, and its arms swing behind.
+                        pose.Set(Bone.Chest, lean + 52f * over, -12f * over, 10f * over);
+                        pose.Set(Bone.Head, -34f * over, 6f, 14f);
+                        float dangle = Wave(c * 14f) * 9f * over;
+                        pose.Set(Bone.ArmL, -72f + 20f * over + dangle, 0f, -12f);
+                        pose.Set(Bone.ForearmL, -18f);
+                        pose.Set(Bone.ArmR, -58f + 30f * over - dangle, 0f, 16f);
+                        pose.Set(Bone.ForearmR, -26f);
+                        break;
+                    }
+
+                    // The hands find the edge, carry the weight, and let go one after the other.
+                    pose.Set(Bone.Chest, lean + 34f * over, -14f * over, 7f * over);
+                    pose.Set(Bone.Head, -20f * over, 10f * over, 0f);
+                    float rise = state.ClimbRise > 0f ? state.ClimbRise : 1f;
+                    float edge = rise * (1f - lifted) + pose.HipsDrop + 0.05f, ahead = Math.Max(0.05f, (0.5f - gone) * 1.15f);
+                    float take = Smooth(c / 0.16f);
+                    Grip(pose, true, 0.2f, edge, ahead, take * (1f - Smooth((c - 0.56f) / 0.24f)));
+                    Grip(pose, false, -0.24f, edge, ahead, take * (1f - Smooth((c - 0.44f) / 0.24f)));
                     break;
 
                 case ArmPose.Climb:
-                    // Up to the edge first, then it pushes itself up.
-                    float grip = Smooth(state.Climb / 0.16f), push = Smooth((state.Climb - 0.2f) / 0.4f);
-                    pose.Set(Bone.Chest, 26f * Tuck(state.Climb));
-                    pose.Set(Bone.Head, -30f * grip * (1f - push));
-                    pose.Set(Bone.ArmL, -158f * grip * (1f - push) - 12f * push, 0f, -8f);
-                    pose.Set(Bone.ForearmL, -16f - 20f * push);
-                    pose.Set(Bone.ArmR, -150f * grip * (1f - push) - 8f * push, 0f, 8f);
-                    pose.Set(Bone.ForearmR, -24f - 12f * push);
+                    // The hands hold the edge while the body comes up to it, and then push it onto the top.
+                    (float near, float up01) = ClimbPath.At(state.Climb, 0f, 1f, 1f);
+                    float bent = Smooth((state.Climb - 0.3f) / 0.3f) * (1f - Smooth((state.Climb - 0.72f) / 0.26f));
+                    pose.Set(Bone.Chest, lean + 44f * bent, 6f * Wave(state.Climb * 9f) * (1f - state.Climb));
+                    pose.Set(Bone.Head, -30f * Smooth(state.Climb / 0.16f) * (1f - Smooth((state.Climb - 0.3f) / 0.3f)) - 18f * bent);
+                    float wall = state.ClimbRise > 0f ? state.ClimbRise : 1.5f;
+                    float top = wall * (1f - up01) + pose.HipsDrop + 0.04f, away = Math.Max(0.1f, 0.42f - 0.5f * near);
+                    float hold = Smooth(state.Climb / 0.22f);
+                    Grip(pose, true, 0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.7f) / 0.22f)));
+                    Grip(pose, false, -0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.64f) / 0.22f)));
+                    break;
+
+                case ArmPose.Free:
+                    // It pulls the jaws apart. They slip twice before they give way.
+                    float r = state.Reload, sits = SitShare(r);
+                    float pull = TrapOpen(r), strain = sits * (1f - Smooth((r - 0.77f) / 0.06f));
+                    pose.Set(Bone.Chest, lean + (26f - 16f * pull) * sits + Wave(state.Time * 21f) * 1.3f * strain, 5f * Wave(state.Time * 2.3f) * strain);
+                    pose.Set(Bone.Head, (14f - 30f * pull) * sits, 0f, 0f);
+                    float floor = pose.HipsDrop + 0.17f;
+                    Grip(pose, true, 0.07f + 0.12f * pull, floor + 0.07f * pull, 0.56f, sits, 46f);
+                    Grip(pose, false, -0.13f - 0.12f * pull, floor + 0.07f * pull, 0.56f, sits, 46f);
                     break;
 
                 default:
@@ -1280,6 +1379,60 @@ namespace ProjectZ.Core
                     pose.Set(Bone.ForearmR, -10f - stride * 0.5f);
                     break;
             }
+        }
+
+        // Time, thigh, knee, and how far out to its side. The left leg goes first.
+        private static readonly float[][] VaultLeft =
+        {
+            new[] { 0f, 0f, 3f, 0f }, new[] { 0.12f, -20f, 38f, 0f }, new[] { 0.34f, -104f, 92f, 4f }, new[] { 0.5f, -72f, 34f, 4f },
+            new[] { 0.68f, -34f, 26f, 2f }, new[] { 0.86f, -30f, 44f, 0f }, new[] { 1f, 0f, 3f, 0f }
+        };
+
+        private static readonly float[][] VaultRight =
+        {
+            new[] { 0f, 0f, 3f, 0f }, new[] { 0.12f, -16f, 36f, 0f }, new[] { 0.3f, 14f, 20f, 2f }, new[] { 0.48f, 22f, 62f, 8f },
+            new[] { 0.64f, -46f, 112f, 30f }, new[] { 0.78f, -64f, 78f, 12f }, new[] { 0.9f, -30f, 44f, 2f }, new[] { 1f, 0f, 3f, 0f }
+        };
+
+        private static readonly float[][] ClimbLeft =
+        {
+            new[] { 0f, 0f, 3f, 0f }, new[] { 0.12f, -32f, 62f, 0f }, new[] { 0.28f, -58f, 84f, 4f }, new[] { 0.44f, -14f, 34f, 2f },
+            new[] { 0.62f, -106f, 104f, 8f }, new[] { 0.8f, -84f, 98f, 4f }, new[] { 1f, 0f, 3f, 0f }
+        };
+
+        private static readonly float[][] ClimbRight =
+        {
+            new[] { 0f, 0f, 3f, 0f }, new[] { 0.12f, -28f, 58f, 0f }, new[] { 0.26f, -6f, 18f, 2f }, new[] { 0.44f, -62f, 88f, 4f },
+            new[] { 0.6f, -18f, 46f, 4f }, new[] { 0.78f, -58f, 96f, 4f }, new[] { 1f, 0f, 3f, 0f }
+        };
+
+        /// <summary>A hand that reaches for something, or lets go of it.</summary>
+        /// <param name="share">0 leaves the hand next to the leg, and 1 is there.</param>
+        private static void Grip(BodyPose pose, bool isRight, float x, float y, float z, float share, float elbow = 22f)
+        {
+            (float handX, float handY, float handZ) = Go((isRight ? 0.28f : -0.28f, 0.9f, 0.08f), share, 0f, 1f, (x, y, z));
+            // In an arc in front of the body.
+            PutHand(pose, isRight, handX, handY, handZ + 0.8f * share * (1f - share), elbow, true);
+        }
+
+        /// <summary>From standing at 0 to sitting on the ground at 1, while a leg is freed from a trap.</summary>
+        private static float SitShare(float share) => Smooth(share / 0.14f) * (1f - Smooth((share - 0.82f) / 0.18f));
+
+        /// <summary>How far apart somebody has pulled the jaws of a trap, from 0 to 1. They slip out of the hands twice.</summary>
+        public static float TrapOpen(float share)
+        {
+            float first = Smooth((share - 0.2f) / 0.14f) * (1f - Smooth((share - 0.35f) / 0.04f)) * 0.45f;
+            float second = Smooth((share - 0.44f) / 0.14f) * (1f - Smooth((share - 0.6f) / 0.04f)) * 0.7f;
+            return first + second + Smooth((share - 0.64f) / 0.13f);
+        }
+
+        /// <summary>On the ground with both knees up. The left foot is in the jaws until they are open.</summary>
+        private static void SitInTrap(BodyPose pose, in BodyState state, float thigh, float shin)
+        {
+            float share = SitShare(state.Reload), free = Smooth((state.Reload - 0.76f) / 0.07f);
+            float left = PlaceLeg(pose, Bone.LegL, Bone.ShinL, share, -112f - 18f * free, 68f + 34f * free, -3f, 0f, thigh, shin);
+            float right = PlaceLeg(pose, Bone.LegR, Bone.ShinR, share, -128f, 104f, 20f, 0f, thigh, shin);
+            pose.HipsDrop = thigh + shin - Math.Max(left, right);
         }
 
         /// <summary>Knees at the tank and feet on the pegs.</summary>

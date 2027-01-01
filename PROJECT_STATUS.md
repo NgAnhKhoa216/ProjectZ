@@ -112,12 +112,13 @@ The release waits for these. The order is the wish of the project owner.
 | 12. Fire and films | Thrown: molotov cocktail (liquor and cloth), grenade (only found) and gas bomb (disinfectant and scrap). Holding G shows the flight and the place, letting go throws. Fire spreads from zombie to zombie, burns players too, and rain shortens it. Permanent fires at the plane, on 6 cars and on 3 roofs. Three opening films of 27 seconds with own sound: the plane in the storm, the ship and the giant wave, and the accident in the laboratory, where the player is a lucky intern. The buttons of the pause menu have the sounds of the main menu | Written, not run in Unity |
 | 13. Three beginnings, skills and roles | After the film the character crawls out of the plane, wakes up on the beach with a gull on the head, or runs from the exploding bunker. Space skips only the film. Each beginning has its own problem (wounds, half the water, smoke in the lungs) and weapon (crash axe, crowbar on the beach, fire extinguisher). The plane crashes on the ground, and a hacker opens the tank. Every level gives a point for one of 6 skills. Two weapon slots, Q changes between them. The inventory has squares, tabs and details. 6 roles in co-op with own clothes. New clothes for everybody. Fix: the edge of axes and machetes goes ahead in a swing. After a clip of the project owner: everything can be dragged both ways between bag, box, weapon slots, head and torso, and a filled place swaps. After more feedback: getting up goes over hands and knees or over sitting, the survivor wears the same clothes in the film of the bunker, things on the ground look like what they are, F closes a box that it emptied, and the lurker comes only at night and no longer stands still for somebody who walks up to it. Axes, crowbars, bats and extinguishers are carried on the shoulder and held with both hands, long blades are held low, and searching needs 1 m instead of 2. The crawl out of the plane moves elbows and knees, the crash axe lies next to the player and is held with both hands, and things are used straight out of an open box | Written, not run in Unity |
 | 14. Cars, guns and flying zombies | New models for all vehicles, parked cars (three shapes, some with an open bonnet and a missing wheel) and the six guns, cut from curved outlines. Three dashboards with needles, warning lamps and a clock. A zombie that a car kills flies and rolls as a ragdoll, and one that survives is thrown back. Fix: a guest in co-op sees black with a line until the host has said where everybody is, and no longer the team in the street. After a clip: fires have flames with a shape, and their light no longer blinks on the ground (at most 8 lamps light one thing, and only the 4 nearest fires have one). A searched box stays open behind the other tabs, and the health page uses medicine out of it. Nobody climbs or jumps up a wall and through a pitched roof any more, from inside or outside | Written, not run in Unity |
+| 15. Watch your back | The character sees only ahead, 62 degrees to each side and a little around the body. The rest is dark, and zombies there are not drawn, only heard. Climbing through windows and over fences takes 1.6 s (zombies 2.5 s) in one movement with hands on the edge and one leg after the other. Climbing onto something takes 1.1 to 2 s. A bear trap shuts around the leg: the character sits down and pulls it open for 5.5 s, also seen by teammates. Bare hands have poses of their own: bent arms for a run, fists for a fight, and punches with both hands. New models for knife, machete and chainsaw, and new pictures of guns and vehicles in the survival book. Fix: fire showed dark squares, because Unity freed the pictures of its particles after a scene was loaded (found in the code, not seen here) | Written, not run in Unity |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 295 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 299 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -198,6 +199,8 @@ The release waits for these. The order is the wish of the project owner.
 - The land is flat. The lines of height on the map are only drawn.
 - Teammates see the pouring, but do not hear it. Animals never attack each other or zombies.
 - Whoever clicks on something in the bag while a box is open moves it. The number keys still use it.
+- The dark behind the character does not look through walls: what is ahead is seen also in the next room. In a car there is no dark side.
+- A zombie in a bear trap stands in open jaws. Only for people they shut.
 - Snow lies on the ground, roofs and trees, but not on tents, palisades, stones and furniture outside.
 - The survival book is written by hand in `SurvivalBook.cs`. Whoever changes a rule or a number has to change it there too.
 
@@ -205,7 +208,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 41. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 42. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

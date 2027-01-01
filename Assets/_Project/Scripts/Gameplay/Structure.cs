@@ -41,6 +41,7 @@ namespace ProjectZ.Gameplay
             Turn = turn;
             Health = new Health(config.MaxHealth);
             IsFire = TryGetComponent(out Campfire _);
+            if (config.IsTrap && config.HoldSeconds > 0f) gameObject.AddComponent<TrapJaws>();
             Paint();
         }
 

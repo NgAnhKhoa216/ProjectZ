@@ -164,6 +164,10 @@ stairs in `TownLayout` have a solid roof that is part of the NavMesh. Other roof
 only leave that plane for a target on another level. `Reach` says how far someone standing higher is for an attacker.
 Guests predict jumps and climbs, and take over the host's height only when a difference lasts.
 
+Sight: `ViewCone` says how much is seen in a direction, and `Sight` draws the dark part as one flat mesh in front of the
+camera and answers for `ZombieView` whether a zombie is drawn. It is only for the eyes of the local player and changes no rule.
+`TrapJaws` and the pose `Free` follow `PlayerWork.Freeing`, which the host sets in `PlayerCharacter.StepIntoTrap`.
+
 Echoes: `GameAudio` adds a tail to every shot: room, hall, street or field, from the roof above and the walls around.
 
 Building: `BuildMode` turns the cursor into a `BuildOrder`, which travels in the `PlayerIntent`. `StructureManager` checks

@@ -57,6 +57,8 @@ namespace ProjectZ.Gameplay
         private readonly Light[] lights = new Light[LightCount];
         private readonly Patch[] lit = new Patch[LightCount];
         private readonly (Patch Fire, float Share)[] lamps = new (Patch, float)[LightCount];
+        // Materials and pictures that belong to no file.
+        private readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
         private ParticleSystem flames;
         private ParticleSystem tongues;
         private ParticleSystem clouds;
@@ -69,6 +71,9 @@ namespace ProjectZ.Gameplay
 
         /// <summary>The one of the open scene, or null in a scene without one.</summary>
         public static Hazards Current { get; private set; }
+
+        /// <summary>Shows only the colour of every corner. Null in a scene from before fire.</summary>
+        public Material Plain => smoke;
 
         /// <summary>Raised with the place when a grenade goes off, and when a bottle breaks.</summary>
         public event Action<Vector3> Exploded;
@@ -151,7 +156,11 @@ namespace ProjectZ.Gameplay
             }
         }
 
-        private void OnDestroy() => Patches.Clear();
+        private void OnDestroy()
+        {
+            Patches.Clear();
+            foreach (UnityEngine.Object one in made) Destroy(one);
+        }
 
         // ---- Where it lands ----
 
@@ -657,17 +666,19 @@ namespace ProjectZ.Gameplay
             ParticleSystem.EmissionModule emission = system.emission;
             emission.enabled = false;
             var look = system.GetComponent<ParticleSystemRenderer>();
-            look.sharedMaterial = material;
+            // The picture is in a material and not in a property block, because Unity frees what only a block
+            // uses after a scene was loaded. Every cloud of smoke was a dark square then.
+            var own = new Material(material);
+            own.SetTexture(BaseMap, texture);
+            made.Add(own);
+            if (!made.Contains(texture)) made.Add(texture);
+            look.sharedMaterial = own;
             look.shadowCastingMode = ShadowCastingMode.Off;
             look.renderMode = mode;
             look.velocityScale = 0.03f;
             look.lengthScale = 1f;
             // Near the camera it would fill the whole screen.
             look.maxParticleSize = 2f;
-            var block = new MaterialPropertyBlock();
-            block.SetColor(BaseColor, Color.white);
-            block.SetTexture(BaseMap, texture);
-            look.SetPropertyBlock(block);
             return system;
         }
 

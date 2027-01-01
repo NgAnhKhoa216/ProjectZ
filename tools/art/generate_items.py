@@ -315,8 +315,8 @@ def make_items():
     for x in (-0.5, 0.5):
         m.box(x, -0.34, -0.05, 0.12, 0.42, 0.5, "#454e3d")
 
-    # Guns are made of curved outlines, which are not read here. Their pictures were drawn once from the finished models.
-    for name in ("Machete", "SpikedBat", "Axe", "Chainsaw", "Knife", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"):
+    # Guns, blades and the chainsaw are made of curved outlines, which are not read here. Their pictures were drawn once from the finished models.
+    for name in ("SpikedBat", "Axe", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"):
         model = weapon(name)
         if name == "SpikedBat":
             # In the game they are made in a loop, which is not read.

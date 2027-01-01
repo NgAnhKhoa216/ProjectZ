@@ -106,13 +106,13 @@ namespace ProjectZ.Tests
         public void PoseHuman_ClimbingAndHurt_ChangesWithoutJumps()
         {
             var pose = new BodyPose();
-            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault })
+            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free })
             {
                 float[] last = null;
                 for (float t = 0f; t <= 1f; t += 0.01f)
                 {
-                    BodyMotion.PoseHuman(pose, new BodyState { Arms = arms, Climb = t }, Thigh, Shin);
-                    if (last != null) Assert.That(pose.Angles.Zip(last, (a, b) => System.Math.Abs(a - b)).Max(), Is.LessThan(16f), $"{arms} {t}");
+                    BodyMotion.PoseHuman(pose, new BodyState { Arms = arms, Climb = t, Reload = t }, Thigh, Shin);
+                    for (int bone = 0; last != null && bone < BodyPose.BoneCount; bone++) Assert.That(TurnBetween(last, pose.Angles, bone), Is.LessThan(16f), $"{arms} {t} {(Bone)bone}");
                     last = pose.Angles.ToArray();
                 }
             }
@@ -123,11 +123,42 @@ namespace ProjectZ.Tests
             Assert.That(pose.Angles[(int)Bone.ForearmL * 3], Is.LessThan(free - 30f), "the hand goes to the belly");
         }
 
+        /// <summary>How far a joint really turns, because two sets of angles can mean nearly the same.</summary>
+        private static double TurnBetween(float[] from, float[] to, int bone)
+        {
+            double[,] a = Turn(from), b = Turn(to);
+            double trace = 0;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) trace += a[i, j] * b[i, j];
+            return Math.Acos(Math.Max(-1, Math.Min(1, (trace - 1) / 2))) * 180 / Math.PI;
+
+            // Around z, then x, then y, like Unity.
+            double[,] Turn(float[] angles)
+            {
+                double x = angles[bone * 3] * Math.PI / 180, y = angles[bone * 3 + 1] * Math.PI / 180, z = angles[bone * 3 + 2] * Math.PI / 180;
+                double cx = Math.Cos(x), sx = Math.Sin(x), cy = Math.Cos(y), sy = Math.Sin(y), cz = Math.Cos(z), sz = Math.Sin(z);
+                return new[,]
+                {
+                    { cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx },
+                    { cx * sz, cx * cz, -sx },
+                    { -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx }
+                };
+            }
+        }
+
+        [Test]
+        public void TrapOpen_SlipsTwiceAndEndsOpen()
+        {
+            Assert.That(BodyMotion.TrapOpen(0f), Is.EqualTo(0f));
+            Assert.That(BodyMotion.TrapOpen(0.4f), Is.LessThan(0.1f));
+            Assert.That(BodyMotion.TrapOpen(0.64f), Is.LessThan(0.1f));
+            Assert.That(BodyMotion.TrapOpen(1f), Is.EqualTo(1f).Within(0.001f));
+        }
+
         [Test]
         public void PoseHuman_EveryStrike_KeepsTheArmsWhole()
         {
             var pose = new BodyPose();
-            foreach (MeleeStyle style in new[] { MeleeStyle.Knife, MeleeStyle.Bat, MeleeStyle.Blade })
+            foreach (MeleeStyle style in new[] { MeleeStyle.Knife, MeleeStyle.Bat, MeleeStyle.Blade, MeleeStyle.Fist })
             {
                 foreach (MeleeMove move in new[] { MeleeMove.First, MeleeMove.Second, MeleeMove.Strong })
                 {

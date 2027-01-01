@@ -407,8 +407,7 @@ namespace ProjectZ.Gameplay
                 }
 
                 if (trap.Config.HoldSeconds <= 0f || !found[i].TryGetComponent(out PlayerCharacter player) || player.Health.IsDead) continue;
-                player.StepIntoTrap(trap.Config.TrapDamage * 0.5f);
-                hurt++;
+                if (player.StepIntoTrap(trap.transform.position, trap.Config.TrapDamage * 0.5f)) hurt++;
             }
 
             if (hurt > 0) Damage(trap, trap.Config.TrapWear * hurt);

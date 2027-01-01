@@ -525,15 +525,27 @@ namespace ProjectZ.Editor
 
                     break;
                 case "Chainsaw":
-                    Part(Dye.Detail, -0.09f, 0.1f, 0.15f, 0.16f, 0.3f);
-                    Part(Dye.Dark, 0.07f, 0.1f, 0.16f, 0.03f, 0.26f);
-                    Part(Dye.Dark, -0.05f, -0.1f, 0.05f, 0.05f, 0.16f);
-                    Part(Dye.Dark, 0.1f, 0.24f, 0.2f, 0.03f, 0.03f);
-                    Part(Dye.Dark, 0f, 0.24f, 0.03f, 0.12f, 0.03f, 0.1f);
-                    Part(Dye.Skin, -0.05f, 0.56f, 0.02f, 0.1f, 0.64f);
-                    Part(Dye.Dark, -0.065f, 0.56f, 0.03f, 0.018f, 0.66f);
-                    Part(Dye.Dark, 0.048f, 0.56f, 0.03f, 0.018f, 0.66f);
-                    Part(Dye.Dark, -0.05f, 0.885f, 0.03f, 0.1f, 0.018f);
+                    // The motor with its ribs and the pull cord, two handles, the guard, and a round-nosed bar with the chain.
+                    Cut(Dye.Detail, 0.07f, (-0.04f, -0.1f), (0.22f, -0.1f), (0.25f, -0.06f), (0.25f, 0.02f), (0.2f, 0.06f), (0f, 0.07f), (-0.05f, 0.03f));
+                    for (int i = 0; i < 4; i++) Part(Dye.Dark, -0.07f + i * 0.026f, 0.13f, 0.146f, 0.01f, 0.13f);
+                    Cut(Dye.Dark, 0.05f, (0f, 0.066f), (0.19f, 0.058f), (0.17f, 0.085f), (0.02f, 0.092f));
+                    Part(Dye.Hair, -0.05f, 0.03f, 0.01f, 0.07f, 0.07f, -0.073f);
+                    Part(Dye.Dark, -0.015f, 0.03f, 0.016f, 0.014f, 0.04f, -0.08f);
+                    Cut(Dye.Dark, 0.017f, (-0.05f, 0.03f), (-0.16f, 0.022f), (-0.2f, -0.01f), (-0.2f, -0.09f), (-0.17f, -0.11f), (-0.04f, -0.1f), (-0.04f, -0.075f), (-0.15f, -0.078f), (-0.17f, -0.065f), (-0.17f, -0.02f), (-0.14f, -0.005f), (-0.05f, 0f));
+                    Part(Dye.Dark, 0.12f, 0.2f, 0.19f, 0.022f, 0.022f);
+                    foreach (float side in new[] { -1f, 1f }) Part(Dye.Dark, -0.03f, 0.2f, 0.018f, 0.16f, 0.022f, side * 0.086f);
+                    Cut(Dye.Dark, 0.06f, (0.25f, 0.05f), (0.262f, 0.05f), (0.285f, 0.14f), (0.27f, 0.145f));
+                    Cut(Dye.Dark, 0.012f, (0.22f, -0.07f), (0.82f, -0.066f), (0.868f, -0.05f), (0.886f, -0.015f), (0.868f, 0.02f), (0.82f, 0.036f), (0.22f, 0.04f));
+                    Cut(Dye.Skin, 0.0135f, (0.22f, -0.055f), (0.815f, -0.051f), (0.855f, -0.038f), (0.868f, -0.015f), (0.855f, 0.008f), (0.815f, 0.021f), (0.22f, 0.025f));
+                    for (int i = 0; i < 11; i++)
+                    {
+                        float z = 0.27f + i * 0.053f;
+                        Cut(Dye.Hair, 0.009f, (z, 0.036f), (z + 0.022f, 0.036f), (z + 0.016f, 0.05f));
+                        Cut(Dye.Hair, 0.009f, (z + 0.022f, -0.066f), (z, -0.066f), (z + 0.006f, -0.08f));
+                    }
+
+                    // The grip of the back handle is in the hand.
+                    for (int i = 2; i < model.Shape.Positions.Count; i += 3) model.Shape.Positions[i] += 0.13f;
                     break;
                 case "AssaultRifle":
                     Stock(Dye.Trousers, 0.02f, -0.34f);
@@ -600,12 +612,21 @@ namespace ProjectZ.Editor
                     Part(Dye.Dark, -0.02f, 0.13f, 0.04f, 0.04f, 0.12f);
                     break;
                 case "Knife":
-                    Part(Dye.Dark, -0.015f, 0f, 0.028f, 0.035f, 0.12f);
-                    Part(Dye.Skin, -0.015f, 0.15f, 0.01f, 0.036f, 0.19f);
+                    // A handle with a pommel, a cross guard, and a blade with a clipped point and teeth on its back.
+                    Cut(Dye.Dark, 0.013f, (-0.075f, 0.014f), (0.045f, 0.016f), (0.045f, -0.016f), (0.01f, -0.02f), (-0.04f, -0.015f), (-0.075f, -0.02f));
+                    for (int i = 0; i < 3; i++) Part(Dye.Hair, -0.017f, -0.045f + i * 0.03f, 0.028f, 0.034f, 0.006f);
+                    Part(Dye.Hair, -0.019f, -0.08f, 0.026f, 0.036f, 0.014f);
+                    Part(Dye.Hair, -0.031f, 0.05f, 0.016f, 0.062f, 0.012f);
+                    Cut(Dye.Skin, 0.004f, (0.055f, 0.017f), (0.055f, -0.019f), (0.19f, -0.019f), (0.235f, -0.004f), (0.25f, 0.012f), (0.2f, 0.008f), (0.17f, 0.017f));
+                    Cut(Dye.Hair, 0.0045f, (0.065f, 0.012f), (0.065f, 0.002f), (0.165f, 0.002f), (0.185f, 0.008f), (0.165f, 0.012f));
+                    for (int i = 0; i < 5; i++) Cut(Dye.Hair, 0.003f, (0.075f + i * 0.016f, 0.016f), (0.087f + i * 0.016f, 0.016f), (0.079f + i * 0.016f, 0.023f));
                     break;
                 case "Machete":
-                    Part(Dye.Trousers, -0.018f, 0f, 0.032f, 0.04f, 0.14f);
-                    Part(Dye.Skin, -0.025f, 0.32f, 0.01f, 0.065f, 0.5f);
+                    // It gets wider to the front, with a hooked point, a dark back and a riveted handle.
+                    Cut(Dye.Trousers, 0.015f, (-0.08f, 0.02f), (0.06f, 0.018f), (0.06f, -0.018f), (0.02f, -0.022f), (-0.04f, -0.016f), (-0.07f, -0.034f), (-0.088f, -0.028f));
+                    foreach (float z in new[] { -0.05f, 0f, 0.045f }) Part(Dye.Detail, -0.006f, z, 0.034f, 0.01f, 0.01f);
+                    Cut(Dye.Skin, 0.004f, (0.06f, 0.016f), (0.06f, -0.018f), (0.3f, -0.032f), (0.47f, -0.046f), (0.54f, -0.032f), (0.575f, 0.002f), (0.58f, 0.03f), (0.5f, 0.02f));
+                    Cut(Dye.Hair, 0.0046f, (0.06f, 0.016f), (0.06f, 0f), (0.5f, 0.002f), (0.56f, 0.014f), (0.58f, 0.03f), (0.5f, 0.02f));
                     break;
                 case "SpikedBat":
                     Part(Dye.Trousers, -0.02f, 0.12f, 0.04f, 0.04f, 0.4f);

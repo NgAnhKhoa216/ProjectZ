@@ -53,6 +53,7 @@ namespace ProjectZ.Gameplay
         private void Start()
         {
             shake = 0f;
+            Sight.Begin(view, player);
             smooth = Goal();
             transform.SetPositionAndRotation(smooth, Rotation);
         }

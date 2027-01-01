@@ -440,11 +440,11 @@ namespace ProjectZ.Gameplay
             untilRummage -= Time.deltaTime;
             if (localPlayer.Work == PlayerWork.Refueling && lastWork != PlayerWork.Refueling) Play(bank.pour, position);
             lastWork = localPlayer.Work;
-            bool isRepairing = localPlayer.Work == PlayerWork.Repairing;
+            bool isRepairing = localPlayer.Work == PlayerWork.Repairing || localPlayer.Work == PlayerWork.Freeing;
             if (localPlayer.IsSearching && localPlayer.Work != PlayerWork.Refueling && untilRummage <= 0f)
             {
                 const float betweenKnocks = 0.45f;
-                untilRummage = isRepairing ? betweenKnocks : SecondsBetweenRummages;
+                untilRummage = localPlayer.Work == PlayerWork.Freeing ? 2f * betweenKnocks : isRepairing ? betweenKnocks : SecondsBetweenRummages;
                 Play(isRepairing ? bank.structureWork : bank.search, position);
             }
 

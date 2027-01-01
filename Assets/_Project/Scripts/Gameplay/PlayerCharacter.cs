@@ -116,6 +116,9 @@ namespace ProjectZ.Gameplay
         /// <summary>How long the climb takes that is going on, or for a teammate about.</summary>
         public float ClimbSeconds => climbSeconds > 0f ? climbSeconds : config.VaultSeconds;
 
+        /// <summary>From the feet up to the edge, or 0 when only the host knows it.</summary>
+        public float ClimbRise => climbSeconds > 0f ? climbTop - climbFrom.y : 0f;
+
         /// <summary>Jumping or falling. A small step down does not count.</summary>
         public bool IsAirborne { get; private set; }
 
@@ -270,6 +273,7 @@ namespace ProjectZ.Gameplay
                 if (LimpRight > VisiblePain) condition |= PlayerCondition.LimpsRight;
                 if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
                 if (burnLeft > 0f) condition |= PlayerCondition.Burning;
+                if (Work == PlayerWork.Freeing) condition |= PlayerCondition.Trapped;
                 if (Wounds.FindWorst(Treatment.Bandage).HasValue) condition |= PlayerCondition.NeedsBandage;
                 if (Wounds.FindWorst(Treatment.Disinfect).HasValue) condition |= PlayerCondition.NeedsDisinfectant;
                 if (Wounds.FindWorst(Treatment.Splint).HasValue) condition |= PlayerCondition.NeedsSplint;
@@ -356,6 +360,14 @@ namespace ProjectZ.Gameplay
         /// <summary>Closest box or carcass in reach that still holds something, or null.</summary>
         public IInteractable ReachableLoot { get; private set; }
 
+        /// <summary>Everybody in the open scene.</summary>
+        public static IReadOnlyList<PlayerCharacter> All => all;
+        private static readonly List<PlayerCharacter> all = new List<PlayerCharacter>();
+
+        private void OnEnable() => all.Add(this);
+
+        private void OnDisable() => all.Remove(this);
+
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
@@ -411,10 +423,11 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
-            SetCrouching(intent.Crouch);
-            flashlight.enabled = intent.Light;
+            TickTrap(deltaTime);
             PlayerIntent moving = intent;
             FaceWork(ref moving);
+            SetCrouching(moving.Crouch);
+            flashlight.enabled = intent.Light;
             Move(moving, deltaTime);
             // A guest only predicts the movement. The host decides that it hurt.
             float fallDamage = (fallen - config.SafeFall) * config.FallDamagePerMetre;
@@ -426,7 +439,8 @@ namespace ProjectZ.Gameplay
             TickWork(intent, deltaTime);
             if (treatItem == null && Work == PlayerWork.None) TickSearch(intent, deltaTime);
 
-            if (intent.UseSlot.HasValue) UseSlot(intent.UseSlot.Value, intent.TreatPart, intent.AimPoint);
+            // Both hands are at the jaws.
+            if (intent.UseSlot.HasValue && Work != PlayerWork.Freeing) UseSlot(intent.UseSlot.Value, intent.TreatPart, intent.AimPoint);
             TickStorage(intent);
             if (intent.MoveFrom.HasValue && intent.MoveTo.HasValue) MoveThing(intent.MoveFrom.Value, intent.MoveTo.Value);
             if (intent.DiscardSlot.HasValue) DiscardSlot(intent.DiscardSlot.Value);
@@ -448,10 +462,10 @@ namespace ProjectZ.Gameplay
         {
             if (Car != null) ReachableLoot = null;
             if (Health.IsDead || IsSleeping || Car != null) return;
-            SetCrouching(intent.Crouch || IsDown);
-            flashlight.enabled = intent.Light && !IsDown;
             PlayerIntent moving = intent;
             FaceWork(ref moving);
+            SetCrouching(moving.Crouch || IsDown);
+            flashlight.enabled = intent.Light && !IsDown;
             Move(moving, deltaTime);
             ReachableLoot = IsDown ? null : FindReachable();
         }
@@ -756,7 +770,8 @@ namespace ProjectZ.Gameplay
         {
             shownCondition = condition;
             IsTreating = (condition & PlayerCondition.Treating) != 0;
-            Work = (condition & PlayerCondition.Refueling) != 0 ? PlayerWork.Refueling : (condition & PlayerCondition.Repairing) != 0 ? PlayerWork.Repairing : PlayerWork.None;
+            Work = (condition & PlayerCondition.Refueling) != 0 ? PlayerWork.Refueling : (condition & PlayerCondition.Repairing) != 0 ? PlayerWork.Repairing
+                : (condition & PlayerCondition.Trapped) != 0 ? PlayerWork.Freeing : PlayerWork.None;
         }
 
         /// <summary>Copies the last stand of the player at this computer.</summary>
@@ -1108,13 +1123,55 @@ namespace ProjectZ.Gameplay
             if (Health.TakeDamage(amount) && !wasDown) Wounds.Attack(amount, Roll, worn);
         }
 
-        /// <summary>Its jaws close around a leg. The noise carries far.</summary>
-        public void StepIntoTrap(float damage)
+        /// <summary>How long it takes to get a leg out of a bear trap.</summary>
+        public const float TrapSeconds = 5.5f;
+
+        // The last trap. Whoever got out of it is safe until they walk away.
+        private Vector3? trap;
+
+        /// <summary>Its jaws close around a leg, and the player has to sit down and open them. The noise carries far.</summary>
+        /// <returns>False when this trap does not catch the player.</returns>
+        public bool StepIntoTrap(Vector3 place, float damage)
         {
             const float noise = 18f;
+            if (trap.HasValue || Car != null || IsClimbing || isSleeping || knockdown.IsDown) return false;
             MakeNoise(noise);
             Notice(PlayerNotice.BearTrap);
             if (Health.TakeDamage(damage)) Wounds.Fall(damage, Roll);
+            if (Health.IsDead || knockdown.IsDown) return true;
+            StopSearch();
+            StopTreatment();
+            StopWork();
+            storage = null;
+            trap = place;
+            serviceTime = 0f;
+            Work = PlayerWork.Freeing;
+            return true;
+        }
+
+        private void TickTrap(float deltaTime)
+        {
+            const float away = 1.3f;
+            if (Work == PlayerWork.Freeing)
+            {
+                serviceTime += deltaTime;
+                SearchProgress = Mathf.Clamp01(serviceTime / TrapSeconds);
+                if (SearchProgress >= 1f) StopWork();
+            }
+            else if (trap.HasValue && Vector3.Distance(trap.Value, transform.position) > away) trap = null;
+        }
+
+        /// <summary>The leg holds the player back. The body shuffles until the foot and the trap are in one place.</summary>
+        private void StayInTrap(ref PlayerIntent intent)
+        {
+            const float foot = 0.55f, pullSeconds = 0.9f;
+            intent.Jump = intent.Interact = intent.Sprint = intent.Crouch = intent.Aim = false;
+            intent.AimPoint = transform.position + transform.forward * 5f;
+            intent.Move = Vector3.zero;
+            if (!trap.HasValue || serviceTime > pullSeconds) return;
+            Vector3 way = trap.Value - transform.forward * foot - transform.position;
+            way.y = 0f;
+            intent.Move = Vector3.ClampMagnitude(way * 2f, 0.35f);
         }
 
         private static float Roll() => UnityEngine.Random.value;
@@ -1526,7 +1583,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Pours or hammers for a while. Walking away, shooting or getting hurt stops it, and then nothing is used up.</summary>
         private void TickWork(in PlayerIntent intent, float deltaTime)
         {
-            if (Work == PlayerWork.None) return;
+            if (Work == PlayerWork.None || Work == PlayerWork.Freeing) return;
             bool isGone = serviced == null || serviced.DistanceTo(transform.position) > config.InteractRange || serviced.Driver != null;
             if (isGone || intent.Fire || intent.Interact || intent.Jump || intent.Move != Vector3.zero || knockdown.IsDown)
             {
@@ -1558,6 +1615,12 @@ namespace ProjectZ.Gameplay
         private void FaceWork(ref PlayerIntent intent)
         {
             if (Work == PlayerWork.None) return;
+            if (Work == PlayerWork.Freeing)
+            {
+                StayInTrap(ref intent);
+                return;
+            }
+
             Vehicle car = Vehicle.FindNear(transform.position, config.InteractRange);
             if (car != null) intent.AimPoint = car.TankFor(transform.position);
         }

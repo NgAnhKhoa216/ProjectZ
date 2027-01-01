@@ -481,6 +481,7 @@ namespace ProjectZ.Editor
             TurnSlower(player);
             ClimbSlower(player);
             LiveSlower(player);
+            ClimbSmoothly(player);
             PassTimeSlower();
             HoldProperly(shotgun, Core.ReloadStyle.Shells, false);
             HoldProperly(rifle, Core.ReloadStyle.Bolt, true);
@@ -660,6 +661,19 @@ namespace ProjectZ.Editor
             Property(serialized, "<VaultSeconds>k__BackingField").floatValue = 0.9f;
             Property(serialized, "<MinClimbSeconds>k__BackingField").floatValue = 0.5f;
             Property(serialized, "<ClimbSecondsPerMetre>k__BackingField").floatValue = 0.55f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Once, for a player from before version 6: slowly enough to see every hand and foot.</summary>
+        private static void ClimbSmoothly(PlayerConfig player)
+        {
+            var serialized = new SerializedObject(player);
+            SerializedProperty version = Property(serialized, "balanceVersion");
+            if (version.intValue >= 6) return;
+            version.intValue = 6;
+            Property(serialized, "<VaultSeconds>k__BackingField").floatValue = 1.6f;
+            Property(serialized, "<MinClimbSeconds>k__BackingField").floatValue = 1.1f;
+            Property(serialized, "<ClimbSecondsPerMetre>k__BackingField").floatValue = 0.95f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

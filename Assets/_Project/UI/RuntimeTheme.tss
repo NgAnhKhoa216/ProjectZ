@@ -318,35 +318,35 @@
 }
 
 .z-book-pistol {
-    background-image: url("../Textures/Items/PistolItem.png");
+    background-image: url("../Textures/Book/Pistol.png");
 }
 
 .z-book-smg {
-    background-image: url("../Textures/Items/SmgItem.png");
+    background-image: url("../Textures/Book/Smg.png");
 }
 
 .z-book-shotgun {
-    background-image: url("../Textures/Items/ShotgunItem.png");
+    background-image: url("../Textures/Book/Shotgun.png");
 }
 
 .z-book-assault {
-    background-image: url("../Textures/Items/AssaultRifleItem.png");
+    background-image: url("../Textures/Book/Assault.png");
 }
 
 .z-book-hunting {
-    background-image: url("../Textures/Items/HuntingRifleItem.png");
+    background-image: url("../Textures/Book/Hunting.png");
 }
 
 .z-book-sniper {
-    background-image: url("../Textures/Items/SniperRifleItem.png");
+    background-image: url("../Textures/Book/Sniper.png");
 }
 
 .z-book-chainsaw {
-    background-image: url("../Textures/Items/ChainsawItem.png");
+    background-image: url("../Textures/Book/Chainsaw.png");
 }
 
 .z-book-machete {
-    background-image: url("../Textures/Items/MacheteItem.png");
+    background-image: url("../Textures/Book/Machete.png");
 }
 
 .z-book-boar {

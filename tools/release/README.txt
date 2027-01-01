@@ -55,7 +55,9 @@ GOOD TO KNOW
 - From level 5 on, look behind you now and then.
 - Search the furniture as well: fridges, wardrobes, drawers, desks, lockers. An open door
   or drawer means that it is empty.
-- Bear traps lie in the woods. One breaks your leg. Look at the ground.
+- Bear traps lie in the woods. One hurts your leg, and you have to sit down and
+  pull it open. Look at the ground.
+- You only see what is in front of you. Turn round now and then, and listen.
 - Deep snow slows everybody, and cars get stuck: drive forward and back in turns.
   Find a house before a blizzard.
 - The map is large. Take a car, and look at it with M: a lake in the west, a harbour in

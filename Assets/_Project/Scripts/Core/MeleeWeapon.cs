@@ -9,7 +9,10 @@ namespace ProjectZ.Core
 
         /// <summary>With both hands.</summary>
         Bat,
-        Blade
+        Blade,
+
+        /// <summary>Nothing in the hands.</summary>
+        Fist
     }
 
     /// <summary>One strike. Only add at the end: the number is used in messages.</summary>
