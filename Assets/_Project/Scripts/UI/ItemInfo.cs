@@ -48,7 +48,7 @@ namespace ProjectZ.UI
         public static string ActionOf(ItemConfig item)
         {
             if (item.Weapon != null) return "Equip";
-            if (item.Throws != ThrowKind.None) return "Throw next (G)";
+            if (item.Throws != ThrowKind.None) return "Throw next (V)";
             if (item.Wears != Gear.None) return "Put on";
             if (item.Treats != Treatment.None) return "Treat a wound";
             if (item.HungerRestored > 0f) return "Eat";

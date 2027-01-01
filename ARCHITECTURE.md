@@ -102,6 +102,11 @@ Arrival: `TownLandmarks` in Core places the wrecks and the bunker, each with fou
 new game, and `GameSession.Arrival` is set for its first 40 seconds, so that guests hear of it as well. Every computer tells the
 story by itself (`LocalPlayerInput.ArrivalLeft`, `ArrivalView`), and nobody is hurt before the first step.
 
+First hours: `Scenario` in Core holds the steps of every arrival, and each step waits for one `Deed`. `Tutor` looks four
+times a second whether the player at this computer has done it, and `GameHud` shows the step. Only the way of the host's
+player is saved. The same `Tutor` tells `Knowledge` what was fought, found and seen. That belongs to the computer
+(PlayerPrefs), and `SurvivalBook` asks it before it writes an entry.
+
 Boxes: `IContainer` is anything with an `Inventory` that a player can open: `Storage`, `LootContainer` and `Carcass`. Searching
 opens it, and nothing is taken by itself. The host sends its slots as `OwnerState.Box`, and guests answer with slots to take or to
 store. `SurvivorScreen` shows it below the bag and turns drags into these requests.

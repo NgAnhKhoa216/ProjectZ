@@ -34,6 +34,15 @@ namespace ProjectZ.Gameplay
         /// <summary>How the players came here, plus 1, in the first moments of a new game. Otherwise 0.</summary>
         public byte Arrival { get; set; }
 
+        /// <summary>Set by itself.</summary>
+        public ZombieSpawner Spawner { get; set; }
+
+        /// <summary>The first hours of the player at this computer. Null in a game that began without one.</summary>
+        public Scenario Scenario { get; set; }
+
+        /// <summary>Where it leads to right now, for the map.</summary>
+        public Vector3? ScenarioGoal { get; set; }
+
         /// <summary>True on a guest's computer, where the host's game is only shown.</summary>
         public bool IsReplica { get; private set; }
 

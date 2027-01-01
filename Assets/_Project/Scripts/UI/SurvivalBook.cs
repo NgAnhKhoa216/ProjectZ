@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using ProjectZ.Gameplay;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace ProjectZ.UI
 {
-    /// <summary>The notebook of somebody who knew how to survive here. Every chapter is two pages of an open book.</summary>
+    /// <summary>
+    /// The guide book. Every chapter is two pages of an open book. How to walk, eat and treat wounds is always there.
+    /// Everything else is only written down when the player has fought, found or seen it.
+    /// </summary>
     internal sealed class SurvivalBook : VisualElement
     {
         private const float BookWidth = 1080f, BookHeight = 608f, PageWidth = 462f;
@@ -19,16 +24,21 @@ namespace ProjectZ.UI
         private readonly VisualElement left = CreatePage(52f);
         private readonly VisualElement right = CreatePage(566f);
         private readonly Label number;
+        private readonly ContentCatalog catalog;
         private int open = -1;
+        private int shownVersion;
 
-        /// <param name="onClose">Null when something else closes it.</param>
-        public SurvivalBook(Action onClose)
+        /// <param name="onClose">Null when something else closes it. Otherwise it is the book of the menu, which can also be emptied.</param>
+        /// <param name="catalog">All things of the game, or null where nobody knows them.</param>
+        public SurvivalBook(Action onClose, ContentCatalog catalog)
         {
+            this.catalog = catalog;
             chapters = new List<(string, Action<VisualElement>, Action<VisualElement>)>
             {
                 ("First day", WriteBeginning, WriteKeys), ("Your body", WriteBody, WriteNeeds), ("The dead", WriteDead, WriteWorseDead), ("Animals", WriteAnimals, WriteHunters), ("Places", WriteTraps, WritePlaces),
                 ("Guns", WriteGuns, WriteBigGuns), ("Fire", WriteThrown, WriteFire), ("Cars", WriteCars, WriteDriving), ("Weather", WriteWeather, WriteNight), ("Building", WriteBuilding, WriteTeam)
             };
+            if (catalog != null) chapters.Insert(1, ("Things", page => WriteThings(page, true), page => WriteThings(page, false)));
             style.flexGrow = 1f;
             style.alignItems = Align.Center;
             style.justifyContent = Justify.Center;
@@ -45,7 +55,7 @@ namespace ProjectZ.UI
             // Bookmarks along the upper edge.
             VisualElement marks = UiStyle.CreateLine();
             marks.style.position = Position.Absolute;
-            marks.style.left = 40f;
+            marks.style.left = 58f;
             marks.style.top = -6f;
             for (int i = 0; i < chapters.Count; i++)
             {
@@ -53,7 +63,7 @@ namespace ProjectZ.UI
                 Label tab = UiStyle.CreateHead(chapters[i].Name.ToUpperInvariant(), 15, TextAnchor.MiddleCenter);
                 tab.pickingMode = PickingMode.Position;
                 tab.AddToClassList("z-bookmark");
-                tab.style.width = 95f;
+                tab.style.width = 950f / chapters.Count - 6f;
                 tab.style.height = 27f;
                 tab.style.marginRight = 6f;
                 tab.RegisterCallback<PointerDownEvent>(_ => Open(chapter));
@@ -74,9 +84,19 @@ namespace ProjectZ.UI
             if (onClose != null)
             {
                 Button close = UiStyle.CreateButton("Close the book", onClose, true);
-                close.style.marginTop = 14f;
                 close.style.width = 180f;
-                Add(close);
+                Button forget = UiStyle.CreateButton("Empty the book", () =>
+                {
+                    Knowledge.Forget();
+                    Refresh();
+                });
+                forget.style.width = 180f;
+                forget.style.marginRight = 12f;
+                VisualElement below = UiStyle.CreateLine();
+                below.style.marginTop = 14f;
+                below.Add(forget);
+                below.Add(close);
+                Add(below);
             }
 
             RegisterCallback<WheelEvent>(wheel => Open(open + (wheel.delta.y > 0f ? 1 : -1)));
@@ -86,8 +106,9 @@ namespace ProjectZ.UI
         public void Open(int chapter)
         {
             chapter = Mathf.Clamp(chapter, 0, chapters.Count - 1);
-            if (chapter == open) return;
+            if (chapter == open && shownVersion == Knowledge.Version) return;
             open = chapter;
+            shownVersion = Knowledge.Version;
             left.Clear();
             right.Clear();
             chapters[open].Left(left);
@@ -100,12 +121,51 @@ namespace ProjectZ.UI
             }
         }
 
+        /// <summary>Writes down what was learned while it lies open, or since it was closed.</summary>
+        public void Refresh() => Open(open);
+
         // ---- The pages ----
+
+        /// <summary>A picture of everything that was picked up once, and an empty place for everything else.</summary>
+        private void WriteThings(VisualElement page, bool isLeft)
+        {
+            const int columns = 6;
+            const float size = 70f;
+            var all = new List<ItemConfig>();
+            for (byte id = 1; catalog.ItemAt(id) != null; id++) all.Add(catalog.ItemAt(id));
+            int half = (all.Count + 1) / 2;
+            if (isLeft) Head(page, "What you have found");
+            else Head(page, $"{all.Count(item => Knowledge.Has(Tutor.NameOf(item.name)))} of {all.Count}");
+            Label about = Write(isLeft ? "Point at a picture." : "", 14, PaleInk);
+            VisualElement line = null;
+            List<ItemConfig> shown = (isLeft ? all.Take(half) : all.Skip(half)).ToList();
+            for (int i = 0; i < shown.Count; i++)
+            {
+                if (i % columns == 0)
+                {
+                    page.Add(line = UiStyle.CreateLine());
+                    line.style.marginBottom = 7f;
+                }
+
+                ItemConfig item = shown[i];
+                bool isKnown = Knowledge.Has(Tutor.NameOf(item.name));
+                VisualElement photo = Photo(size);
+                photo.style.marginRight = 7f;
+                photo.pickingMode = PickingMode.Position;
+                if (isKnown && item.Picture != null) photo.style.backgroundImage = item.Picture;
+                else photo.Add(Question(size));
+                photo.RegisterCallback<PointerEnterEvent>(_ => about.text = isKnown ? $"{item.DisplayName.ToUpperInvariant()}   {ItemInfo.KindOf(item, catalog)}.  {ItemInfo.TextOf(item, catalog)}" : "You have not found this one yet.");
+                line.Add(photo);
+            }
+
+            about.style.marginTop = 8f;
+            page.Add(about);
+        }
 
         private static void WriteBeginning(VisualElement page)
         {
             Head(page, "If you read this, you are still alive");
-            Text(page, "Good. Most people were not that lucky. This is all I know. It cost me three friends to learn it.");
+            Text(page, "Good. Most people were not that lucky. The first pages are mine. The rest is empty: you write it yourself, with everything you fight, find and see.");
             Point(page, "You start with what you grab.", "The crash axe of the plane, a crowbar on the beach, or a fire extinguisher. They never break. Guns: police, checkpoints, camps, dead cops.");
             Point(page, "Do not fight everything.", "Crouch and walk around them. From behind, a blade kills most of them with one stab.");
             Point(page, "Search everything.", "What you find lies below your bag. Eat, drink or bandage straight out of a box, or drag things up, down, or onto your body. What is there changes places. F takes all. An open door or drawer means that nothing is left.");
@@ -120,18 +180,18 @@ namespace ProjectZ.UI
             Head(page, "What your hands do");
             Keys(page, ("W A S D", "walk"), ("Shift", "run, which they hear"), ("Ctrl", "walk slowly and quietly"), ("C", "crouch"), ("Space", "jump, climb, go through a window"),
                 ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("R", "reload"), ("Q, wheel", "change between your two weapons"),
-                ("E", "search, open doors, get in a car"), ("F", "light"), ("G", "hold to aim, let go to throw"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("J", "this book"));
+                ("E", "search, open doors, get in a car"), ("F", "light"), ("V", "hold to aim, let go to throw"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("G", "this book"));
         }
 
         private static void WriteBody(VisualElement page)
         {
             Head(page, "Wounds");
             Text(page, "Press H and look at the body. Every part can be hurt, and every wound needs something else.");
-            Point(page, "Bleeding", "Red. It kills you within minutes. Press a bandage on it, or anything made of cloth.");
-            Point(page, "Bites and dirty wounds", "They get infected. Clean them with disinfectant before the fever starts.");
-            Point(page, "Broken legs and arms", "Purple. From falls and bear traps. A splint holds the bone. Until then you limp and cannot run.");
+            Known(page, "Bleeding", "You have not bled yet. You will.", "Bleeding", "Red. It kills you within minutes. Press a bandage on it, or anything made of cloth.");
+            Known(page, "Infection", "Nothing has bitten you yet.", "Bites and dirty wounds", "They get infected. Clean them with disinfectant before the fever starts.");
+            Known(page, "Fracture", "You have not broken anything yet.", "Broken legs and arms", "Purple. From falls and bear traps. A splint holds the bone. Until then you limp and cannot run.");
             Point(page, "Pain", "Painkillers let you run and aim again for a while. They heal nothing.");
-            Point(page, "On the ground", "When you go down you have one minute and a last pistol. A bandage gets you up, or a friend does.");
+            Known(page, "Down", "You have not been down yet.", "On the ground", "When you go down you have one minute and a last pistol. A bandage gets you up, or a friend does.");
         }
 
         private static void WriteNeeds(VisualElement page)
@@ -183,12 +243,12 @@ namespace ProjectZ.UI
         private static void WritePlaces(VisualElement page)
         {
             Head(page, "How we all came here");
-            Point(page, "The plane", "Flight 417 lies in the north, in three pieces. The luggage is spread over the field. Somebody should look through it.");
-            Point(page, "The ship", "It ran onto the beach in the east. Its hold is open. The crew never came out.");
-            Point(page, "The harbour", "Containers and halls. Much scrap, wood and fuel, and hardly a place to hide.");
-            Point(page, "The villages", "At the lake and in the south. Every house has a kitchen, and every kitchen had food once.");
-            Point(page, "Industry, far north", "Power plant, factory, warehouse, auto shop, and an army base with an armory.");
-            Point(page, "South town", "Prison, mall, high school, pharmacy, and the police headquarters. Full of food and guns, and full of them.");
+            Known(page, "Plane", "You have not been there yet.", "The plane", "Flight 417 lies in the north, in three pieces. The luggage is spread over the field. Somebody should look through it.");
+            Known(page, "Ship", "You have not been there yet.", "The ship", "It ran onto the beach in the east. Its hold is open. The crew never came out.");
+            Known(page, "Harbour", "You have not been there yet.", "The harbour", "Containers and halls. Much scrap, wood and fuel, and hardly a place to hide.");
+            Known(page, "Villages", "You have not been there yet.", "The villages", "At the lake and in the south. Every house has a kitchen, and every kitchen had food once.");
+            Known(page, "Industry", "You have not been there yet.", "Industry, far north", "Power plant, factory, warehouse, auto shop, and an army base with an armory.");
+            Known(page, "South town", "You have not been there yet.", "South town", "Prison, mall, high school, pharmacy, and the police headquarters. Full of food and guns, and full of them.");
             Point(page, "Ladders", "On many flat roofs you are safe. They cannot climb, but they wait.");
             Point(page, "What is where", "Fridges hold food and water, wardrobes cloth, bathrooms medicine, sheds and racks scrap and wood, lockers bullets.");
         }
@@ -197,9 +257,9 @@ namespace ProjectZ.UI
         {
             Head(page, "What waits in the woods");
             Entry(page, "BearTrap", "BEAR TRAP", 116f, "Hunters left them in the woods. It holds your leg until you have pulled it open, and the noise calls the dead. You can take it with you: press B, point at it, and press F.");
-            Point(page, "The radar", "In the south east, behind a fence. Soldiers held it to the end. Their boxes are still there.");
-            Point(page, "The camp", "Sharpened trunks in the south west, around a lookout. From up there a rifle reaches far.");
-            Point(page, "The bunker", "Under a hill in the north west. A laboratory. Something broke there one night, and by the morning nobody inside was a person any more. It began here.");
+            Known(page, "Radar", "You have not been there yet.", "The radar", "In the south east, behind a fence. Soldiers held it to the end. Their boxes are still there.");
+            Known(page, "Camp", "You have not been there yet.", "The camp", "Sharpened trunks in the south west, around a lookout. From up there a rifle reaches far.");
+            Known(page, "Bunker", "You have not been there yet.", "The bunker", "Under a hill in the north west. A laboratory. Something broke there one night, and by the morning nobody inside was a person any more. It began here.");
         }
 
         private static void WriteGuns(VisualElement page)
@@ -218,14 +278,14 @@ namespace ProjectZ.UI
             Entry(page, "Hunting", "HUNTING RIFLE   rifle rounds", 94f, "Goes through two of them. 58 m.", ("Damage", 4), ("Range", 4), ("Noise", 4));
             Entry(page, "Sniper", "SNIPER RIFLE   rifle rounds", 94f, "Five shots, and the whole town knows where you are. 75 m.", ("Damage", 5), ("Range", 5), ("Noise", 5));
             Entry(page, "Chainsaw", "CHAINSAW   fuel", 94f, "Hold the button. Also fells trees. A fuel can fills it. 45 m.", ("Damage", 5), ("Range", 1), ("Noise", 3));
-            Entry(page, "Machete", "KNIFE, MACHETE, BAT, AXE", 94f, "Silent. All but the knife break one day. The right button is a strong blow that throws them back.", ("Damage", 2), ("Range", 1), ("Noise", 0));
+            Entry(page, "Blade", "KNIFE, MACHETE, BAT, AXE", 94f, "Silent. All but the knife break one day. The right button is a strong blow that throws them back.", ("Damage", 2), ("Range", 1), ("Noise", 0));
             Text(page, "Aim with the right button. A steady hand hits the head four times as often.");
         }
 
         private static void WriteThrown(VisualElement page)
         {
             Head(page, "What you can throw");
-            Text(page, "Hold G and you see where it lands. Let go, and it flies. A wall stops it, a window does not. Click twice on one in the bag to throw that one next.");
+            Text(page, "Hold V and you see where it lands. Let go, and it flies. A wall stops it, a window does not. Click twice on one in the bag to throw that one next.");
             Entry(page, "Molotov", "MOLOTOV COCKTAIL", 112f, "One bottle of liquor and one piece of cloth. The ground burns for a quarter of a minute, and so does everything that walks through it.", ("Damage", 3), ("Range", 3), ("Noise", 2));
             Entry(page, "Grenade", "GRENADE", 112f, "Two seconds, then 6 metres of nothing. It takes legs, walls and windows, and yours too. Soldiers and cops had them. Heard 65 m away.", ("Damage", 5), ("Range", 4), ("Noise", 5));
             Entry(page, "GasBomb", "GAS BOMB", 112f, "Two disinfectants and two pieces of scrap. A green cloud that chokes them and makes them slow. Nearly silent. Do not stand in it.", ("Damage", 3), ("Range", 4), ("Noise", 1));
@@ -234,12 +294,12 @@ namespace ProjectZ.UI
         private static void WriteFire(VisualElement page)
         {
             Head(page, "Fire");
-            Point(page, "The dead do not feel it.", "They go on walking until they fall, and they set each other on fire. One bottle into a narrow street stops a horde. One bottle in front of your feet ends you.");
-            Point(page, "If one of them burns", "do not let it touch you. Its fire jumps over.");
-            Point(page, "If you burn", "walk out of the flames. It goes out after two seconds. Then look at your wounds.");
-            Point(page, "Liquor", "Houses, motels, diners and the church have it. It also helps against pain, but then you have no bottle to throw.");
-            Point(page, "What still burns", "The plane, some cars, and a house in the villages. Lead them through it, and save a bullet. It also keeps you warm.");
-            Point(page, "Rain", "makes every fire shorter.");
+            Known(page, "Fire", "Find something that burns.", "The dead do not feel it.", "They go on walking until they fall, and they set each other on fire. One bottle into a narrow street stops a horde. One bottle in front of your feet ends you.");
+            Known(page, "Fire", "Find something that burns.", "If one of them burns", "do not let it touch you. Its fire jumps over.");
+            Known(page, "Fire", "Find something that burns.", "If you burn", "walk out of the flames. It goes out after two seconds. Then look at your wounds.");
+            Known(page, "Fire", "Find something that burns.", "Liquor", "Houses, motels, diners and the church have it. It also helps against pain, but then you have no bottle to throw.");
+            Known(page, "Fire", "Find something that burns.", "What still burns", "The plane, some cars, and a house in the villages. Lead them through it, and save a bullet. It also keeps you warm.");
+            Known(page, "Fire", "Find something that burns.", "Rain", "makes every fire shorter.");
         }
 
         private static void WriteCars(VisualElement page)
@@ -256,22 +316,22 @@ namespace ProjectZ.UI
         {
             Head(page, "Behind the wheel");
             Keys(page, ("E", "get in and out"), ("W S", "forward, and brake or back"), ("A D", "steer"), ("Space", "handbrake"), ("F", "headlights"));
-            Point(page, "Fuel", "Some tanks are empty. Cans are in garages, fuel stations and factories. Stand next to the car, click on the can in the bag, and do not move until it is empty. They hear the engine, not the can.");
-            Point(page, "Repairs", "Scrap repairs the engine and closes the windows.");
-            Point(page, "They want in", "The dead beat on the glass. Once it is broken, the car protects nobody any more.");
-            Point(page, "Snow", "Keep moving. If you stop in deep snow the wheels dig themselves in. Then rock it: forward, back, forward, back.");
-            Point(page, "Hot and cold days", "Heat wears the engine down at full power. In the cold it takes seconds to start. Do not wait with the key until they are at the door.");
+            Known(page, "Car", "Get into a car first.", "Fuel", "Some tanks are empty. Cans are in garages, fuel stations and factories. Stand next to the car, click on the can in the bag, and do not move until it is empty. They hear the engine, not the can.");
+            Known(page, "Car", "Get into a car first.", "Repairs", "Scrap repairs the engine and closes the windows.");
+            Known(page, "Car", "Get into a car first.", "They want in", "The dead beat on the glass. Once it is broken, the car protects nobody any more.");
+            Known(page, "Car", "Get into a car first.", "Snow", "Keep moving. If you stop in deep snow the wheels dig themselves in. Then rock it: forward, back, forward, back.");
+            Known(page, "Car", "Get into a car first.", "Hot and cold days", "Heat wears the engine down at full power. In the cold it takes seconds to start. Do not wait with the key until they are at the door.");
         }
 
         private static void WriteWeather(VisualElement page)
         {
             Head(page, "The sky");
-            Point(page, "Rain", "Makes you wet and cold, but covers your steps. The road gets slippery.");
-            Point(page, "Thunderstorm", "Right after the thunder nobody hears a shot. Count, then fire.");
-            Point(page, "Fog", "They see half as far. So do you.");
-            Point(page, "Heat wave", "You need twice the water. Stay in houses at noon.");
-            Point(page, "Snow", "The deeper it gets, the slower everybody is, also the dead. It lies for a while after the last flake.");
-            Point(page, "BLIZZARD", "Find a roof. You see nothing, you freeze, and no car but a truck gets far. The dead hear and see badly too, if you have no choice.");
+            Known(page, "Rain", "You have not seen this weather yet.", "Rain", "Makes you wet and cold, but covers your steps. The road gets slippery.");
+            Known(page, "Storm", "You have not seen this weather yet.", "Thunderstorm", "Right after the thunder nobody hears a shot. Count, then fire.");
+            Known(page, "Fog", "You have not seen this weather yet.", "Fog", "They see half as far. So do you.");
+            Known(page, "Heat", "You have not seen this weather yet.", "Heat wave", "You need twice the water. Stay in houses at noon.");
+            Known(page, "Snow", "You have not seen this weather yet.", "Snow", "The deeper it gets, the slower everybody is, also the dead. It lies for a while after the last flake.");
+            Known(page, "Blizzard", "You have not seen this weather yet.", "BLIZZARD", "Find a roof. You see nothing, you freeze, and no car but a truck gets far. The dead hear and see badly too, if you have no choice.");
         }
 
         private static void WriteNight(VisualElement page)
@@ -280,8 +340,8 @@ namespace ProjectZ.UI
             Text(page, "The sun rises at 6 and sets at 20. At night there are many more of them, and they come for you.");
             Point(page, "Before it gets dark", "Close the doors, build something behind them, and light no lamp at a window.");
             Point(page, "Windows", "They beat the glass in and climb through. A wooden wall in front of a window stops them for a while.");
-            Point(page, "Hordes", "Sometimes a whole crowd sets out. You get a warning with the direction. Go the other way, or go up.");
-            Point(page, "The more you know, the worse it gets", "With your level come more and other dead: bloaters, screamers, runners, stalkers and tanks.");
+            Known(page, "Horde", "You have not met one yet.", "Hordes", "Sometimes a whole crowd sets out. You get a warning with the direction. Go the other way, or go up.");
+            Known(page, "Night", "You have not lived through a night yet.", "The more you know, the worse it gets", "With your level come more and other dead: bloaters, screamers, runners, stalkers and tanks.");
             Point(page, "Baby or Nightmare", "In Nightmare they are faster and stronger, come more than twice as often, and you get hungry sooner.");
         }
 
@@ -358,6 +418,44 @@ namespace ProjectZ.UI
             page.Add(body);
         }
 
+        /// <summary>A point that is only there when the player knows it.</summary>
+        /// <param name="page">Gets it.</param>
+        /// <param name="thing">What has to be known.</param>
+        /// <param name="how">Written instead, until then.</param>
+        /// <param name="title">The title.</param>
+        /// <param name="text">The text.</param>
+        private static void Known(VisualElement page, string thing, string how, string title, string text)
+        {
+            if (Knowledge.Has(thing))
+            {
+                Point(page, title, text);
+                return;
+            }
+
+            Point(page, "? ? ?", how);
+            for (int i = page.childCount - 2; i < page.childCount; i++) page[i].style.opacity = 0.5f;
+        }
+
+        private static Label Question(float size)
+        {
+            Label mark = UiStyle.CreateHead("?", (int)(size * 0.5f), TextAnchor.MiddleCenter);
+            UiStyle.Fill(mark);
+            mark.style.color = new Color(0.3f, 0.23f, 0.17f, 0.4f);
+            return mark;
+        }
+
+        /// <summary>An empty frame for a picture.</summary>
+        private static VisualElement Photo(float size)
+        {
+            var photo = new VisualElement();
+            photo.AddToClassList("z-photo");
+            photo.style.width = photo.style.height = size;
+            photo.style.flexShrink = 0f;
+            photo.style.backgroundColor = new Color(1f, 0.98f, 0.9f, 0.35f);
+            UiStyle.SetBorder(photo, 1f, new Color(0.3f, 0.23f, 0.17f, 0.45f));
+            return photo;
+        }
+
         private static void Keys(VisualElement page, params (string Key, string Meaning)[] keys)
         {
             foreach ((string key, string meaning) in keys)
@@ -379,22 +477,27 @@ namespace ProjectZ.UI
             }
         }
 
-        /// <summary>A picture like a glued-in photo, with numbers from 0 to 5 as little boxes.</summary>
+        /// <summary>A picture like a glued-in photo, with numbers from 0 to 5 as little boxes. Only when the thing with that name is known.</summary>
         private static void Entry(VisualElement page, string picture, string title, float height, string text, params (string Name, int Value)[] values)
         {
             VisualElement line = UiStyle.CreateLine();
             line.style.height = height;
             line.style.marginTop = 6f;
             line.style.alignItems = Align.FlexStart;
-            var photo = new VisualElement();
-            photo.AddToClassList("z-photo");
-            photo.AddToClassList($"z-book-{picture.ToLowerInvariant()}");
-            photo.style.width = height;
+            bool isKnown = Knowledge.Has(picture);
+            VisualElement photo = Photo(height);
             photo.style.height = height - 6f;
-            photo.style.flexShrink = 0f;
-            photo.style.backgroundColor = new Color(1f, 0.98f, 0.9f, 0.35f);
-            UiStyle.SetBorder(photo, 1f, new Color(0.3f, 0.23f, 0.17f, 0.45f));
+            if (isKnown) photo.AddToClassList($"z-book-{picture.ToLowerInvariant()}");
+            else photo.Add(Question(height));
             line.Add(photo);
+            if (!isKnown)
+            {
+                title = "? ? ?";
+                text = "Not met and not found yet.";
+                values = Array.Empty<(string, int)>();
+                line.style.opacity = 0.6f;
+            }
+
             var side = new VisualElement();
             side.style.marginLeft = 12f;
             side.style.flexGrow = 1f;

@@ -28,8 +28,8 @@ Q or wheel       Other weapon            1 to 8        Use an item
 T                Craft                   X + number    Drop an item
 B                Build                   I             Bag and stats
 M                Map: wheel, drag, click  Esc           Pause and settings
-H                Your body and wounds    J             Survival book: read it first
-G                Throw: hold to aim, let go
+H                Your body and wounds    G             Guide book: fills itself
+V                Throw: hold to aim, let go
 
 In a car:  W S drive, A D steer, Space brake, F light, E get in and out
 

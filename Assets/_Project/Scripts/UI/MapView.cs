@@ -256,7 +256,9 @@ namespace ProjectZ.UI
         private void ShowGoals(Vector2 center)
         {
             int count = 0;
-            if (session.Story != null) foreach (Vector3 goal in session.Story.Goals)
+            IEnumerable<Vector3> goals = session.Story != null ? session.Story.Goals : Enumerable.Empty<Vector3>();
+            if (session.ScenarioGoal.HasValue) goals = goals.Append(session.ScenarioGoal.Value);
+            foreach (Vector3 goal in goals)
             {
                 if (count == goalDots.Count)
                 {

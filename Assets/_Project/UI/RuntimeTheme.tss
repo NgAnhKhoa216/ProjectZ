@@ -345,7 +345,7 @@
     background-image: url("../Textures/Book/Chainsaw.png");
 }
 
-.z-book-machete {
+.z-book-blade {
     background-image: url("../Textures/Book/Machete.png");
 }
 

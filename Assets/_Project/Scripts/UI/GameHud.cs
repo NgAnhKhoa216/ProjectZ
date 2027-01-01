@@ -72,6 +72,17 @@ namespace ProjectZ.UI
         private VisualElement moods;
         private string shownMoods = "";
         private readonly List<(string Text, bool IsBad)> words = new List<(string, bool)>();
+        private SurvivalBook book;
+        private Tutor tutor;
+        private VisualElement lessonPanel;
+        private Label lessonName;
+        private Label lessonState;
+        private Label lesson;
+        private Label lessonHint;
+        private int shownLesson = -1;
+        private VisualElement newsPanel;
+        private Label news;
+        private float newsUntil;
         private VisualElement goalPanel;
         private Label goalState;
         private Label goal;
@@ -147,6 +158,8 @@ namespace ProjectZ.UI
             UiStyle.Show(arrival, false);
             root.Add(pause = new PauseMenu(session));
             new UiSounds(pause, gameObject, hoverSound, clickSound);
+            tutor = new Tutor(session, player, input);
+            tutor.Learned += ShowNews;
 
             player.Noticed += notice => ShowNotice(TextOf(notice), NoticeSeconds);
             session.HordeComing += direction =>
@@ -178,6 +191,8 @@ namespace ProjectZ.UI
             RefreshWeapon();
             RefreshSlots();
             RefreshTeam();
+            tutor.Tick(SecondsBetweenRefreshes);
+            RefreshLesson();
             RefreshStory();
             RefreshMoods();
             RefreshBuilding();
@@ -188,6 +203,7 @@ namespace ProjectZ.UI
             messages.style.opacity = input.ArrivalLeft > 0f ? 0f : 1f;
             messages.style.bottom = open == GamePanel.None ? MessageBottom : Edge + 30f;
             frame.Refresh(open);
+            if (open == GamePanel.Book) book.Refresh();
             if (open == GamePanel.Bag) survivor.Refresh();
             else survivor.Close();
             if (open == GamePanel.Health) healthScreen.Refresh();
@@ -315,6 +331,27 @@ namespace ProjectZ.UI
             kills.style.marginTop = 4f;
             column.Add(panel);
 
+            column.Add(lessonPanel = UiStyle.CreatePanel(10f));
+            lessonPanel.style.marginTop = 8f;
+            lessonPanel.style.borderLeftWidth = 3f;
+            lessonPanel.style.borderLeftColor = UiStyle.Accent;
+            VisualElement lessonTitle = UiStyle.CreateLine();
+            lessonTitle.style.justifyContent = Justify.SpaceBetween;
+            lessonTitle.Add(lessonName = UiStyle.CreateFaint("", 12));
+            lessonTitle.Add(lessonState = UiStyle.CreateFaint("", 12));
+            lessonPanel.Add(lessonTitle);
+            lessonPanel.Add(lesson = UiStyle.CreateHead("", 20));
+            lesson.style.whiteSpace = WhiteSpace.Normal;
+            lessonPanel.Add(lessonHint = UiStyle.CreateText("", 13, TextAnchor.UpperLeft));
+            lessonHint.style.whiteSpace = WhiteSpace.Normal;
+
+            column.Add(newsPanel = CreateStrip());
+            newsPanel.style.marginTop = 8f;
+            newsPanel.Add(news = UiStyle.CreateText("", 13, TextAnchor.MiddleLeft));
+            news.style.whiteSpace = WhiteSpace.Normal;
+            news.style.color = UiStyle.Accent;
+            UiStyle.Show(newsPanel, false);
+
             column.Add(goalPanel = UiStyle.CreatePanel(10f));
             goalPanel.style.marginTop = 8f;
             goalPanel.Add(UiStyle.CreateTitle("Rescue", out goalState));
@@ -440,7 +477,7 @@ namespace ProjectZ.UI
             frame.AddScreen(GamePanel.Health, healthScreen = new HealthScreen(player, input), ("Click", "treat a part of the body with what you have"));
             frame.AddScreen(GamePanel.Crafting, crafting = new CraftingScreen(player, input), ("Wheel", "choose"), ("F", "craft"));
             frame.AddScreen(GamePanel.Map, mapScreen = new MapScreen(map), ("Wheel", "zoom"), ("Drag", "move"), ("Click", "set or remove a mark"));
-            frame.AddScreen(GamePanel.Book, new SurvivalBook(null), ("Wheel", "turn the page"), ("J", "close"));
+            frame.AddScreen(GamePanel.Book, book = new SurvivalBook(null, session.Catalog), ("Wheel", "turn the page"), ("G", "close"));
         }
 
         private void RefreshMaps()
@@ -564,7 +601,7 @@ namespace ProjectZ.UI
             owned.text = others.Length > 0 ? $"Q  {others}" : "";
             ItemConfig next = input.NextThrow;
             UiStyle.Show(throwable, next != null);
-            if (next != null) throwable.text = $"G  {next.DisplayName} x{player.Inventory.Slots.Where(slot => slot.Item == next).Sum(slot => slot.Count)}";
+            if (next != null) throwable.text = $"V  {next.DisplayName} x{player.Inventory.Slots.Where(slot => slot.Item == next).Sum(slot => slot.Count)}";
         }
 
         private void RefreshSlots()
@@ -578,6 +615,32 @@ namespace ProjectZ.UI
             }
 
             for (int i = 0; i < slots.Count; i++) slots[i].Set(player.Inventory.Slots[i]);
+        }
+
+        private void ShowNews(IReadOnlyList<string> things)
+        {
+            const float seconds = 6f;
+            news.text = $"New in your guide book (G): {string.Join(", ", things)}";
+            newsUntil = Time.time + seconds;
+        }
+
+        /// <summary>The first hours, one step at a time.</summary>
+        private void RefreshLesson()
+        {
+            const string end = "You know how to live here now. The rest is up to you";
+            UiStyle.Show(newsPanel, Time.time < newsUntil);
+            Scenario scenario = session.Scenario;
+            bool isShown = scenario != null && !scenario.IsOver && !session.IsOver;
+            UiStyle.Show(lessonPanel, isShown);
+            if (scenario == null) return;
+            if (shownLesson >= 0 && scenario.IsOver && shownLesson < scenario.Index) ShowNotice(end, StoryNoticeSeconds);
+            bool isSame = shownLesson == scenario.Index;
+            shownLesson = scenario.Index;
+            if (!isShown || isSame) return;
+            lessonName.text = scenario.Name.ToUpperInvariant();
+            lessonState.text = $"{scenario.Index + 1} / {scenario.Steps.Count}";
+            lesson.text = scenario.Current.Title;
+            lessonHint.text = scenario.Current.Hint;
         }
 
         private void RefreshStory()
@@ -622,7 +685,8 @@ namespace ProjectZ.UI
                 : "Repair the radio in the police station";
             for (int i = 0; i < goalParts.Length; i++)
             {
-                UiStyle.Show(goalParts[i], isSearching);
+                // One thing after the other: the parts come when the first hours are over.
+                UiStyle.Show(goalParts[i], isSearching && (session.Scenario == null || session.Scenario.IsOver));
                 bool isFound = story.HasPart(i);
                 var title = (Label)goalParts[i][0];
                 var hint = (Label)goalParts[i][1];

@@ -32,6 +32,10 @@ namespace ProjectZ.Core
         public float snow;
         public Difficulty difficulty;
 
+        /// <summary>The way of the host's player through the first hours: the arrival plus 1, or 0 without one, and the step.</summary>
+        public byte scenario;
+        public int scenarioStep;
+
         /// <summary>None in Endless Survival.</summary>
         public StoryStage storyStage;
         public byte storyParts;

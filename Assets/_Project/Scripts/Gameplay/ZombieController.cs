@@ -96,6 +96,9 @@ namespace ProjectZ.Gameplay
         public bool IsBurning => isReplica ? isShownBurning : burnLeft > 0f;
 
         public CreatureKind Kind => config.Kind;
+
+        /// <summary>The name of its settings, such as "RunnerZombie".</summary>
+        public string Species => config.name;
         public SoundSet Voice => config.Voice;
         public bool HasMeat => carcass != null && !carcass.IsEmpty;
 

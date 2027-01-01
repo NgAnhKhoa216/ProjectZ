@@ -25,9 +25,11 @@ scene again.
 Controls: WASD to move, Shift to sprint, C to crouch, Ctrl to switch slow walking on and off, Space to climb onto what is ahead or through a window, or else to jump, mouse to aim, left button to attack, right button to aim a gun or for a strong attack with a melee weapon, - and = to zoom, R to reload, E to search a
 loot box, pick something up or use a door, T for crafting (a click, the mouse wheel or Tab picks a recipe, and F or the button crafts it), 1-8 to use an item, X+number to drop a
 stack, Q or the mouse wheel to switch weapons, F for the flashlight, B to build, and on the death screen Enter to restart or Esc for the menu.
-I opens the bag, your equipment and stats, H your body with its wounds, J the survival book with everything a new player has to know, M the map, where a click sets or removes a mark. The tabs at the top go from one to the other. While one is open the mouse belongs to it, so nobody shoots by accident, and Esc the pause menu with the settings.
+I opens the bag, your equipment and stats, H your body with its wounds, G (or J) the guide book, which writes down what you have fought, found and seen, M the map, where a click sets or removes a mark. The tabs at the top go from one to the other. While one is open the mouse belongs to it, so nobody shoots by accident, and Esc the pause menu with the settings.
 
-G throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it lands, and let go. Two clicks on one in the bag make it the next.
+V throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it lands, and let go. Two clicks on one in the bag make it the next.
+
+A new game begins with a short scenario, a different one for the plane, the ship and the bunker. It shows one step at a time in the upper left corner and teaches the keys.
 
 There are two weapon slots, and Q changes between them. Every level gives one point for a skill: press I and then a plus. In a LAN room everybody can choose one of six roles.
 

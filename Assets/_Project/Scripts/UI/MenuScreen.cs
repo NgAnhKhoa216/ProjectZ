@@ -80,7 +80,7 @@ namespace ProjectZ.UI
             settingsPage.Add(new SettingsPage(() => ShowSettings(false)));
             root.Add(lanPage = CreateLanPage());
             root.Add(lobbyPage = CreateLobbyPage());
-            root.Add(bookPage = new SurvivalBook(() => ShowMode(null)));
+            root.Add(bookPage = new SurvivalBook(() => ShowMode(null), null));
             UiStyle.Fill(bookPage);
             bookPage.style.backgroundColor = UiStyle.Cover;
             Choose(Difficulty.Baby);
@@ -153,7 +153,7 @@ namespace ProjectZ.UI
             page.Add(CreateItem("STORY MODE", () => ShowMode(storyPage)));
             page.Add(CreateItem("ENDLESS SURVIVAL", () => ShowMode(endlessPage)));
             page.Add(CreateItem("LAN CO-OP", () => ShowLan(true)));
-            page.Add(CreateItem("SURVIVAL BOOK", () => ShowMode(bookPage)));
+            page.Add(CreateItem("GUIDE BOOK", () => ShowMode(bookPage)));
             page.Add(CreateItem("SETTINGS", () => ShowSettings(true)));
             page.Add(CreateItem("EXIT GAME", UiStyle.ExitGame));
             Label version = UiStyle.CreateFaint($"Version {Application.version}     LAN {LanProtocol.Version}", 13);

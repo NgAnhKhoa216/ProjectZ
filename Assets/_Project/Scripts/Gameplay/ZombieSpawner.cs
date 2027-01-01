@@ -65,6 +65,8 @@ namespace ProjectZ.Gameplay
             }
         }
 
+        private void Awake() => session.Spawner = this;
+
         private void Start()
         {
             if (config.PickPrefab(int.MaxValue, true) == null)
@@ -250,6 +252,15 @@ namespace ProjectZ.Gameplay
                 if (!NavMesh.SamplePosition(wanted, out NavMeshHit hit, 4f, NavMesh.AllAreas)) continue;
                 Create(config.CommonPrefab, hit.position, Quaternion.identity, alive).Hear(target);
             }
+        }
+
+        /// <summary>A common one that comes from a place on purpose.</summary>
+        /// <param name="from">It begins at the nearest free place.</param>
+        /// <param name="target">Where it heard something.</param>
+        public void SendOne(Vector3 from, Vector3 target)
+        {
+            const float reach = 8f;
+            if (NavMesh.SamplePosition(from, out NavMeshHit hit, reach, NavMesh.AllAreas)) Create(config.CommonPrefab, hit.position, Quaternion.identity, alive).Hear(target);
         }
 
         /// <summary>Creates an animal. It does not count towards the limits for zombies.</summary>

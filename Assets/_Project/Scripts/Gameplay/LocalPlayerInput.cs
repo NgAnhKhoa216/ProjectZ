@@ -138,8 +138,9 @@ namespace ProjectZ.Gameplay
             bag = Add("Bag", InputActionType.Button, "<Keyboard>/i");
             map = Add("Map", InputActionType.Button, "<Keyboard>/m");
             health = Add("Health", InputActionType.Button, "<Keyboard>/h");
-            throwItem = Add("Throw", InputActionType.Button, "<Keyboard>/g");
-            book = Add("Book", InputActionType.Button, "<Keyboard>/j");
+            throwItem = Add("Throw", InputActionType.Button, "<Keyboard>/v");
+            book = Add("Book", InputActionType.Button, "<Keyboard>/g");
+            book.AddBinding("<Keyboard>/j");
             sprint = Add("Sprint", InputActionType.Button, "<Keyboard>/leftShift");
             interact = Add("Interact", InputActionType.Button, "<Keyboard>/e");
             openCrafting = Add("Crafting", InputActionType.Button, "<Keyboard>/t");
@@ -362,6 +363,7 @@ namespace ProjectZ.Gameplay
                 hasArrived = true;
                 arrival = (ArrivalKind)Mathf.Clamp(session.Arrival - 1, 0, FilmSeconds.Length - 1);
                 ArrivalLeft = ArrivalSeconds;
+                session.Scenario = new Scenario(arrival);
                 if (ArrivalStage.Current != null) ArrivalStage.Current.Prepare(arrival);
             }
 
