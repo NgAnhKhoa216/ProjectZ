@@ -36,9 +36,9 @@ MonoBehaviour:
   <AirSpreadDegrees>k__BackingField: 16
   <Gravity>k__BackingField: 18
   <MaxClimbHeight>k__BackingField: 2.05
-  <MinClimbSeconds>k__BackingField: 0.5
-  <ClimbSecondsPerMetre>k__BackingField: 0.55
-  <VaultSeconds>k__BackingField: 0.9
+  <MinClimbSeconds>k__BackingField: 1.1
+  <ClimbSecondsPerMetre>k__BackingField: 0.95
+  <VaultSeconds>k__BackingField: 1.6
   <MaxVaultHeight>k__BackingField: 1.5
   <SafeFall>k__BackingField: 2.5
   <FallDamagePerMetre>k__BackingField: 18
@@ -75,6 +75,9 @@ MonoBehaviour:
     armSpreadDegrees: 6
     headSpreadDegrees: 4
     painReliefFactor: 0.3
+  <EatSeconds>k__BackingField: 3.4
+  <DrinkSeconds>k__BackingField: 2.8
+  <SwallowSeconds>k__BackingField: 2.6
   <TreatSeconds>k__BackingField: 2.2
   <TreatSpeedFactor>k__BackingField: 0.45
   <BleedingDetectFactor>k__BackingField: 1.25
@@ -204,4 +207,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6b8c64454c5f4f67b8d10b39afbe656a, type: 2}
   <FirstLevelCost>k__BackingField: 50
   <LevelCostGrowth>k__BackingField: 1.4
-  balanceVersion: 5
+  balanceVersion: 6
