@@ -13,6 +13,9 @@ namespace ProjectZ.Gameplay
         [SerializeField] private Material weaponMaterial;
         [SerializeField] private Material thingMaterial;
 
+        /// <summary>Of everything that is no weapon. Null in a prefab from before things had shapes.</summary>
+        public Material ThingMaterial => thingMaterial;
+
         /// <summary>Raised on the host when somebody took all or a part of it.</summary>
         public event Action<DroppedItem> Taken;
 

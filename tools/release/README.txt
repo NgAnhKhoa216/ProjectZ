@@ -97,7 +97,8 @@ GOOD TO KNOW
 - In a car you are safe until zombies have broken the windows. Scrap closes them.
 - Cars need fuel. Get out, stand next to one and use a fuel can. Scrap repairs the
   engine. Zombies hear the engine from far away. All cars are on the map (M).
-- Eat and drink before the bars are empty.
+- Eat and drink before the bars are empty. It takes about 3 seconds, so not in
+  the middle of a fight. Shooting stops it, and you keep the food.
 - The game saves by itself every minute, in the pause menu and on exit.
 - At 0 health you go down but are not dead yet. You have about a minute and 6
   bullets, or 12 if you own a gun. A friend can help you up (E), or use a bandage or a first aid kit.

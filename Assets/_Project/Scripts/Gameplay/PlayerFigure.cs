@@ -65,6 +65,8 @@ namespace ProjectZ.Gameplay
         private float deadFor;
         private float climbed;
         private float trapTime;
+        private float useTime;
+        private MeshFilter used;
         private MeleeMove move;
 
         /// <summary>The whole movement of a throw. The item leaves the hand in the middle of it.</summary>
@@ -142,6 +144,7 @@ namespace ProjectZ.Gameplay
             wasInCar = isInCar;
             ShowGear();
             if (ammo.gameObject.activeSelf) ammo.gameObject.SetActive(false);
+            if (used != null && (isInCar || isRiding)) used.gameObject.SetActive(false);
             if (isInCar || isRiding) if (fuelCan != null) fuelCan.gameObject.SetActive(false);
             if (isInCar)
             {
@@ -228,7 +231,7 @@ namespace ProjectZ.Gameplay
                 Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
-                Reload = character.Work == PlayerWork.Freeing ? Freed : character.Work == PlayerWork.Refueling ? Poured : Reloaded,
+                Reload = character.IsTreating && !character.IsDown ? Used : character.Work == PlayerWork.Freeing ? Freed : character.Work == PlayerWork.Refueling ? Poured : Reloaded,
                 Cycle = Mathf.InverseLerp(CycleStart, shownWeapon.SecondsBetweenShots * CycleEnd, shotAge) % 1f,
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching || character.IsKneeling,
@@ -268,7 +271,7 @@ namespace ProjectZ.Gameplay
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsOnLadder) return ArmPose.Ladder;
             if (character.IsClimbing) return ArmPose.Climb;
-            if (character.IsTreating) return ArmPose.Treat;
+            if (character.IsTreating) return PoseFor(character.UsedItem);
             if (throwLeft > 0f) return ArmPose.Throw;
             if (character.Work == PlayerWork.Refueling) return ArmPose.Pour;
             if (character.Work == PlayerWork.Repairing) return ArmPose.Hammer;
@@ -299,6 +302,54 @@ namespace ProjectZ.Gameplay
 
         /// <summary>From 0 to 1. For a teammate it is only known that it goes on, so it is counted here.</summary>
         private float Poured => character.SearchProgress > 0f ? character.SearchProgress : Mathf.Clamp(pourTime / PourSeconds, 0f, 0.8f);
+
+        private float Used => character.SearchProgress > 0f ? character.SearchProgress
+            : character.UsedItem == null ? 0f : Mathf.Clamp(useTime / character.SecondsFor(character.UsedItem), 0f, 0.99f);
+
+        private ArmPose PoseFor(ItemConfig item)
+        {
+            if (item == null) return ArmPose.Treat;
+            // First something out of the box on the ground, and then around the arm.
+            if (character.IsKneeling) return Used < 0.4f ? ArmPose.SearchLow : ArmPose.Treat;
+            if (!item.IsConsumed) return item.Treats == Treatment.Disinfect ? ArmPose.Disinfect : ArmPose.Treat;
+            return item.HungerRestored > 0f ? ArmPose.Eat : item.ThirstRestored > 0f ? ArmPose.Drink : ArmPose.Swallow;
+        }
+
+        /// <summary>What is eaten, drunk or applied, in the hand that holds it. A kit stands on the ground.</summary>
+        private void ShowUsed()
+        {
+            const float aheadOfKnees = 0.62f, inHand = 0.04f;
+            useTime = character.IsTreating ? useTime + Time.deltaTime : 0f;
+            ItemConfig item = character.IsTreating ? character.UsedItem : null;
+            // Not before the hand has it, and gone when it is put away.
+            bool isShown = item != null && item.Model != null && !character.Health.IsDead && Used > 0.07f && Used < 0.94f;
+            if (used == null)
+            {
+                if (!isShown) return;
+                used = new GameObject("Used").AddComponent<MeshFilter>();
+                used.transform.SetParent(ammo.transform.parent, false);
+                Material look = character.Drops == null ? null : character.Drops.ThingMaterial;
+                used.gameObject.AddComponent<MeshRenderer>().sharedMaterial = look != null ? look : ammo.GetComponent<MeshRenderer>().sharedMaterial;
+            }
+
+            used.gameObject.SetActive(isShown);
+            if (!isShown) return;
+            used.sharedMesh = item.Model;
+            Quaternion facing = character.transform.rotation;
+            Bounds size = item.Model.bounds;
+            if (character.IsKneeling)
+            {
+                Vector3 ground = character.transform.position + facing * Vector3.forward * aheadOfKnees;
+                used.transform.SetPositionAndRotation(ground - Vector3.up * size.min.y, facing);
+                return;
+            }
+
+            ArmPose pose = PoseFor(item);
+            bool isTipped = pose == ArmPose.Drink || pose == ArmPose.Swallow || pose == ArmPose.Disinfect;
+            Transform hand = pose == ArmPose.Eat ? figure.LeftHand : figure.RightHand;
+            Quaternion turn = isTipped ? facing * figure.WeaponTurn : facing;
+            used.transform.SetPositionAndRotation(hand.TransformPoint(handOffset) + facing * Vector3.forward * inHand - turn * size.center, turn);
+        }
 
         /// <summary>The same for a leg in a trap.</summary>
         private float Freed => character.SearchProgress > 0f ? character.SearchProgress : Mathf.Clamp(trapTime / PlayerCharacter.TrapSeconds, 0f, 0.99f);
@@ -337,6 +388,7 @@ namespace ProjectZ.Gameplay
 
             weapon.gameObject.SetActive(isVisible);
             Pour();
+            ShowUsed();
             // A long gun has its light on the barrel, also while it is off.
             torch.gameObject.SetActive(isVisible && (character.IsLightOn || IsLongGun));
             // Shown before it is counted down, so that a slow computer shows it too.

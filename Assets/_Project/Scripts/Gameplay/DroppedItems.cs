@@ -15,6 +15,8 @@ namespace ProjectZ.Gameplay
         [SerializeField] private GameSession session;
         [SerializeField] private DroppedItem prefab;
 
+        public Material ThingMaterial => prefab.ThingMaterial;
+
         private readonly List<DroppedItem> items = new List<DroppedItem>();
         private ushort lastId;
 

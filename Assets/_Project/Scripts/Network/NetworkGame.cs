@@ -433,7 +433,8 @@ namespace ProjectZ.Network
                     Condition = character.Condition,
                     Health = character.Health.Current,
                     MaxHealth = character.Health.Max,
-                    Weapon = session.Catalog.IdOf(character.Weapons.Current.Config)
+                    Weapon = session.Catalog.IdOf(character.Weapons.Current.Config),
+                    UsedItem = character.UsedItem == null ? (byte)0 : session.Catalog.IdOf(character.UsedItem)
                 });
             }
 
@@ -690,6 +691,7 @@ namespace ProjectZ.Network
                 if (member == null) continue;
 
                 member.Character.Health.Mirror(player.Health, player.MaxHealth);
+                member.Character.MirrorUsed(session.Catalog.ItemAt(player.UsedItem));
                 member.Position = new Vector3(player.X, player.Y, player.Z);
                 if (member == local)
                 {

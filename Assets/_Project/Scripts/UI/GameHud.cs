@@ -527,6 +527,9 @@ namespace ProjectZ.UI
             clock.style.color = session.Clock.IsNight ? UiStyle.Warning : UiStyle.Text;
         }
 
+        private static string UseText(ItemConfig item) => item == null || !item.IsConsumed ? "Treating the wound..." : item.HungerRestored > 0f ? "Eating..."
+            : item.ThirstRestored > 0f ? "Drinking..." : "Taking pills...";
+
         private static string NameOf(WeatherKind kind)
         {
             switch (kind)
@@ -760,7 +763,7 @@ namespace ProjectZ.UI
             if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
             else if (isSearching && !player.IsTreating && player.ReachableLoot is StoryItem) prompt.text = "Repairing the radio...";
             else if (isSearching && player.Work != PlayerWork.None) prompt.text = player.Work == PlayerWork.Refueling ? "Pouring fuel into the tank..." : player.Work == PlayerWork.Freeing ? "Pulling the jaws apart..." : "Repairing the car...";
-            else if (isSearching) prompt.text = player.IsTreating ? "Treating the wound..." : "Searching...";
+            else if (isSearching) prompt.text = player.IsTreating ? UseText(player.UsedItem) : "Searching...";
             else if (player.Car != null) prompt.text = "Get out";
             else if (verb != null) prompt.text = verb;
 

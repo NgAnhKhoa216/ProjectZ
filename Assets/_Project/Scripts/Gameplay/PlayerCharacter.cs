@@ -293,7 +293,8 @@ namespace ProjectZ.Gameplay
         public float Seconds => IsDown ? config.Knockdown.helpSeconds : config.TreatSeconds;
 
         /// <summary>Searching something that is too low to do it upright.</summary>
-        public bool IsKneeling => Has(PlayerCondition.Kneeling, IsSearching && !IsTreating && Work == PlayerWork.None && IsLow(ReachableLoot));
+        public bool IsKneeling => Has(PlayerCondition.Kneeling, IsTreating ? !IsDown && UsedItem != null && !UsedItem.IsConsumed && UsedItem.NeedsRest
+            : IsSearching && Work == PlayerWork.None && IsLow(ReachableLoot));
 
         private bool IsLow(IInteractable thing)
         {
@@ -305,6 +306,17 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Using something on a wound. The progress is the one of a search.</summary>
         public bool IsTreating { get; private set; }
+
+        /// <summary>What is being eaten, drunk or applied right now, or null.</summary>
+        public ItemConfig UsedItem => treatItem != null ? treatItem : shownItem;
+        private ItemConfig shownItem;
+
+        /// <summary>Copies what the host says about it.</summary>
+        public void MirrorUsed(ItemConfig item) => shownItem = item;
+
+        /// <summary>How long it takes to use something.</summary>
+        public float SecondsFor(ItemConfig item) => !item.IsConsumed ? config.TreatSeconds * Traits.Treat * (knockdown.IsDown ? config.Knockdown.aloneFactor : 1f)
+            : item.HungerRestored > 0f ? config.EatSeconds : item.ThirstRestored > 0f ? config.DrinkSeconds : config.SwallowSeconds;
 
         public bool IsSearching => SearchProgress > 0f || isShownSearching;
 
@@ -1452,17 +1464,19 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
-            // Single | on purpose: every effect must run. An item that would change nothing is kept.
+            if (item.IsConsumed)
+            {
+                // Something that would change nothing is kept.
+                if (WouldHelp(item)) StartUsing(item, null);
+                return;
+            }
+
+            // Single | on purpose: both must run.
             WeaponConfig replaced = null;
-            bool used = Health.Heal(item.HealthRestored * Traits.Healing)
-                | Hunger.Restore(item.HungerRestored)
-                | Thirst.Restore(item.ThirstRestored)
-                | (item.PainReliefSeconds > 0f && (Wounds.HasAny || Heat.IsSick))
-                | (item.Weapon != null && Weapons.Acquire(item.Weapon, out replaced))
+            bool used = (item.Weapon != null && Weapons.Acquire(item.Weapon, out replaced))
                 | (worn & item.Wears) != item.Wears;
             if (!used) return;
             worn |= item.Wears;
-            if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
             from.RemoveAt(index, 1);
             // Into the place that just got free.
             if (replaced != null && Session.Catalog.ItemOf(replaced) is ItemConfig back) from.Add(back, 1);
@@ -1659,7 +1673,14 @@ namespace ProjectZ.Gameplay
             part = part ?? Wounds.FindWorst(item.Treats);
             bool givesHealth = item.HealthRestored > 0f && Health.Current < Health.Max;
             if (!part.HasValue && !givesHealth && !knockdown.IsDown) return;
+            StartUsing(item, part);
+        }
 
+        private bool WouldHelp(ItemConfig item) => item.HealthRestored > 0f && Health.Current < Health.Max || item.HungerRestored > 0f && Hunger.Current < Hunger.Max
+            || item.ThirstRestored > 0f && Thirst.Current < Thirst.Max || item.PainReliefSeconds > 0f && (Wounds.HasAny || Heat.IsSick);
+
+        private void StartUsing(ItemConfig item, BodyPart? part)
+        {
             StopSearch();
             StopWork();
             treatItem = item;
@@ -1683,8 +1704,7 @@ namespace ProjectZ.Gameplay
 
             treatTime += deltaTime;
             IsTreating = true;
-            SearchProgress = Mathf.Clamp01(treatTime / Mathf.Max(0.01f,
-                config.TreatSeconds * Traits.Treat * (knockdown.IsDown ? config.Knockdown.aloneFactor : 1f)));
+            SearchProgress = Mathf.Clamp01(treatTime / Mathf.Max(0.01f, SecondsFor(treatItem)));
             if (SearchProgress < 1f) return;
 
             ItemConfig item = treatItem;
@@ -1692,8 +1712,17 @@ namespace ProjectZ.Gameplay
             StopTreatment();
             // It can have been dropped in the meantime.
             if (!TakeUsed(item)) return;
-            Apply(item, part);
+            if (item.IsConsumed) Consume(item);
+            else Apply(item, part);
             ItemUsed?.Invoke(item);
+        }
+
+        private void Consume(ItemConfig item)
+        {
+            Health.Heal(item.HealthRestored * Traits.Healing);
+            Hunger.Restore(item.HungerRestored);
+            Thirst.Restore(item.ThirstRestored);
+            if (item.PainReliefSeconds > 0f) Wounds.RelievePain(item.PainReliefSeconds);
         }
 
         private void Apply(ItemConfig item, BodyPart? part)

@@ -100,6 +100,11 @@ namespace ProjectZ.Gameplay
         [field: Header("Wounds")]
         [field: SerializeField] public WoundTuning Wounds { get; private set; } = new WoundTuning();
 
+        /// <summary>How long it takes to eat, to drink, and to swallow pills.</summary>
+        [field: SerializeField, Min(0.1f)] public float EatSeconds { get; private set; } = 3.4f;
+        [field: SerializeField, Min(0.1f)] public float DrinkSeconds { get; private set; } = 2.8f;
+        [field: SerializeField, Min(0.1f)] public float SwallowSeconds { get; private set; } = 2.6f;
+
         /// <summary>To bandage, disinfect or splint something.</summary>
         [field: SerializeField, Min(0f)] public float TreatSeconds { get; private set; } = 2.2f;
 

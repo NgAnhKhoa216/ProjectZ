@@ -50,6 +50,7 @@ namespace ProjectZ.Gameplay
         private AudioSource rain;
         private AudioSource wind;
         private bool hasArrived;
+        private readonly Dictionary<PlayerCharacter, ItemConfig> lastUsed = new Dictionary<PlayerCharacter, ItemConfig>();
         private PlayerWork lastWork;
         private AudioSource fire;
         private readonly List<(Vehicle Car, AudioSource Engine)> engines = new List<(Vehicle, AudioSource)>();
@@ -230,7 +231,11 @@ namespace ProjectZ.Gameplay
             {
                 if (amount >= AudibleDamage) Play(bank.playerHurt, player.transform.position);
             };
-            player.ItemUsed += item => Play(item.UseSound.Or(bank.use), player.transform.position);
+            // What is eaten or drunk is heard from the beginning, see below.
+            player.ItemUsed += item =>
+            {
+                if (!item.IsConsumed) Play(item.UseSound.Or(bank.use), player.transform.position);
+            };
             player.Thrown += (item, from, to) => Play(bank.throwing, player.transform.position);
             player.Coughed += () => Play(bank.cough, player.transform.position);
             player.Crafted += recipe => Play(recipe.CraftSound, player.transform.position);
@@ -441,7 +446,17 @@ namespace ProjectZ.Gameplay
             if (localPlayer.Work == PlayerWork.Refueling && lastWork != PlayerWork.Refueling) Play(bank.pour, position);
             lastWork = localPlayer.Work;
             bool isRepairing = localPlayer.Work == PlayerWork.Repairing || localPlayer.Work == PlayerWork.Freeing;
-            if (localPlayer.IsSearching && localPlayer.Work != PlayerWork.Refueling && untilRummage <= 0f)
+            foreach (PlayerCharacter eater in session.Players)
+            {
+                lastUsed.TryGetValue(eater, out ItemConfig before);
+                ItemConfig now = eater.UsedItem;
+                if (now == before) continue;
+                lastUsed[eater] = now;
+                if (now != null && now.IsConsumed) Play(now.UseSound.Or(bank.use), eater.transform.position);
+            }
+
+            bool isConsuming = localPlayer.UsedItem != null && localPlayer.UsedItem.IsConsumed;
+            if (localPlayer.IsSearching && !isConsuming && localPlayer.Work != PlayerWork.Refueling && untilRummage <= 0f)
             {
                 const float betweenKnocks = 0.45f;
                 untilRummage = localPlayer.Work == PlayerWork.Freeing ? 2f * betweenKnocks : isRepairing ? betweenKnocks : SecondsBetweenRummages;

@@ -137,6 +137,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Catalog id of the weapon in hand.</summary>
         public byte Weapon;
+
+        /// <summary>Catalog id of what is being eaten, drunk or applied, or 0.</summary>
+        public byte UsedItem;
     }
 
     /// <summary>One zombie, alive or lying dead.</summary>
@@ -520,6 +523,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write(player.Health);
                 writer.Write(player.MaxHealth);
                 writer.Write(player.Weapon);
+                writer.Write(player.UsedItem);
             }
 
             writer.Write((byte)Math.Min(world.Cars.Count, MaxCars));
@@ -644,6 +648,7 @@ namespace ProjectZ.Core.Lan
                     player.Health = ReadFinite(reader);
                     player.MaxHealth = ReadFinite(reader);
                     player.Weapon = reader.ReadByte();
+                    player.UsedItem = reader.ReadByte();
                     read.Players.Add(player);
                 }
 

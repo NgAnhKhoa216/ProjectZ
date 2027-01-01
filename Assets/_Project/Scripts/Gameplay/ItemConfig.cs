@@ -48,6 +48,10 @@ namespace ProjectZ.Gameplay
         /// <summary>Something large needs both hands and a quiet place. Everything else also works while walking.</summary>
         public bool NeedsRest => TreatsWholeBody || HealthRestored > 50f;
 
+        /// <summary>Whether it is eaten, drunk or swallowed, and not put on a wound.</summary>
+        public bool IsConsumed => Treats == Treatment.None && Weapon == null && Wears == Gear.None
+            && (HungerRestored > 0f || ThirstRestored > 0f || PainReliefSeconds > 0f || HealthRestored > 0f);
+
         /// <summary>For a bag: the slots its owner has from then on. It is worn as soon as it is crafted.</summary>
         [field: SerializeField, Min(0)] public int BagSlots { get; private set; }
     }

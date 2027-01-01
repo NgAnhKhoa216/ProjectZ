@@ -131,7 +131,19 @@ namespace ProjectZ.Core
         Free,
 
         /// <summary>Hand over hand up the rungs of a ladder.</summary>
-        Ladder
+        Ladder,
+
+        /// <summary>A can in the left hand, and the right one goes to the mouth three times.</summary>
+        Eat,
+
+        /// <summary>Opens a bottle and puts it to the mouth.</summary>
+        Drink,
+
+        /// <summary>Shakes pills out of a bottle into the left hand, and throws the head back.</summary>
+        Swallow,
+
+        /// <summary>Pours something over the left arm and wipes it.</summary>
+        Disinfect
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -1382,6 +1394,68 @@ namespace ProjectZ.Core
                     Grip(pose, false, -0.2f, middle - 0.2f * pulls, 0.42f, rungs, 8f);
                     break;
 
+                case ArmPose.Eat:
+                {
+                    float ready = Busy(state.Reload), bite = state.Reload * 3f;
+                    bite -= (float)Math.Floor(Math.Min(2.999f, bite));
+                    // Down into the can, up to the mouth, and a moment to chew.
+                    float bitten = Smooth((bite - 0.25f) / 0.25f) * (1f - Smooth((bite - 0.68f) / 0.3f));
+                    pose.Set(Bone.Chest, lean + 5f * ready + breath, 0f);
+                    pose.Set(Bone.Head, (18f - 12f * bitten + 2.5f * Wave(state.Time * 13f) * (1f - bitten)) * ready);
+                    (float, float, float) spoon = Go((0.02f, 1.27f, 0.3f), bitten, 0f, 1f, (0.03f, 1.53f, 0.23f));
+                    Grip(pose, false, -0.07f, 1.17f + bob, 0.31f, ready, 20f);
+                    Grip(pose, true, spoon.Item1, spoon.Item2 + bob, spoon.Item3, ready, 30f);
+                    break;
+                }
+
+                case ArmPose.Drink:
+                {
+                    float ready = Busy(state.Reload), raised2 = Smooth((state.Reload - 0.26f) / 0.18f) * (1f - Smooth((state.Reload - 0.74f) / 0.16f));
+                    float cap = Smooth(state.Reload / 0.1f) * (1f - Smooth((state.Reload - 0.2f) / 0.12f));
+                    pose.Set(Bone.Chest, lean - 5f * raised2 + breath, 0f);
+                    pose.Set(Bone.Head, (10f * (1f - raised2) - 24f * raised2) * ready);
+                    (float, float, float) bottle = Go((0.05f, 1.18f, 0.3f), raised2, 0f, 1f, (0.05f, 1.6f, 0.29f));
+                    float gulp = Wave(state.Time * 9f) * 0.008f * raised2;
+                    pose.WeaponPitch = -104f * raised2;
+                    pose.WeaponYaw = 0f;
+                    Grip(pose, true, bottle.Item1, bottle.Item2 + bob + gulp, bottle.Item3, ready, 30f);
+                    // The other hand turns the cap.
+                    Grip(pose, false, 0f + 0.02f * Wave(state.Time * 11f), 1.34f + bob, 0.3f, cap, 20f);
+                    break;
+                }
+
+                case ArmPose.Swallow:
+                {
+                    float ready = Busy(state.Reload), shake = 1f - Smooth((state.Reload - 0.34f) / 0.1f);
+                    float toMouth = Smooth((state.Reload - 0.38f) / 0.16f) * (1f - Smooth((state.Reload - 0.72f) / 0.16f));
+                    float thrownBack = Smooth((state.Reload - 0.5f) / 0.1f) * (1f - Smooth((state.Reload - 0.74f) / 0.14f));
+                    pose.Set(Bone.Chest, lean - 4f * thrownBack + breath, 0f);
+                    pose.Set(Bone.Head, (16f * (1f - thrownBack) - 30f * thrownBack) * ready);
+                    pose.WeaponPitch = 0f;
+                    pose.WeaponYaw = 0f;
+                    // It tips to the left, over the open hand.
+                    pose.WeaponRoll = 112f * shake * ready;
+                    Grip(pose, true, 0.1f, 1.33f - 0.14f * (1f - shake) + bob + 0.012f * Wave(state.Time * 26f) * shake, 0.31f, ready, 30f);
+                    (float, float, float) palm = Go((-0.03f, 1.19f, 0.31f), toMouth, 0f, 1f, (-0.01f, 1.55f, 0.22f));
+                    Grip(pose, false, palm.Item1, palm.Item2 + bob, palm.Item3, ready, 24f);
+                    break;
+                }
+
+                case ArmPose.Disinfect:
+                {
+                    float ready = Busy(state.Reload), pours = Smooth((state.Reload - 0.14f) / 0.12f) * (1f - Smooth((state.Reload - 0.56f) / 0.1f)), wipes = Smooth((state.Reload - 0.6f) / 0.1f);
+                    pose.Set(Bone.Chest, lean + 9f * ready + breath, 6f * ready);
+                    // It burns.
+                    pose.Set(Bone.Head, (22f + 3f * Wave(state.Time * 17f) * pours) * ready, -10f * ready, 0f);
+                    pose.WeaponPitch = 0f;
+                    pose.WeaponYaw = 0f;
+                    pose.WeaponRoll = 118f * pours;
+                    Grip(pose, false, -0.05f, 1.12f + 0.006f * Wave(state.Time * 17f) * pours, 0.36f, ready, 45f);
+                    float along = Wave(state.Time * 7f) * 0.06f * wipes;
+                    Grip(pose, true, 0.1f - 0.08f * wipes + along, 1.34f - 0.15f * wipes + bob, 0.33f, ready, 40f);
+                    break;
+                }
+
                 case ArmPose.Free:
                     // It pulls the jaws apart. They slip twice before they give way.
                     float r = state.Reload, sits = SitShare(r);
@@ -1436,6 +1510,9 @@ namespace ProjectZ.Core
             // In an arc in front of the body.
             PutHand(pose, isRight, handX, handY, handZ + 0.8f * share * (1f - share), elbow, true);
         }
+
+        /// <summary>Takes something out, and puts it away at the end.</summary>
+        private static float Busy(float share) => Smooth(share / 0.13f) * (1f - Smooth((share - 0.87f) / 0.13f));
 
         /// <summary>1 while hands and feet are on the rungs.</summary>
         private static float OnLadder(float share) => Smooth(share / 0.17f) * (1f - Smooth((share - 0.8f) / 0.2f));
