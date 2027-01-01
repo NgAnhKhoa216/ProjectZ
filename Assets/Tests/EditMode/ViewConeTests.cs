@@ -5,30 +5,24 @@ namespace ProjectZ.Tests
 {
     public sealed class ViewConeTests
     {
-        private const float Far = 20f;
-
         [Test]
         public void At_Ahead_SeesEverything()
         {
-            Assert.That(ViewCone.At(0f, Far), Is.EqualTo(1f));
-            Assert.That(ViewCone.At(ViewCone.ClearAngle, Far), Is.EqualTo(1f).Within(0.001f));
+            Assert.That(ViewCone.At(0f), Is.EqualTo(1f));
+            Assert.That(ViewCone.At(ViewCone.ClearAngle), Is.EqualTo(1f).Within(0.001f));
         }
 
         [Test]
-        public void At_Behind_SeesOnlyWhatIsNear()
+        public void At_Behind_SeesNothing()
         {
-            Assert.That(ViewCone.At(180f, Far), Is.EqualTo(0f));
-            Assert.That(ViewCone.At(ViewCone.DarkAngle, Far), Is.EqualTo(0f).Within(0.001f));
-            Assert.That(ViewCone.At(180f, ViewCone.ClearReach), Is.EqualTo(1f).Within(0.001f));
+            Assert.That(ViewCone.At(180f), Is.EqualTo(0f));
+            Assert.That(ViewCone.At(ViewCone.DarkAngle), Is.EqualTo(0f).Within(0.001f));
         }
 
         [Test]
         public void At_FartherAside_NeverSeesMore()
         {
-            for (int degrees = 1; degrees <= 180; degrees++)
-            {
-                Assert.That(ViewCone.At(degrees, Far), Is.LessThanOrEqualTo(ViewCone.At(degrees - 1, Far)));
-            }
+            for (int degrees = 1; degrees <= 180; degrees++) Assert.That(ViewCone.At(degrees), Is.LessThanOrEqualTo(ViewCone.At(degrees - 1)));
         }
     }
 }

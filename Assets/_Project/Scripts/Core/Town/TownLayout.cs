@@ -158,7 +158,11 @@ namespace ProjectZ.TownPlan
         Dumpster,
         Floodlight,
         Hoop,
-        Ladder
+        Ladder,
+
+        /// <summary>Flat on the ground, where nobody bumps into them.</summary>
+        BlastDoor,
+        Rubble
     }
 
     public enum Place
@@ -263,8 +267,9 @@ namespace ProjectZ.TownPlan
     /// <summary>A door 2 m wide, and whether its wall runs along x.</summary>
     public readonly struct Doorway
     {
-        public Doorway(float x, float z, bool isAlongX)
+        public Doorway(float x, float z, bool isAlongX, OpeningStyle style = OpeningStyle.Home)
         {
+            Style = style;
             X = x;
             Z = z;
             IsAlongX = isAlongX;
@@ -273,13 +278,15 @@ namespace ProjectZ.TownPlan
         public float X { get; }
         public float Z { get; }
         public bool IsAlongX { get; }
+        public OpeningStyle Style { get; }
     }
 
     /// <summary>The glass of a window: its middle above the sill, and whether its wall runs along x.</summary>
     public readonly struct Pane
     {
-        public Pane(float x, float y, float z, float width, bool isAlongX)
+        public Pane(float x, float y, float z, float width, bool isAlongX, OpeningStyle style = OpeningStyle.Home)
         {
+            Style = style;
             X = x;
             Y = y;
             Z = z;
@@ -292,6 +299,7 @@ namespace ProjectZ.TownPlan
         public float Z { get; }
         public float Width { get; }
         public bool IsAlongX { get; }
+        public OpeningStyle Style { get; }
     }
 
     /// <summary>A flight of stairs, from the middle of its lower end.</summary>
@@ -426,6 +434,7 @@ namespace ProjectZ.TownPlan
         private Look walls;
         private Look cover;
         private bool isGable;
+        private OpeningStyle openingStyle;
 
         private readonly List<Block> blocks = new List<Block>();
         private readonly List<Block> roofs = new List<Block>();
@@ -1030,15 +1039,16 @@ namespace ProjectZ.TownPlan
                     AddPart(from, to, SillHeight);
                     float paneY = bottom + SillHeight + PaneHeight / 2f;
                     panes.Add(alongX
-                        ? new Pane(x + opening.Offset, paneY, z, opening.Width, true)
-                        : new Pane(x, paneY, z + opening.Offset, opening.Width, false));
+                        ? new Pane(x + opening.Offset, paneY, z, opening.Width, true, openingStyle)
+                        : new Pane(x, paneY, z + opening.Offset, opening.Width, false, openingStyle));
                 }
                 else
                 {
                     AddPart(from, to, WallHeight - DoorHeight, DoorHeight);
+                    OpeningStyle style = opening.Width > DoorWidth ? OpeningStyle.Gate : openingStyle;
                     for (float at = from + DoorWidth / 2f; at < to; at += DoorWidth)
                     {
-                        doors.Add(alongX ? new Doorway(x + at, z, true) : new Doorway(x, z + at, false));
+                        doors.Add(alongX ? new Doorway(x + at, z, true, style) : new Doorway(x, z + at, false, style));
                     }
                 }
 

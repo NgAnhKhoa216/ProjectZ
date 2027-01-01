@@ -277,19 +277,6 @@ namespace ProjectZ.TownPlan
             return model;
         }
 
-        /// <summary>Glass with bars that break with it. Its middle is at 0, 0, 0, and it runs along x.</summary>
-        public static Model OfPane(float width)
-        {
-            const float height = TownLayout.PaneHeight;
-            var model = new Model();
-            model.Of(Look.WindowGlass).AddBox(0f, -height / 2f, 0f, width - 0.1f, height, 0.03f);
-            MeshShape trim = model.Of(Look.Trim);
-            int parts = Math.Max(2, (int)Math.Round(width));
-            for (int i = 1; i < parts; i++) trim.AddBox((i / (float)parts - 0.5f) * width, -height / 2f, 0f, 0.05f, height, 0.06f);
-            trim.AddBox(0f, 0f, 0f, width - 0.1f, 0.05f, 0.06f);
-            return model;
-        }
-
         /// <summary>What is left of it: teeth in the frame, and pieces on the floor on both sides.</summary>
         public static Model OfBrokenPane(float width, int seed)
         {

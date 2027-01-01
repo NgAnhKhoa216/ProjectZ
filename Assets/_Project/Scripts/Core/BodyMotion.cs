@@ -143,7 +143,10 @@ namespace ProjectZ.Core
         Swallow,
 
         /// <summary>Pours something over the left arm and wipes it.</summary>
-        Disinfect
+        Disinfect,
+
+        /// <summary>Head first through a window, with the arms ahead. Something else tips the body over.</summary>
+        Dive
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -516,6 +519,16 @@ namespace ProjectZ.Core
                 swing = Keys.At(keys, state.Climb, 1);
                 knee = Keys.At(keys, state.Climb, 2);
                 aside = Keys.At(keys, state.Climb, 3) * (isLeft ? -1f : 1f);
+            }
+
+            if (state.Arms == ArmPose.Dive)
+            {
+                // It pushes itself off, and then the legs only follow.
+                float push = Smooth(state.Climb / 0.14f) * (1f - Smooth((state.Climb - 0.2f) / 0.12f)), trail = Smooth((state.Climb - 0.24f) / 0.1f);
+                float kick = Wave(state.Climb * 46f) * 14f * trail * (isLeft ? 1f : -1f);
+                swing = (isLeft ? -46f : 14f) * push + 12f * trail + kick;
+                knee = 3f + (isLeft ? 52f : 24f) * push + (34f + kick) * trail * (1f - Smooth((state.Climb - 0.42f) / 0.1f));
+                aside = (isLeft ? -9f : 9f) * trail;
             }
 
             if (state.Arms == ArmPose.Ladder)
@@ -1348,19 +1361,6 @@ namespace ProjectZ.Core
                     float c = state.Climb;
                     (float gone, float lifted) = ClimbPath.At(c, 0f, 1f, 0f);
                     float over = Smooth(c / 0.3f) * (1f - Smooth((c - 0.62f) / 0.34f));
-                    if (state.IsUndead)
-                    {
-                        // It does not hold on to anything. It falls over the edge, and its arms swing behind.
-                        pose.Set(Bone.Chest, lean + 52f * over, -12f * over, 10f * over);
-                        pose.Set(Bone.Head, -34f * over, 6f, 14f);
-                        float dangle = Wave(c * 14f) * 9f * over;
-                        pose.Set(Bone.ArmL, -72f + 20f * over + dangle, 0f, -12f);
-                        pose.Set(Bone.ForearmL, -18f);
-                        pose.Set(Bone.ArmR, -58f + 30f * over - dangle, 0f, 16f);
-                        pose.Set(Bone.ForearmR, -26f);
-                        break;
-                    }
-
                     // The hands find the edge, carry the weight, and let go one after the other.
                     pose.Set(Bone.Chest, lean + 34f * over, -14f * over, 7f * over);
                     pose.Set(Bone.Head, -20f * over, 10f * over, 0f);
@@ -1382,6 +1382,16 @@ namespace ProjectZ.Core
                     float hold = Smooth(state.Climb / 0.22f);
                     Grip(pose, true, 0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.7f) / 0.22f)));
                     Grip(pose, false, -0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.64f) / 0.22f)));
+                    break;
+
+                case ArmPose.Dive:
+                    float flies = Smooth(state.Climb / 0.2f), lands = Smooth((state.Climb - 0.44f) / 0.1f);
+                    pose.Set(Bone.Chest, lean * (1f - flies) + 24f * flies * (1f - lands), 0f, 6f * Wave(state.Climb * 20f) * flies * (1f - lands));
+                    pose.Set(Bone.Head, -30f * flies, 10f * flies, 0f);
+                    pose.Set(Bone.ArmL, -70f - 88f * flies + 14f * lands, 0f, -10f - 20f * lands);
+                    pose.Set(Bone.ForearmL, -16f - 40f * lands);
+                    pose.Set(Bone.ArmR, -60f - 92f * flies + 10f * lands, 0f, 12f + 16f * lands);
+                    pose.Set(Bone.ForearmR, -22f - 30f * lands);
                     break;
 
                 case ArmPose.Ladder:

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -5,29 +6,39 @@ using UnityEngine.Rendering;
 namespace ProjectZ.Gameplay
 {
     /// <summary>
-    /// Darkens everything behind the player at this computer, and hides the zombies there. The shade is flat
-    /// in front of the camera, which works because nothing gets smaller with distance.
+    /// Everything behind the player at this computer is black, and zombies there, or behind a wall, are not drawn.
+    /// The shade is flat in front of the camera, which works because nothing gets smaller with distance. The own
+    /// body is drawn once more on top of it.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class Sight : MonoBehaviour
     {
-        private const float Darkness = 0.78f;
+        private const float Darkness = 1f;
         private const float FadeSeconds = 0.35f;
 
         /// <summary>A zombie that is seen less than this is not drawn.</summary>
         private const float LeastSeen = 0.3f;
-        private const int Segments = 72;
-        private static readonly float[] Rings = { 0f, ViewCone.ClearReach, 2.1f, 2.6f, 3f, ViewCone.DarkReach, 90f };
+
+        /// <summary>After all transparent things, and the body after the shade.</summary>
+        private const int ShadeOrder = 100, BodyOrder = 101, BodyQueue = 3600;
+        private const float Far = 90f;
 
         private static Sight current;
 
-        private readonly Vector3[] corners = new Vector3[Rings.Length * Segments];
-        private readonly Color[] colors = new Color[Rings.Length * Segments];
+        // Around the circle, closer together where it gets dark.
+        private static readonly float[] Angles = FindAngles();
+
+        private readonly Vector3[] corners = new Vector3[Angles.Length * 3];
+        private readonly Color[] colors = new Color[Angles.Length * 3];
+        private readonly Dictionary<Material, Material> onTop = new Dictionary<Material, Material>();
+        private readonly List<Renderer> parts = new List<Renderer>();
+        private readonly List<Material> looks = new List<Material>();
         private PlayerCharacter player;
         private Camera view;
         private Mesh mesh;
         private MeshRenderer shade;
         private float strength;
+        private float untilBody;
 
         /// <summary>Starts it for a camera and the player that it follows.</summary>
         public static void Begin(Camera camera, PlayerCharacter player)
@@ -42,28 +53,46 @@ namespace ProjectZ.Gameplay
             current = sight;
         }
 
-        /// <summary>Whether the player at this computer sees somebody at a place.</summary>
-        public static bool Sees(Vector3 place) => current == null || current.strength < 0.5f || current.SeenAt(place) >= LeastSeen;
-
-        private float SeenAt(Vector3 place)
+        private static float[] FindAngles()
         {
-            Vector3 way = place - player.transform.position;
+            var found = new List<float>();
+            for (float angle = -180f; angle < 180f;)
+            {
+                found.Add(angle);
+                float side = Mathf.Abs(angle + 0.01f);
+                angle += side > ViewCone.ClearAngle - 1f && side < ViewCone.DarkAngle + 1f ? 1f : 5f;
+            }
+
+            return found.ToArray();
+        }
+
+        /// <summary>Whether the player at this computer sees somebody at a place. Walls are in the way, and fences are not.</summary>
+        public static bool Sees(Vector3 place)
+        {
+            const float eyes = 1.6f, head = 1.5f;
+            if (current == null || current.strength < 0.5f) return true;
+            Vector3 from = current.player.transform.position, way = place - from;
             way.y = 0f;
-            return ViewCone.At(Vector3.Angle(player.transform.forward, way), way.magnitude);
+            if (way.sqrMagnitude < ViewCone.Touch * ViewCone.Touch) return true;
+            if (ViewCone.At(Vector3.Angle(current.player.transform.forward, way)) < LeastSeen) return false;
+            // The default mask has no characters, cars or window glass.
+            return !Physics.Linecast(from + Vector3.up * eyes, place + Vector3.up * head, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                // Nobody hides behind a trunk or a post.
+                || Mathf.Max(hit.collider.bounds.size.x, hit.collider.bounds.size.z) < 0.9f;
         }
 
         private void Create()
         {
             mesh = new Mesh { name = "Sight" };
             mesh.MarkDynamic();
-            var triangles = new int[(Rings.Length - 1) * Segments * 6];
-            int at = 0;
-            for (int ring = 0; ring < Rings.Length - 1; ring++)
+            int count = Angles.Length, at = 0;
+            var triangles = new int[count * 12];
+            for (int ring = 0; ring < 2; ring++)
             {
-                for (int i = 0; i < Segments; i++)
+                for (int i = 0; i < count; i++)
                 {
-                    int inner = ring * Segments + i, next = ring * Segments + (i + 1) % Segments;
-                    foreach (int corner in new[] { inner, inner + Segments, next, next, inner + Segments, next + Segments }) triangles[at++] = corner;
+                    int inner = ring * count + i, next = ring * count + (i + 1) % count;
+                    foreach (int corner in new[] { inner, inner + count, next, next, inner + count, next + count }) triangles[at++] = corner;
                 }
             }
 
@@ -75,35 +104,64 @@ namespace ProjectZ.Gameplay
             shade.sharedMaterial = Hazards.Current.Plain;
             shade.shadowCastingMode = ShadowCastingMode.Off;
             shade.receiveShadows = false;
-            // Over fire, smoke and fog.
-            shade.sortingOrder = 100;
+            shade.sortingOrder = ShadeOrder;
         }
 
-        private void OnDestroy() => Destroy(mesh);
+        private void OnDestroy()
+        {
+            Destroy(mesh);
+            foreach (Material look in onTop.Values) Destroy(look);
+        }
 
         /// <summary>In a car there are mirrors, and nobody looks while asleep, dead or in a scene.</summary>
         private bool IsNeeded => player.Car == null && !player.IsSleeping && !player.Health.IsDead && !player.Scene.HasValue;
+
+        /// <summary>
+        /// The last part of a body is drawn with every material that is left over. So one more of the same look,
+        /// which comes after the shade, shows the body there without a second body.
+        /// </summary>
+        private void KeepBodyOnTop()
+        {
+            const float betweenLooks = 0.25f;
+            untilBody -= Time.deltaTime;
+            if (untilBody > 0f) return;
+            untilBody = betweenLooks;
+            player.GetComponentsInChildren(true, parts);
+            foreach (Renderer part in parts)
+            {
+                if (part is ParticleSystemRenderer || part is LineRenderer) continue;
+                part.GetSharedMaterials(looks);
+                if (looks.Count == 0 || looks[looks.Count - 1] == null || looks[looks.Count - 1].renderQueue == BodyQueue) continue;
+                Material look = looks[looks.Count - 1];
+                if (!onTop.TryGetValue(look, out Material top)) onTop.Add(look, top = new Material(look) { renderQueue = BodyQueue });
+                looks.Add(top);
+                part.sharedMaterials = looks.ToArray();
+                part.sortingOrder = BodyOrder;
+            }
+        }
 
         // After the camera has moved, which is its parent.
         private void LateUpdate()
         {
             strength = Mathf.MoveTowards(strength, IsNeeded ? 1f : 0f, Time.deltaTime / FadeSeconds);
+            KeepBodyOnTop();
             shade.enabled = strength > 0f;
             if (!shade.enabled) return;
-            const float eyes = 0.9f, distance = 0.1f;
+            const float distance = 0.1f;
             Transform lens = view.transform;
-            Vector3 middle = lens.InverseTransformPoint(player.transform.position + Vector3.up * eyes);
+            Vector3 middle = lens.InverseTransformPoint(player.transform.position);
             Vector3 north = lens.InverseTransformDirection(player.transform.forward), east = lens.InverseTransformDirection(player.transform.right);
-            for (int i = 0; i < Segments; i++)
+            for (int i = 0; i < Angles.Length; i++)
             {
-                float angle = 360f * i / Segments, turn = angle * Mathf.Deg2Rad, away = angle > 180f ? 360f - angle : angle;
+                float turn = Angles[i] * Mathf.Deg2Rad;
                 Vector3 way = north * Mathf.Cos(turn) + east * Mathf.Sin(turn);
-                for (int ring = 0; ring < Rings.Length; ring++)
+                var color = new Color(0f, 0f, 0f, Darkness * strength * (1f - ViewCone.At(Mathf.Abs(Angles[i]))));
+                for (int ring = 0; ring < 3; ring++)
                 {
-                    Vector3 corner = middle + way * Rings[ring];
+                    Vector3 corner = middle + way * (ring == 0 ? 0f : ring == 1 ? ViewCone.Feet : Far);
                     corner.z = view.nearClipPlane + distance;
-                    corners[ring * Segments + i] = corner;
-                    colors[ring * Segments + i] = new Color(0.01f, 0.012f, 0.02f, Darkness * strength * (1f - ViewCone.At(away, Rings[ring])));
+                    corners[ring * Angles.Length + i] = corner;
+                    colors[ring * Angles.Length + i] = ring == 0 ? Color.clear : color;
                 }
             }
 

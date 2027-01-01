@@ -71,7 +71,8 @@ namespace ProjectZ.Gameplay
             }
 
             flinch = Mathf.Max(0f, flinch - Time.deltaTime / FlinchSeconds);
-            climbed = zombie.Brain.State == ZombieState.Climbing ? climbed + Time.deltaTime / ZombieController.ClimbSeconds : 0f;
+            climbed = zombie.Brain.State == ZombieState.Climbing ? climbed + Time.deltaTime / WindowDive.Seconds : 0f;
+            Dive();
             // Behind the back of the player it is only heard.
             bool isSeen = isDead || Sight.Sees(transform.position);
             if (figure.Skin.enabled != isSeen) figure.Skin.enabled = isSeen;
@@ -94,7 +95,8 @@ namespace ProjectZ.Gameplay
             figure.Show(new BodyState
             {
                 // An animal lowers its head for a charge.
-                Arms = zombie.IsAnimal && zombie.Brain.State == ZombieState.Staggered ? ArmPose.Slam : PickArms(zombie.Brain.State),
+                Rise = dive.Rise,
+                Arms = dive.Rise > 0f ? ArmPose.Drag : zombie.IsAnimal && zombie.Brain.State == ZombieState.Staggered ? ArmPose.Slam : PickArms(zombie.Brain.State),
                 IsCrouching = zombie.IsAmbusher && zombie.Brain.State != ZombieState.Windup && zombie.Brain.State != ZombieState.Recover,
                 IsUndead = zombie.Kind == CreatureKind.Zombie,
                 IsDead = isDead,
@@ -135,9 +137,32 @@ namespace ProjectZ.Gameplay
                 case ZombieState.Windup: return ArmPose.Raise;
                 case ZombieState.Recover: return ArmPose.Slam;
                 case ZombieState.Staggered: return ArmPose.Stagger;
-                case ZombieState.Climbing: return ArmPose.Vault;
+                case ZombieState.Climbing: return ArmPose.Dive;
                 default: return ArmPose.Relaxed;
             }
+        }
+
+        private DivePose dive;
+        private bool isTipped;
+
+        /// <summary>Tips the whole body over on its way through a window.</summary>
+        private void Dive()
+        {
+            const float hip = 0.9f;
+            bool isDiving = zombie.Brain.State == ZombieState.Climbing && !zombie.Health.IsDead;
+            dive = isDiving ? WindowDive.At(climbed) : default;
+            if (!isDiving)
+            {
+                if (isTipped && !zombie.Health.IsDead) (body.localPosition, body.localRotation) = (Vector3.zero, Quaternion.identity);
+                isTipped = false;
+                return;
+            }
+
+            isTipped = true;
+            Quaternion turn = Quaternion.Euler(dive.Pitch, 0f, 0f);
+            // While it falls the hips are above the place of the zombie, and while it gets up the feet go there.
+            float back = dive.Rise > 0f ? GettingUp.Root(false, dive.Rise).Back : hip * Mathf.Sin(dive.Pitch * Mathf.Deg2Rad);
+            (body.localPosition, body.localRotation) = (new Vector3(0f, dive.Height - hip * Mathf.Cos(dive.Pitch * Mathf.Deg2Rad), -back), turn);
         }
 
         private void Fall()

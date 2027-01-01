@@ -45,6 +45,13 @@ namespace ProjectZ.Gameplay
             Paint();
         }
 
+        /// <summary>From now on it has several colours, and damage is only seen in how dark they are.</summary>
+        public void KeepLooks()
+        {
+            hasOwnColors = true;
+            Paint();
+        }
+
         /// <summary>Shows the damage. Call after every change of health.</summary>
         public void Paint()
         {
@@ -58,8 +65,12 @@ namespace ProjectZ.Gameplay
             var block = new MaterialPropertyBlock();
             foreach (Renderer part in GetComponentsInChildren<Renderer>())
             {
-                block.SetColor(BaseColor, part.sharedMaterial.color * Mathf.Lerp(0.35f, 1f, share));
-                part.SetPropertyBlock(block);
+                Material[] looks = part.sharedMaterials;
+                for (int i = 0; i < looks.Length; i++)
+                {
+                    block.SetColor(BaseColor, looks[i].color * Mathf.Lerp(0.35f, 1f, share));
+                    part.SetPropertyBlock(block, i);
+                }
             }
         }
 

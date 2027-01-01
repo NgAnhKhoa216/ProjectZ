@@ -150,6 +150,7 @@ namespace ProjectZ.TownPlan
             }
 
             Paint(wall == Look.None ? plan.Wall : wall, cover == Look.None ? plan.Roof : cover, isSloped ?? plan.IsSloped);
+            openingStyle = OpeningModel.StyleOf(plan.Place);
             AddBuilding(x, z, width, depth, openings.OrderBy(one => one.Side).ThenBy(one => one.Offset).ToArray());
 
             // ---- Ways between the rooms ----

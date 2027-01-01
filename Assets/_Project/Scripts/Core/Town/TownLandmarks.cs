@@ -94,6 +94,10 @@ namespace ProjectZ.TownPlan
             const float x = -182f, z = 185f, width = 14f, depth = 9f, slope = 1.4f;
             Paint(Look.Concrete, Look.Grass, false);
             AddBuilding(x, z, width, depth, Door(Side.South, 0f, 2f));
+            // The explosion tore its door off. It lies in front, between what is left of the wall.
+            doors.RemoveAt(doors.Count - 1);
+            details.Add(new Block(BlockKind.BlastDoor, x + 3.1f, z - 6.6f, 2.1f, 2.4f, 0.3f));
+            foreach ((float across, float ahead) in new[] { (-2.4f, 5.4f), (1.1f, 9.4f), (-4.6f, 8.9f), (5.9f, 9.3f) }) details.Add(new Block(BlockKind.Rubble, x + across, z - ahead, 1.6f, 1.6f, 0.3f));
             // It leaves a gap in the north.
             AddWall(x + 1.5f, z - 1.2f, WallThickness, depth - 2.6f);
             const float aside = WallThickness / 2f + slope / 2f;

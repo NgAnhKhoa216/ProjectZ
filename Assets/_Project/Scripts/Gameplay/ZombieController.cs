@@ -23,11 +23,7 @@ namespace ProjectZ.Gameplay
         /// <summary>Far away a rough direction is enough, and a crowd has less to calculate.</summary>
         private const float RepathShare = 0.08f;
 
-        public const float ClimbSeconds = 2.5f;
-        private const float ClimbHeight = 1.02f;
 
-        /// <summary>After this the next one can follow through the same window.</summary>
-        private const float SecondsInWindow = 1.6f;
         private const float ArriveDistance = 0.6f;
 
         // A ball in front of the chest that finds what stands in the way.
@@ -56,6 +52,8 @@ namespace ProjectZ.Gameplay
         private Carcass carcass;
         private Vector3 push;
         private WindowPane pane;
+        // Harm that it takes while it dives through a window, and the speed with which a killed one falls out of it.
+        private const float HelplessFactor = 2f, OutOfWindow = 1.4f;
         private Vector3 climbFrom;
         private Vector3 climbTo;
         private float climbed;
@@ -168,7 +166,7 @@ namespace ProjectZ.Gameplay
                 if (carcass != null) carcass.Mirror(health > 0f);
                 health = 0f;
                 // The host only says that it is dead. What else it was can be seen.
-                if (Brain.State != ZombieState.Dead) Ram = Vehicle.ThrowAt(transform.position);
+                if (Brain.State != ZombieState.Dead) Ram = Brain.State == ZombieState.Climbing ? transform.forward * OutOfWindow : Vehicle.ThrowAt(transform.position);
             }
 
             Health.Mirror(health * Health.Max, Health.Max);
@@ -326,21 +324,19 @@ namespace ProjectZ.Gameplay
         private bool TryClimb()
         {
             if (!pane.IsBroken || Brain.State != ZombieState.Chase && Brain.State != ZombieState.Search) return false;
-            if (!pane.TryEnter(SecondsInWindow)) return false;
+            if (!pane.TryEnter(WindowDive.WindowFreeAt)) return false;
             OffMeshLinkData link = agent.currentOffMeshLinkData;
             climbFrom = transform.position;
             climbTo = link.endPos + Vector3.up * agent.baseOffset;
             climbed = 0f;
-            return Brain.Climb(ClimbSeconds);
+            return Brain.Climb(WindowDive.Seconds);
         }
 
+        /// <summary>It dives through head first. The body tips over in ZombieView, and this only goes along below it.</summary>
         private void ClimbOn()
         {
-            climbed = Mathf.Min(1f, climbed + Time.deltaTime / ClimbSeconds);
-            (float forward, float height) = ClimbPath.At(climbed, climbFrom.y, climbFrom.y + ClimbHeight, climbTo.y);
-            Vector3 place = Vector3.Lerp(climbFrom, climbTo, forward);
-            place.y = height;
-            transform.position = place;
+            climbed = Mathf.Min(1f, climbed + Time.deltaTime / WindowDive.Seconds);
+            transform.position = Vector3.Lerp(climbFrom, climbTo, WindowDive.At(climbed).Forward);
             TurnTo(climbTo);
             Brain.Tick(Time.deltaTime, float.PositiveInfinity, false, false, false);
             if (Brain.State == ZombieState.Climbing) return;
@@ -400,6 +396,13 @@ namespace ProjectZ.Gameplay
         public void TakeHit(float amount, HitZone zone)
         {
             if (Health.IsDead) return;
+            if (Brain.State == ZombieState.Climbing)
+            {
+                // On its face it cannot protect itself.
+                amount *= HelplessFactor;
+                Ram = transform.forward * OutOfWindow;
+            }
+
             // Animals stay whole, one that bursts does so anyway, and a giant only has a weak head.
             // An animal without a leg would never fall over, because its bones only know how to walk.
             bool isWhole = IsAnimal || config.BurstRange > 0f;
@@ -411,6 +414,7 @@ namespace ProjectZ.Gameplay
             }
 
             if (!Health.TakeDamage(amount) || Health.IsDead) return;
+            Ram = Vector3.zero;
 
             // Being hit gives the attacker's position away.
             PlayerCharacter target = session.FindNearestLivingPlayer(transform.position, out _);
@@ -631,9 +635,10 @@ namespace ProjectZ.Gameplay
 
         private void OnDied()
         {
-            // It falls out of the window to the nearer side.
-            if (!isReplica && Brain.State == ZombieState.Climbing) transform.position = climbed < 0.5f ? climbFrom : climbTo;
+            bool wasInWindow = Brain.State == ZombieState.Climbing;
             Brain.Kill();
+            // Its pockets are on the nearer side. The body itself is already loose.
+            if (!isReplica && wasInWindow) transform.position = climbed < 0.35f ? climbFrom : climbTo;
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;
             if (isReplica) return;

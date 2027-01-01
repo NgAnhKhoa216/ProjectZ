@@ -71,7 +71,7 @@ namespace ProjectZ.Gameplay
         {
             const float lowest = 0.6f;
             transform.position += Vector3.up * 0.05f;
-            float ground = transform.position.y;
+            float ground = owner.position.y + 0.05f;
             for (int i = 0; i < Parts.Length; i++)
             {
                 Transform bone = figure.JointOf((Bone)i);

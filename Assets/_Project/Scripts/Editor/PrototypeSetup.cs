@@ -545,19 +545,20 @@ namespace ProjectZ.Editor
             SetKits(player, "arrivalKits",
                 (null, new (ItemConfig, int)[0], new[] { (crashAxeItem, 1), (bandage, 3), (disinfectant, 1), (splint, 1), (pills, 1), (food, 1), (water, 1) }),
                 (null, new (ItemConfig, int)[0], new[] { (crowbarItem, 1) }),
-                (extinguisher, new[] { (pills, 1) }, new (ItemConfig, int)[0]));
-            LayDown(player, crashAxe, crashAxeItem);
+                (null, new (ItemConfig, int)[0], new[] { (extinguisherItem, 1), (pills, 1) }));
+            LayDown(player, 0, crashAxe, crashAxeItem);
+            LayDown(player, 2, extinguisher, extinguisherItem);
             // In the order of Role.
             var none = new (ItemConfig, int)[0];
             SetKits(player, "roleKits", (null, none, none), (pistol, new[] { (ammo, 24) }, none), (null, new[] { (medicalKit, 3), (bandage, 1) }, none), (wrench, new[] { (scrap, 4) }, none),
                 (knife, none, none), (axe, none, none), (rifle, new[] { (rifleAmmo, 10) }, none));
         }
 
-        /// <summary>At first the axe of the plane was in the hand without anybody seeing where it came from.</summary>
-        private static void LayDown(PlayerConfig player, WeaponConfig weapon, ItemConfig item)
+        /// <summary>At first the axe of the plane and the extinguisher of the bunker were in the hand without anybody seeing where they came from.</summary>
+        private static void LayDown(PlayerConfig player, int arrival, WeaponConfig weapon, ItemConfig item)
         {
             var serialized = new SerializedObject(player);
-            SerializedProperty kit = Property(serialized, "arrivalKits").GetArrayElementAtIndex(0);
+            SerializedProperty kit = Property(serialized, "arrivalKits").GetArrayElementAtIndex(arrival);
             if (kit.FindPropertyRelative("weapon").objectReferenceValue != weapon) return;
             kit.FindPropertyRelative("weapon").objectReferenceValue = null;
             SerializedProperty part = Append(kit.FindPropertyRelative("nearby"));
@@ -1413,6 +1414,7 @@ namespace ProjectZ.Editor
             FillSet("pour", "Pour");
             GiveVoice("Boar", "Grunt1", "Grunt2", "Grunt3");
             GiveVoice("Snake", "Hiss1", "Hiss2");
+            Calm("Snake", 0.45f, 12f);
             FillSet("thunder", "Thunder1", "Thunder2");
             FillSet("cough", "Cough1", "Cough2");
             FillLoop("rain", "Rain");
@@ -1463,6 +1465,18 @@ namespace ProjectZ.Editor
                 SerializedProperty clips = Property(config, "<Voice>k__BackingField").FindPropertyRelative("clips");
                 if (clips.arraySize > 0) return;
                 foreach (string sound in sounds) Append(clips).objectReferenceValue = LoadSound(sound);
+                config.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // Once, because a snake was as loud as a horde.
+            void Calm(string animal, float volume, float range)
+            {
+                const float loud = 30f;
+                var config = new SerializedObject(LoadOrCreate<ZombieConfig>($"{Root}/Configs/{animal}Animal.asset"));
+                SerializedProperty voice = Property(config, "<Voice>k__BackingField");
+                if (voice.FindPropertyRelative("range").floatValue != loud) return;
+                voice.FindPropertyRelative("volume").floatValue = volume;
+                voice.FindPropertyRelative("range").floatValue = range;
                 config.ApplyModifiedPropertiesWithoutUndo();
             }
 

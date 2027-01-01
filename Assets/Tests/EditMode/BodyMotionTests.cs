@@ -106,7 +106,7 @@ namespace ProjectZ.Tests
         public void PoseHuman_ClimbingAndHurt_ChangesWithoutJumps()
         {
             var pose = new BodyPose();
-            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free, ArmPose.Ladder, ArmPose.Eat, ArmPose.Drink, ArmPose.Swallow, ArmPose.Disinfect })
+            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free, ArmPose.Ladder, ArmPose.Eat, ArmPose.Drink, ArmPose.Swallow, ArmPose.Disinfect, ArmPose.Dive })
             {
                 float[] last = null;
                 // A ladder takes more than four seconds, so a hundredth of it is longer.
@@ -164,6 +164,26 @@ namespace ProjectZ.Tests
                 if (fromWall > -0.35f) Assert.That(height, Is.GreaterThan(0.97f), $"{t}");
                 last = height;
             }
+        }
+
+        [Test]
+        public void WindowDive_ClearsTheSillAndEndsOnItsFeet()
+        {
+            const float sill = 0.95f, thickness = 0.1f;
+            float last = 0f;
+            for (float t = 0f; t <= 1f; t += 0.01f)
+            {
+                DivePose dive = WindowDive.At(t);
+                Assert.That(dive.Forward, Is.GreaterThanOrEqualTo(last - 0.001f), $"{t}");
+                // The belly slides over the sill, which is halfway.
+                if (Math.Abs(dive.Forward - 0.5f) < 0.04f) Assert.That(dive.Height, Is.GreaterThan(sill + thickness), $"{t}");
+                last = dive.Forward;
+            }
+
+            DivePose end = WindowDive.At(1f);
+            Assert.That((end.Forward, end.Rise), Is.EqualTo((1f, 1f)));
+            Assert.That(end.Pitch, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(end.Height, Is.EqualTo(0.9f).Within(0.01f));
         }
 
         [Test]

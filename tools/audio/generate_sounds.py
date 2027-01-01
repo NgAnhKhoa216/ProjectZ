@@ -237,12 +237,19 @@ def pour():
     return out
 
 
-def hiss():
-    """A rattle, and air that is pressed out."""
-    seconds = 0.9
+def hiss(ticks):
+    """A dry rattle that swells and dies away, with a little breath behind it."""
+    seconds = 1.4
     t = times(seconds)
-    rattle = band(noise(seconds), 3500, 9000) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 42 * t)))
-    return rattle * 0.5 * decay(t, 0.5, 0.05) + band(noise(seconds), 2500, 8000) * np.minimum(1, t / 0.3) * decay(t, 0.45, 0.05)
+    swell = np.sin(np.pi * t / seconds) ** 1.5
+    out = band(noise(seconds), 900, 2600) * 0.16
+    at = 0.0
+    while at < seconds - 0.03:
+        i = int(at * RATE)
+        tick = band(noise(0.024), 1400, 4200) * decay(times(0.024), 0.006, 0.001)
+        out[i:i + len(tick)] += tick
+        at += 1 / (ticks + 5 * rng.random())
+    return out * swell
 
 
 def grunt(pitch, seconds):
@@ -670,8 +677,8 @@ def main():
     save(folder, "TreeFall", tree_fall(), 0.95)
     save(folder, "TailFar", tail_far(), 0.9)
     save(folder, "Pour", pour(), 0.8)
-    save(folder, "Hiss1", hiss(), 0.7)
-    save(folder, "Hiss2", hiss(), 0.7)
+    save(folder, "Hiss1", hiss(24), 0.2)
+    save(folder, "Hiss2", hiss(30), 0.2)
     save(folder, "Grunt1", grunt(92, 0.42), 0.9)
     save(folder, "Grunt2", grunt(78, 0.55), 0.9)
     save(folder, "Grunt3", np.concatenate([grunt(110, 0.2), grunt(96, 0.24), grunt(84, 0.4)]), 0.9)

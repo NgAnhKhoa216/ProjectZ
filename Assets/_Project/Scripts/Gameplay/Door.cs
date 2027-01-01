@@ -19,6 +19,12 @@ namespace ProjectZ.Gameplay
 
         private float degrees;
 
+        // In its place by now.
+        private void Start()
+        {
+            if (TownView.DressDoor(transform.position, new[] { leftHinge, rightHinge }, GetComponent<BoxCollider>().size.y)) GetComponent<Structure>().KeepLooks();
+        }
+
         /// <summary>Raised when a player wants to open or close it.</summary>
         public event Action<PlayerCharacter> Used;
 

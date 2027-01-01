@@ -238,6 +238,7 @@ namespace ProjectZ.TownPlan
                 }
             }
 
+            openingStyle = OpeningModel.StyleOf(place);
             AddBuilding(x, z, width, depth, openings.OrderBy(one => one.Side).ThenBy(one => one.Offset).ToArray());
             foreach ((float wallX, float wallZ, float w, float d) in walls) AddWall(wallX, wallZ, w, d);
             if (upperFloors > 0)

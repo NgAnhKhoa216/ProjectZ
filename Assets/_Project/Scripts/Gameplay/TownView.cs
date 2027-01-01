@@ -52,6 +52,42 @@ namespace ProjectZ.Gameplay
         private readonly Dictionary<string, Mesh> treeSnow = new Dictionary<string, Mesh>();
         private readonly List<Mesh> made = new List<Mesh>();
 
+        private static TownView current;
+
+        /// <summary>Replaces the plain leaves of a door by those of the building it belongs to. One that a player built stays as it is.</summary>
+        /// <param name="place">Of the door.</param>
+        /// <param name="hinges">The left and the right one, with a leaf each.</param>
+        /// <param name="height">Of the door.</param>
+        /// <returns>Whether it belongs to a building.</returns>
+        public static bool DressDoor(Vector3 place, Transform[] hinges, float height)
+        {
+            const float near = 0.2f;
+            if (current == null) return false;
+            foreach (Doorway doorway in Layout.Doors)
+            {
+                if (Mathf.Abs(doorway.X - place.x) > near || Mathf.Abs(doorway.Z - place.z) > near) continue;
+                foreach (Transform hinge in hinges)
+                {
+                    foreach (Renderer old in hinge.GetComponentsInChildren<Renderer>()) old.enabled = false;
+                    bool isLeft = hinge.localPosition.x < 0f;
+                    string key = $"Leaf {doorway.Style} {(int)(Mathf.Abs(doorway.X) + Mathf.Abs(doorway.Z)) % 5}";
+                    if (!current.shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape))
+                    {
+                        current.shared.Add(key, shape = current.Join(OpeningModel.OfLeaf(doorway.Style, TownLayout.DoorWidth / 2f - 0.02f, height, (int)(Mathf.Abs(doorway.X) + Mathf.Abs(doorway.Z)) % 5), Vector3.zero));
+                    }
+
+                    // The right one is the same, seen from behind.
+                    Transform leaf = Child(hinge, "Look", Vector3.zero);
+                    leaf.localRotation = Quaternion.Euler(0f, isLeft ? 0f : 180f, 0f);
+                    Put(leaf, shape.Mesh, shape.Materials);
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
         /// <summary>The plan, which is the same on every computer.</summary>
         public static TownLayout Layout => layout ??= new TownLayout();
 
@@ -60,6 +96,7 @@ namespace ProjectZ.Gameplay
 
         private void Awake()
         {
+            current = this;
             var watch = Stopwatch.StartNew();
             // A scene from before an update has neither the new tables nor the snow. The town still stands without them.
             hasSnow = softSnow != null && hardSnow != null;
@@ -382,7 +419,7 @@ namespace ProjectZ.Gameplay
             Transform intact = CreateSolid(window, "Glass", Vector3.zero, new Vector3(pane.Width, TownLayout.PaneHeight, 0.06f));
             // Shots look at this layer, and the eyes of zombies do not.
             intact.gameObject.layer = CharacterLayer;
-            Show(intact, TownModel.OfPane(pane.Width), Vector3.zero);
+            Show(intact, OpeningModel.OfPane(pane.Style, pane.Width), Vector3.zero);
             Transform broken = Child(window, "Shards", Vector3.zero);
             Show(broken, TownModel.OfBrokenPane(pane.Width, (int)(pane.X * 7f + pane.Z * 3f + pane.Y)), Vector3.zero);
             foreach (Renderer part in window.GetComponentsInChildren<Renderer>()) part.shadowCastingMode = ShadowCastingMode.Off;

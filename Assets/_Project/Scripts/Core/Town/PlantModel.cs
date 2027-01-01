@@ -319,6 +319,26 @@ namespace ProjectZ.TownPlan
                     for (int i = 0; i < (int)(h / 0.3f); i++) model.Of(Look.MetalSheet).AddCylinder(0f, 0.25f + i * 0.3f, 0f, 0.018f, w - 0.08f, 0, 6);
                     break;
 
+                case BlockKind.BlastDoor:
+                    // It lies on its face, bent and burnt.
+                    P(Look.DarkMetal, 0f, 0.03f, 0f, w, 0.13f, d);
+                    P(Look.CarRust, -w * 0.1f, 0.16f, d * 0.08f, w * 0.72f, 0.02f, d * 0.7f);
+                    foreach (float s in Two) foreach (float t in Two) P(Look.MetalSheet, s * w * 0.42f, 0.16f, t * d * 0.43f, 0.09f, 0.05f, 0.09f);
+                    model.Of(Look.MetalSheet).AddCylinder(0f, 0.25f, 0f, 0.3f, 0.05f, 1, 12);
+                    model.Of(Look.DarkMetal).AddCylinder(0f, 0.26f, 0f, 0.22f, 0.05f, 1, 12);
+                    foreach (float s in Two) P(Look.MetalSheet, s * 0.11f, 0.262f, 0f, 0.05f, 0.03f, 0.44f);
+                    for (int i = 0; i < 4; i++) P(i % 2 == 0 ? Look.RoadLine : Look.Rubber, -w * 0.3f + i * w * 0.2f, 0.18f, -d * 0.36f, w * 0.2f, 0.012f, 0.14f);
+                    break;
+
+                case BlockKind.Rubble:
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float size = 0.12f + 0.3f * Roll(seed + i), x = (Roll(seed + i + 20) - 0.5f) * (w - size), z = (Roll(seed + i + 40) - 0.5f) * (d - size);
+                        P(i % 4 == 3 ? Look.DarkMetal : Look.Concrete, x, 0.006f * (i + 1), z, size, size * (0.5f + 0.01f * i), size * 0.8f, (size * 0.12f, size * 0.1f));
+                    }
+
+                    break;
+
                 default: throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
             }
 
