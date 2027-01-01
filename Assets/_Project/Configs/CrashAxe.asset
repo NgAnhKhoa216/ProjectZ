@@ -46,7 +46,7 @@ MonoBehaviour:
     pitchVariation: 0.08
   <Ammo>k__BackingField: {fileID: 0}
   <ArcDegrees>k__BackingField: 80
-  <MeleeStyle>k__BackingField: 2
+  <MeleeStyle>k__BackingField: 1
   <StrongDamage>k__BackingField: 2.2
   <StrongSeconds>k__BackingField: 0.45
   <StrongStamina>k__BackingField: 28

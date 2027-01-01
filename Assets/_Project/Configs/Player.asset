@@ -20,6 +20,7 @@ MonoBehaviour:
   <SecondsBetweenSprintNoises>k__BackingField: 0.5
   <TurnDegreesPerSecond>k__BackingField: 270
   <InteractRange>k__BackingField: 2
+  <LootRange>k__BackingField: 1
   <SlowWalkMultiplier>k__BackingField: 0.45
   <SlowWalkDetectFactor>k__BackingField: 0.75
   <CrouchSpeedMultiplier>k__BackingField: 0.5
@@ -127,7 +128,7 @@ MonoBehaviour:
   <InventorySlots>k__BackingField: 4
   <StartingMelee>k__BackingField: {fileID: 11400000, guid: 8bad07908f299eae6a4f7e4d4ba6e8b3, type: 2}
   arrivalKits:
-  - weapon: {fileID: 11400000, guid: d02d6187589292c3d9910d0385223ce4, type: 2}
+  - weapon: {fileID: 0}
     items: []
     nearby:
     - item: {fileID: 11400000, guid: 4bf39d216062150ad9107979e0e81167, type: 2}
@@ -141,6 +142,8 @@ MonoBehaviour:
     - item: {fileID: 11400000, guid: 10603b5818245d69a9f826c88226309e, type: 2}
       count: 1
     - item: {fileID: 11400000, guid: 9d506d47af2110bb79995f44db26aef3, type: 2}
+      count: 1
+    - item: {fileID: 11400000, guid: 5c88892b9702afab08aa9e6fbb01c8d6, type: 2}
       count: 1
   - weapon: {fileID: 0}
     items: []
