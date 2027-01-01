@@ -456,6 +456,7 @@ namespace ProjectZ.TownPlan
             AddLandmarks();
             AddIndustry();
             AddSouthTown();
+            AddInfill();
             // Those who were in the street before there was a house.
             startingZombies.RemoveAll(spot => System.Array.IndexOf(OldZombies, spot) >= 0 && (spot.Y > 0f || IsBelowRoof(spot.X, spot.Z)));
             FurnishEverything();
@@ -532,7 +533,7 @@ namespace ProjectZ.TownPlan
             new Road(-200f, 95f, 100f, true, true), new Road(-203f, -95f, 106f, true, true),
             new Road(-5f, Industry, 390f, true), new Road(-5f, SouthTown, 390f, true),
             new Road(-128f, 242.5f, 135f, false, true), new Road(130f, -245f, 130f, false, true)
-        };
+        }.Concat(SideStreets).ToArray();
 
         /// <summary>At the back wall of the police station, where it is seen from the south.</summary>
         public Spot Radio { get; } = new Spot(-57f, 20.4f);
@@ -560,7 +561,7 @@ namespace ProjectZ.TownPlan
         };
 
         /// <summary>Where zombies appear during play.</summary>
-        public IReadOnlyList<Spot> SpawnPoints { get; } = OldSpawnPoints.Concat(FarSpawnPoints).Concat(NewSpawnPoints).ToArray();
+        public IReadOnlyList<Spot> SpawnPoints { get; } = OldSpawnPoints.Concat(FarSpawnPoints).Concat(NewSpawnPoints).Concat(StreetSpawnPoints).ToArray();
 
         private static Spot[] OldSpawnPoints => new[]
         {
@@ -709,6 +710,8 @@ namespace ProjectZ.TownPlan
         {
             const float curb = 4.4f;
             const float side = 5.3f;
+            // Only what stands at a street can be in the way, and there are thousands of others.
+            List<Block> atStreets = blocks.Where(block => block.Bottom < 5f && Roads.Any(road => road.Covers(block.X, block.Z, 2f + System.Math.Max(block.Width, block.Depth) / 2f))).ToList();
             for (int i = 0; i < 23; i++)
             {
                 float along = -121f + i * 11f;
@@ -771,13 +774,15 @@ namespace ProjectZ.TownPlan
                 }
 
                 // Zombies have to fit in between.
-                foreach (Block block in blocks)
+                foreach (Block block in atStreets)
                 {
                     if (System.Math.Abs(block.X - x) < block.Width / 2f + room
                         && System.Math.Abs(block.Z - z) < block.Depth / 2f + room) return;
                 }
 
-                blocks.Add(new Block(kind, x, z, size, size, height));
+                var added = new Block(kind, x, z, size, size, height);
+                blocks.Add(added);
+                atStreets.Add(added);
             }
         }
 

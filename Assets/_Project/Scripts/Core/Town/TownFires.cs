@@ -45,7 +45,7 @@ namespace ProjectZ.TownPlan
             foreach (Block block in blocks)
             {
                 bool isCar = block.Kind == BlockKind.Car, isBarrel = block.Kind == BlockKind.Barrels;
-                if (!isCar && !isBarrel || block.Bottom > 0.1f || IsBelowRoof(block.X, block.Z)) continue;
+                if (!isCar && !isBarrel || block.Bottom > 0.1f || onDrives.Contains((block.X, block.Z)) || IsBelowRoof(block.X, block.Z)) continue;
                 if (++number % 2 != 0 || IsNearStart(block.X, block.Z)) continue;
                 found.Add(new BurningPlace(block.X, block.Height * (isCar ? 0.6f : 0.9f), block.Z, isCar ? 1.3f : 0.6f));
             }

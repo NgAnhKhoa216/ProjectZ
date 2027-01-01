@@ -359,19 +359,19 @@ namespace ProjectZ.Core.Lan
         public const int ZombiesPerPacket = 90;
 
         /// <summary>Keeps the list of structures within one packet.</summary>
-        public const int MaxStructures = 640;
+        public const int MaxStructures = 736;
 
         /// <summary>Keeps the list of dropped items within one packet.</summary>
         public const int MaxDrops = 100;
 
         /// <summary>One bit each in WorldSnapshot.BrokenWindows.</summary>
-        public const int MaxWindows = 640;
+        public const int MaxWindows = 1280;
 
         /// <summary>One bit each in WorldSnapshot.FelledTrees.</summary>
         public const int MaxTrees = 3072;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
-        public const int MaxLootBoxes = 3072;
+        public const int MaxLootBoxes = 6144;
 
         public const int MaxCars = 32;
 
@@ -393,6 +393,9 @@ namespace ProjectZ.Core.Lan
         /// <summary>Shares a byte with the direction, which only needs the lower bits.</summary>
         private const byte OpenDoor = 128;
         private const byte QuietDoor = 64;
+
+        /// <summary>The same byte also has the type. shortcut: only 8 types and 8 directions fit, add a byte for a ninth.</summary>
+        private const int TypeShift = 3;
 
         // Two centimetres, so that two bytes reach 655 m from the middle of the town.
         private const float StepsPerMetre = 50f;
@@ -806,11 +809,10 @@ namespace ProjectZ.Core.Lan
                 foreach (StructureState structure in structures)
                 {
                     writer.Write(structure.Id);
-                    writer.Write(structure.Type);
                     writer.Write((short)Math.Round(structure.X * StepsPerMetre));
                     writer.Write((short)Math.Round(structure.Z * StepsPerMetre));
                     writer.Write((byte)(structure.Turn | (structure.IsOpen ? OpenDoor : 0)
-                        | (structure.IsQuiet ? QuietDoor : 0)));
+                        | (structure.IsQuiet ? QuietDoor : 0) | (structure.Type << TypeShift)));
                     writer.Write(PackShare(structure.Health));
                 }
             });
@@ -827,7 +829,6 @@ namespace ProjectZ.Core.Lan
                     var state = new StructureState
                     {
                         Id = reader.ReadUInt16(),
-                        Type = reader.ReadByte(),
                         X = reader.ReadInt16() / StepsPerMetre,
                         Z = reader.ReadInt16() / StepsPerMetre,
                         Turn = reader.ReadByte(),
@@ -835,7 +836,8 @@ namespace ProjectZ.Core.Lan
                     };
                     state.IsOpen = (state.Turn & OpenDoor) != 0;
                     state.IsQuiet = (state.Turn & QuietDoor) != 0;
-                    state.Turn &= QuietDoor - 1;
+                    state.Type = (byte)(state.Turn >> TypeShift & 7);
+                    state.Turn &= 7;
                     read.Add(state);
                 }
             });

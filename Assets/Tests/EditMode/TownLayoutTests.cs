@@ -85,7 +85,8 @@ namespace ProjectZ.Tests
             }
 
             TestContext.Out.WriteLine($"{Town.Loot.Count} boxes, {Town.Searches.Count} pieces of furniture, {Town.WallThings.Count} things on walls, {Town.Details.Count} on floors. Homes: {string.Join(" ", counts.OrderBy(one => one))}");
-            Assert.That(counts.Min(), Is.GreaterThanOrEqualTo(4));
+            // A trailer is small.
+            Assert.That(counts.Min(), Is.GreaterThanOrEqualTo(3));
         }
 
         [Test]
@@ -228,7 +229,8 @@ namespace ProjectZ.Tests
         [Test]
         public void Doors_OpenOnBothSidesAndLeaveRoomToBuild()
         {
-            Assert.That(Town.Doors.Count, Is.InRange(1, GameMessages.MaxStructures / 2));
+            // Enough is left for what four players build.
+            Assert.That(Town.Doors.Count, Is.InRange(1, GameMessages.MaxStructures - 300));
             foreach (Doorway door in Town.Doors)
             {
                 foreach (float side in new[] { -1f, 1f })

@@ -409,8 +409,33 @@ namespace ProjectZ.TownPlan
                 int first = blocks.Count;
                 Furnish(rooms[i], SeedOf(rooms[i].X, rooms[i].Z) + (int)rooms[i].Bottom * 3 + i);
                 // Outside everything is only scenery.
-                for (int j = first; j < blocks.Count; j++) if (HeldBy(blocks[j].Kind, rooms[i].Kind) is Place holds) searches.Add((holds, j));
+                Room room = rooms[i];
+                int[] holding = Enumerable.Range(first, blocks.Count - first).Where(j => HeldBy(blocks[j].Kind, room.Kind) != null).ToArray();
+                // In a small room one thing can stand in front of another, and then it only looks nice.
+                if (holding.Length > 0 && room.Width * room.Depth < CrampedArea) holding = FindReachable(room, holding);
+                foreach (int j in holding) searches.Add((HeldBy(blocks[j].Kind, room.Kind).Value, j));
             }
+        }
+
+        private const float CrampedArea = 60f;
+
+        private int[] FindReachable(Room room, int[] numbers)
+        {
+            const float arm = 0.72f;
+            List<(float X, float Z)> ways = kept.Select(one => (one.X, one.Z)).ToList();
+            var sides = new Dictionary<int, (float X, float Z)[]>();
+            foreach (int number in numbers)
+            {
+                Block block = blocks[number];
+                float x = block.Width / 2f + arm, z = block.Depth / 2f + arm;
+                // Not through the wall behind it.
+                sides.Add(number, new[] { (block.X + x, block.Z), (block.X - x, block.Z), (block.X, block.Z + z), (block.X, block.Z - z) }
+                    .Where(side => Math.Abs(side.Item1 - room.X) < room.Width / 2f - 0.5f && Math.Abs(side.Item2 - room.Z) < room.Depth / 2f - 0.5f).ToArray());
+                ways.AddRange(sides[number]);
+            }
+
+            HashSet<(float X, float Z)> open = FindOpen(room, NumbersAround(room).Select(i => blocks[i]).Concat(numbers.Select(i => blocks[i])).ToList(), ways);
+            return numbers.Where(number => sides[number].Any(open.Contains)).ToArray();
         }
 
         // Everything that stood before the furniture, by squares. Each room only asks for its own.

@@ -45,6 +45,9 @@ namespace ProjectZ.TownPlan
         public int Sign { get; set; } = -1;
         public bool IsSloped { get; set; }
 
+        /// <summary>Others stand right next to it, so there are no windows to the sides.</summary>
+        public bool IsAttached { get; set; }
+
         /// <summary>Up to the flat roof, on the outside.</summary>
         public bool HasLadder { get; set; }
 
@@ -126,8 +129,10 @@ namespace ProjectZ.TownPlan
                 foreach (float aside in new[] { -0.1f, 0.1f }) entered.Add(OuterRegion(side, (int)Math.Floor(at + aside)));
             }
 
+            bool isFrontAlongX = front == Side.South || front == Side.North;
             foreach (Side side in new[] { Side.North, Side.South, Side.East, Side.West })
             {
+                if (plan.IsAttached && isFrontAlongX != (side == Side.North || side == Side.South)) continue;
                 int length = side == Side.North || side == Side.South ? columns : rows;
                 for (int from = 0; from < length;)
                 {
