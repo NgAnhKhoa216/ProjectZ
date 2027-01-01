@@ -15,6 +15,9 @@ namespace ProjectZ.TownPlan
 
         public static bool Knows(BlockKind kind) => kind >= BlockKind.Couch;
 
+        /// <summary>Whether it stands in the open, where snow falls on it. Furniture is below a roof.</summary>
+        public static bool IsOutdoors(BlockKind kind) => kind >= BlockKind.Container && kind <= BlockKind.Post || kind >= BlockKind.FuelPump;
+
         public static int VariantAt(float x, float z) => Math.Abs((int)(x * 17f + z * 41f)) % Variants;
 
         /// <param name="kind">What it is.</param>
@@ -846,7 +849,7 @@ namespace ProjectZ.TownPlan
                     P(Look.Bark, 0.24f, 0.015f, -0.17f, 0.32f, 0.012f, 0.22f);
                     break;
 
-                default: throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
+                default: PlantModel.Add(model, kind, w, d, h, variant, seed); break;
             }
 
             return model;
@@ -929,6 +932,10 @@ namespace ProjectZ.TownPlan
                 case BlockKind.CoatRack: return "coats";
                 case BlockKind.OfficeDesk: return "desk";
                 case BlockKind.FileCabinet: return "files";
+                case BlockKind.Cubicle: return "desk";
+                case BlockKind.Checkout: return "cash register";
+                case BlockKind.ClothesRack: return "clothes";
+                case BlockKind.TallRack: return "rack";
                 case BlockKind.Register: return "cash register";
                 case BlockKind.ToolChest: return "tools";
                 case BlockKind.MetalRack:

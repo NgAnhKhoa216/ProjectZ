@@ -4,6 +4,7 @@ using System.IO;
 using ProjectZ.Core;
 using ProjectZ.TownPlan;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 namespace ProjectZ.Gameplay
@@ -266,6 +267,7 @@ namespace ProjectZ.Gameplay
                 version = SaveData.CurrentVersion,
                 scene = gameObject.scene.name,
                 townSize = TownLand.HalfWidth,
+                townPlan = SaveData.CurrentTownPlan,
                 day = session.Clock.Day,
                 hour = session.Clock.Hour,
                 kills = session.Kills,
@@ -313,18 +315,26 @@ namespace ProjectZ.Gameplay
         private void Load(SaveData data)
         {
             ContentCatalog catalog = session.Catalog;
+            // The small arena is always the same.
+            bool isOldTown = data.townPlan != SaveData.CurrentTownPlan && TownView.IsOpen;
             session.Mirror(data.day, data.hour, data.kills);
             if (session.Story != null && data.storyStage < StoryStage.Rescued)
             {
-                session.Story.Restore(data.storyStage, data.storyParts, data.storyLeft, data.storyHiding.ConvertAll(ToVector));
+                session.Story.Restore(data.storyStage, data.storyParts, data.storyLeft, isOldTown ? new List<Vector3>() : data.storyHiding.ConvertAll(ToVector));
             }
 
             if (data.weather <= WeatherKind.Blizzard) session.Weather.Restore(data.weather, data.weatherLeft, data.snow);
             LoadPlayers(data, catalog);
-            for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++) Vehicle.All[i].Restore(data.cars[i]);
+            if (isOldTown) foreach (PlayerCharacter one in session.Players) Settle(one);
+            for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++)
+            {
+                if (!isOldTown || IsFree(ToVector(data.cars[i].place), 1.3f)) Vehicle.All[i].Restore(data.cars[i]);
+            }
+
             // A file without a size is from before the map grew. Without cars it is even older.
             const float firstSize = 70f, secondSize = 130f;
-            structures.Restore(data.structures, data.townSize > 0f ? data.townSize : data.cars.Count == 0 ? firstSize : secondSize);
+            if (isOldTown) structures.Restore(data.structures.FindAll(one => !structures.IsDoor(one.type) && IsFree(new Vector3(one.x, 0f, one.z), 0.5f)), 0f);
+            else structures.Restore(data.structures, data.townSize > 0f ? data.townSize : data.cars.Count == 0 ? firstSize : secondSize);
             spawner.KeepsAwayAtStart = true;
             foreach (PlaceSave mark in data.marks) session.MapMarks.Add(ToVector(mark));
             foreach (StackSave drop in data.drops)
@@ -333,6 +343,8 @@ namespace ProjectZ.Gameplay
                 if (item != null && drop.count > 0) drops.Restore(item, drop.count, ToVector(drop.place));
             }
 
+            // Boxes, windows and trees of the old town are gone.
+            if (isOldTown) return;
             foreach (LootSave loot in data.loot)
             {
                 LootContainer container = FindAt(containers, loot.place);
@@ -385,6 +397,16 @@ namespace ProjectZ.Gameplay
                 fresh[i].Nudge(Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward);
             }
         }
+
+        /// <summary>Out of whatever stands there now.</summary>
+        private static void Settle(PlayerCharacter one)
+        {
+            const float reach = 20f;
+            if (NavMesh.SamplePosition(one.transform.position, out NavMeshHit hit, reach, NavMesh.AllAreas)) one.Teleport(hit.position);
+        }
+
+        private static bool IsFree(Vector3 place, float radius) =>
+            !Physics.CheckSphere(new Vector3(place.x, radius + 0.2f, place.z), radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         private static T FindAt<T>(IReadOnlyList<T> all, PlaceSave place) where T : Component
         {

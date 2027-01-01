@@ -62,7 +62,7 @@ namespace ProjectZ.UI
 
         private static readonly (string Name, float X, float Z)[] Areas =
         {
-            ("LAKESIDE", -205f, 0f), ("HARBOUR", 215f, 0f), ("NORTH WOODS", 0f, 178f), ("FARMLAND", 0f, -178f), ("OLD TOWN", 0f, 28f)
+            ("LAKESIDE", -205f, 0f), ("HARBOUR", 215f, 0f), ("NORTH WOODS", 0f, 178f), ("FARMLAND", 0f, -178f), ("OLD TOWN", 0f, 28f), ("INDUSTRY", -20f, 322f), ("SOUTH TOWN", -10f, -322f)
         };
 
         /// <param name="town">The plan.</param>
@@ -78,10 +78,12 @@ namespace ProjectZ.UI
             // All edges first, so that crossings are open.
             foreach (Road road in TownLayout.Roads) PaintRoad(road, 1.2f, RoadEdge);
             foreach (Road road in TownLayout.Roads.OrderByDescending(road => road.IsCountry)) PaintRoad(road, 0f, road.IsCountry ? CountryRoad : Road);
+            foreach (Block yard in town.Paved) if (yard.Look != Look.RoadLine) Box(yard.X, yard.Z, yard.Width, yard.Depth, CountryRoad);
             foreach (Block block in town.Blocks)
             {
                 if (block.Kind == BlockKind.Tree) Dot(block.X, block.Z, 1.5f, Tree);
-                else if (block.Kind == BlockKind.Container) Box(block.X, block.Z, block.Width, block.Depth, Steel);
+                else if (block.Kind == BlockKind.CoolingTower || block.Kind == BlockKind.StorageTank || block.Kind == BlockKind.Smokestack) Dot(block.X, block.Z, block.Width / 2f, Steel);
+                else if (block.Kind == BlockKind.Container || block.Kind == BlockKind.Transformer) Box(block.X, block.Z, block.Width, block.Depth, Steel);
                 else if (block.Kind == BlockKind.Fence) Box(block.X, block.Z, Mathf.Max(0.7f, block.Width), Mathf.Max(0.7f, block.Depth), RoadEdge);
             }
 
@@ -135,10 +137,18 @@ namespace ProjectZ.UI
             void PaintBuilding(Block roof)
             {
                 (Place Place, Spot Spot) box = town.Loot.FirstOrDefault(one => Mathf.Abs(one.Spot.X - roof.X) < roof.Width / 2f && Mathf.Abs(one.Spot.Z - roof.Z) < roof.Depth / 2f);
+                // Only posts below it.
+                if (!town.Loot.Any(one => Mathf.Abs(one.Spot.X - roof.X) < roof.Width / 2f && Mathf.Abs(one.Spot.Z - roof.Z) < roof.Depth / 2f))
+                {
+                    Box(roof.X, roof.Z, roof.Width, roof.Depth, Steel);
+                    return;
+                }
+
                 (string _, Color32 color, Place[] places) = Kinds.First(kind => kind.Places.Contains(box.Place));
                 Box(roof.X, roof.Z, roof.Width, roof.Depth, Outline);
                 Box(roof.X, roof.Z, roof.Width - 1.1f, roof.Depth - 1.1f, color);
-                names.Add(new MapName(NameOf(box.Place), new Vector3(roof.X, 0f, roof.Z), places.Contains(Place.Home) ? 2 : 1));
+                string own = town.Names.FirstOrDefault(one => Mathf.Abs(one.X - roof.X) < 0.1f && Mathf.Abs(one.Z - roof.Z) < 0.1f).Name;
+                names.Add(new MapName(own ?? NameOf(box.Place), new Vector3(roof.X, 0f, roof.Z), places.Contains(Place.Home) ? 2 : 1));
             }
 
             void Box(float x, float z, float sizeX, float sizeZ, Color32 color)

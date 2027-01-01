@@ -16,7 +16,9 @@ SIGNS = [("MARKET", "#7a2b20", "#f0e2c0"), ("CLINIC", "#e6e6df", "#a03028"), ("P
          ("SCHOOL", "#3c4a34", "#ece4c8"), ("FUEL", "#b5432c", "#f4ecd8"), ("STORAGE", "#4a4d50", "#e8c65a"),
          ("APARTMENTS", "#3a2f28", "#dcc48c"), ("MOTEL", "#2d4a52", "#f0d890"),
          ("HOSPITAL", "#e6e6df", "#2f5f8f"), ("FACTORY", "#5a4632", "#e8d8a8"), ("GARAGE", "#2f3336", "#e89a3a"),
-         ("DINER", "#8f2f3a", "#f2e6cc")]
+         ("DINER", "#8f2f3a", "#f2e6cc"), ("PHARMACY", "#2f6b4a", "#f0ecd8"), ("MALL", "#3a3a5e", "#f2dfae"),
+         ("PRISON", "#3d3f42", "#d8d4c4"), ("POWER PLANT", "#c79a2e", "#26221c"), ("AUTO SHOP", "#23405c", "#f0c860"),
+         ("CAR WASH", "#2b7390", "#f0f0e6"), ("ARMY BASE", "#454f30", "#e6dfb8")]
 rng = np.random.default_rng(11)
 
 

@@ -30,7 +30,7 @@ namespace ProjectZ.Tests
                 Story = StoryStage.HoldOut, StoryParts = 15, StoryLeft = 121.5f };
             world.EmptyLoot[1] = 1UL << 40;
             world.BrokenWindows[0] = 1UL << 33;
-            world.FelledTrees[15] = 1UL << 63;
+            world.FelledTrees[10] = 1UL << 63;
             for (int i = 0; i < GameMessages.MaxCars; i++)
             {
                 var car = new CarSnapshot { X = -92.4f, Z = 88.08f, Yaw = 271.5f, Speed = -4.5f, Fuel = 0.5f, Health = 1f, IsLightOn = true, IsGlassBroken = true };
@@ -77,7 +77,7 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void World_RoundTrip_KeepsValuesToTheCentimetre()
+        public void World_RoundTrip_KeepsValuesToTwoCentimetres()
         {
             Assert.That(GameMessages.TryReadWorld(GameMessages.WriteWorld(CreateWorld()), out WorldSnapshot read), Is.True);
 
@@ -86,10 +86,10 @@ namespace ProjectZ.Tests
             Assert.That(read.Hour, Is.EqualTo(21.5f));
             Assert.That(read.Kills, Is.EqualTo(12));
             Assert.That(read.EmptyLoot.Select((bits, i) => bits == (i == 1 ? 1UL << 40 : 0UL)), Is.All.True);
-            Assert.That(read.BrokenWindows, Is.EqualTo(new[] { 1UL << 33, 0UL, 0UL, 0UL, 0UL }));
-            Assert.That(read.FelledTrees[15], Is.EqualTo(1UL << 63));
+            Assert.That(read.BrokenWindows.Select((bits, i) => bits == (i == 0 ? 1UL << 33 : 0UL)), Is.All.True);
+            Assert.That(read.FelledTrees[10], Is.EqualTo(1UL << 63));
             CarSnapshot car = read.Cars[1];
-            Assert.That(car.X, Is.EqualTo(-92.4f).Within(0.006f));
+            Assert.That(car.X, Is.EqualTo(-92.4f).Within(0.011f));
             Assert.That(car.Yaw, Is.EqualTo(271.5f).Within(0.01f));
             Assert.That(car.Speed, Is.EqualTo(-4.5f));
             Assert.That(car.Fuel, Is.EqualTo(0.5f).Within(0.005f));
@@ -113,17 +113,37 @@ namespace ProjectZ.Tests
             Assert.That(read.Players[1].IsCrouching, Is.True);
         }
 
+        /// <summary>Four snapshots together carry every bit, and each only its own part.</summary>
+        [Test]
+        public void World_AllPartsTogether_HaveEveryBit()
+        {
+            ulong[] all = new ulong[GameMessages.MaxTrees / 64];
+            for (byte part = 0; part < GameMessages.WorldParts; part++)
+            {
+                var world = new WorldSnapshot { Part = part };
+                for (int i = 0; i < world.FelledTrees.Length; i++) world.FelledTrees[i] = ulong.MaxValue;
+                Assert.That(GameMessages.TryReadWorld(GameMessages.WriteWorld(world), out WorldSnapshot read), Is.True);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    Assert.That(all[i] & read.FelledTrees[i], Is.Zero);
+                    all[i] |= read.FelledTrees[i];
+                }
+            }
+
+            Assert.That(all, Is.All.EqualTo(ulong.MaxValue));
+        }
+
         [Test]
         public void World_StaysWithinOnePacket() =>
             Assert.That(GameMessages.WriteWorld(CreateWorld()).Length, Is.LessThan(1200));
 
         [Test]
-        public void Crowd_RoundTrip_KeepsValuesToTheCentimetre()
+        public void Crowd_RoundTrip_KeepsValuesToTwoCentimetres()
         {
             Assert.That(GameMessages.TryReadCrowd(GameMessages.WriteCrowd(CreateCrowd(2)), out CrowdSnapshot read), Is.True);
             Assert.That((read.Tick, read.Part, read.Parts), Is.EqualTo((70u, (byte)1, (byte)3)));
             Assert.That(read.Zombies[1].Lost, Is.EqualTo(LostParts.LeftLeg | LostParts.Head));
-            Assert.That(read.Zombies[1].X, Is.EqualTo(-49.87f).Within(0.006f));
+            Assert.That(read.Zombies[1].X, Is.EqualTo(-49.87f).Within(0.011f));
             Assert.That(read.Zombies[1].Y, Is.EqualTo(3.2f).Within(0.03f));
             Assert.That(read.Zombies[1].State, Is.EqualTo(ZombieState.Windup));
             Assert.That((read.Zombies[0].IsBurning, read.Zombies[1].IsBurning), Is.EqualTo((false, true)));

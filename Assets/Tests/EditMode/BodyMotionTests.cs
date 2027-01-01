@@ -106,13 +106,15 @@ namespace ProjectZ.Tests
         public void PoseHuman_ClimbingAndHurt_ChangesWithoutJumps()
         {
             var pose = new BodyPose();
-            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free })
+            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free, ArmPose.Ladder })
             {
                 float[] last = null;
+                // A ladder takes more than four seconds, so a hundredth of it is longer.
+                float most = arms == ArmPose.Ladder ? 20f : 16f;
                 for (float t = 0f; t <= 1f; t += 0.01f)
                 {
                     BodyMotion.PoseHuman(pose, new BodyState { Arms = arms, Climb = t, Reload = t }, Thigh, Shin);
-                    for (int bone = 0; last != null && bone < BodyPose.BoneCount; bone++) Assert.That(TurnBetween(last, pose.Angles, bone), Is.LessThan(16f), $"{arms} {t} {(Bone)bone}");
+                    for (int bone = 0; last != null && bone < BodyPose.BoneCount; bone++) Assert.That(TurnBetween(last, pose.Angles, bone), Is.LessThan(most), $"{arms} {t} {(Bone)bone}");
                     last = pose.Angles.ToArray();
                 }
             }
@@ -142,6 +144,25 @@ namespace ProjectZ.Tests
                     { cx * sz, cx * cz, -sx },
                     { -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx }
                 };
+            }
+        }
+
+        [Test]
+        public void LadderPath_LeadsAlongTheWallAndThenOntoTheRoof()
+        {
+            const float away = 0.6f, onto = 0.95f;
+            Assert.That(LadderPath.At(0f, away, onto), Is.EqualTo((-away, 0f)));
+            (float fromWall, float height) = LadderPath.At(1f, away, onto);
+            Assert.That(fromWall, Is.EqualTo(onto).Within(0.001f));
+            Assert.That(height, Is.EqualTo(1f).Within(0.001f));
+            float last = 0f;
+            for (float t = 0f; t <= 1f; t += 0.01f)
+            {
+                (fromWall, height) = LadderPath.At(t, away, onto);
+                Assert.That(height, Is.GreaterThanOrEqualTo(last), $"{t}");
+                // The feet are not inside of the wall.
+                if (fromWall > -0.35f) Assert.That(height, Is.GreaterThan(0.97f), $"{t}");
+                last = height;
             }
         }
 

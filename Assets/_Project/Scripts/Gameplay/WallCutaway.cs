@@ -27,6 +27,10 @@ namespace ProjectZ.Gameplay
         private readonly List<Renderer> parts = new List<Renderer>();
         private readonly List<Renderer> hidden = new List<Renderer>();
 
+        // Trees that could be in the way soon. All of them would be too many for every frame.
+        private readonly List<ChopTree> near = new List<ChopTree>();
+        private float untilLook;
+
         private void LateUpdate()
         {
             foreach (Renderer part in hidden)
@@ -57,10 +61,18 @@ namespace ProjectZ.Gameplay
         /// <summary>A crown is much wider than the trunk, which is all that a ray would find.</summary>
         private void HideCrowns(Vector3 chest, Vector3 toCamera)
         {
-            const float radius = 1.9f;
-            foreach (ChopTree tree in ChopTree.All)
+            const float radius = 1.9f, around = 34f, betweenLooks = 0.5f;
+            untilLook -= Time.deltaTime;
+            if (untilLook <= 0f)
             {
-                if (tree.IsDown) continue;
+                untilLook = betweenLooks;
+                near.Clear();
+                foreach (ChopTree tree in ChopTree.All) if ((tree.transform.position - chest).sqrMagnitude < around * around) near.Add(tree);
+            }
+
+            foreach (ChopTree tree in near)
+            {
+                if (tree == null || tree.IsDown) continue;
                 Vector3 offset = tree.transform.position - chest;
                 // Most are far away.
                 if (Mathf.Abs(offset.x) > Reach || Mathf.Abs(offset.z) > Reach) continue;

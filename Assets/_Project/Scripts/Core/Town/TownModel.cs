@@ -65,22 +65,27 @@ namespace ProjectZ.TownPlan
     {
         private const float WallThickness = 0.3f;
         private const float DoorHeight = 2.3f;
+
+        // A canopy over pumps is a little higher than the roof of a house.
+        private const float WallHeightOfOneFloor = 3.1f;
         private const float RoadHalf = Road.Half;
         private const float SidewalkWidth = Road.SidewalkWidth;
 
         /// <summary>Bushes and stones are cut into this many parts, so that only the near ones are drawn.</summary>
-        public const int NatureColumns = 10, NatureRows = 8;
+        public const int NatureColumns = 12, NatureRows = 16;
 
         /// <summary>Rows of the texture with shop signs, from the top.</summary>
         public static readonly string[] SignNames =
         {
             "MARKET", "CLINIC", "POLICE", "SCHOOL", "FUEL", "STORAGE", "APARTMENTS", "MOTEL",
-            "HOSPITAL", "FACTORY", "GARAGE", "DINER"
+            "HOSPITAL", "FACTORY", "GARAGE", "DINER", "PHARMACY", "MALL", "PRISON", "POWER PLANT", "AUTO SHOP", "CAR WASH", "ARMY BASE"
         };
 
         // Thin layers on the ground, so that they do not flicker.
         private const float PatchY = 0.008f;
-        private const float FloorY = 0.014f;
+        private const float YardY = 0.0105f;
+        private const float YardLineY = 0.0125f;
+        private const float FloorY = 0.015f;
         private const float RoadY = 0.02f;
         private const float WornY = 0.026f;
         private const float LineY = 0.032f;
@@ -122,7 +127,7 @@ namespace ProjectZ.TownPlan
                 case BlockKind.Rug:
                 case BlockKind.Papers:
                 case BlockKind.Stain: return ThingModel.OfDetail(block, Math.Abs(seed));
-                case BlockKind.Vent: Box(model.Of(Look.DarkMetal), block); break;
+                case BlockKind.Vent: AddVent(model, block.X, block.Bottom, block.Z, block.Width, block.Height, block.Depth); break;
                 case BlockKind.Grave:
                     Box(model.Of(Look.Concrete), block);
                     model.Of(Look.Dirt).AddFlat(block.X, PatchY, block.Z - 1f, 0.9f, 1.8f);
@@ -146,7 +151,40 @@ namespace ProjectZ.TownPlan
                 roof.X, roof.Height, roof.Z, roof.Width, TownLayout.RoofThickness, roof.Depth);
             if (roof.IsGable) AddGable(model, roof, top);
             else AddRoofEdge(model, roof, top);
+            if (!roof.IsGable && roof.Width * roof.Depth > 60f) AddRoofThings(model, roof, top);
             return model;
+        }
+
+        /// <summary>Skylights and a worn patch, flat enough to walk over.</summary>
+        private static void AddRoofThings(Model model, in Block roof, float top)
+        {
+            int seed = (int)Math.Abs(roof.X * 13f + roof.Z * 29f), count = 1 + (int)(roof.Width * roof.Depth / 150f);
+            bool alongX = roof.Width >= roof.Depth;
+            for (int i = 0; i < count; i++)
+            {
+                float along = ((i + 0.5f) / count - 0.5f) * 0.84f, across = i % 2 == 0 ? 0.24f : -0.26f;
+                float x = roof.X + roof.Width * (alongX ? along : across), z = roof.Z + roof.Depth * (alongX ? across : along);
+                if (MeshShape.Noise(seed + i) < 0.45f)
+                {
+                    model.Of(Look.AsphaltWorn).AddFlat(x, top + 0.008f, z, 2.4f + 2f * MeshShape.Noise(seed + i + 40), 1.8f + 1.4f * MeshShape.Noise(seed + i + 50));
+                    continue;
+                }
+
+                model.Of(Look.MetalSheet).AddBox(x, top, z, 2.3f, 0.14f, 1.3f);
+                model.Of(Look.Glass).AddBox(x, top + 0.14f, z, 2.1f, 0.02f, 1.1f);
+                model.Of(Look.MetalSheet).AddBox(x, top + 0.16f, z, 0.07f, 0.015f, 1.1f);
+            }
+        }
+
+        /// <summary>A box with a fan on it, and a pipe that leads into the roof.</summary>
+        private static void AddVent(Model model, float x, float y, float z, float width, float height, float depth)
+        {
+            float fan = Math.Min(width, depth) * 0.36f;
+            model.Of(Look.MetalSheet).AddBox(x, y, z, width, height, depth);
+            model.Of(Look.DarkMetal).AddCylinder(x, y + height + 0.02f, z, fan, 0.05f, 1, 12);
+            model.Of(Look.Rubber).AddCylinder(x, y + height + 0.035f, z, fan * 0.84f, 0.05f, 1, 12);
+            model.Of(Look.MetalSheet).AddBox(x, y + height + 0.06f, z, fan * 1.6f, 0.012f, 0.1f);
+            for (int i = 0; i < 4; i++) model.Of(Look.DarkMetal).AddBox(x, y + height * (0.2f + 0.17f * i), z - depth / 2f - 0.01f, width * 0.8f, 0.05f, 0.03f);
         }
 
         /// <param name="pieces">Of the floor.</param>
@@ -302,12 +340,13 @@ namespace ProjectZ.TownPlan
             foreach (Block building in layout.Roofs.Concat(layout.WalkableRoofs))
             {
                 // Below a deck there is only earth.
-                if (building.Look == Look.Planks) continue;
+                if (building.Look == Look.Planks || building.Height > WallHeightOfOneFloor && building.Height < WallHeightOfOneFloor + 1f) continue;
                 bool isHome = building.IsGable && building.Look != Look.MetalSheet;
                 model.Of(isHome ? Look.FloorWood : Look.FloorTile)
                     .AddFlat(building.X, FloorY, building.Z, building.Width - 0.02f, building.Depth - 0.02f);
             }
 
+            foreach (Block yard in layout.Paved) model.Of(yard.Look).AddFlat(yard.X, yard.Look == Look.RoadLine ? YardLineY : YardY, yard.Z, yard.Width, yard.Depth);
             foreach (Doorway door in layout.Doors)
             {
                 int seed = (int)(door.X * 13f + door.Z * 7f);
@@ -610,6 +649,19 @@ namespace ProjectZ.TownPlan
             bool isLow = block.Height < 2f;
             float x = block.X, z = block.Z;
             int posts = (int)Math.Ceiling(length / 2.4f);
+            if (block.Height > 2.3f)
+            {
+                // Steel posts, wire between them, and three strands on top.
+                MeshShape steel = model.Of(Look.MetalSheet), wire = model.Of(Look.DarkMetal);
+                float top = block.Height - 0.45f;
+                for (int i = 0; i <= posts; i++) Piece(steel, (i / (float)posts - 0.5f) * length, 0f, 0.09f, block.Height, 0.09f);
+                foreach (float y in new[] { 0.06f, top * 0.5f, top }) Piece(steel, 0f, y, length, 0.05f, 0.045f);
+                for (float along = -length / 2f + 0.15f; along < length / 2f; along += 0.3f) Piece(wire, along, 0.1f, 0.018f, top - 0.1f, 0.018f);
+                for (float y = 0.35f; y < top; y += 0.3f) Piece(wire, 0f, y, length, 0.016f, 0.016f);
+                for (int i = 0; i < 3; i++) Piece(wire, 0f, top + 0.15f + i * 0.13f, length, 0.02f, 0.02f);
+                return;
+            }
+
             MeshShape wood = model.Of(Look.Bark);
             for (int i = 0; i <= posts; i++) Piece(wood, (i / (float)posts - 0.5f) * length, 0f, 0.16f, block.Height, 0.16f);
             if (isLow)
@@ -832,6 +884,7 @@ namespace ProjectZ.TownPlan
             {
                 if (!TownLand.IsLand(x, z, 1.5f) || TownLand.At(x, z) == 'w') return false;
                 foreach (Road road in roads) if (road.Covers(x, z, margin)) return false;
+                foreach (Block yard in layout.Paved) if (Math.Abs(x - yard.X) < yard.Width / 2f + margin && Math.Abs(z - yard.Z) < yard.Depth / 2f + margin) return false;
                 foreach (Block block in near) if (Math.Abs(x - block.X) < block.Width / 2f + margin && Math.Abs(z - block.Z) < block.Depth / 2f + margin) return false;
                 return true;
             }

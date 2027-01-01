@@ -8,6 +8,7 @@ namespace ProjectZ.Gameplay
     /// Darkens everything behind the player at this computer, and hides the zombies there. The shade is flat
     /// in front of the camera, which works because nothing gets smaller with distance.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public sealed class Sight : MonoBehaviour
     {
         private const float Darkness = 0.78f;

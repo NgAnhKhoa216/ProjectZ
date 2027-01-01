@@ -96,7 +96,7 @@ namespace ProjectZ.Gameplay
 
             // Hunters left theirs in the woods, before all this.
             int trap = Array.FindIndex(types, config => config.HoldSeconds > 0f);
-            if (saved == null && trap >= 0 && doorPoints.Length > 0)
+            if ((saved == null || savedTownSize <= 0f) && trap >= 0 && doorPoints.Length > 0)
             {
                 foreach (Spot spot in TownView.Layout.BearTraps) Create(++lastId, (byte)trap, spot.X, spot.Z, (byte)(lastId % Turns));
             }
@@ -261,12 +261,15 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Puts these up instead of the doors of a new town. Call before its Start.</summary>
         /// <param name="structuresToCreate">From the saved game.</param>
-        /// <param name="townSize">How far the town went in each direction when it was saved.</param>
+        /// <param name="townSize">How far the town went in each direction when it was saved. 0 when all of it is new.</param>
         public void Restore(List<StructureSave> structuresToCreate, float townSize)
         {
             saved = structuresToCreate;
             savedTownSize = townSize;
         }
+
+        /// <summary>Whether this number in the list of what can be built is a door.</summary>
+        public bool IsDoor(int type) => type < types.Length && types[type].Prefab.GetComponent<Door>() != null;
 
         private void CreateSaved(in StructureSave save)
         {

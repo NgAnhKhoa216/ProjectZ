@@ -19,11 +19,12 @@ namespace ProjectZ.TownPlan
         }
 
         /// <summary>One of many homes, in a look that depends on its place.</summary>
-        private void AddHomeAt(float x, float z, Side front, int upperFloors = 0, float width = 13f, float depth = 12f)
+        private void AddHomeAt(float x, float z, Side front, int upperFloors = 0)
         {
             int look = SeedOf(x, z);
-            AddHouse(Place.Home, x, z, upperFloors > 0 ? 15f : width, depth, front, upperFloors, HomeWalls[look % HomeWalls.Length],
-                look % 2 == 0 ? Look.ShinglesBrown : Look.ShinglesDark, true);
+            Look wall = HomeWalls[look % HomeWalls.Length], roof = look % 2 == 0 ? Look.ShinglesBrown : Look.ShinglesDark;
+            if (upperFloors > 0) AddHouse(Place.Home, x, z, 15f, 12f, front, upperFloors, wall, roof, true);
+            else AddPlan(look / 2 % 2 == 0 ? SmallHome : HallHome, x, z, front, look / 4 % 2 == 0, wall, roof);
         }
 
         private void AddLakeside()
@@ -31,17 +32,18 @@ namespace ProjectZ.TownPlan
             const float left = West - 19f, right = West + 19f;
             AddHomeAt(left, 72f, Side.East, 1);
             AddHomeAt(left, 50f, Side.East);
-            AddHouse(Place.Diner, left, 28f, 14f, 13f, Side.East, 0, Look.Planks, Look.ShinglesDark, true);
+            AddPlan(Diner, left, 28f, Side.East, false, Look.Planks, Look.ShinglesDark, true);
             AddHomeAt(left, -28f, Side.East);
-            AddHouse(Place.Market, left, -51f, 15f, 14f, Side.East, 0, Look.BrickTan, Look.RoofTar, false);
+            AddPlan(Shop, left, -51f, Side.East, false, Look.BrickTan);
             AddHomeAt(left, -75f, Side.East, 1);
 
-            AddHouse(Place.Clinic, right, 74f, 15f, 13f, Side.West, 0, Look.SidingWhite, Look.RoofTar, false);
+            AddPlan(DrugStore, right, 74f, Side.West);
             AddHomeAt(right, 50f, Side.West, 1);
             AddHomeAt(right, 28f, Side.West);
-            AddHouse(Place.GasStation, right, -28f, 13f, 11f, Side.West, 0, Look.SidingWhite, Look.RoofTar, false);
+            AddPlan(Station, right + 1.5f, -28f, Side.West);
+            AddPumps(right - 9.2f, -28f, false);
             AddHomeAt(right, -50f, Side.West);
-            AddHouse(Place.School, right, -76f, 18f, 13f, Side.West, 1, Look.BrickRed, Look.RoofTar, false);
+            AddPlan(SmallSchool, right, -74.5f, Side.West);
 
             AddHomeAt(-232f, 112f, Side.South);
             AddHomeAt(-166f, 112f, Side.South, 1);
@@ -57,25 +59,25 @@ namespace ProjectZ.TownPlan
         {
             const float left = East - 20f;
             AddHouse(Place.Apartment, left, 102f, 18f, 13f, Side.East, 2, Look.BrickTan, Look.RoofTar, false);
-            AddHouse(Place.Police, left, 46f, 16f, 13f, Side.East, 1, Look.Concrete, Look.RoofTar, false);
-            AddHouse(Place.Market, left, 21f, 18f, 15f, Side.East, 0, Look.BrickRed, Look.RoofTar, false);
+            AddPlan(PolicePost, left, 46f, Side.East, false, Look.Concrete);
+            AddPlan(Shop, left, 21f, Side.East);
             AddHouse(Place.Apartment, left, -22f, 18f, 13f, Side.East, 2, Look.BrickRed, Look.RoofTar, false);
-            AddHouse(Place.Garage, left, -44f, 17f, 13f, Side.East, 0, Look.MetalSheet, Look.MetalSheet, false);
+            AddPlan(SmallGarage, left, -44f, Side.East);
             AddHouse(Place.Apartment, left, -86f, 18f, 13f, Side.East, 1, Look.SidingBlue, Look.RoofTar, false);
-            AddHouse(Place.Diner, left, -109f, 15f, 12f, Side.East, 0, Look.SidingGreen, Look.RoofTar, false);
+            AddPlan(Diner, left, -109f, Side.East, false, Look.SidingGreen);
 
             // Large halls at the water.
             const float right = East + 27f;
-            AddHouse(Place.Warehouse, right, 101f, 30f, 20f, Side.West, 0, Look.MetalSheet, Look.MetalSheet, true);
-            AddHouse(Place.Factory, right, 41f, 30f, 22f, Side.West, 0, Look.BrickRed, Look.MetalSheet, true);
-            AddHouse(Place.Warehouse, right, -36f, 30f, 20f, Side.West, 0, Look.MetalSheet, Look.MetalSheet, true);
-            AddHouse(Place.Factory, right, -92f, 30f, 22f, Side.West, 0, Look.Concrete, Look.MetalSheet, true);
+            AddPlan(Depot, right, 101f, Side.West);
+            AddPlan(Works, right, 42f, Side.West);
+            AddPlan(Depot, right, -36f, Side.West, true);
+            AddPlan(Works, right, -94f, Side.West, true, Look.Concrete);
 
             // Containers between them, which nobody can climb.
             foreach ((float x, float z, int turn) in new[]
             {
                 (222f, 14f, 0), (226f, 14f, 0), (234f, 13f, 1), (244f, 16f, 0), (248f, 16f, 0), (220f, -14f, 1), (232f, -13f, 0), (236f, -13f, 0), (246f, -12f, 1),
-                (256f, 14f, 0), (222f, 83f, 1), (234f, 82f, 1), (222f, -76f, 1)
+                (256f, 14f, 0), (222f, 83f, 1), (234f, 82f, 1)
             }) Thing(BlockKind.Container, x, z, 2.5f, 6.1f, 2.6f, turn);
             foreach ((float x, float z, int turn) in new[] { (268f, 24f, 0), (267f, -24f, 1), (268f, 92f, 0) }) Thing(BlockKind.Boat, x, z, 2f, 5f, 2f, turn);
 
@@ -83,7 +85,7 @@ namespace ProjectZ.TownPlan
             foreach (float x in new[] { 131f, 150f, 169f }) AddHomeAt(x, 87f, Side.South, x > 140f && x < 160f ? 1 : 0);
             foreach (float x in new[] { 140f, 162f }) AddHomeAt(x, 53f, Side.North);
             foreach (float x in new[] { 124f, 146f }) AddHomeAt(x, -47f, Side.South, x > 130f ? 1 : 0);
-            AddHouse(Place.Clinic, 128f, -82f, 15f, 12f, Side.North, 0, Look.SidingWhite, Look.RoofTar, false);
+            AddPlan(DrugStore, 128f, -82f, Side.North);
             AddHomeAt(152f, -81f, Side.North);
         }
 
@@ -92,14 +94,15 @@ namespace ProjectZ.TownPlan
             const float upper = North + 17f, lower = North - 17f;
             AddHouse(Place.Camp, -100f, upper, 18f, 12f, Side.South, 1, Look.BarnRed, Look.ShinglesBrown, true);
             AddHouse(Place.Camp, -62f, upper, 12f, 10f, Side.South, 0, Look.Planks, Look.ShinglesDark, true);
-            AddHouse(Place.GasStation, -26f, upper, 13f, 11f, Side.South, 0, Look.SidingWhite, Look.RoofTar, false);
-            AddHouse(Place.Warehouse, 36f, upper + 1f, 26f, 15f, Side.South, 0, Look.Planks, Look.MetalSheet, true);
+            AddPlan(Station, -26f, upper + 3f, Side.South);
+            AddPumps(-26f, upper - 7.5f, true);
+            AddPlan(Depot, 36f, upper + 2f, Side.South, false, Look.Planks);
             AddHouse(Place.Camp, 76f, upper, 12f, 10f, Side.South, 0, Look.BarnRed, Look.ShinglesDark, true);
-            AddHouse(Place.Police, 104f, upper - 1f, 14f, 12f, Side.South, 0, Look.BrickTan, Look.RoofTar, false);
+            AddPlan(PolicePost, 104f, upper, Side.South);
             AddHomeAt(-84f, lower, Side.North);
             AddHouse(Place.Camp, -48f, lower, 12f, 10f, Side.North, 0, Look.Planks, Look.ShinglesBrown, true);
             AddHomeAt(38f, lower, Side.North, 1);
-            AddHouse(Place.Motel, 84f, lower, 26f, 11f, Side.North, 0, Look.SidingGreen, Look.RoofTar, false);
+            AddPlan(Inn, 84f, lower, Side.North);
 
             // The campsite.
             foreach ((float x, float z, int turn) in new[] { (-10f, 153f, 0), (-14f, 146f, 1), (10f, 148f, 3), (12f, 155f, 0), (-20f, 154f, 0) }) Thing(BlockKind.Tent, x, z, 2.2f, 2.4f, 1.5f, turn);
@@ -120,10 +123,10 @@ namespace ProjectZ.TownPlan
             AddHomeAt(56f, lower, Side.North);
             AddHouse(Place.Farm, 40f, upper + 1f, 20f, 13f, Side.South, 0, Look.SidingGreen, Look.MetalSheet, true);
             AddHomeAt(72f, upper, Side.South, 1);
-            AddHouse(Place.Garage, 104f, upper, 16f, 12f, Side.South, 0, Look.MetalSheet, Look.MetalSheet, false);
+            AddPlan(SmallGarage, 104f, upper + 2f, Side.South);
             AddHomeAt(-150f, upper, Side.South);
 
-            foreach ((float x, float z) in new[] { (-140f, -192f), (-146f, -199f), (-133f, -201f), (124f, -165f), (130f, -171f), (92f, -192f), (100f, -196f), (108f, -190f) })
+            foreach ((float x, float z) in new[] { (-140f, -192f), (-146f, -199f), (-133f, -201f), (116f, -150f), (92f, -192f), (100f, -196f), (108f, -190f) })
             {
                 Thing(BlockKind.HayRoll, x, z, 1.3f, 1.5f, 1.5f, (int)(Math.Abs(x) + Math.Abs(z)) % 2);
             }

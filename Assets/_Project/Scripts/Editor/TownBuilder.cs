@@ -44,6 +44,10 @@ namespace ProjectZ.Editor
                 else
                 {
                     FillTown(existing.GetComponent<TownView>());
+                    if (Property(new SerializedObject(existing.GetComponent<TownView>()), "plan").intValue != SaveData.CurrentTownPlan)
+                    {
+                        Debug.LogWarning("The town has new buildings. Run Project Z > Rebuild Town to get their doors and zombies.");
+                    }
                 }
 
                 CompleteOpenScene();
@@ -66,6 +70,9 @@ namespace ProjectZ.Editor
             PlayerCharacter player = CreateGame(
                 SpawnConfigPath, ToPositions(layout.SpawnPoints), ToPositions(layout.StartingZombies));
             Set(town, "viewer", player.transform);
+            var built = new SerializedObject(town);
+            Property(built, "plan").intValue = SaveData.CurrentTownPlan;
+            built.ApplyModifiedPropertiesWithoutUndo();
             FillTown(town);
             CompleteOpenScene();
             AddDoors(layout.Doors);

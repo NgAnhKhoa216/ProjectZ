@@ -381,7 +381,7 @@ namespace ProjectZ.Network
         {
             var world = new WorldSnapshot
             {
-                Tick = ++tick, Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills,
+                Tick = ++tick, Part = (byte)(tick % GameMessages.WorldParts), Day = session.Clock.Day, Hour = session.Clock.Hour, Kills = session.Kills,
                 Hordes = session.Hordes, HordeDirection = session.HordeDirection,
                 Weather = session.Weather.Kind, Strikes = session.Weather.Strikes, Snow = session.Weather.SnowCover,
                 Difficulty = session.Difficulty, Arrival = session.Arrival
@@ -609,6 +609,9 @@ namespace ProjectZ.Network
         private static Vector3 Follow(Vector3 shown, Vector3 reported, float share) =>
             (reported - shown).sqrMagnitude > JumpError * JumpError ? reported : Vector3.Lerp(shown, reported, share);
 
+        // One bit for each part of the world that the host has sent.
+        private int knownParts;
+
         private void OnWorld(ulong sender, byte[] bytes)
         {
             // Snapshots can arrive late or twice.
@@ -623,11 +626,23 @@ namespace ProjectZ.Network
             if (session.Story != null) session.Story.Progress.Mirror(world.Story, world.StoryParts, world.StoryLeft);
             // At once, as in a saved game that the host goes on with.
             if (isFirst) session.Weather.Restore(world.Weather, 0f, world.Snow);
-            for (int i = 0; i < containers.Length; i++) containers[i].Mirror((world.EmptyLoot[i / 64] & (1UL << (i % 64))) != 0);
-            for (int i = 0; i < windows.Length; i++) windows[i].Mirror((world.BrokenWindows[i / 64] & (1UL << (i % 64))) != 0, isFirst);
-            for (int i = 0; i < Mathf.Min(ChopTree.All.Count, GameMessages.MaxTrees); i++)
+            // What was broken before this guest came makes no noise.
+            bool isNewPart = (knownParts & (1 << world.Part)) == 0;
+            knownParts |= 1 << world.Part;
+            (int from, int to) = BitsOf(world.EmptyLoot, containers.Length);
+            for (int i = from; i < to; i++) containers[i].Mirror((world.EmptyLoot[i / 64] & (1UL << (i % 64))) != 0);
+            (from, to) = BitsOf(world.BrokenWindows, windows.Length);
+            for (int i = from; i < to; i++) windows[i].Mirror((world.BrokenWindows[i / 64] & (1UL << (i % 64))) != 0, isNewPart);
+            (from, to) = BitsOf(world.FelledTrees, ChopTree.All.Count);
+            for (int i = from; i < to; i++)
             {
-                if ((world.FelledTrees[i / 64] & (1UL << (i % 64))) != 0) ChopTree.All[i].MirrorDown(isFirst);
+                if ((world.FelledTrees[i / 64] & (1UL << (i % 64))) != 0) ChopTree.All[i].MirrorDown(isNewPart);
+            }
+
+            (int From, int To) BitsOf(ulong[] list, int count)
+            {
+                (int first, int end) = GameMessages.PartOf(list.Length, world.Part);
+                return (Mathf.Min(first * 64, count), Mathf.Min(end * 64, count));
             }
 
             ApplyCars(world.Cars);

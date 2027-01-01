@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ProjectZ.TownPlan
 {
@@ -72,7 +73,7 @@ namespace ProjectZ.TownPlan
 
         private bool IsBelowRoof(float x, float z)
         {
-            foreach (Block roof in Roofs)
+            foreach (Block roof in roofs.Concat(walkableRoofs))
             {
                 if (System.Math.Abs(roof.X - x) < roof.Width / 2f + 0.5f && System.Math.Abs(roof.Z - z) < roof.Depth / 2f + 0.5f) return true;
             }

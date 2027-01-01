@@ -85,7 +85,8 @@ namespace ProjectZ.Core.Lan
         Burning = 2097152,
 
         /// <summary>Sits in a bear trap.</summary>
-        Trapped = 4194304
+        Trapped = 4194304,
+        OnLadder = 8388608
     }
 
     /// <summary>What somebody does at a car.</summary>
@@ -191,6 +192,9 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Goes up with every lightning.</summary>
         public byte Strikes;
+
+        /// <summary>Which part of the three lists below it carries, see GameMessages.PartOf. The rest is empty.</summary>
+        public byte Part;
 
         /// <summary>One bit per loot box, set when it is empty.</summary>
         public readonly ulong[] EmptyLoot = new ulong[GameMessages.MaxLootBoxes / 64];
@@ -352,21 +356,27 @@ namespace ProjectZ.Core.Lan
         public const int ZombiesPerPacket = 90;
 
         /// <summary>Keeps the list of structures within one packet.</summary>
-        public const int MaxStructures = 384;
+        public const int MaxStructures = 640;
 
         /// <summary>Keeps the list of dropped items within one packet.</summary>
         public const int MaxDrops = 100;
 
         /// <summary>One bit each in WorldSnapshot.BrokenWindows.</summary>
-        public const int MaxWindows = 320;
+        public const int MaxWindows = 640;
 
         /// <summary>One bit each in WorldSnapshot.FelledTrees.</summary>
-        public const int MaxTrees = 2048;
+        public const int MaxTrees = 3072;
 
         /// <summary>One bit each in WorldSnapshot.EmptyLoot.</summary>
-        public const int MaxLootBoxes = 1536;
+        public const int MaxLootBoxes = 3072;
 
-        public const int MaxCars = 24;
+        public const int MaxCars = 32;
+
+        /// <summary>A snapshot carries only one of so many parts of the three lists of bits, in turns.</summary>
+        public const int WorldParts = 4;
+
+        /// <summary>The part of a list of this length that belongs to one of the turns.</summary>
+        public static (int From, int To) PartOf(int length, int part) => (length * part / WorldParts, length * (part + 1) / WorldParts);
         private const float CarYawSteps = 100f;
         private const float CarSpeedSteps = 6f;
 
@@ -381,7 +391,8 @@ namespace ProjectZ.Core.Lan
         private const byte OpenDoor = 128;
         private const byte QuietDoor = 64;
 
-        private const float CentimetresPerMetre = 100f;
+        // Two centimetres, so that two bytes reach 655 m from the middle of the town.
+        private const float StepsPerMetre = 50f;
         // Height of a zombie in one byte.
         private const float HeightSteps = 20f;
         private const float MaxHeight = 255f / HeightSteps;
@@ -475,9 +486,13 @@ namespace ProjectZ.Core.Lan
             writer.Write((ushort)world.Day);
             writer.Write(world.Hour);
             writer.Write(world.Kills);
-            foreach (ulong bits in world.EmptyLoot) writer.Write(bits);
-            foreach (ulong bits in world.BrokenWindows) writer.Write(bits);
-            foreach (ulong bits in world.FelledTrees) writer.Write(bits);
+            writer.Write(world.Part);
+            foreach (ulong[] list in new[] { world.EmptyLoot, world.BrokenWindows, world.FelledTrees })
+            {
+                (int from, int to) = PartOf(list.Length, world.Part);
+                for (int i = from; i < to; i++) writer.Write(list[i]);
+            }
+
             writer.Write(world.Hordes);
             writer.Write(world.HordeDirection);
             writer.Write((byte)world.Weather);
@@ -510,8 +525,8 @@ namespace ProjectZ.Core.Lan
             writer.Write((byte)Math.Min(world.Cars.Count, MaxCars));
             foreach (CarSnapshot car in world.Cars.Take(MaxCars))
             {
-                writer.Write((short)Math.Round(car.X * CentimetresPerMetre));
-                writer.Write((short)Math.Round(car.Z * CentimetresPerMetre));
+                writer.Write((short)Math.Round(car.X * StepsPerMetre));
+                writer.Write((short)Math.Round(car.Z * StepsPerMetre));
                 writer.Write((ushort)Math.Round((car.Yaw % 360f + 360f) % 360f * CarYawSteps));
                 writer.Write((sbyte)Math.Round(Math.Max(-MaxCarSpeed, Math.Min(MaxCarSpeed, car.Speed)) * CarSpeedSteps));
                 writer.Write(PackShare(car.Fuel));
@@ -532,8 +547,8 @@ namespace ProjectZ.Core.Lan
                 ZombieSnapshot zombie = crowd.Zombies[i];
                 writer.Write(zombie.Id);
                 writer.Write(zombie.Type);
-                writer.Write((short)Math.Round(zombie.X * CentimetresPerMetre));
-                writer.Write((short)Math.Round(zombie.Z * CentimetresPerMetre));
+                writer.Write((short)Math.Round(zombie.X * StepsPerMetre));
+                writer.Write((short)Math.Round(zombie.Z * StepsPerMetre));
                 writer.Write((byte)Math.Round(Math.Max(0f, Math.Min(zombie.Y, MaxHeight)) * HeightSteps));
                 writer.Write(PackYaw(zombie.Yaw));
                 writer.Write((byte)((byte)zombie.State | (zombie.IsBurning ? BurningBit : 0)));
@@ -558,8 +573,8 @@ namespace ProjectZ.Core.Lan
                     {
                         Id = reader.ReadUInt16(),
                         Type = reader.ReadByte(),
-                        X = reader.ReadInt16() / CentimetresPerMetre,
-                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        X = reader.ReadInt16() / StepsPerMetre,
+                        Z = reader.ReadInt16() / StepsPerMetre,
                         Y = reader.ReadByte() / HeightSteps,
                         Yaw = reader.ReadByte() / YawSteps,
                         State = ReadState(reader, out bool isBurning),
@@ -582,9 +597,14 @@ namespace ProjectZ.Core.Lan
                 read.Day = Math.Max(1, (int)reader.ReadUInt16());
                 read.Hour = ReadFinite(reader);
                 read.Kills = reader.ReadInt32();
-                for (int i = 0; i < read.EmptyLoot.Length; i++) read.EmptyLoot[i] = reader.ReadUInt64();
-                for (int i = 0; i < read.BrokenWindows.Length; i++) read.BrokenWindows[i] = reader.ReadUInt64();
-                for (int i = 0; i < read.FelledTrees.Length; i++) read.FelledTrees[i] = reader.ReadUInt64();
+                read.Part = reader.ReadByte();
+                if (read.Part >= WorldParts) throw new FormatException("Unknown part of the world");
+                foreach (ulong[] list in new[] { read.EmptyLoot, read.BrokenWindows, read.FelledTrees })
+                {
+                    (int from, int to) = PartOf(list.Length, read.Part);
+                    for (int i = from; i < to; i++) list[i] = reader.ReadUInt64();
+                }
+
                 read.Hordes = reader.ReadByte();
                 read.HordeDirection = reader.ReadByte();
                 read.Weather = (WeatherKind)reader.ReadByte();
@@ -632,8 +652,8 @@ namespace ProjectZ.Core.Lan
                 {
                     var car = new CarSnapshot
                     {
-                        X = reader.ReadInt16() / CentimetresPerMetre,
-                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        X = reader.ReadInt16() / StepsPerMetre,
+                        Z = reader.ReadInt16() / StepsPerMetre,
                         Yaw = reader.ReadUInt16() / CarYawSteps,
                         Speed = reader.ReadSByte() / CarSpeedSteps,
                         Fuel = reader.ReadByte() / 255f,
@@ -782,8 +802,8 @@ namespace ProjectZ.Core.Lan
                 {
                     writer.Write(structure.Id);
                     writer.Write(structure.Type);
-                    writer.Write((short)Math.Round(structure.X * CentimetresPerMetre));
-                    writer.Write((short)Math.Round(structure.Z * CentimetresPerMetre));
+                    writer.Write((short)Math.Round(structure.X * StepsPerMetre));
+                    writer.Write((short)Math.Round(structure.Z * StepsPerMetre));
                     writer.Write((byte)(structure.Turn | (structure.IsOpen ? OpenDoor : 0)
                         | (structure.IsQuiet ? QuietDoor : 0)));
                     writer.Write(PackShare(structure.Health));
@@ -803,8 +823,8 @@ namespace ProjectZ.Core.Lan
                     {
                         Id = reader.ReadUInt16(),
                         Type = reader.ReadByte(),
-                        X = reader.ReadInt16() / CentimetresPerMetre,
-                        Z = reader.ReadInt16() / CentimetresPerMetre,
+                        X = reader.ReadInt16() / StepsPerMetre,
+                        Z = reader.ReadInt16() / StepsPerMetre,
                         Turn = reader.ReadByte(),
                         Health = reader.ReadByte() / 255f
                     };
@@ -826,9 +846,9 @@ namespace ProjectZ.Core.Lan
                 writer.Write(drop.Id);
                 writer.Write(drop.Item);
                 writer.Write(drop.Count);
-                writer.Write((short)Math.Round(drop.X * CentimetresPerMetre));
-                writer.Write((short)Math.Round(drop.Y * CentimetresPerMetre));
-                writer.Write((short)Math.Round(drop.Z * CentimetresPerMetre));
+                writer.Write((short)Math.Round(drop.X * StepsPerMetre));
+                writer.Write((short)Math.Round(drop.Y * StepsPerMetre));
+                writer.Write((short)Math.Round(drop.Z * StepsPerMetre));
             }
         });
 
@@ -845,9 +865,9 @@ namespace ProjectZ.Core.Lan
                         Id = reader.ReadUInt16(),
                         Item = reader.ReadByte(),
                         Count = reader.ReadUInt16(),
-                        X = reader.ReadInt16() / CentimetresPerMetre,
-                        Y = reader.ReadInt16() / CentimetresPerMetre,
-                        Z = reader.ReadInt16() / CentimetresPerMetre
+                        X = reader.ReadInt16() / StepsPerMetre,
+                        Y = reader.ReadInt16() / StepsPerMetre,
+                        Z = reader.ReadInt16() / StepsPerMetre
                     });
                 }
             });

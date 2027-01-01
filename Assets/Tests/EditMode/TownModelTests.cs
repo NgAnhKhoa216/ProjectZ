@@ -43,7 +43,7 @@ namespace ProjectZ.Tests
                 {
                     Assert.That(TownLooks.Of(part.Key).Metres, Is.GreaterThan(0f));
                     Assert.That(part.Value.Uvs.Count / 2, Is.EqualTo(part.Value.Positions.Count / 3));
-                    Assert.That(part.Value.Positions.All(value => Math.Abs(value) < TownLand.HalfWidth + 62f), Is.True, $"{part.Key}");
+                    Assert.That(part.Value.Positions.All(value => Math.Abs(value) < TownLand.HalfDepth + 62f), Is.True, $"{part.Key}");
                 }
             }
         }

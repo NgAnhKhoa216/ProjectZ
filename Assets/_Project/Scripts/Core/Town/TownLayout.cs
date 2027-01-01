@@ -130,7 +130,35 @@ namespace ProjectZ.TownPlan
         // On the floor, where nobody bumps into them.
         Clothes,
         Bottles,
-        Books
+        Books,
+
+        // Large things of factories, prisons and shops, drawn by PlantModel.
+        BunkBed,
+        CellBars,
+        TallRack,
+        Conveyor,
+        Press,
+        Turbine,
+        Console,
+        CarLift,
+        CanteenTable,
+        Cubicle,
+        ClothesRack,
+        Checkout,
+        WeightBench,
+        WashBrush,
+
+        // The same outside. Only add at the end.
+        FuelPump,
+        Transformer,
+        CoolingTower,
+        Smokestack,
+        StorageTank,
+        Generator,
+        Dumpster,
+        Floodlight,
+        Hoop,
+        Ladder
     }
 
     public enum Place
@@ -412,33 +440,15 @@ namespace ProjectZ.TownPlan
         public TownLayout()
         {
             startingZombies.AddRange(OldZombies);
-            AddHomes();
-            AddMarket();
-            AddClinic();
-            AddWarehouse();
-            AddCheckpoint();
+            AddOldTown();
             AddStreets();
-            AddGasStation();
-            AddPoliceStation();
-            AddFarm();
-            AddCamp();
-            AddSchool();
-            AddApartments();
-            AddHospital();
-            AddSuburb();
-            AddChurch();
-            AddFactory();
-            AddGarage();
-            AddMotel();
-            AddDiner();
-            AddFuelStop();
-            AddMilitaryBase();
-            AddCabin();
             AddForest();
-            AddFurniture();
-            firstNewRoof = roofs.Count;
             AddOutskirts();
             AddLandmarks();
+            AddIndustry();
+            AddSouthTown();
+            // Those who were in the street before there was a house.
+            startingZombies.RemoveAll(spot => System.Array.IndexOf(OldZombies, spot) >= 0 && (spot.Y > 0f || IsBelowRoof(spot.X, spot.Z)));
             FurnishEverything();
             // Last, because they keep away from everything else.
             AddStreetThings();
@@ -497,36 +507,32 @@ namespace ProjectZ.TownPlan
         /// <summary>Row in the texture, middle of the board, and whether it faces south. Otherwise west.</summary>
         public IReadOnlyList<(int Name, float X, float Z, bool FacesSouth)> SignBoards => signBoards;
 
-        private readonly List<(int Name, float X, float Z, bool FacesSouth)> signBoards = new List<(int, float, float, bool)>
-        {
-            (0, 20f, 17.75f, true), (1, 12.75f, -29f, false), (2, -55f, 6.75f, true), (3, 44f, 52.75f, true),
-            (4, 11.75f, 60f, false), (5, -28f, -37.25f, true), (6, 46.75f, -33f, false),
-            (8, 38f, 93.75f, true), (9, 87.75f, 38f, false), (10, 88.75f, -22f, false), (7, 42f, -102.75f, true),
-            (11, -31.5f, -101.75f, true), (4, 11.75f, -118f, false)
-        };
+        private readonly List<(int Name, float X, float Z, bool FacesSouth)> signBoards = new List<(int, float, float, bool)>();
 
         public IReadOnlyList<(Place Place, Spot Spot)> Loot => loot;
 
         /// <summary>The two main roads, the ring around the old town, and those of the outskirts.</summary>
         public static IReadOnlyList<Road> Roads { get; } = new[]
         {
-            new Road(0f, 0f, 430f, false), new Road(17f, 0f, 498f, true),
+            new Road(0f, 0f, 760f, false), new Road(17f, 0f, 498f, true),
             new Road(0f, Ring, (Ring + Road.Half) * 2f, true), new Road(0f, -Ring, (Ring + Road.Half) * 2f, true),
             new Road(Ring, 0f, (Ring + Road.Half) * 2f, false), new Road(-Ring, 0f, (Ring + Road.Half) * 2f, false),
             new Road(West, -10f, 240f, false), new Road(East, 0f, 250f, false),
             new Road(169f, 70f, 186f, true), new Road(169f, -64f, 186f, true),
-            new Road(0f, North, 246f, true, true), new Road(0f, South, 306f, true, true),
-            new Road(-200f, 95f, 100f, true, true), new Road(-203f, -95f, 106f, true, true)
+            new Road(-2.5f, North, 251f, true, true), new Road(0f, South, 306f, true, true),
+            new Road(-200f, 95f, 100f, true, true), new Road(-203f, -95f, 106f, true, true),
+            new Road(-5f, Industry, 390f, true), new Road(-5f, SouthTown, 390f, true),
+            new Road(-128f, 242.5f, 135f, false, true), new Road(130f, -245f, 130f, false, true)
         };
 
         /// <summary>At the back wall of the police station, where it is seen from the south.</summary>
-        public Spot Radio { get; } = new Spot(-54.1f, 20.4f);
+        public Spot Radio { get; } = new Spot(-57f, 20.4f);
 
         /// <summary>Where the helicopter lands. Nothing stands within the reach of its rotor.</summary>
         public Spot Landing { get; } = new Spot(-113.5f, -42.5f);
 
         /// <summary>The nearest one to the start has only a little fuel. Only add at the end, because saved games count them.</summary>
-        public IReadOnlyList<ParkedCar> Cars { get; } = OldCars.Concat(FarCars).ToArray();
+        public IReadOnlyList<ParkedCar> Cars { get; } = OldCars.Concat(FarCars).Concat(NewCars).ToArray();
 
         private static ParkedCar[] OldCars => new[]
         {
@@ -545,7 +551,7 @@ namespace ProjectZ.TownPlan
         };
 
         /// <summary>Where zombies appear during play.</summary>
-        public IReadOnlyList<Spot> SpawnPoints { get; } = OldSpawnPoints.Concat(FarSpawnPoints).ToArray();
+        public IReadOnlyList<Spot> SpawnPoints { get; } = OldSpawnPoints.Concat(FarSpawnPoints).Concat(NewSpawnPoints).ToArray();
 
         private static Spot[] OldSpawnPoints => new[]
         {
@@ -588,7 +594,7 @@ namespace ProjectZ.TownPlan
         };
 
         /// <summary>Where animals live. Deer keep to the fields, and wolves and bears to the woods.</summary>
-        public IReadOnlyList<(Species Species, Spot Spot, int Count)> AnimalHomes { get; } = OldAnimals.Concat(FarAnimals).ToArray();
+        public IReadOnlyList<(Species Species, Spot Spot, int Count)> AnimalHomes { get; } = OldAnimals.Concat(FarAnimals).Concat(NewAnimals).ToArray();
 
         private static (Species, Spot, int)[] OldAnimals => new[]
         {
@@ -604,295 +610,90 @@ namespace ProjectZ.TownPlan
             (Species.Deer, new Spot(110f, 74f), 2)
         };
 
-        private void AddHomes()
+        private void AddOldTown()
         {
-            Paint(Look.SidingWhite, Look.ShinglesBrown, true);
-            AddBuilding(-36f, 34f, 12f, 10f, Door(Side.South, 2f, 2f), Window(Side.East, 1f, 2f));
-            AddUpperFloors(1, Side.North, -40.65f, 1f, Window(Side.South, -2f, 2f), Window(Side.East, 1f, 2f));
-            AddWall(-36f, 36f, WallThickness, 6f);
-            AddLoot(Place.Home, -41f, 30.2f);
-            AddLoot(Place.Home, -32f, 31f, StoreyHeight);
-            AddLoot(Place.Home, -31.5f, 38f);
+            AddHomeAt(-36f, 34f, Side.South);
+            // One with a flat roof and stairs up to it.
+            AddPlan(HallHome, -16f, 34f, Side.South, false, Look.BrickRed, Look.RoofTar, false);
+            AddStairs(-16f - 8f - 0.15f - Flight.Width / 2f, 32f, 0f, 1f);
+            AddLoot(Place.Home, -11f, 38f, RoofTop);
+            AddHomeAt(-36f, 14f, Side.South);
+            AddHomeAt(-15f, 13f, Side.South);
 
-            Paint(Look.BrickRed, Look.RoofTar, false);
-            AddBuilding(-16f, 34f, 12f, 10f, Door(Side.South, -2f, 2f), Door(Side.North, 3f, 2f),
-                Window(Side.East, 1f, 2f));
-            AddStairs(-23.05f, 32f, 0f, 1f);
-            AddLoot(Place.Home, -13f, 36f, RoofTop);
-            AddWall(-19f, 34f, 6f, WallThickness);
-            AddLoot(Place.Home, -21f, 38f);
-            AddLoot(Place.Home, -11f, 30.5f);
-
-            Paint(Look.SidingGreen, Look.ShinglesDark, true);
-            AddBuilding(-36f, 14f, 12f, 10f, Door(Side.North, 2f, 2f), Door(Side.East, 0f, 2f),
-                Window(Side.West, 2f, 2f));
-            AddWall(-36f, 12f, WallThickness, 6f);
-            AddLoot(Place.Home, -41f, 10f);
-            AddLoot(Place.Home, -31.5f, 10f);
-
-            Paint(Look.SidingBlue, Look.ShinglesBrown, true);
-            AddBuilding(-15f, 13f, 10f, 8f, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f),
-                Window(Side.West, 0f, 2f));
-            AddLoot(Place.Home, -19f, 16f);
-        }
-
-        private void AddMarket()
-        {
-            Paint(Look.BrickRed, Look.RoofTar, false);
-            AddBuilding(26f, 28f, 28f, 20f, Door(Side.South, -6f, 4f), Door(Side.North, 8f, 2f));
+            AddPlan(Supermarket, 26f, 28f, Side.South);
             AddStairs(10.95f, 22f, 0f, 1f);
             AddLoot(Place.Market, 36f, 34f, RoofTop);
-            AddLoot(Place.Market, 13.2f, 37f);
-            AddLoot(Place.Market, 20.5f, 37f);
-            AddLoot(Place.Market, 25.5f, 37f);
-            AddLoot(Place.Market, 39f, 37f);
-            AddLoot(Place.Market, 39f, 19.2f);
-            AddLoot(Place.Market, 13.2f, 26f);
-            // Every shelf is searched in three parts.
-            for (int i = 0; i < 12; i++) AddLoot(Place.MarketShelf, 18f + i / 3 * 5f, 26f + i % 3 * 3f);
-        }
+            AddPlan(TownClinic, 26f, -26f, Side.North);
+            AddPlan(Depot, -28f, -27f, Side.North);
 
-        private void AddClinic()
-        {
-            Paint(Look.SidingWhite, Look.RoofTar, false);
-            AddBuilding(26f, -26f, 26f, 18f, Door(Side.North, 0f, 4f), Door(Side.East, 4f, 2f));
-            AddUpperFloors(1, Side.North, 29.5f, 1f, Window(Side.South, -6f, 3f), Window(Side.South, 6f, 3f),
-                Window(Side.East, 0f, 2f), Window(Side.West, 0f, 2f));
-            AddWall(26f, -29.5f, WallThickness, 10.5f, StoreyHeight);
-            AddLoot(Place.Clinic, 15f, -33f, StoreyHeight);
-            AddLoot(Place.Clinic, 37f, -33f, StoreyHeight);
-            // Two back rooms, each behind its own door.
-            AddWall(15.5f, -26f, 5f, WallThickness);
-            AddWall(26f, -26f, 12f, WallThickness);
-            AddWall(36.5f, -26f, 5f, WallThickness);
-            AddWall(26f, -30.5f, WallThickness, 9f);
+            // The checkpoint and the camp behind it.
+            foreach ((float x, float z, float depth) in new[] { (38f, 5.5f, 6f), (38f, -5.5f, 6f), (32f, 2.5f, 3f), (52f, 5f, 5f), (52f, -5f, 5f) }) blocks.Add(new Block(BlockKind.Barrier, x, z, 0.8f, depth, 1f));
+            blocks.Add(new Block(BlockKind.Crate, 63f, 4f, 2f, 2f, 1.3f));
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Side front = side > 0f ? Side.South : Side.North;
+                AddHouse(Place.Checkpoint, 43f, side * 9.5f, 7f, 6f, front, 0, Look.Concrete, Look.RoofTar, false);
+                AddHouse(Place.Camp, 59f, side * 11.5f, 12f, 8f, front, 0, Look.BarnRed, Look.ShinglesBrown, true);
+            }
 
-            AddLoot(Place.Clinic, 14.2f, -34f);
-            AddLoot(Place.Clinic, 24.5f, -34f);
-            AddLoot(Place.Clinic, 27.5f, -34f);
-            AddLoot(Place.Clinic, 37.8f, -34f);
-            AddLoot(Place.Clinic, 14.2f, -18.2f);
-        }
+            AddPlan(Station, 18f, 60f, Side.West);
+            AddPumps(8.3f, 60f, false);
+            AddPlan(PolicePost, -58f, 14f, Side.South);
+            AddCar(-54f, 3.6f, true);
 
-        private void AddWarehouse()
-        {
-            Paint(Look.MetalSheet, Look.MetalSheet, true);
-            AddBuilding(-28f, -27f, 28f, 20f, Door(Side.North, 6f, 4f), Door(Side.East, -4f, 4f));
-            blocks.Add(new Block(BlockKind.Crate, -35f, -24f, 4f, 2.5f, 2f));
-            blocks.Add(new Block(BlockKind.Crate, -33f, -33f, 2.5f, 4f, 2f));
-            blocks.Add(new Block(BlockKind.Crate, -25f, -30f, 5f, 2.5f, 2f));
-            blocks.Add(new Block(BlockKind.Crate, -26f, -20f, 2f, 2f, 1.3f));
-
-            AddLoot(Place.Warehouse, -41f, -36f);
-            AddLoot(Place.Warehouse, -29f, -36f);
-            AddLoot(Place.Warehouse, -15.2f, -36f);
-            AddLoot(Place.Warehouse, -41f, -18.2f);
-            AddLoot(Place.Warehouse, -29f, -26f);
-        }
-
-        private void AddCheckpoint()
-        {
-            blocks.Add(new Block(BlockKind.Barrier, 38f, 5.5f, 0.8f, 6f, 1f));
-            blocks.Add(new Block(BlockKind.Barrier, 38f, -5.5f, 0.8f, 6f, 1f));
-            blocks.Add(new Block(BlockKind.Barrier, 32f, 2.5f, 0.8f, 3f, 1f));
-
-            Paint(Look.Concrete, Look.RoofTar, false);
-            AddBuilding(43f, 9f, 8f, 6f, Door(Side.South, 0f, 2f));
-            AddLoot(Place.Checkpoint, 40f, 11f);
-            AddLoot(Place.Checkpoint, 46f, 11f);
-
-            AddBuilding(43f, -9f, 8f, 6f, Door(Side.North, 0f, 2f));
-            AddLoot(Place.Checkpoint, 40f, -11f);
-            AddLoot(Place.Checkpoint, 46f, -11f);
-        }
-
-        private void AddGasStation()
-        {
-            Paint(Look.SidingWhite, Look.RoofTar, false);
-            AddBuilding(18f, 60f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.South, 0f, 4f));
-            blocks.Add(new Block(BlockKind.Shelf, 18f, 62f, 5f, 1.2f, 1.7f));
-            blocks.Add(new Block(BlockKind.Barrier, 8f, 57f, 0.8f, 2f, 1.4f));
-            blocks.Add(new Block(BlockKind.Barrier, 8f, 63f, 0.8f, 2f, 1.4f));
-            AddCar(5.6f, 57f, false);
-            AddLoot(Place.GasStation, 23f, 63.5f);
-            AddLoot(Place.GasStation, 23f, 56.7f);
-            AddLoot(Place.GasStation, 13.2f, 63.5f);
-        }
-
-        private void AddPoliceStation()
-        {
-            Paint(Look.BrickTan, Look.RoofTar, false);
-            AddBuilding(-58f, 14f, 16f, 14f, Door(Side.South, 3f, 2f), Window(Side.East, 2f, 2f),
-                Window(Side.North, -3f, 2f));
-            AddUpperFloors(1, Side.South, -58.5f, -1f, Window(Side.North, 0f, 4f), Window(Side.East, 2f, 2f),
-                Window(Side.West, 2f, 2f));
-            AddLoot(Place.Police, -64f, 18.5f, StoreyHeight);
-            AddWall(-62.5f, 14f, 7f, WallThickness);
-            AddWall(-53f, 14f, 6f, WallThickness);
-            AddLoot(Place.Police, -65f, 20f);
-            AddLoot(Place.Police, -57f, 20f);
-            AddLoot(Place.Police, -51f, 20f);
-            AddLoot(Place.Police, -65f, 8f);
-            AddCar(-54f, 4f, true);
-        }
-
-        private void AddFarm()
-        {
-            // The barn, then the farmhouse, then a fenced field.
-            Paint(Look.BarnRed, Look.ShinglesDark, true);
-            AddBuilding(-18f, -60f, 18f, 12f, Door(Side.East, 0f, 4f), Door(Side.West, 0f, 2f));
-            blocks.Add(new Block(BlockKind.Crate, -19f, -56f, 5f, 2f, 1.8f));
-            blocks.Add(new Block(BlockKind.Crate, -15f, -64.5f, 4f, 1.8f, 1.8f));
-            AddLoot(Place.Farm, -25.8f, -65f);
-            AddLoot(Place.Farm, -25.8f, -55.2f);
-            AddLoot(Place.Farm, -10.5f, -65f);
-
-            Paint(Look.SidingWhite, Look.ShinglesDark, true);
-            AddBuilding(18f, -60f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.North, 0f, 2f),
-                Window(Side.East, 0f, 2f));
-            AddLoot(Place.Farm, 23f, -63.5f);
-            AddLoot(Place.Farm, 23f, -56.7f);
-
+            // The farm with its fenced field.
+            AddHouse(Place.Farm, -18f, -60f, 18f, 12f, Side.East, 0, Look.BarnRed, Look.ShinglesDark, true);
+            AddHomeAt(20f, -60f, Side.West);
             blocks.Add(new Block(BlockKind.Fence, 44f, -53f, 24f, 0.2f, 1.1f));
             blocks.Add(new Block(BlockKind.Fence, 56f, -59f, 0.2f, 12f, 1.1f));
+
+            AddPlan(SmallSchool, 44f, 60f, Side.South);
+            AddHouse(Place.Apartment, 53.5f, -33f, 16f, 13f, Side.West, 2, Look.BrickTan, Look.RoofTar, false);
+
+            AddPlan(TownHospital, 38f, 105f, Side.South);
+            AddCar(46f, 88f, true);
+            AddCar(22f, 88f, true);
+            AddCar(-2f, 101f, false);
+
+            foreach ((float x, float z) in new[] { (-22f, 94f), (-46f, 94f), (-70f, 94f), (-34f, 114f), (-60f, 114f) }) AddHomeAt(x, z, Side.South);
+            foreach (float x in new[] { -34f, -58f }) blocks.Add(new Block(BlockKind.Fence, x, 94f, 0.2f, 12f, 1.1f));
+            AddCar(-12f, 92f, false);
+            AddCar(-40f, 79f, true);
+
+            AddHouse(Place.Church, 102f, 104f, 12f, 20f, Side.South, 0, Look.SidingWhite, Look.ShinglesDark, true);
+            for (int i = 0; i < 12; i++) blocks.Add(new Block(BlockKind.Grave, 113f + i % 3 * 3.4f, 97f + i / 3 * 4.2f, 0.8f, 0.25f, 0.95f));
+
+            AddPlan(Works, 104f, 37f, Side.West);
+            blocks.Add(new Block(BlockKind.Crate, 124f, 30f, 2.5f, 2.5f, 1.8f));
+            AddCar(79f, 30f, false);
+            AddPlan(SmallGarage, 98f, -22f, Side.West);
+            foreach ((float x, float z) in new[] { (87f, -44f), (90.5f, -44f), (94f, -44.5f) }) AddCar(x, z, false);
+
+            AddPlan(Motel, 42f, -98f, Side.South);
+            AddCar(30f, -108f, false);
+            AddCar(50f, -107.5f, false);
+            AddPlan(Diner, -26f, -96f, Side.South);
+            AddCar(-13f, -100f, false);
+            AddPlan(Station, 18f, -118f, Side.West);
+            AddPumps(8.3f, -118f, false);
+
+            AddOldBase();
+            AddHouse(Place.Camp, -104f, 36f, 13f, 10f, Side.South, 0, Look.BarnRed, Look.ShinglesBrown, true);
         }
 
-        private void AddCamp()
+        private void AddOldBase()
         {
-            blocks.Add(new Block(BlockKind.Barrier, 52f, 5f, 0.8f, 5f, 1f));
-            blocks.Add(new Block(BlockKind.Barrier, 52f, -5f, 0.8f, 5f, 1f));
-            blocks.Add(new Block(BlockKind.Crate, 63f, 4.5f, 2f, 2f, 1.3f));
-
-            Paint(Look.BarnRed, Look.ShinglesBrown, true);
-            AddBuilding(59f, 11f, 12f, 7f, Door(Side.South, 0f, 2f));
-            AddLoot(Place.Camp, 54f, 13.5f);
-            AddLoot(Place.Camp, 64f, 13.5f);
-
-            AddBuilding(59f, -11f, 12f, 7f, Door(Side.North, 0f, 2f));
-            AddLoot(Place.Camp, 54f, -13.5f);
-            AddLoot(Place.Camp, 64f, -13.5f);
-        }
-
-        private void AddSchool()
-        {
-            // A corridor along the south side and two classrooms.
-            Paint(Look.BrickRed, Look.RoofTar, false);
-            AddBuilding(44f, 60f, 26f, 14f, Door(Side.South, 0f, 4f), Door(Side.East, -5f, 2f),
-                Window(Side.North, 0f, 6f), Window(Side.West, 2f, 2f));
-            AddUpperFloors(1, Side.South, 33f, 1f, Window(Side.North, -7f, 3f), Window(Side.North, 7f, 3f),
-                Window(Side.East, 2f, 2f), Window(Side.West, 2f, 2f));
-            AddWall(44f, 62f, WallThickness, 9.7f, StoreyHeight);
-            AddLoot(Place.School, 33f, 65.5f, StoreyHeight);
-            AddLoot(Place.School, 55f, 65.5f, StoreyHeight);
-            AddWall(34f, 57f, 6f, WallThickness);
-            AddWall(44f, 57f, 10f, WallThickness);
-            AddWall(54f, 57f, 6f, WallThickness);
-            AddWall(44f, 62f, WallThickness, 10f);
-            AddLoot(Place.School, 32f, 66f);
-            AddLoot(Place.School, 42f, 65f);
-            AddLoot(Place.School, 46.5f, 65f);
-            AddLoot(Place.School, 56f, 66f);
-        }
-
-        private void AddApartments()
-        {
-            Paint(Look.BrickTan, Look.RoofTar, false);
-            AddBuilding(54f, -33f, 14f, 12f, Door(Side.West, 0f, 2f), Door(Side.North, 4f, 2f),
-                Window(Side.South, -3f, 2f));
-            AddUpperFloors(2, Side.North, 49f, 1f, Window(Side.South, -3f, 2f), Window(Side.South, 3f, 2f),
-                Window(Side.East, 0f, 2f), Window(Side.West, -2f, 2f));
-            AddWall(57.5f, -33f, 6.7f, WallThickness);
-            AddWall(54f, -36f, WallThickness, 5.7f, StoreyHeight);
-            AddWall(54f, -36f, WallThickness, 5.7f, StoreyHeight * 2f);
-            AddLoot(Place.Apartment, 60f, -37.7f);
-            AddLoot(Place.Apartment, 48.2f, -37.7f);
-            AddLoot(Place.Apartment, 59.5f, -28.3f, StoreyHeight);
-            AddLoot(Place.Apartment, 48.2f, -36.5f, StoreyHeight);
-            AddLoot(Place.Apartment, 59.8f, -36.8f, StoreyHeight);
-            AddLoot(Place.Apartment, 59.4f, -30f, StoreyHeight * 2f);
-            AddLoot(Place.Apartment, 48.4f, -35.5f, StoreyHeight * 2f);
-            AddLoot(Place.Apartment, 57f, -38.2f, StoreyHeight * 2f);
-        }
-
-        private void AddFurniture()
-        {
-            // Homes.
-            Put(BlockKind.Sofa, -41.3f, 33.5f, 0.9f, 2f);
-            Put(BlockKind.Table, -31.4f, 31.8f, 1f, 1.5f);
-            Put(BlockKind.Counter, -34.6f, 38.4f, 2.2f, 0.7f);
-            Put(BlockKind.Bed, -40.8f, 30.2f, 2f, 1.5f, 1);
-            Put(BlockKind.Bed, -31f, 37.7f, 1.5f, 2f, 1);
-            Put(BlockKind.Table, -34.8f, 35f, 1.4f, 0.9f, 1);
-
-            Put(BlockKind.Bed, -20.8f, 35.2f, 2f, 1.5f);
-            Put(BlockKind.Sofa, -21.3f, 31.6f, 0.9f, 2f);
-            Put(BlockKind.Table, -14.4f, 31f, 1.4f, 0.9f);
-
-            Put(BlockKind.Bed, -40.8f, 12.6f, 2f, 1.5f);
-            Put(BlockKind.Sofa, -31.2f, 18.3f, 2f, 0.9f, 0, true);
-            Put(BlockKind.Counter, -35.4f, 11.2f, 0.7f, 2.2f);
-
-            Put(BlockKind.Bed, -11.1f, 15.7f, 1.5f, 2f);
-            Put(BlockKind.Table, -11.6f, 10.4f, 1.4f, 0.9f);
-            Put(BlockKind.Sofa, -18.6f, 9.7f, 2f, 0.9f);
-
-            Put(BlockKind.Bed, 13.3f, -63.4f, 2f, 1.5f);
-            Put(BlockKind.Table, 17f, -57.4f, 1.4f, 0.9f);
-            Put(BlockKind.Counter, 18.2f, -64f, 2.2f, 0.7f);
-
-            // The apartments, which are alike.
-            Put(BlockKind.Sofa, 53.4f, -38.4f, 2f, 0.9f);
-            Put(BlockKind.Counter, 60.4f, -30.6f, 0.7f, 2.2f);
-            for (int floor = 1; floor <= 2; floor++)
-            {
-                Put(BlockKind.Bed, 51.6f, -37.8f, 1.5f, 2f, floor);
-                Put(BlockKind.Table, 56.4f, -34.4f, 1.4f, 0.9f, floor);
-                Put(BlockKind.Sofa, 60.3f, floor == 1 ? -31.6f : -35.8f, 0.9f, 2f, floor, true);
-            }
-
-            // Work.
-            Put(BlockKind.Counter, 28f, 20.4f, 4f, 0.8f);
-            Put(BlockKind.Counter, 17.6f, -22.6f, 3f, 0.8f);
-            Put(BlockKind.Bed, 14f, -29.8f, 1f, 2f);
-            Put(BlockKind.Bed, 25.1f, -29f, 1f, 2f);
-            Put(BlockKind.Bed, 27f, -29f, 1f, 2f);
-            Put(BlockKind.Bed, 38f, -29.8f, 1f, 2f);
-            Put(BlockKind.Bed, 14.4f, -20.4f, 2f, 1f, 1);
-            Put(BlockKind.Bed, 14.4f, -23.4f, 2f, 1f, 1);
-            Put(BlockKind.Bed, 14.4f, -29f, 2f, 1f, 1);
-            Put(BlockKind.Bed, 37.6f, -22.6f, 2f, 1f, 1);
-            Put(BlockKind.Desk, 31f, -33.4f, 1.6f, 0.8f, 1);
-
-            Put(BlockKind.Desk, -63f, 17f, 1.6f, 0.8f);
-            Put(BlockKind.Desk, -53f, 17f, 1.6f, 0.8f);
-            Put(BlockKind.Desk, -52f, 10.6f, 1.6f, 0.8f);
-            Put(BlockKind.Desk, -53f, 12f, 1.6f, 0.8f, 1);
-            Put(BlockKind.Desk, -57f, 12f, 1.6f, 0.8f, 1);
-            Put(BlockKind.Table, -53.6f, 18f, 1.8f, 1f, 1);
-
-            foreach (float room in new[] { 0f, 13f })
-            {
-                foreach (float z in new[] { 59.4f, 62.6f })
-                {
-                    Put(BlockKind.Desk, 34.2f + room, z, 1.3f, 0.7f);
-                    Put(BlockKind.Desk, 40.6f + room, z, 1.3f, 0.7f);
-                    Put(BlockKind.Desk, 34.2f + room, z, 1.3f, 0.7f, 1);
-                    Put(BlockKind.Desk, 40.6f + room, z, 1.3f, 0.7f, 1);
-                }
-            }
-
-            Put(BlockKind.Counter, 20.6f, 57.6f, 2.2f, 0.7f);
-            Put(BlockKind.Desk, 43f, 11f, 1.6f, 0.8f);
-            Put(BlockKind.Desk, 43f, -11f, 1.6f, 0.8f);
-            foreach (float side in new[] { -1f, 1f })
-            {
-                Put(BlockKind.Bed, 57.6f, side * 13.6f, 2f, 1f);
-                Put(BlockKind.Bed, 60.8f, side * 13.6f, 2f, 1f);
-            }
-
-            Put(BlockKind.Hay, -24.6f, -58f, 1.4f, 0.9f);
-            Put(BlockKind.Hay, -12f, -55.2f, 1.4f, 0.9f);
-            Put(BlockKind.Hay, -22.4f, -64.8f, 1.4f, 0.9f);
+            const float west = -126f, east = -86f, north = -17f, south = -63f;
+            AddYard(west, east, south, north, 2.6f, (Side.East, 0f));
+            AddPlan(OldBarracks, -116f, -26f, Side.South);
+            AddPlan(OldBarracks, -116f, -54f, Side.North);
+            AddPlan(OldCommand, -95f, -25f, Side.South);
+            AddPlan(OldArmory, -95f, -55f, Side.North);
+            blocks.Add(new Block(BlockKind.Barrier, -83.4f, -36f, 0.8f, 2.4f, 1f));
+            blocks.Add(new Block(BlockKind.Barrier, -83.4f, -44f, 0.8f, 2.4f, 1f));
+            blocks.Add(new Block(BlockKind.Crate, -104f, -58f, 3f, 2f, 1.3f));
+            blocks.Add(new Block(BlockKind.Crate, -122f, -40f, 2f, 3f, 1.3f));
+            blocks.Add(new Block(BlockKind.Crate, -104.6f, -22f, 2.4f, 2.4f, 1.8f));
         }
 
         private void AddStreetThings()
@@ -992,225 +793,6 @@ namespace ProjectZ.TownPlan
             }
         }
 
-        private void AddHospital()
-        {
-            Paint(Look.SidingWhite, Look.RoofTar, false);
-            AddBuilding(38f, 105f, 34f, 22f, Window(Side.South, -10f, 4f), Door(Side.South, 0f, 4f),
-                Door(Side.West, -7f, 2f), Window(Side.North, 0f, 3f));
-            AddUpperFloors(1, Side.South, 45f, 1f, Window(Side.North, -11f, 3f), Window(Side.North, 0f, 3f),
-                Window(Side.North, 11f, 3f), Window(Side.West, 3f, 2f));
-            for (int floor = 0; floor < 2; floor++)
-            {
-                float level = floor * StoreyHeight;
-                // A corridor in the south, and three wards.
-                AddWall(23.6f, 101f, 4.8f, WallThickness, level);
-                AddWall(32.5f, 101f, 9f, WallThickness, level);
-                AddWall(43.5f, 101f, 9f, WallThickness, level);
-                AddWall(52.4f, 101f, 4.8f, WallThickness, level);
-                foreach (float x in new[] { 32.5f, 43.5f }) AddWall(x, 108.4f, WallThickness, 14.5f, level);
-                float aside = floor * 0.2f;
-                AddLoot(Place.Hospital, 22.3f + aside, 115f, level);
-                AddLoot(Place.Hospital, 31.3f - aside, 115f, level);
-                AddLoot(Place.Hospital, 44.7f + aside, 115f, level);
-                AddLoot(Place.Hospital, 53.6f - aside, 115f, level);
-                foreach (float z in new[] { 104.6f, 108f, 111.4f })
-                {
-                    Put(BlockKind.Bed, 22.5f, z, 2f, 1f, floor);
-                    Put(BlockKind.Bed, 34f, z, 2f, 1f, floor);
-                    Put(BlockKind.Bed, 53.4f, z, 2f, 1f, floor);
-                }
-            }
-
-            Put(BlockKind.Counter, 31f, 98.6f, 3f, 0.8f);
-            Put(BlockKind.Desk, 41.6f, 113f, 1.6f, 0.8f, 1);
-            AddCar(46f, 88f, true);
-            AddCar(22f, 88f, true);
-            AddCar(-2f, 101f, false);
-        }
-
-        private void AddSuburb()
-        {
-            AddHome(-22f, 94f, 12f, 10f, Look.SidingBlue, Look.ShinglesDark, 1f);
-            AddHome(-46f, 94f, 12f, 10f, Look.SidingWhite, Look.ShinglesBrown, -1f);
-            AddHome(-70f, 94f, 10f, 10f, Look.BrickRed, Look.ShinglesDark, 1f);
-            AddHome(-34f, 114f, 12f, 10f, Look.SidingGreen, Look.ShinglesBrown, -1f);
-            AddHome(-60f, 114f, 12f, 10f, Look.BrickTan, Look.ShinglesDark, 1f);
-            foreach (float x in new[] { -34f, -58f }) blocks.Add(new Block(BlockKind.Fence, x, 94f, 0.2f, 12f, 1.1f));
-            AddCar(-12f, 92f, false);
-            AddCar(-40f, 79f, true);
-        }
-
-        /// <summary>One room with a door in the south. A side of -1 is its mirror image.</summary>
-        private void AddHome(float x, float z, float width, float depth, Look wall, Look roof, float side)
-        {
-            Paint(wall, roof, true);
-            AddBuilding(x, z, width, depth, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f), Window(Side.West, 0f, 2f));
-            float edge = width / 2f - 0.15f;
-            float back = depth / 2f - 0.15f;
-            AddLoot(Place.Home, x - side * (edge - 0.7f), z + back - 0.5f);
-            AddLoot(Place.Home, x + side * (edge - 0.7f), z - back + 0.6f);
-            Put(BlockKind.Bed, x + side * (edge - 1f), z + back - 1.2f, 1.5f, 2f);
-            Put(BlockKind.Counter, x, z + back - 0.5f, 2.2f, 0.7f);
-            Put(BlockKind.Sofa, x - side * (edge - 1.3f), z - back + 0.7f, 2f, 0.9f);
-        }
-
-        private void AddChurch()
-        {
-            Paint(Look.SidingWhite, Look.ShinglesDark, true);
-            AddBuilding(102f, 104f, 12f, 20f, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f), Window(Side.West, 0f, 2f));
-            for (int i = 0; i < 4; i++)
-            {
-                foreach (float side in new[] { -1f, 1f }) Put(BlockKind.Counter, 102f + side * 3.2f, 99.5f + i * 2.4f, 3.2f, 0.7f);
-            }
-
-            Put(BlockKind.Table, 102f, 110.6f, 2.4f, 1f);
-            AddLoot(Place.Church, 97.4f, 112.8f);
-            AddLoot(Place.Church, 106.6f, 112.8f);
-            for (int i = 0; i < 12; i++)
-            {
-                blocks.Add(new Block(BlockKind.Grave, 113f + i % 3 * 3.4f, 97f + i / 3 * 4.2f, 0.8f, 0.25f, 0.95f));
-            }
-        }
-
-        private void AddFactory()
-        {
-            Paint(Look.MetalSheet, Look.MetalSheet, true);
-            AddBuilding(104f, 38f, 32f, 34f, Door(Side.South, 10f, 2f), Door(Side.West, 0f, 4f));
-            // An office in the northeast.
-            AddWall(110f, 46.5f, WallThickness, 5f);
-            AddWall(110f, 53f, WallThickness, 3.6f);
-            AddWall(114.9f, 44f, 10f, WallThickness);
-            Put(BlockKind.Desk, 116f, 50f, 1.6f, 0.8f);
-            for (int i = 0; i < 3; i++)
-            {
-                blocks.Add(new Block(BlockKind.Shelf, 95f + i * 6f, 27f, 1.2f, 7f, 1.7f));
-                blocks.Add(new Block(BlockKind.Crate, 93f + i * 5.5f, 50f - i % 2 * 2f, 2.6f, 2.2f, 1.3f + i % 2 * 0.6f));
-            }
-
-            blocks.Add(new Block(BlockKind.Barrier, 104f, 38f, 8f, 1.4f, 1.1f));
-            AddLoot(Place.Factory, 89f, 54.2f);
-            AddLoot(Place.Factory, 100f, 54.2f);
-            AddLoot(Place.Factory, 118.8f, 54.2f);
-            AddLoot(Place.Factory, 111.6f, 54.2f);
-            AddLoot(Place.Factory, 118.8f, 34f);
-            AddLoot(Place.Factory, 89f, 21.8f);
-            AddLoot(Place.Factory, 104f, 21.8f);
-            blocks.Add(new Block(BlockKind.Crate, 124f, 30f, 2.5f, 2.5f, 1.8f));
-            AddCar(79f, 30f, false);
-        }
-
-        private void AddGarage()
-        {
-            Paint(Look.BrickRed, Look.RoofTar, false);
-            AddBuilding(98f, -22f, 18f, 14f, Door(Side.West, 0f, 4f), Door(Side.North, 6f, 2f), Window(Side.South, 0f, 4f));
-            // One that nobody will finish.
-            AddCar(99f, -25f, true);
-            Put(BlockKind.Counter, 97f, -15.7f, 5f, 0.8f);
-            AddLoot(Place.Garage, 90.2f, -15.8f);
-            AddLoot(Place.Garage, 106f, -28.2f);
-            AddLoot(Place.Garage, 106f, -20f);
-            AddLoot(Place.Garage, 90.2f, -28.2f);
-            AddCar(87f, -44f, false);
-            AddCar(90.5f, -44f, false);
-            AddCar(94f, -44.5f, false);
-        }
-
-        private void AddMotel()
-        {
-            const float roomWidth = 8f;
-            Paint(Look.SidingGreen, Look.RoofTar, false);
-            AddBuilding(42f, -98f, 40f, 9f, Door(Side.South, -16f, 2f), Door(Side.South, -8f, 2f), Door(Side.South, 0f, 2f),
-                Door(Side.South, 8f, 2f), Door(Side.South, 16f, 2f), Window(Side.East, 0f, 2f), Window(Side.West, 0f, 2f));
-            for (int i = 0; i < 5; i++)
-            {
-                float x = 26f + i * roomWidth;
-                if (i > 0) AddWall(x - roomWidth / 2f, -98f, WallThickness, 8.7f);
-                AddLoot(Place.Motel, x + 3f, -94.2f);
-                Put(BlockKind.Bed, x - 2.2f, -95f, 1.5f, 2f);
-                Put(BlockKind.Table, x + 2.8f, -101.3f, 1.4f, 0.9f);
-            }
-
-            AddCar(30f, -108f, false);
-            AddCar(50f, -107.5f, false);
-        }
-
-        private void AddDiner()
-        {
-            Paint(Look.BrickTan, Look.RoofTar, false);
-            AddBuilding(-26f, -96f, 18f, 11f, Door(Side.East, 0f, 2f), Window(Side.South, 2f, 5f), Window(Side.North, 0f, 4f));
-            Put(BlockKind.Counter, -28f, -93.4f, 7f, 0.8f);
-            foreach (float x in new[] { -32f, -27f, -22f }) Put(BlockKind.Table, x, -99.4f, 1.4f, 0.9f);
-            AddLoot(Place.Diner, -34f, -91.4f);
-            AddLoot(Place.Diner, -20f, -91.4f);
-            AddLoot(Place.Diner, -34f, -96f);
-            AddCar(-13f, -100f, false);
-        }
-
-        private void AddFuelStop()
-        {
-            Paint(Look.SidingWhite, Look.RoofTar, false);
-            AddBuilding(18f, -118f, 12f, 9f, Door(Side.West, 0f, 2f), Window(Side.South, 0f, 4f));
-            blocks.Add(new Block(BlockKind.Shelf, 18f, -116f, 5f, 1.2f, 1.7f));
-            blocks.Add(new Block(BlockKind.Barrier, 8.4f, -122f, 0.8f, 2f, 1.4f));
-            blocks.Add(new Block(BlockKind.Barrier, 8.4f, -114f, 0.8f, 2f, 1.4f));
-            Put(BlockKind.Counter, 20.6f, -120.4f, 2.2f, 0.7f);
-            AddLoot(Place.GasStation, 23f, -114.5f);
-            AddLoot(Place.GasStation, 23f, -121.4f);
-            AddLoot(Place.GasStation, 13.2f, -114.5f);
-        }
-
-        private void AddMilitaryBase()
-        {
-            const float west = -126f, east = -86f, north = -17f, south = -63f, gate = 7f;
-            const float height = 2.6f;
-            float length = (north - south - gate) / 2f;
-            blocks.Add(new Block(BlockKind.Fence, (west + east) / 2f, north, east - west, 0.3f, height));
-            blocks.Add(new Block(BlockKind.Fence, (west + east) / 2f, south, east - west, 0.3f, height));
-            blocks.Add(new Block(BlockKind.Fence, west, (north + south) / 2f, 0.3f, north - south, height));
-            blocks.Add(new Block(BlockKind.Fence, east, north - length / 2f, 0.3f, length, height));
-            blocks.Add(new Block(BlockKind.Fence, east, south + length / 2f, 0.3f, length, height));
-
-            Paint(Look.Concrete, Look.RoofTar, false);
-            AddBuilding(-116f, -26f, 14f, 8f, Door(Side.South, 0f, 2f));
-            AddBuilding(-116f, -54f, 14f, 8f, Door(Side.North, 0f, 2f));
-            AddBuilding(-95f, -25f, 10f, 8f, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f));
-            AddBuilding(-95f, -55f, 10f, 8f, Door(Side.North, 0f, 2f));
-            AddLoot(Place.Military, -122f, -22.8f);
-            AddLoot(Place.Military, -110f, -22.8f);
-            AddLoot(Place.Military, -122f, -57.2f);
-            AddLoot(Place.Military, -110f, -57.2f);
-            AddLoot(Place.Military, -99f, -21.8f);
-            AddLoot(Place.Military, -91f, -21.8f);
-            AddLoot(Place.Military, -99f, -58.2f);
-            AddLoot(Place.Military, -91f, -58.2f);
-            foreach (float x in new[] { -120.2f, -117.4f, -114.6f })
-            {
-                Put(BlockKind.Bed, x + 0.4f, -23.2f, 1f, 2f);
-                Put(BlockKind.Bed, x + 0.4f, -56.8f, 1f, 2f);
-            }
-
-            Put(BlockKind.Desk, -95f, -23f, 1.6f, 0.8f);
-            blocks.Add(new Block(BlockKind.Barrier, -83.4f, -36f, 0.8f, 2.4f, 1f));
-            blocks.Add(new Block(BlockKind.Barrier, -83.4f, -44f, 0.8f, 2.4f, 1f));
-            blocks.Add(new Block(BlockKind.Crate, -104f, -58f, 3f, 2f, 1.3f));
-            blocks.Add(new Block(BlockKind.Crate, -122f, -40f, 2f, 3f, 1.3f));
-            blocks.Add(new Block(BlockKind.Crate, -104f, -22f, 2.4f, 2.4f, 1.8f));
-        }
-
-        private void AddCabin()
-        {
-            Paint(Look.BarnRed, Look.ShinglesBrown, true);
-            AddBuilding(-104f, 36f, 12f, 9f, Door(Side.South, 0f, 2f), Window(Side.East, 0f, 2f));
-            AddLoot(Place.Camp, -109f, 39.8f);
-            AddLoot(Place.Camp, -99f, 39.8f);
-            AddLoot(Place.Camp, -109f, 32.4f);
-            Put(BlockKind.Bed, -102.4f, 39.2f, 2f, 1.5f);
-            Put(BlockKind.Table, -106f, 36f, 1.4f, 0.9f);
-        }
-
-        private void Put(BlockKind kind, float x, float z, float width, float depth, int floor = 0, bool isTurned = false) =>
-            blocks.Add(new Block(kind, x, z, width, depth, FurnitureHeight, floor * StoreyHeight, isGable: isTurned));
-
         /// <summary>
         /// Trees wherever nothing else is. The corners are real woods, and between the houses there are only a few.
         /// </summary>
@@ -1225,7 +807,7 @@ namespace ProjectZ.TownPlan
             foreach (Block block in blocks)
             {
                 // Furniture stands below a roof, where nothing grows anyway.
-                bool isIndoors = block.Kind >= BlockKind.Bed && (block.Kind < BlockKind.Container || block.Kind > BlockKind.Post) && block.Kind != BlockKind.Barrels && block.Kind != BlockKind.Pallet;
+                bool isIndoors = block.Kind >= BlockKind.Bed && !ThingModel.IsOutdoors(block.Kind) && block.Kind != BlockKind.Barrels && block.Kind != BlockKind.Pallet;
                 if (block.Bottom > 1f || isIndoors) continue;
                 for (int column = SquareOf(block.X - block.Width / 2f - reach); column <= SquareOf(block.X + block.Width / 2f + reach); column++)
                 {
@@ -1233,7 +815,7 @@ namespace ProjectZ.TownPlan
                 }
             }
 
-            for (int i = 0; i < 11000; i++)
+            for (int i = 0; i < 18000; i++)
             {
                 float x = (MeshShape.Noise(i * 2 + 40000) * 2f - 1f) * TownLand.HalfWidth;
                 float z = (MeshShape.Noise(i * 2 + 40001) * 2f - 1f) * TownLand.HalfDepth;
@@ -1276,6 +858,7 @@ namespace ProjectZ.TownPlan
                 foreach ((Species _, Spot home, int _) in AnimalHomes) if (IsNear(home.X, home.Z, 4f)) return false;
                 foreach (Block roof in roofs) if (IsInside(roof, 2f)) return false;
                 foreach (Block roof in walkableRoofs) if (IsInside(roof, 2f)) return false;
+                foreach (Block yard in paved) if (IsInside(yard, 0.6f)) return false;
                 foreach ((Place _, Spot box) in loot) if (IsNear(box.X, box.Z, 2.5f)) return false;
                 // Zombies climb through them.
                 foreach (Pane pane in panes) if (IsNear(pane.X, pane.Z, 3f)) return false;
@@ -1299,6 +882,7 @@ namespace ProjectZ.TownPlan
             foreach (Block block in blocks) if (block.Bottom < 1f && block.Kind != BlockKind.Tree) Take(block.X, block.Z, block.Width, block.Depth);
             foreach (Block roof in roofs) Take(roof.X, roof.Z, roof.Width, roof.Depth);
             foreach (Block roof in WalkableRoofs) Take(roof.X, roof.Z, roof.Width, roof.Depth);
+            foreach (Block yard in paved) Take(yard.X, yard.Z, yard.Width, yard.Depth);
             Take(Landing.X, Landing.Z, 11f, 11f);
             var free = new byte[(size * rows + 7) / 8];
             for (int i = 0; i < isTaken.Length; i++)
@@ -1341,8 +925,7 @@ namespace ProjectZ.TownPlan
             AddTree(-10.5f, -38f);
             AddTree(8f, -14f);
             AddTree(9f, 9f);
-            AddTree(-25f, 30f);
-            AddTree(-26f, 14f);
+            AddTree(-25f, 24f);
         }
 
         private static Opening Door(Side side, float offset, float width) => new Opening(side, offset, width, false);

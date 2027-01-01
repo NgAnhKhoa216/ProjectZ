@@ -116,6 +116,11 @@ namespace ProjectZ.Gameplay
         /// <summary>How long the climb takes that is going on, or for a teammate about.</summary>
         public float ClimbSeconds => climbSeconds > 0f ? climbSeconds : config.VaultSeconds;
 
+        /// <summary>The one it climbs right now. Null for a teammate.</summary>
+        private Ladder ladder;
+        public bool IsOnLadder => Has(PlayerCondition.OnLadder, ladder != null);
+        public bool IsGoingDown => ladder != null && ladder.IsTop;
+
         /// <summary>From the feet up to the edge, or 0 when only the host knows it.</summary>
         public float ClimbRise => climbSeconds > 0f ? climbTop - climbFrom.y : 0f;
 
@@ -274,6 +279,7 @@ namespace ProjectZ.Gameplay
                 if (Wounds.IsBleeding) condition |= PlayerCondition.Bleeding;
                 if (burnLeft > 0f) condition |= PlayerCondition.Burning;
                 if (Work == PlayerWork.Freeing) condition |= PlayerCondition.Trapped;
+                if (ladder != null) condition |= PlayerCondition.OnLadder;
                 if (Wounds.FindWorst(Treatment.Bandage).HasValue) condition |= PlayerCondition.NeedsBandage;
                 if (Wounds.FindWorst(Treatment.Disinfect).HasValue) condition |= PlayerCondition.NeedsDisinfectant;
                 if (Wounds.FindWorst(Treatment.Splint).HasValue) condition |= PlayerCondition.NeedsSplint;
@@ -1233,7 +1239,7 @@ namespace ProjectZ.Gameplay
             float speed = IsDown ? config.Knockdown.crawlSpeed : WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
             if (IsTreating) speed *= config.TreatSpeedFactor;
             fallen = 0f;
-            if (vertical.IsGrounded && !IsClimbing && !IsDown && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
+            if (vertical.IsGrounded && !IsClimbing && !IsDown && !TryStartLadder(intent) && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)
             {
                 airTime = 0f;
@@ -1274,7 +1280,7 @@ namespace ProjectZ.Gameplay
                 NoiseMade?.Invoke(transform.position, config.SprintNoiseRange);
             }
 
-            Vector3 aim = intent.AimPoint - transform.position;
+            Vector3 aim = ladder != null ? ladder.Direction : intent.AimPoint - transform.position;
             aim.y = 0f;
             transform.rotation = Quaternion.Euler(0f, Turning.Next(transform.eulerAngles.y, aim.x, aim.z, move.x, move.z,
                 config.TurnDegreesPerSecond, deltaTime), 0f);
@@ -1297,6 +1303,16 @@ namespace ProjectZ.Gameplay
 
             window.Smash();
             StartVault(landing.y, Ledge.TryFindFloor(controller, landing, out Vector3 floor) ? floor : landing);
+            return true;
+        }
+
+        private bool TryStartLadder(in PlayerIntent intent)
+        {
+            if (!(ReachableLoot is Ladder found) || !intent.Jump && !intent.Interact) return false;
+            ladder = found;
+            climbFrom = transform.position;
+            climbTime = 0f;
+            climbSeconds = LadderPath.SecondsFor(found.Height);
             return true;
         }
 
@@ -1335,6 +1351,17 @@ namespace ProjectZ.Gameplay
         {
             climbTime += deltaTime;
             float share = Mathf.Clamp01(climbTime / climbSeconds);
+            if (ladder != null)
+            {
+                // First to the place where the ladder begins.
+                PutAt(Vector3.Lerp(climbFrom, ladder.PlaceAt(share), Mathf.SmoothStep(0f, 1f, share / 0.08f)));
+                if (share < 1f) return;
+                ladder = null;
+                climbSeconds = 0f;
+                vertical.Land();
+                return;
+            }
+
             (float forward, float height) = ClimbPath.At(share, climbFrom.y, climbTop, climbTo.y);
             Vector3 position = Vector3.Lerp(climbFrom, climbTo, forward);
             position.y = height;

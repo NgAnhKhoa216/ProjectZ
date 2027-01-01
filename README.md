@@ -34,7 +34,7 @@ There are two weapon slots, and Q changes between them. Every level gives one po
 In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and
 scrap repairs the engine, both used from the bag while standing next to the car. It takes 4 seconds, and walking away stops it. A fuel can also fills a chainsaw in your hands.
 
-E also opens and closes doors and climbs through broken windows. A weapon breaks the glass, and so does jumping through. Doors are quieter while crouching or walking
+E also opens and closes doors, climbs through broken windows and up and down ladders. A weapon breaks the glass, and so does jumping through. Doors are quieter while crouching or walking
 slowly. Zombies cannot open them, but they break them down.
 
 In build mode: Tab picks a piece, the mouse wheel or R turns it in steps of 45 degrees, a click places it or repairs the one under the cursor for 1 wood, and F

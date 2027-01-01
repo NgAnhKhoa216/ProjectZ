@@ -21,6 +21,12 @@ namespace ProjectZ.Core
 
         /// <summary>From the middle to the east and west edge. 0 in a file from before the map got this large.</summary>
         public float townSize;
+
+        /// <summary>Which buildings stood there. 0 in a file from before all of them were built anew.</summary>
+        public int townPlan;
+
+        /// <summary>Raise it when buildings change, so that nobody wakes up inside of a wall.</summary>
+        public const int CurrentTownPlan = 1;
         public WeatherKind weather;
         public float weatherLeft;
         public float snow;

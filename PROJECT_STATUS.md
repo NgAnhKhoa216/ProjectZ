@@ -113,12 +113,13 @@ The release waits for these. The order is the wish of the project owner.
 | 13. Three beginnings, skills and roles | After the film the character crawls out of the plane, wakes up on the beach with a gull on the head, or runs from the exploding bunker. Space skips only the film. Each beginning has its own problem (wounds, half the water, smoke in the lungs) and weapon (crash axe, crowbar on the beach, fire extinguisher). The plane crashes on the ground, and a hacker opens the tank. Every level gives a point for one of 6 skills. Two weapon slots, Q changes between them. The inventory has squares, tabs and details. 6 roles in co-op with own clothes. New clothes for everybody. Fix: the edge of axes and machetes goes ahead in a swing. After a clip of the project owner: everything can be dragged both ways between bag, box, weapon slots, head and torso, and a filled place swaps. After more feedback: getting up goes over hands and knees or over sitting, the survivor wears the same clothes in the film of the bunker, things on the ground look like what they are, F closes a box that it emptied, and the lurker comes only at night and no longer stands still for somebody who walks up to it. Axes, crowbars, bats and extinguishers are carried on the shoulder and held with both hands, long blades are held low, and searching needs 1 m instead of 2. The crawl out of the plane moves elbows and knees, the crash axe lies next to the player and is held with both hands, and things are used straight out of an open box | Written, not run in Unity |
 | 14. Cars, guns and flying zombies | New models for all vehicles, parked cars (three shapes, some with an open bonnet and a missing wheel) and the six guns, cut from curved outlines. Three dashboards with needles, warning lamps and a clock. A zombie that a car kills flies and rolls as a ragdoll, and one that survives is thrown back. Fix: a guest in co-op sees black with a line until the host has said where everybody is, and no longer the team in the street. After a clip: fires have flames with a shape, and their light no longer blinks on the ground (at most 8 lamps light one thing, and only the 4 nearest fires have one). A searched box stays open behind the other tabs, and the health page uses medicine out of it. Nobody climbs or jumps up a wall and through a pitched roof any more, from inside or outside | Written, not run in Unity |
 | 15. Watch your back | The character sees only ahead, 62 degrees to each side and a little around the body. The rest is dark, and zombies there are not drawn, only heard. Climbing through windows and over fences takes 1.6 s (zombies 2.5 s) in one movement with hands on the edge and one leg after the other. Climbing onto something takes 1.1 to 2 s. A bear trap shuts around the leg: the character sits down and pulls it open for 5.5 s, also seen by teammates. Bare hands have poses of their own: bent arms for a run, fists for a fight, and punches with both hands. New models for knife, machete and chainsaw, and new pictures of guns and vehicles in the survival book. Fix: fire showed dark squares, because Unity freed the pictures of its particles after a scene was loaded (found in the code, not seen here) | Written, not run in Unity |
+| 16. Twice the size | The land goes on 160 m in the north and in the south (600 x 800 m). Industry in the north: power plant with cooling towers, turbines and transformers, a factory with two halls of machines, a warehouse, an army base, an auto shop, a gas station and a car wash. South town: a prison with two blocks of cells, a mall, a high school with a gym, the police headquarters and a pharmacy. Every building is new: 34 floor plans drawn with letters, with halls, rooms, cells, windows and furniture that fits. 24 new large things, such as conveyor belts, racks, bunks, car lifts and fuel pumps. Yards and parking lots are paved, tall fences are of wire, flat roofs have skylights and fans. 28 ladders lead to flat roofs (E). 141 buildings, 2757 places to search, 221 doors, 28 vehicles. The plan is made in a third of the time, and boxes and doors that do nothing cost no time any more. Old saved games open in the new town: players keep their things and are put on free ground, but boxes, doors and hidden radio parts are new. Needs Rebuild Town | Written, not run in Unity. Drawn from the real plan and looked at |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 299 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
+| `ProjectZ.Core` NUnit tests, run on .NET 8 and on Mono 6.8 | 302 passed, 0 failed. Includes a walk through the town layout and discovery over real UDP |
 | Discovery between isolated Linux network namespaces | Right room found in about 0.6 s, wrong code finds none, a shared code lists both rooms |
 | Type check per assembly against Unity 2021.1, with stubs for Input System, URP, UI documents and Netcode | Compiles |
 | Phase 1 play, EditMode tests, Windows and Linux builds | Works, reported by the project owner |
@@ -153,7 +154,7 @@ The release waits for these. The order is the wish of the project owner.
 
 - Zombies use stairs but do not climb. Broken glass does not come back. Structures can only be built on the ground.
 - Animals and zombies ignore each other. Deer have no sound.
-- 229 of 241 windows on the ground can be climbed by zombies. The giant and those without a leg cannot climb.
+- 527 of 539 windows on the ground can be climbed by zombies. The giant and those without a leg cannot climb.
 - Body armour does not wear out and cannot be taken off. There are no other clothes to find yet.
 - Grass does not move in the wind, and nobody can hide in it. Felled trees do not grow again, and their place stays
   a detour for zombies.
@@ -161,7 +162,9 @@ The release waits for these. The order is the wish of the project owner.
 - Whether a laptop keeps up with 120 zombies is not measured yet. Project Z > Speed Test now uses 110.
 - A shop sign stays visible when the wall behind it is hidden.
 - A broken town door does not come back, but players can build a new one.
-- 1310 of 1536 places to search, 315 of 320 windows, 22 of 24 vehicles and 127 of 384 structures (doors) are used by the town.
+- 2757 of 3072 places to search, 612 of 640 windows, 2681 of 3072 trees, 28 of 32 vehicles and 237 of 640 structures (doors and bear traps) are used by the town.
+- The new buildings in the north and in the south have one floor. Zombies do not climb ladders, and wait below.
+- Broken windows, empty boxes and felled trees reach a guest within four snapshots, which is a fifth of a second more.
 - Animals exist only within 100 m of a player. Hurt ones are healthy again when somebody comes back.
 - On a guest's computer a car follows the host about a tenth of a second late, because it is not predicted.
 - The helicopter is not solid. In Story mode a guest sees the mode only once the game starts.
@@ -181,8 +184,7 @@ The release waits for these. The order is the wish of the project owner.
 - Loot, weather and need numbers are first guesses and need playtesting.
 - Keyboard and mouse only. Blood stains differ a little between host and guests, and the oldest of 200 disappears.
 
-- An old saved game opens in the new town: its things and doors stay, but trees and furniture stand elsewhere, so somebody
-  can wake up inside of a wardrobe. A new game is better.
+- An old saved game opens in the new town, with new doors, boxes and hiding places. What was built inside of a new wall is gone.
 - The rooms are furnished by rules, not by hand. Some large halls look empty in a corner.
 - Nobody can swim. The water, the rocks and the wild forest are the end of the map.
 
@@ -206,7 +208,7 @@ The release waits for these. The order is the wish of the project owner.
 
 ## Next tasks
 
-1. Run **Project Z > Set Up Prototype**, then **Project Z > Rebuild Town** if that was not done since the town grew, and
+1. Run **Project Z > Rebuild Town**, which also does what Set Up Prototype does, because all buildings are new, and
    playtest the new districts, the cars and both modes, alone and with two computers. New builds, because the LAN
    version is 42. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.

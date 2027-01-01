@@ -114,7 +114,7 @@ namespace ProjectZ.Tests
             foreach ((Place place, Spot spot) in Town.Loot)
             {
                 (float width, float _, float depth) = FurnitureModel.LootSize(place, spot);
-                Block hit = Town.Blocks.FirstOrDefault(block =>
+                Block hit = BlocksAt(spot.X, spot.Z).FirstOrDefault(block =>
                     block.Bottom < spot.Y + 0.8f && block.Bottom + block.Height > spot.Y + 0.01f &&
                     Math.Abs(block.X - spot.X) < (block.Width + width) / 2f &&
                     Math.Abs(block.Z - spot.Z) < (block.Depth + depth) / 2f);
@@ -142,7 +142,7 @@ namespace ProjectZ.Tests
         [Test]
         public void Stairs_StartInReachAndEndAtTheRoof()
         {
-            Assert.That(Town.Flights.Count, Is.EqualTo(Town.WalkableRoofs.Count));
+            Assert.That(Town.Flights.Count + Town.Ladders.Count, Is.EqualTo(Town.WalkableRoofs.Count));
             foreach (Flight flight in Town.Flights)
             {
                 float x = flight.X - flight.DirectionX * 0.75f;
@@ -162,11 +162,25 @@ namespace ProjectZ.Tests
         }
 
         [Test]
+        public void Ladders_StandOnAWallAndLeadOntoARoof()
+        {
+            foreach (Climb ladder in Town.Ladders)
+            {
+                float x = ladder.X - ladder.DirectionX * Climb.Away, z = ladder.Z - ladder.DirectionZ * Climb.Away;
+                Assert.That(IsReachable(x, z, 0f), Is.True, $"foot ({x}, {z})");
+                float topX = ladder.X + ladder.DirectionX * Climb.Onto, topZ = ladder.Z + ladder.DirectionZ * Climb.Onto;
+                Assert.That(Town.WalkableRoofs.Any(roof => Inside(topX - roof.X, topZ - roof.Z, roof.Width, roof.Depth, -0.4f)), Is.True, $"top ({topX}, {topZ})");
+                Assert.That(Town.Blocks.Any(block => block.Bottom + block.Height > ladder.Height + 0.1f && Inside(topX - block.X, topZ - block.Z, block.Width, block.Depth, BodyRadius)), Is.False, $"top ({topX}, {topZ})");
+                Assert.That(Town.Panes.Any(pane => Math.Abs(pane.X - ladder.X) < 1.6f && Math.Abs(pane.Z - ladder.Z) < 1.6f), Is.False, $"a window behind ({x}, {z})");
+            }
+        }
+
+        [Test]
         public void Stairs_DoNotStandInAnythingElse()
         {
             foreach (Block stairs in Town.Blocks.Where(block => block.Kind == BlockKind.Stairs))
             {
-                foreach (Block other in Town.Blocks.Where(block => block.Kind != BlockKind.Stairs))
+                foreach (Block other in BlocksAt(stairs.X, stairs.Z).Where(block => block.Kind != BlockKind.Stairs))
                 {
                     bool isSameHeight = stairs.Bottom < other.Bottom + other.Height - 0.01f &&
                         other.Bottom < stairs.Bottom + stairs.Height - 0.01f;
@@ -278,7 +292,7 @@ namespace ProjectZ.Tests
             foreach (Block item in Town.Blocks.Where(block => block.Kind >= BlockKind.Bed))
             {
                 string name = $"{item.Kind} at ({item.X}, {item.Bottom}, {item.Z})";
-                foreach (Block other in Town.Blocks)
+                foreach (Block other in BlocksAt(item.X, item.Z))
                 {
                     if (other.Equals(item) || other.Bottom >= item.Bottom + 1f
                         || other.Bottom + other.Height <= item.Bottom + 0.01f) continue;
@@ -539,6 +553,34 @@ namespace ProjectZ.Tests
             }
         }
 
+        // By squares, because there are too many blocks to ask all of them every time.
+        private const float Square = 20f;
+        private static readonly Dictionary<(int, int), List<Block>> Squares = Sort();
+
+        private static Dictionary<(int, int), List<Block>> Sort()
+        {
+            var squares = new Dictionary<(int, int), List<Block>>();
+            foreach (Block block in Town.Blocks)
+            {
+                // Everything that could touch something large whose middle is in the square.
+                const float reach = 9f;
+                for (int i = ToSquare(block.X - block.Width / 2f - reach); i <= ToSquare(block.X + block.Width / 2f + reach); i++)
+                {
+                    for (int j = ToSquare(block.Z - block.Depth / 2f - reach); j <= ToSquare(block.Z + block.Depth / 2f + reach); j++)
+                    {
+                        if (!squares.TryGetValue((i, j), out List<Block> list)) squares.Add((i, j), list = new List<Block>());
+                        list.Add(block);
+                    }
+                }
+            }
+
+            return squares;
+        }
+
+        private static int ToSquare(float place) => (int)Math.Floor(place / Square);
+
+        private static IReadOnlyList<Block> BlocksAt(float x, float z) => Squares.TryGetValue((ToSquare(x), ToSquare(z)), out List<Block> list) ? list : new List<Block>();
+
         private static bool IsOnRoof(Spot spot) => Math.Abs(spot.Y - TownLayout.RoofTop) < 0.01f &&
             Town.WalkableRoofs.Any(roof => Inside(spot.X - roof.X, spot.Z - roof.Z, roof.Width, roof.Depth, 0f));
 
@@ -567,7 +609,7 @@ namespace ProjectZ.Tests
         {
             const int steps = 30;
             // Furniture to search is not in its own way.
-            Block[] near = Town.Blocks.Where(block => (block.X != target.X || block.Z != target.Z) && Inside(target.X - block.X, target.Z - block.Z, block.Width, block.Depth, 2f)
+            Block[] near = BlocksAt(target.X, target.Z).Where(block => (block.X != target.X || block.Z != target.Z) && Inside(target.X - block.X, target.Z - block.Z, block.Width, block.Depth, 2f)
                 && block.Bottom < target.Y + HeadHeight && block.Bottom + block.Height > target.Y + 0.01f).ToArray();
             for (int i = 0; i <= steps; i++)
             {

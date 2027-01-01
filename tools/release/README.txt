@@ -61,7 +61,9 @@ GOOD TO KNOW
 - Deep snow slows everybody, and cars get stuck: drive forward and back in turns.
   Find a house before a blizzard.
 - The map is large. Take a car, and look at it with M: a lake in the west, a harbour in
-  the east, forest in the north and farms in the south.
+  the east, forest and then industry with a power plant and an army base in the
+  north, and farms and then a town with a prison and a mall in the south.
+- Ladders on some walls lead to flat roofs (E). Zombies cannot climb them.
 - Zombies hear shots, breaking glass, doors and running. Crouch or walk slowly.
 - The stronger the gun, the further zombies hear it: a pistol 22 m, a shotgun 42 m,
   a hunting rifle 58 m, and a sniper rifle 75 m. The bag (I) shows it.

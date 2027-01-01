@@ -29,6 +29,7 @@ namespace ProjectZ.Gameplay
         private Action hidden;
 
         private bool isRestored;
+        private bool hasStarted;
         private bool? mirroredEmpty;
 
         public string Verb { get; private set; } = "Search";
@@ -70,6 +71,7 @@ namespace ProjectZ.Gameplay
 
         private void Start()
         {
+            hasStarted = true;
             if (isRestored) Paint();
             else Restock();
         }
@@ -152,6 +154,8 @@ namespace ProjectZ.Gameplay
 
         private void Paint()
         {
+            // There are thousands, and only an empty one has something to wait for.
+            if (hasStarted) enabled = IsEmpty && !mirroredEmpty.HasValue;
             if (closed != null) closed.SetActive(!IsEmpty);
             if (opened != null) opened.SetActive(IsEmpty);
             if (body == null) return;

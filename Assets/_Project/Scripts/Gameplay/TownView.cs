@@ -32,6 +32,9 @@ namespace ProjectZ.Gameplay
         [Tooltip("One for each Place, in the order of the enum.")]
         [SerializeField] private LootTable[] tables = new LootTable[0];
 
+        [Tooltip("The plan that doors and zombies of this scene were placed for. Rebuild Town sets it.")]
+        [SerializeField] private int plan;
+
         [Tooltip("Roofs and floors hide for this one.")]
         [SerializeField] private Transform viewer;
 
@@ -52,6 +55,9 @@ namespace ProjectZ.Gameplay
         /// <summary>The plan, which is the same on every computer.</summary>
         public static TownLayout Layout => layout ??= new TownLayout();
 
+        /// <summary>Whether the town is the open scene, and not the small arena.</summary>
+        public static bool IsOpen => ArenaNavMesh.World != null && ArenaNavMesh.World.GetComponent<TownView>() != null;
+
         private void Awake()
         {
             var watch = Stopwatch.StartNew();
@@ -59,6 +65,7 @@ namespace ProjectZ.Gameplay
             hasSnow = softSnow != null && hardSnow != null;
             bool isComplete = hasSnow && System.Enum.GetValues(typeof(Place)).Cast<Place>().All(place => TableOf(place) != null);
             if (!isComplete) Debug.LogError("The Town scene is older than the game, so some loot or the snow is missing. Run Project Z > Set Up Prototype.", this);
+            if (plan != SaveData.CurrentTownPlan) Debug.LogError("The Town scene was made for older buildings, so its doors and zombies are in the wrong places. Run Project Z > Rebuild Town.", this);
             // Its own copy, because its colour changes.
             if (hasSnow) softSnow = new Material(softSnow);
             Build();
@@ -134,6 +141,7 @@ namespace ProjectZ.Gameplay
             foreach (Flight flight in Layout.Flights.Concat(Layout.InnerFlights)) CreateSlope(town, flight);
             foreach ((Place place, Spot spot) in Layout.Loot) CreateLootBox(town, place, spot);
             foreach (Pane pane in Layout.Panes) CreatePane(town, pane);
+            foreach (Climb ladder in Layout.Ladders) CreateLadder(town, ladder);
             // Part of the town, because people walk on them.
             foreach (Block roof in Layout.WalkableRoofs) CreateRoof(town, roof, true);
             foreach (Block[] floor in Layout.Floors) CreateFloor(town, floor);
@@ -248,8 +256,7 @@ namespace ProjectZ.Gameplay
 
             if (!shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape)) shared.Add(key, shape = Join(create(), Vector3.zero));
             Put(look, shape.Mesh, shape.Materials);
-            // Furniture is inside.
-            if (block.Kind != BlockKind.Tree && (block.Kind < BlockKind.Container || block.Kind > BlockKind.Post)) return;
+            if (block.Kind != BlockKind.Tree && !ThingModel.IsOutdoors(block.Kind)) return;
             if (!treeSnow.TryGetValue(key, out Mesh snow)) treeSnow.Add(key, snow = MeshOf(TownModel.SnowOnTop(create())));
             AddSnow(look, snow, true);
         }
@@ -318,6 +325,23 @@ namespace ProjectZ.Gameplay
             Transform slope = CreateSolid(parent, "Slope", new Vector3(flight.X, flight.Y, flight.Z) + way / 2f - rotation * Vector3.up * (thickness / 2f),
                 new Vector3(Flight.Width, thickness, way.magnitude));
             slope.localRotation = rotation;
+        }
+
+        /// <summary>Two places to begin: at its foot, and on the roof. Its look belongs to the streets.</summary>
+        private static void CreateLadder(Transform parent, Climb ladder)
+        {
+            const float reach = 1.8f;
+            var foot = new Vector3(ladder.X, 0f, ladder.Z);
+            var direction = new Vector3(ladder.DirectionX, 0f, ladder.DirectionZ);
+            foreach (bool isTop in new[] { false, true })
+            {
+                Transform end = Child(parent, "Ladder", foot + direction * (isTop ? 0.45f : -0.3f) + Vector3.up * ((isTop ? ladder.Height : 0f) + reach / 2f));
+                end.localRotation = Quaternion.LookRotation(direction);
+                var area = end.gameObject.AddComponent<BoxCollider>();
+                area.isTrigger = true;
+                area.size = new Vector3(0.9f, reach, 0.5f);
+                end.gameObject.AddComponent<Ladder>().Setup(foot, direction, ladder.Height, isTop);
+            }
         }
 
         private void CreateLootBox(Transform parent, Place place, Spot spot)

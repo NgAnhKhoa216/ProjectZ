@@ -187,13 +187,16 @@ namespace ProjectZ.UI
             Point(page, "The ship", "It ran onto the beach in the east. Its hold is open. The crew never came out.");
             Point(page, "The harbour", "Containers and halls. Much scrap, wood and fuel, and hardly a place to hide.");
             Point(page, "The villages", "At the lake and in the south. Every house has a kitchen, and every kitchen had food once.");
+            Point(page, "Industry, far north", "Power plant, factory, warehouse, auto shop, and an army base with an armory.");
+            Point(page, "South town", "Prison, mall, high school, pharmacy, and the police headquarters. Full of food and guns, and full of them.");
+            Point(page, "Ladders", "On many flat roofs you are safe. They cannot climb, but they wait.");
             Point(page, "What is where", "Fridges hold food and water, wardrobes cloth, bathrooms medicine, sheds and racks scrap and wood, lockers bullets.");
         }
 
         private static void WriteTraps(VisualElement page)
         {
             Head(page, "What waits in the woods");
-            Entry(page, "BearTrap", "BEAR TRAP", 116f, "Hunters left them in the woods. One step breaks your leg, and the noise calls the dead. You can take it with you: press B, point at it, and press F.");
+            Entry(page, "BearTrap", "BEAR TRAP", 116f, "Hunters left them in the woods. It holds your leg until you have pulled it open, and the noise calls the dead. You can take it with you: press B, point at it, and press F.");
             Point(page, "The radar", "In the south east, behind a fence. Soldiers held it to the end. Their boxes are still there.");
             Point(page, "The camp", "Sharpened trunks in the south west, around a lookout. From up there a rifle reaches far.");
             Point(page, "The bunker", "Under a hill in the north west. A laboratory. Something broke there one night, and by the morning nobody inside was a person any more. It began here.");

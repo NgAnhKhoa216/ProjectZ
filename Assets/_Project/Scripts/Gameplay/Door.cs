@@ -40,13 +40,20 @@ namespace ProjectZ.Gameplay
         {
             IsOpen = isOpen;
             IsQuiet = isQuiet;
+            // It turns in Update, which a door that stands still does not need.
+            enabled = true;
             GetComponent<BoxCollider>().isTrigger = isOpen;
         }
 
         private void Update()
         {
             float wanted = IsOpen ? OpenDegrees : 0f;
-            if (degrees == wanted) return;
+            if (degrees == wanted)
+            {
+                enabled = false;
+                return;
+            }
+
             degrees = Mathf.MoveTowards(degrees, wanted,
                 (IsQuiet ? QuietDegreesPerSecond : DegreesPerSecond) * Time.deltaTime);
             leftHinge.localRotation = Quaternion.Euler(0f, -degrees, 0f);

@@ -23,8 +23,25 @@ namespace ProjectZ.TownPlan
         Barn,
         Chapel,
 
-        /// <summary>One large room of an older building that has some furniture already.</summary>
-        OldHome
+        /// <summary>A way between rooms, with little in it.</summary>
+        Hall,
+        Cell,
+        OpenOffice,
+        Reception,
+        Library,
+        Gym,
+        Canteen,
+        Machines,
+        Racks,
+        Control,
+        Turbines,
+        Pharmacy,
+        Market,
+        Clothing,
+        CarBay,
+        CarWash,
+        Barracks,
+        Armory
     }
 
     public sealed partial class TownLayout
@@ -83,7 +100,6 @@ namespace ProjectZ.TownPlan
         // Gaps in inner walls, which stay free.
         private readonly List<Spot> gaps = new List<Spot>();
         private readonly List<Spot> startingZombies = new List<Spot>();
-        private int firstNewRoof;
 
         /// <summary>Rugs, papers and stains, which nobody bumps into. Their height is only that of a carpet.</summary>
         public IReadOnlyList<Block> Details => details;
@@ -384,33 +400,51 @@ namespace ProjectZ.TownPlan
             }
         }
 
-        /// <summary>Also the buildings that were planned by hand get more things along their outer walls.</summary>
         private void FurnishEverything()
         {
-            int planned = rooms.Count;
-            // A deck is no room.
-            foreach (Block roof in roofs.Take(firstNewRoof).Concat(walkableRoofs.Where(one => one.Look != Look.Planks)))
+            SortBlocks();
+            for (int i = 0; i < rooms.Count; i++)
             {
-                float inside = WallThickness;
-                (Place Place, Spot Spot) box = loot.FirstOrDefault(one => Math.Abs(one.Spot.X - roof.X) < roof.Width / 2f && Math.Abs(one.Spot.Z - roof.Z) < roof.Depth / 2f);
-                RoomKind[] kinds = KindsOf(box.Place);
-                bool isHome = box.Place == Place.Home || box.Place == Place.Apartment;
-                int floor = 0;
-                for (float bottom = 0f; bottom < roof.Height - 1f; bottom += StoreyHeight, floor++)
-                {
-                    rooms.Add(new Room(isHome ? RoomKind.OldHome : kinds[floor % kinds.Length], roof.X - roof.Width / 2f + inside, roof.X + roof.Width / 2f - inside,
-                        roof.Z - roof.Depth / 2f + inside, roof.Z + roof.Depth / 2f - inside, bottom));
-                }
+                int first = blocks.Count;
+                Furnish(rooms[i], SeedOf(rooms[i].X, rooms[i].Z) + (int)rooms[i].Bottom * 3 + i);
+                // Outside everything is only scenery.
+                for (int j = first; j < blocks.Count; j++) if (HeldBy(blocks[j].Kind, rooms[i].Kind) is Place holds) searches.Add((holds, j));
             }
+        }
 
-            for (int i = 0; i < rooms.Count; i++) Furnish(rooms[i], SeedOf(rooms[i].X, rooms[i].Z) + (int)rooms[i].Bottom * 3 + i, i >= planned);
+        // Everything that stood before the furniture, by squares. Each room only asks for its own.
+        private const float SquareSize = 16f;
+        private readonly Dictionary<(int, int), List<int>> squares = new Dictionary<(int, int), List<int>>();
+
+        private void SortBlocks()
+        {
             for (int i = 0; i < blocks.Count; i++)
             {
                 Block block = blocks[i];
-                Room room = rooms.FirstOrDefault(one => Math.Abs(one.Bottom - block.Bottom) < 0.1f && Math.Abs(one.X - block.X) < one.Width / 2f && Math.Abs(one.Z - block.Z) < one.Depth / 2f);
-                // Outside everything is only scenery.
-                if (room.Width > 0f && HeldBy(block.Kind, room.Kind) is Place holds) searches.Add((holds, i));
+                for (int column = ToSquare(block.X - block.Width / 2f); column <= ToSquare(block.X + block.Width / 2f); column++)
+                {
+                    for (int row = ToSquare(block.Z - block.Depth / 2f); row <= ToSquare(block.Z + block.Depth / 2f); row++)
+                    {
+                        if (!squares.TryGetValue((column, row), out List<int> list)) squares.Add((column, row), list = new List<int>());
+                        list.Add(i);
+                    }
+                }
             }
+        }
+
+        private static int ToSquare(float place) => (int)Math.Floor(place / SquareSize);
+
+        /// <summary>The numbers of the blocks around a room, in order.</summary>
+        private List<int> NumbersAround(Room room)
+        {
+            const float margin = 1f;
+            var found = new SortedSet<int>();
+            for (int column = ToSquare(room.West - margin); column <= ToSquare(room.East + margin); column++)
+            {
+                for (int row = ToSquare(room.South - margin); row <= ToSquare(room.North + margin); row++) if (squares.TryGetValue((column, row), out List<int> list)) found.UnionWith(list);
+            }
+
+            return found.Where(i => IsNear(blocks[i], room)).ToList();
         }
 
         private static Place? HeldBy(BlockKind kind, RoomKind room)
@@ -428,34 +462,42 @@ namespace ProjectZ.TownPlan
                 case BlockKind.BlanketChest:
                 case BlockKind.CoatRack:
                 case BlockKind.Basket:
+                case BlockKind.ClothesRack:
                 case BlockKind.Washer: return Place.Closet;
                 case BlockKind.Dresser:
                 case BlockKind.Nightstand:
                 case BlockKind.OfficeDesk:
                 case BlockKind.FileCabinet:
+                case BlockKind.Cubicle:
+                case BlockKind.Checkout:
                 case BlockKind.Register: return Place.Drawers;
                 case BlockKind.ToolChest:
                 case BlockKind.Workbench:
                 case BlockKind.MetalRack:
+                case BlockKind.TallRack:
                 case BlockKind.Boxes: return Place.Tools;
                 case BlockKind.LockerRow:
                 case BlockKind.GunRack: return Place.Lockers;
-                case BlockKind.ShopRack: return Place.MarketShelf;
+                case BlockKind.ShopRack: return room == RoomKind.Pharmacy ? Place.Medicine : Place.MarketShelf;
                 default: return null;
             }
         }
 
-        private void Furnish(Room room, int seed, bool isOld)
+        private void Furnish(Room room, int seed)
         {
-            var near = Near(room).ToList();
+            List<int> numbers = NumbersAround(room);
+            List<Block> near = numbers.Select(i => blocks[i]).ToList();
+            int[] wallsAround = numbers.Where(i => blocks[i].Kind == BlockKind.Wall).ToArray();
+            // What lies on the floor of this room.
+            int firstDetail = details.Count;
+            bool IsTaken(float x, float z, float size) => details.Skip(firstDetail).Any(other => Overlaps(other.X, other.Z, other.Width, other.Depth, x, z, size, size, 0f));
             // Only those of this room, because every try asks them.
             Watch(room);
             int first = blocks.Count;
             // Ways that were open before the furniture came, and must stay open.
-            List<(float X, float Z)> ways = kept.Select(one => (one.X, one.Z)).Concat(boxes.Select(box => (box.X, box.Z + (box.Z > room.Z ? -1f : 1f)))).ToList();
+            List<(float X, float Z)> ways = kept.Select(one => (one.X, one.Z)).Concat(boxes.Select(box => (box.X, box.Z + (box.Z > room.Z ? -1.2f : 1.2f)))).ToList();
             HashSet<(float X, float Z)> open = FindOpen(room, near, ways);
-            if (isOld && room.Kind == RoomKind.OldHome) foreach (float part in new[] { -0.2f, 0.22f }) PutTableInHome(part);
-            if (!isOld) PutInTheMiddle(room, near, seed);
+            PutInTheMiddle(room, near, seed);
             while (blocks.Count > first && !IsStillOpen())
             {
                 near.RemoveAt(near.Count - 1);
@@ -463,7 +505,9 @@ namespace ProjectZ.TownPlan
             }
 
             float area = room.Width * room.Depth;
-            int left = Math.Max(3, (int)(area / (isOld ? 4.4f : room.Kind == RoomKind.Dining || room.Kind == RoomKind.Shop ? 4.6f : 3.4f)));
+            int left = Math.Max(3, (int)(area / (room.Kind == RoomKind.Dining || room.Kind == RoomKind.Shop ? 4.6f : 3.4f)));
+            // Large rooms only have so much wall.
+            left = Math.Min(left, (int)((room.Width + room.Depth) * 2f / (room.Kind == RoomKind.Hall ? 6f : 2.4f)) + 1);
             Item[] items = ItemsOf(room.Kind);
             for (int i = 0; left > 0 && i < items.Length * 3; i++)
             {
@@ -490,23 +534,6 @@ namespace ProjectZ.TownPlan
                 }
             }
 
-            // Old homes are one large room, and would be empty in the middle.
-            void PutTableInHome(float part)
-            {
-                bool isDinner = part > 0f;
-                float x = room.X + room.Width * part, z = room.Z + room.Depth * part * 0.6f, w = isDinner ? 1.3f : 1.1f, d = isDinner ? 0.9f : 0.6f;
-                if (!IsFree(near, x, z, w, d + 1f, 0.62f)) return;
-                Put(new Block(isDinner ? BlockKind.DinnerTable : BlockKind.LowTable, x, z, w, d, isDinner ? 0.8f : 0.45f, room.Bottom));
-                if (!isDinner) return;
-                foreach (float side in new[] { -1f, 1f }) Put(new Block(BlockKind.Chair, x, z + side * 0.68f, 0.45f, 0.45f, 0.95f, room.Bottom, turn: (byte)(side < 0f ? 2 : 0)));
-            }
-
-            void Put(Block block)
-            {
-                blocks.Add(block);
-                near.Add(block);
-            }
-
             bool IsStillOpen()
             {
                 List<(float X, float Z)> fronts = blocks.Skip(first).Where(block => HeldBy(block.Kind, room.Kind) != null).Select(FrontOf).ToList();
@@ -521,7 +548,7 @@ namespace ProjectZ.TownPlan
                 return (block.X + x * (block.Width / 2f + ahead), block.Z + z * (block.Depth / 2f + ahead));
             }
 
-            if (area > 12f && Roll(seed + 900) < 0.6f && (room.Kind == RoomKind.Living || room.Kind == RoomKind.Bedroom || room.Kind == RoomKind.OldHome))
+            if (area > 12f && Roll(seed + 900) < 0.6f && (room.Kind == RoomKind.Living || room.Kind == RoomKind.Bedroom))
             {
                 details.Add(new Block(BlockKind.Rug, room.X, room.Z, Math.Min(3.2f, room.Width * 0.55f), Math.Min(2.2f, room.Depth * 0.5f), 0.012f, room.Bottom));
             }
@@ -532,12 +559,12 @@ namespace ProjectZ.TownPlan
                 BlockKind kind = Roll(seed + i * 5 + 702) < 0.3f ? BlockKind.Stain : BlockKind.Papers;
                 // Two at the same height would flicker.
                 const float size = 1.7f;
-                if (details.Any(other => Math.Abs(other.Bottom - room.Bottom) < 0.1f && Overlaps(other.X, other.Z, other.Width, other.Depth, x, z, size, size, 0f))) continue;
+                if (IsTaken(x, z, size)) continue;
                 details.Add(new Block(kind, x, z, size, size, 0.012f, room.Bottom));
             }
 
             // What people dropped on their way out.
-            BlockKind[] dropped = room.Kind == RoomKind.Living || room.Kind == RoomKind.Bedroom || room.Kind == RoomKind.Bath || room.Kind == RoomKind.OldHome
+            BlockKind[] dropped = room.Kind == RoomKind.Living || room.Kind == RoomKind.Bedroom || room.Kind == RoomKind.Bath
                 ? new[] { BlockKind.Clothes, BlockKind.Bottles, BlockKind.Books } : new[] { BlockKind.Bottles, BlockKind.Books };
             for (int i = 0; i < area / 9f; i++)
             {
@@ -546,11 +573,11 @@ namespace ProjectZ.TownPlan
                 float x = room.West + 0.5f + Roll(own) * (room.Width - 1f), z = room.South + 0.5f + Roll(own + 1) * (room.Depth - 1f);
                 if (near.Any(block => Overlaps(block.X, block.Z, block.Width, block.Depth, x, z, size, size, 0f))
                     || boxes.Any(box => Overlaps(box.X, box.Z, LootWidth, LootDepth, x, z, size, size, 0f))
-                    || details.Any(other => Math.Abs(other.Bottom - room.Bottom) < 0.1f && Overlaps(other.X, other.Z, other.Width, other.Depth, x, z, size, size, 0f))) continue;
+                    || IsTaken(x, z, size)) continue;
                 details.Add(new Block(dropped[(int)(Roll(own + 2) * (dropped.Length - 0.01f))], x, z, size, size, 0.3f, room.Bottom, turn: (byte)(Roll(own + 3) * 3.99f)));
             }
 
-            DecorateWalls(room, near, seed + 1700);
+            DecorateWalls(room, near, wallsAround, seed + 1700);
         }
 
         // Used again for every try, because there are thousands.
@@ -572,14 +599,8 @@ namespace ProjectZ.TownPlan
                 closed[i] = x < edge || x > room.Width - edge || z < edge || z > room.Depth - edge;
             }
 
-            foreach (Block block in near)
-            {
-                float halfX = block.Width / 2f + body, halfZ = block.Depth / 2f + body, x = block.X - room.West, z = block.Z - room.South;
-                for (int j = Math.Max(0, (int)Math.Ceiling((z - halfZ) / cell)); j < lines && j * cell < z + halfZ; j++)
-                {
-                    for (int i = Math.Max(0, (int)Math.Ceiling((x - halfX) / cell)); i < columns && i * cell < x + halfX; i++) closed[j * columns + i] = true;
-                }
-            }
+            foreach (Block block in near) Close(block.X, block.Z, block.Width, block.Depth);
+            foreach (Spot box in boxes) Close(box.X, box.Z, LootWidth, LootDepth);
 
             foreach ((float X, float Z) from in places)
             {
@@ -610,6 +631,15 @@ namespace ProjectZ.TownPlan
 
             return found;
 
+            void Close(float middleX, float middleZ, float width, float depth)
+            {
+                float halfX = width / 2f + body, halfZ = depth / 2f + body, x = middleX - room.West, z = middleZ - room.South;
+                for (int j = Math.Max(0, (int)Math.Ceiling((z - halfZ) / cell)); j < lines && j * cell < z + halfZ; j++)
+                {
+                    for (int i = Math.Max(0, (int)Math.Ceiling((x - halfX) / cell)); i < columns && i * cell < x + halfX; i++) closed[j * columns + i] = true;
+                }
+            }
+
             // Doors and gaps lie in the wall, a little outside.
             IEnumerable<int> Around((float X, float Z) place)
             {
@@ -620,9 +650,10 @@ namespace ProjectZ.TownPlan
         }
 
         /// <summary>Only the north and the east wall, because the camera sees the others from outside.</summary>
-        private void DecorateWalls(Room room, List<Block> near, int seed)
+        private void DecorateWalls(Room room, List<Block> near, int[] wallsAround, int seed)
         {
-            bool isHome = room.Kind == RoomKind.Living || room.Kind == RoomKind.Bedroom || room.Kind == RoomKind.OldHome || room.Kind == RoomKind.Dining || room.Kind == RoomKind.Chapel;
+            int firstThing = wallThings.Count;
+            bool isHome = room.Kind == RoomKind.Living || room.Kind == RoomKind.Bedroom || room.Kind == RoomKind.Dining || room.Kind == RoomKind.Chapel;
             (BlockKind Kind, float Width, float Depth, float Height, float Up)[] things = isHome
                 ? new[] { (BlockKind.Picture, 0.8f, 0.05f, 0.6f, 1.45f), (BlockKind.WallShelf, 1f, 0.24f, 0.4f, 1.4f), (BlockKind.Radiator, 1f, 0.12f, 0.6f, 0.12f), (BlockKind.WallClock, 0.36f, 0.06f, 0.36f, 1.75f), (BlockKind.Picture, 0.5f, 0.05f, 0.65f, 1.4f), (BlockKind.Poster, 0.6f, 0.02f, 0.85f, 1.25f) }
                 : new[] { (BlockKind.NoticeBoard, 1.2f, 0.05f, 0.75f, 1.3f), (BlockKind.Radiator, 1f, 0.12f, 0.6f, 0.12f), (BlockKind.WallShelf, 1f, 0.24f, 0.4f, 1.4f), (BlockKind.Poster, 0.6f, 0.02f, 0.85f, 1.25f), (BlockKind.WallClock, 0.36f, 0.06f, 0.36f, 1.75f) };
@@ -641,13 +672,15 @@ namespace ProjectZ.TownPlan
                     // Not behind tall furniture.
                     if (near.Any(block => block.Kind != BlockKind.Wall && block.Bottom < bottom + height && block.Bottom + block.Height + 0.25f > bottom && Overlaps(block.X, block.Z, block.Width, block.Depth, x, z, w, d, 0.08f))
                         || boxes.Any(box => Overlaps(box.X, box.Z, LootWidth, LootDepth, x, z, w, d, 0.1f))
-                        || wallThings.Any(other => Math.Abs(other.Item2.Bottom - bottom) < 1.5f && Overlaps(other.Item2.X, other.Item2.Z, other.Item2.Width, other.Item2.Depth, x, z, w, d, 0.1f))) continue;
+                        || wallThings.Skip(firstThing).Any(other => Math.Abs(other.Item2.Bottom - bottom) < 1.5f && Overlaps(other.Item2.X, other.Item2.Z, other.Item2.Width, other.Item2.Depth, x, z, w, d, 0.1f))) continue;
                     // A whole piece of wall behind all of it, and no window.
-                    int wall = blocks.FindIndex(block => block.Kind == BlockKind.Wall && block.Bottom < room.Bottom + 0.1f && block.Bottom + block.Height > bottom + height
+                    int wall = Array.FindIndex(wallsAround, number => IsBehind(blocks[number]));
+                    bool IsBehind(Block block) => block.Bottom < room.Bottom + 0.1f && block.Bottom + block.Height > bottom + height
                         && block.Bottom > room.Bottom - 0.1f
                         && (side == 0 ? Math.Abs(block.Z - block.Depth / 2f - room.North) < 0.03f && Math.Abs(block.X - x) < (block.Width - width) / 2f - 0.05f
-                            : Math.Abs(block.X - block.Width / 2f - room.East) < 0.03f && Math.Abs(block.Z - z) < (block.Depth - width) / 2f - 0.05f));
+                            : Math.Abs(block.X - block.Width / 2f - room.East) < 0.03f && Math.Abs(block.Z - z) < (block.Depth - width) / 2f - 0.05f);
                     if (wall < 0) continue;
+                    wall = wallsAround[wall];
                     // Only outer walls have boarded windows. A radiator goes below one.
                     float whole = side == 0 ? blocks[wall].Width : blocks[wall].Depth, at = side == 0 ? x - blocks[wall].X : z - blocks[wall].Z;
                     if (blocks[wall].Look != Look.None && kind != BlockKind.Radiator
@@ -662,6 +695,88 @@ namespace ProjectZ.TownPlan
         {
             switch (room.Kind)
             {
+                case RoomKind.Cell:
+                    // The bed in the corner that is the farthest from the bars.
+                    (float wayX, float wayZ, float _) = kept.Count > 0 ? kept[0] : (room.West, room.Z, 0f);
+                    bool isFromSide = Math.Min(Math.Abs(wayX - room.West), Math.Abs(wayX - room.East)) < Math.Min(Math.Abs(wayZ - room.South), Math.Abs(wayZ - room.North));
+                    float bedX = isFromSide ? wayX < room.X ? room.East - 0.57f : room.West + 0.57f : seed % 2 == 0 ? room.East - 0.57f : room.West + 0.57f;
+                    float bedZ = isFromSide ? seed % 2 == 0 ? room.North - 1.07f : room.South + 1.07f : wayZ < room.Z ? room.North - 1.07f : room.South + 1.07f;
+                    if (IsFree(near, bedX, bedZ, 1.05f, 2.05f, 0.01f)) Add(new Block(BlockKind.BunkBed, bedX, bedZ, 1.05f, 2.05f, 1.75f, room.Bottom, turn: (byte)(bedZ > room.Z ? 0 : 2)));
+                    break;
+
+                case RoomKind.Canteen:
+                    Grid(4.1f, 3.4f, 2.2f, (x, z) => TryPut(x, z, BlockKind.CanteenTable, 2.4f, 1.75f, 0.8f, 0));
+                    break;
+
+                case RoomKind.OpenOffice:
+                    Grid(2.6f, 3f, 1.9f, (x, z) => TryPut(x, z, BlockKind.Cubicle, 1.7f, 1.6f, 1.3f, 0));
+                    break;
+
+                case RoomKind.Library:
+                    Grid(3.6f, 2f, 1.7f, (x, z) => TryPut(x, z, BlockKind.Bookshelf, 2.3f, 0.45f, 2f, 0));
+                    break;
+
+                case RoomKind.Gym:
+                    // A court with two baskets, and weights in a row next to it.
+                    TryPut(room.X, room.North - 0.75f, BlockKind.Hoop, 1.7f, 1.3f, 2.9f, 0, 0.02f);
+                    TryPut(room.X, room.South + 0.75f, BlockKind.Hoop, 1.7f, 1.3f, 2.9f, 2, 0.02f);
+                    for (float z = room.South + 3.4f; z < room.North - 3f; z += 2.6f) TryPut(room.East - 0.85f, z, BlockKind.WeightBench, 1.6f, 1.5f, 1.15f, 1, 0.05f);
+                    break;
+
+                case RoomKind.Machines:
+                    Grid(7.4f, 6f, 3.2f, (x, z) =>
+                    {
+                        TryPut(x, z - 1.5f, BlockKind.Conveyor, 5.6f, 1.05f, 0.95f, 0);
+                        foreach (float side in new[] { -1f, 1f }) if (Roll(seed + (int)(x * 7f + z * 3f + side)) < 0.8f) TryPut(x + side * 1.75f, z + 1.35f, BlockKind.Press, 2.1f, 1.6f, 2.5f, 0);
+                    });
+                    break;
+
+                case RoomKind.Racks:
+                    Grid(4f, 3.3f, 2f, (x, z) => TryPut(x, z, BlockKind.TallRack, 2.9f, 1.1f, 2.7f, 0));
+                    break;
+
+                case RoomKind.Turbines:
+                    Grid(8.8f, 5f, 3.8f, (x, z) => TryPut(x, z, BlockKind.Turbine, 6.4f, 2.5f, 2.8f, 0));
+                    break;
+
+                case RoomKind.Control:
+                    Grid(2.5f, 2.6f, 2f, (x, z) => TryPut(x, z, BlockKind.Console, 2f, 0.9f, 1.3f, 0));
+                    break;
+
+                case RoomKind.Market:
+                    PutCheckouts();
+                    Grid(3.6f, 2.8f, 2.2f, (x, z) => TryPut(x, z, BlockKind.ShopRack, 2.6f, 0.85f, 1.6f, 0));
+                    break;
+
+                case RoomKind.Clothing:
+                    Grid(2.9f, 2.3f, 1.9f, (x, z) => TryPut(x, z, BlockKind.ClothesRack, 1.7f, 0.6f, 1.55f, 0));
+                    break;
+
+                case RoomKind.Pharmacy:
+                    Grid(3.3f, 2.4f, 1.9f, (x, z) => TryPut(x, z, BlockKind.ShopRack, 2f, 0.6f, 1.7f, 0));
+                    break;
+
+                case RoomKind.CarBay:
+                    Grid(5.4f, 7f, 3f, (x, z) => TryPut(x, z, BlockKind.CarLift, 2.9f, 4.6f, 1.95f, 0));
+                    break;
+
+                case RoomKind.CarWash:
+                    bool isAlongX = room.Width > room.Depth;
+                    for (float along = -2.6f; along < 3f; along += 2.6f)
+                    {
+                        foreach (float side in new[] { -1f, 1f })
+                        {
+                            float across = side * ((isAlongX ? room.Depth : room.Width) / 2f - 0.5f);
+                            TryPut(room.X + (isAlongX ? along : across), room.Z + (isAlongX ? across : along), BlockKind.WashBrush, 0.9f, 0.9f, 2.4f, 0, 0.02f);
+                        }
+                    }
+
+                    break;
+
+                case RoomKind.Barracks:
+                    Grid(2.5f, 3.6f, 1.9f, (x, z) => TryPut(x, z, BlockKind.BunkBed, 1.05f, 2.05f, 1.75f, 0));
+                    break;
+
                 case RoomKind.Kitchen:
                 case RoomKind.Living:
                     if (Math.Min(room.Width, room.Depth) > 4.6f) PutTable(room.X, room.Z, room.Kind == RoomKind.Kitchen);
@@ -713,6 +828,27 @@ namespace ProjectZ.TownPlan
                     break;
             }
 
+            // In a row a few steps behind the door.
+            void PutCheckouts()
+            {
+                const float behind = 4f, step = 3f;
+                foreach ((float doorX, float doorZ, float _) in kept.ToArray())
+                {
+                    bool isSouth = Math.Abs(doorZ - room.South) < 0.5f, isNorth = Math.Abs(doorZ - room.North) < 0.5f, isWest = Math.Abs(doorX - room.West) < 0.5f;
+                    bool alongX = isSouth || isNorth;
+                    if (!alongX && !isWest && Math.Abs(doorX - room.East) > 0.5f) continue;
+                    for (int i = -2; i <= 2; i++)
+                    {
+                        float x = alongX ? doorX + (i + 0.5f) * step : isWest ? room.West + behind : room.East - behind, z = alongX ? isSouth ? room.South + behind : room.North - behind : doorZ + (i + 0.5f) * step;
+                        if (Math.Abs(x - room.X) > room.Width / 2f - 1.2f || Math.Abs(z - room.Z) > room.Depth / 2f - 1.2f) continue;
+                        // Customers walk along its longer side.
+                        TryPut(x, z, BlockKind.Checkout, 2.3f, 0.95f, 1.1f, alongX ? 1 : 0);
+                    }
+
+                    return;
+                }
+            }
+
             void Grid(float stepX, float stepZ, float edge, Action<float, float> put)
             {
                 int columns = Math.Max(1, (int)((room.Width - edge * 2f) / stepX) + 1), lines = Math.Max(1, (int)((room.Depth - edge * 2f) / stepZ) + 1);
@@ -733,11 +869,11 @@ namespace ProjectZ.TownPlan
                 }
             }
 
-            bool TryPut(float x, float z, BlockKind kind, float width, float depth, float height, int turn)
+            bool TryPut(float x, float z, BlockKind kind, float width, float depth, float height, int turn, float margin = 0.62f)
             {
                 bool isTurned = turn % 2 == 1;
                 float w = isTurned ? depth : width, d = isTurned ? width : depth;
-                if (!IsFree(near, x, z, w, d, 0.62f)) return false;
+                if (!IsFree(near, x, z, w, d, margin)) return false;
                 Add(new Block(kind, x, z, w, d, height, room.Bottom, turn: (byte)turn));
                 return true;
             }
@@ -794,8 +930,10 @@ namespace ProjectZ.TownPlan
                 && Math.Abs(spot.X - room.X) < room.Width / 2f + margin && Math.Abs(spot.Z - room.Z) < room.Depth / 2f + margin;
         }
 
-        private Block[] Near(Room room) => blocks.Where(block => block.Bottom < room.Bottom + 2f && block.Bottom + block.Height > room.Bottom + 0.05f
-            && Math.Abs(block.X - room.X) < (block.Width + room.Width) / 2f + 0.5f && Math.Abs(block.Z - room.Z) < (block.Depth + room.Depth) / 2f + 0.5f).ToArray();
+        private Block[] Near(Room room) => blocks.Where(block => IsNear(block, room)).ToArray();
+
+        private static bool IsNear(Block block, Room room) => block.Bottom < room.Bottom + 2f && block.Bottom + block.Height > room.Bottom + 0.05f
+            && Math.Abs(block.X - room.X) < (block.Width + room.Width) / 2f + 0.5f && Math.Abs(block.Z - room.Z) < (block.Depth + room.Depth) / 2f + 0.5f;
 
         /// <summary>Whether something can stand there, with room to walk along its front.</summary>
         private bool Fits(IReadOnlyList<Block> near, float x, float z, float width, float depth, float frontX, float frontZ)
@@ -830,8 +968,46 @@ namespace ProjectZ.TownPlan
 
         private static Item[] ItemsOf(RoomKind kind)
         {
+            var bin = new Item(BlockKind.WasteBin, 0.34f, 0.34f, 0.5f, 0.8f);
+            var plant = new Item(BlockKind.Plant, 0.5f, 0.5f, 1.2f, 0.8f);
             switch (kind)
             {
+                case RoomKind.Hall:
+                    return new[] { new Item(BlockKind.LockerRow, 1.5f, 0.5f, 1.95f, 0.8f), new Item(BlockKind.Bench, 1.7f, 0.45f, 0.48f), plant, new Item(BlockKind.Vending, 0.95f, 0.85f, 1.95f, 0.5f), new Item(BlockKind.WaterCooler, 0.38f, 0.38f, 1.35f, 0.6f), bin };
+                case RoomKind.Cell:
+                    return new[] { new Item(BlockKind.Toilet, 0.5f, 0.7f, 0.85f), new Item(BlockKind.Basin, 0.7f, 0.5f, 1.7f, 0.9f) };
+                case RoomKind.OpenOffice:
+                    return new[] { new Item(BlockKind.FileCabinet, 0.5f, 0.62f, 1.4f), new Item(BlockKind.Copier, 0.8f, 0.7f, 1.15f), new Item(BlockKind.WaterCooler, 0.38f, 0.38f, 1.35f), new Item(BlockKind.Bookshelf, 1.2f, 0.38f, 2f), plant, bin };
+                case RoomKind.Reception:
+                    return new[] { new Item(BlockKind.CounterRow, 1.5f, 0.62f, 0.92f), new Item(BlockKind.Bench, 1.7f, 0.45f, 0.48f), new Item(BlockKind.Couch, 2.1f, 0.95f, 0.85f, 0.8f), plant, new Item(BlockKind.Vending, 0.95f, 0.85f, 1.95f, 0.8f), new Item(BlockKind.OfficeDesk, 1.5f, 0.75f, 1.2f), new Item(BlockKind.FileCabinet, 0.5f, 0.62f, 1.4f, 0.7f), bin };
+                case RoomKind.Library:
+                    return new[] { new Item(BlockKind.Bookshelf, 1.2f, 0.38f, 2f), new Item(BlockKind.Bookshelf, 1.2f, 0.38f, 2f), new Item(BlockKind.OfficeDesk, 1.5f, 0.75f, 1.2f), new Item(BlockKind.Armchair, 0.95f, 0.95f, 0.9f), plant, new Item(BlockKind.FloorLamp, 0.4f, 0.4f, 1.7f, 0.8f) };
+                case RoomKind.Gym:
+                    return new[] { new Item(BlockKind.Bench, 1.7f, 0.45f, 0.48f), new Item(BlockKind.Bench, 1.7f, 0.45f, 0.48f), new Item(BlockKind.LockerRow, 1.5f, 0.5f, 1.95f), new Item(BlockKind.Basket, 0.5f, 0.42f, 0.6f), new Item(BlockKind.Vending, 0.95f, 0.85f, 1.95f, 0.5f), bin };
+                case RoomKind.Canteen:
+                    return new[] { new Item(BlockKind.CounterRow, 1.5f, 0.62f, 0.92f), new Item(BlockKind.Refrigerator, 0.8f, 0.75f, 1.9f), new Item(BlockKind.CounterRow, 1.5f, 0.62f, 0.92f), new Item(BlockKind.Vending, 0.95f, 0.85f, 1.95f), new Item(BlockKind.KitchenSink, 1.4f, 0.65f, 1.15f, 0.8f), bin, plant };
+                case RoomKind.Machines:
+                    return new[] { new Item(BlockKind.Workbench, 2f, 0.8f, 1.5f), new Item(BlockKind.ToolChest, 0.85f, 0.55f, 1.15f), new Item(BlockKind.Barrels, 1.3f, 0.75f, 0.95f), new Item(BlockKind.Pallet, 1.3f, 1.15f, 1f), new Item(BlockKind.Boxes, 1.1f, 0.85f, 1.25f), new Item(BlockKind.Machine, 1.7f, 1.3f, 1.7f) };
+                case RoomKind.Racks:
+                    return new[] { new Item(BlockKind.Pallet, 1.3f, 1.15f, 1f), new Item(BlockKind.Boxes, 1.1f, 0.85f, 1.25f), new Item(BlockKind.MetalRack, 1.7f, 0.6f, 2.1f), new Item(BlockKind.Barrels, 1.3f, 0.75f, 0.95f, 0.6f) };
+                case RoomKind.Turbines:
+                    return new[] { new Item(BlockKind.Console, 2f, 0.9f, 1.3f), new Item(BlockKind.ToolChest, 0.85f, 0.55f, 1.15f), new Item(BlockKind.Barrels, 1.3f, 0.75f, 0.95f), new Item(BlockKind.Workbench, 2f, 0.8f, 1.5f) };
+                case RoomKind.Control:
+                    return new[] { new Item(BlockKind.Console, 2f, 0.9f, 1.3f), new Item(BlockKind.FileCabinet, 0.5f, 0.62f, 1.4f), new Item(BlockKind.OfficeDesk, 1.5f, 0.75f, 1.2f), new Item(BlockKind.WaterCooler, 0.38f, 0.38f, 1.35f, 0.6f), bin };
+                case RoomKind.Pharmacy:
+                    return new[] { new Item(BlockKind.Register, 1.7f, 0.7f, 1.25f), new Item(BlockKind.Cupboard, 1f, 0.5f, 2f), new Item(BlockKind.ShopRack, 2f, 0.6f, 1.9f), new Item(BlockKind.Cupboard, 1f, 0.5f, 2f), plant, bin };
+                case RoomKind.Market:
+                    return new[] { new Item(BlockKind.Freezer, 1.9f, 0.85f, 0.95f), new Item(BlockKind.ShopRack, 2f, 0.6f, 1.9f), new Item(BlockKind.Refrigerator, 0.8f, 0.75f, 1.9f), new Item(BlockKind.Freezer, 1.9f, 0.85f, 0.95f), new Item(BlockKind.Vending, 0.95f, 0.85f, 1.95f, 0.7f), bin };
+                case RoomKind.Clothing:
+                    return new[] { new Item(BlockKind.ClothesRack, 1.7f, 0.6f, 1.55f), new Item(BlockKind.Register, 1.7f, 0.7f, 1.25f), new Item(BlockKind.Wardrobe, 1.4f, 0.62f, 2.1f, 0.7f), new Item(BlockKind.Dresser, 1.1f, 0.5f, 0.95f, 0.8f), plant };
+                case RoomKind.CarBay:
+                    return new[] { new Item(BlockKind.Tires, 0.85f, 0.85f, 0.95f), new Item(BlockKind.ToolChest, 0.85f, 0.55f, 1.15f), new Item(BlockKind.Workbench, 2f, 0.8f, 1.5f), new Item(BlockKind.Barrels, 1.3f, 0.75f, 0.95f), new Item(BlockKind.Tires, 0.85f, 0.85f, 0.95f), new Item(BlockKind.MetalRack, 1.7f, 0.6f, 2.1f) };
+                case RoomKind.CarWash:
+                    return new[] { new Item(BlockKind.Barrels, 1.3f, 0.75f, 0.95f, 0.6f) };
+                case RoomKind.Barracks:
+                    return new[] { new Item(BlockKind.LockerRow, 1.5f, 0.5f, 1.95f), new Item(BlockKind.BlanketChest, 1.1f, 0.5f, 0.55f), new Item(BlockKind.LockerRow, 1.5f, 0.5f, 1.95f), new Item(BlockKind.Nightstand, 0.5f, 0.42f, 0.95f), bin };
+                case RoomKind.Armory:
+                    return new[] { new Item(BlockKind.GunRack, 1.5f, 0.4f, 1.9f), new Item(BlockKind.LockerRow, 1.5f, 0.5f, 1.95f), new Item(BlockKind.GunRack, 1.5f, 0.4f, 1.9f), new Item(BlockKind.Boxes, 1.1f, 0.85f, 1.25f), new Item(BlockKind.Workbench, 2f, 0.8f, 1.5f, 0.7f) };
                 case RoomKind.Living:
                     return new[]
                     {

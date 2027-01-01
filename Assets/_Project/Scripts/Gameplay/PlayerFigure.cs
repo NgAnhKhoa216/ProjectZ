@@ -240,7 +240,7 @@ namespace ProjectZ.Gameplay
                 HurtsBelly = character.Hurts(BodyPart.Stomach),
                 HurtsArmLeft = character.Hurts(BodyPart.LeftArm),
                 HurtsArmRight = character.Hurts(BodyPart.RightArm),
-                Climb = climbed,
+                Climb = character.IsGoingDown ? 1f - climbed : climbed,
                 ClimbRise = character.ClimbRise,
                 LimpLeft = character.LimpLeft,
                 LimpRight = character.LimpRight,
@@ -266,6 +266,7 @@ namespace ProjectZ.Gameplay
         {
             if (character.IsDown) return character.IsTreating ? ArmPose.Treat : collapse > 0.15f ? ArmPose.Relaxed : ArmPose.PistolDown;
             if (character.IsVaulting) return ArmPose.Vault;
+            if (character.IsOnLadder) return ArmPose.Ladder;
             if (character.IsClimbing) return ArmPose.Climb;
             if (character.IsTreating) return ArmPose.Treat;
             if (throwLeft > 0f) return ArmPose.Throw;

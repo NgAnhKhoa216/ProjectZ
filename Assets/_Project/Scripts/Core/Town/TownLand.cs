@@ -34,7 +34,7 @@ namespace ProjectZ.TownPlan
         public const float CellSize = 20f;
 
         /// <summary>From the middle to the east and west edge of the map, and to the north and south edge.</summary>
-        public const float HalfWidth = 300f, HalfDepth = 240f;
+        public const float HalfWidth = 300f, HalfDepth = 400f;
 
         /// <summary>
         /// The first row is the north. Nobody gets to . (wild country) and ~ (water). On land f is forest,
@@ -42,9 +42,17 @@ namespace ProjectZ.TownPlan
         /// </summary>
         private static readonly string[] Rows =
         {
-            "..........fffff...............",
-            ".......ffffffffffff...........",
-            ".....fffmmffffffffffff........",
+            "......fffffffffffffffffff.....",
+            "....fffmmmmmmmmmmmmmmmmfff....",
+            "....ffmtttttttttttttttttmf....",
+            "...ffmtttttttttttttttttttmf...",
+            "...ffmttttttttttttttttttttmf..",
+            "...ffmtttttttttttttttttttmff..",
+            "....ffmttttttttttttttttttmff..",
+            "....fffmmttttttttttttttmmfff..",
+            ".....fffmmffmmtmffmmmmmmff....",
+            ".....ffffmmfffffffffmmfff.....",
+            ".....fffmmfffffffffffmf.......",
             "....ffmmmmmmmmmmmmmmfffff.....",
             "...fffmmmffffmmmffffmmmfff....",
             "...ffmtttttttttttttttttmmfss..",
@@ -63,9 +71,17 @@ namespace ProjectZ.TownPlan
             "...ffmtttttttttttttttttmmfss..",
             "....fwwwmmmwwmmmmwwwmmff......",
             "....fwwwmmmmmmmmmmwwwmff......",
-            ".....fwwmmmmmmmmmmwwwmf.......",
-            ".......ffmmwmmmmmmff..........",
-            "..........fffff..............."
+            ".....fwwmmmmmmmmmmwwwmmf......",
+            ".....fffmmmwmmtmmmmwwmmff.....",
+            ".....fffmmmfmmtmmfmmmmmmff....",
+            "....fffmttttttttttttttmmfff...",
+            "....ffmtttttttttttttttttmff...",
+            "...ffmttttttttttttttttttmmf...",
+            "...ffmttttttttttttttttttmmf...",
+            "...ffmtttttttttttttttttmmff...",
+            "....ffmttttttttttttttttmmf....",
+            "....fffmmmmmmmmmmmmmmmmfff....",
+            "......ffffffffffffffffff......"
         };
 
         public static int Columns => Rows[0].Length;

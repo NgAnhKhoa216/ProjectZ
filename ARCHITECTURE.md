@@ -23,11 +23,18 @@ Noise: players raise `NoiseMade` for shots and sprinting, and a screamer raises 
 each one to the living zombies in range. A noise makes a zombie search a place; only sight or a hit makes it chase.
 
 The town is plain data in `Core/Town`. `TownLand` is a map of letters with the shape of the land, `TownLayout` has the
-buildings, `TownOutskirts` those outside of the old town, and `TownRooms` divides and furnishes them by rules. The same plan
+buildings, `TownOutskirts` those outside of the old town, `TownBuildings` all floor plans and the two districts in the far north and south, and `TownRooms` divides and furnishes them by rules. The same plan
 comes out on every computer. `TownView` builds it when the scene starts, before anything looks for it, so the scene
 file only holds the materials, loot tables, doors and spawn points. `TownLayoutTests` proves that every loot box and
 spawn point can be reached. To change the map, edit the plan. **Project Z > Rebuild Town** is needed when doors, spawn
 points or animals move. Positions in messages are centimetres in 16 bits, so nothing may be further than 327 m from the middle.
+
+`TownPlans` turns a floor plan into a building. A plan is a few rows of letters, one letter for 2 x 2 m: equal letters are
+one room, a dot is a hall. It can be turned to any side and mirrored. Inner walls, ways between the rooms, windows, cell bars,
+loot and zombies follow from it, so a new building is one plan and one line that says where it stands. Large things are
+drawn by `PlantModel`. Ladders are `Climb` in the plan, `Ladder` in the scene and `LadderPath` for the movement.
+A world snapshot carries only a quarter of the bits for boxes, windows and trees, in turns (`GameMessages.PartOf`), and
+positions have steps of 2 cm, which reach 655 m. Raise `SaveData.CurrentTownPlan` when buildings change.
 
 `GameAudio` plays every sound by watching players and zombies, never by being called. A guest's copies raise the same
 events: most from snapshots, and shots, swings, used items and crafting from `ActionMessage`. Items, recipes and

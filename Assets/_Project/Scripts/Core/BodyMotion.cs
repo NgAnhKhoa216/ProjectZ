@@ -128,7 +128,10 @@ namespace ProjectZ.Core
         Spread,
 
         /// <summary>Sitting on the ground, with both hands at the jaws around the left foot.</summary>
-        Free
+        Free,
+
+        /// <summary>Hand over hand up the rungs of a ladder.</summary>
+        Ladder
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -501,6 +504,15 @@ namespace ProjectZ.Core
                 swing = Keys.At(keys, state.Climb, 1);
                 knee = Keys.At(keys, state.Climb, 2);
                 aside = Keys.At(keys, state.Climb, 3) * (isLeft ? -1f : 1f);
+            }
+
+            if (state.Arms == ArmPose.Ladder)
+            {
+                // The foot on the side of the lower hand stands higher.
+                float rungs = OnLadder(state.Climb), step2 = Wave(LadderPhase(state.Climb)) * (isLeft ? 1f : -1f);
+                swing = (-46f - 24f * step2) * rungs;
+                knee = 3f + (62f + 30f * step2) * rungs;
+                aside = (isLeft ? -5f : 5f) * rungs;
             }
 
             pose.Set(upper, swing, (isLeft ? -24f : 24f) * limp, aside);
@@ -1360,6 +1372,16 @@ namespace ProjectZ.Core
                     Grip(pose, false, -0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.64f) / 0.22f)));
                     break;
 
+                case ArmPose.Ladder:
+                    // One hand holds on while the other one reaches for the next rung.
+                    float rungs = OnLadder(state.Climb), pulls = Wave(LadderPhase(state.Climb)) * rungs;
+                    pose.Set(Bone.Chest, lean + 4f + 22f * Smooth((state.Climb - 0.74f) / 0.14f) * (1f - Smooth((state.Climb - 0.88f) / 0.12f)), 7f * pulls, 5f * pulls);
+                    pose.Set(Bone.Head, -22f * rungs, 0f, 0f);
+                    float middle = 1.5f + pose.HipsDrop;
+                    Grip(pose, true, 0.2f, middle + 0.2f * pulls, 0.42f, rungs, 8f);
+                    Grip(pose, false, -0.2f, middle - 0.2f * pulls, 0.42f, rungs, 8f);
+                    break;
+
                 case ArmPose.Free:
                     // It pulls the jaws apart. They slip twice before they give way.
                     float r = state.Reload, sits = SitShare(r);
@@ -1414,6 +1436,11 @@ namespace ProjectZ.Core
             // In an arc in front of the body.
             PutHand(pose, isRight, handX, handY, handZ + 0.8f * share * (1f - share), elbow, true);
         }
+
+        /// <summary>1 while hands and feet are on the rungs.</summary>
+        private static float OnLadder(float share) => Smooth(share / 0.17f) * (1f - Smooth((share - 0.8f) / 0.2f));
+
+        private static float LadderPhase(float share) => share * 26f;
 
         /// <summary>From standing at 0 to sitting on the ground at 1, while a leg is freed from a trap.</summary>
         private static float SitShare(float share) => Smooth(share / 0.14f) * (1f - Smooth((share - 0.82f) / 0.18f));
