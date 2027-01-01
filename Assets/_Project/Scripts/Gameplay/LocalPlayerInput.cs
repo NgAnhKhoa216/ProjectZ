@@ -338,7 +338,8 @@ namespace ProjectZ.Gameplay
                 TreatPart = treated,
                 StoreSlot = stored,
                 TakeSlot = taken,
-                CloseBox = isBoxOpen && Panel != GamePanel.Bag,
+                // The other tabs only cover it.
+                CloseBox = isBoxOpen && Panel == GamePanel.None,
                 MoveFrom = moved?.From,
                 MoveTo = moved?.To,
                 DiscardSlot = discarded,

@@ -109,6 +109,10 @@ namespace ProjectZ.Editor
 
             // The isometric camera is further away than the first one was.
             urp.shadowDistance = Mathf.Max(urp.shadowDistance, 60f);
+            // With fewer, lamps that flicker take turns on the ground, which then blinks.
+            var lamps = new SerializedObject(urp);
+            Property(lamps, "m_AdditionalLightsPerObjectLimit").intValue = 8;
+            lamps.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
         }

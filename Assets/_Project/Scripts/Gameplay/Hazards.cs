@@ -30,7 +30,8 @@ namespace ProjectZ.Gameplay
         /// <summary>Nobody sees or hears it further away.</summary>
         private const float VisibleRange = 42f, AudibleRange = 15f, WarmRange = 4f;
 
-        private const int LightCount = 6, ArcPoints = 22;
+        // With a flashlight, two headlights and a blast that makes eight, and nothing is lit by more lamps at a time.
+        private const int LightCount = 4, ArcPoints = 22;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly List<Patch> Patches = new List<Patch>();
@@ -55,7 +56,9 @@ namespace ProjectZ.Gameplay
         private readonly List<Flight> flights = new List<Flight>();
         private readonly Light[] lights = new Light[LightCount];
         private readonly Patch[] lit = new Patch[LightCount];
+        private readonly (Patch Fire, float Share)[] lamps = new (Patch, float)[LightCount];
         private ParticleSystem flames;
+        private ParticleSystem tongues;
         private ParticleSystem clouds;
         private ParticleSystem sparks;
         private Light flash;
@@ -107,6 +110,18 @@ namespace ProjectZ.Gameplay
             flames = CreateParticles("Flames", glow, soft, 2400, ParticleSystemRenderMode.Billboard);
             // From nearly white over orange to a dark red, while it gets smaller.
             Fade(flames, new[] { (new Color(1f, 0.78f, 0.35f), 0f), (new Color(1f, 0.42f, 0.08f), 0.35f), (new Color(0.55f, 0.08f, 0.02f), 1f) }, 0.75f, 0.12f, 1f, 0.3f);
+            // These cover what is behind them, or they would be only a shine by day.
+            tongues = CreateParticles("Tongues", smoke, CreateTongues(), 1500, ParticleSystemRenderMode.Billboard);
+            Fade(tongues, new[] { (new Color(1f, 0.9f, 0.5f), 0f), (new Color(1f, 0.68f, 0.24f), 0.45f), (new Color(0.95f, 0.33f, 0.08f), 1f) }, 0.95f, 0.14f, 0.7f, 1.1f);
+            ParticleSystem.MainModule tongue = tongues.main;
+            tongue.startSize3D = true;
+            ParticleSystem.TextureSheetAnimationModule frames = tongues.textureSheetAnimation;
+            frames.enabled = true;
+            frames.numTilesX = frames.numTilesY = TongueTiles;
+            var front = tongues.GetComponent<ParticleSystemRenderer>();
+            front.flip = new Vector3(0.5f, 0f, 0f);
+            // In front of its smoke.
+            front.sortingFudge = -20f;
             clouds = CreateParticles("Smoke", smoke, soft, 900, ParticleSystemRenderMode.Billboard);
             Fade(clouds, new[] { (Color.white, 0f), (Color.white, 1f) }, 1f, 0.2f, 0.45f, 1.5f);
             sparks = CreateParticles("Sparks", glow, soft, 400, ParticleSystemRenderMode.Stretch);
@@ -497,16 +512,17 @@ namespace ProjectZ.Gameplay
             }
 
             // A slow frame must not make even more work for the next one.
-            patch.Flames = Mathf.Min(patch.Flames + (40f + 24f * area) * strength * Time.deltaTime, 14f);
+            patch.Flames = Mathf.Min(patch.Flames + (18f + 19f * area) * strength * Time.deltaTime, 14f);
             patch.Smoke = Mathf.Min(patch.Smoke + (2f + area) * strength * Time.deltaTime, 3f);
             for (; patch.Flames >= 1f; patch.Flames--)
             {
                 Vector2 aside = Random.insideUnitCircle * patch.Size * (0.45f + 0.55f * strength);
                 // Higher in the middle.
                 float tall = 1f - 0.55f * aside.magnitude / patch.Size;
-                Flame(patch.Place + new Vector3(aside.x, 0.12f, aside.y), Random.Range(0.8f, 1.35f) * Mathf.Lerp(0.75f, 1.15f, tall), Random.Range(0.5f, 0.95f) * (0.6f + 0.6f * tall),
-                    new Vector3(-aside.x * 0.35f, Random.Range(1.5f, 2.7f), -aside.y * 0.35f) + Wind);
-                if (Random.value > 0.975f)
+                Tongue(patch.Place + new Vector3(aside.x, 0f, aside.y), Random.Range(0.95f, 1.6f) * Mathf.Lerp(0.6f, 1.2f, tall), Random.Range(0.6f, 1f) * (0.6f + 0.6f * tall), Wind * 0.5f);
+                // A soft shine around them.
+                if (Random.value < 0.3f) Flame(patch.Place + new Vector3(aside.x, 0.5f, aside.y), 1.7f, 0.9f, Vector3.up * 0.8f + Wind * 0.5f, 0.3f);
+                if (Random.value > 0.95f)
                 {
                     sparks.Emit(new ParticleSystem.EmitParams
                     {
@@ -530,12 +546,12 @@ namespace ProjectZ.Gameplay
         private void ShowBurning(Transform body, Vector3 viewer, bool isLow)
         {
             if ((body.position - viewer).sqrMagnitude > VisibleRange * VisibleRange || BuildingRoof.Hides(body.position + Vector3.up)) return;
-            float due = 60f * Time.deltaTime;
+            float due = 34f * Time.deltaTime;
             // The part that is left over is a chance.
             for (; due > 0f && Random.value < due; due--)
             {
                 Vector3 place = isLow ? new Vector3(Random.Range(-0.3f, 0.3f), 0.25f, Random.Range(-0.7f, 0.7f)) : new Vector3(Random.Range(-0.28f, 0.28f), Random.Range(0.25f, 1.7f), Random.Range(-0.2f, 0.2f));
-                Flame(body.TransformPoint(place), Random.Range(0.45f, 0.8f), Random.Range(0.35f, 0.65f), Vector3.up * Random.Range(1f, 2.1f) + Wind);
+                Tongue(body.TransformPoint(place), Random.Range(0.5f, 0.85f), Random.Range(0.35f, 0.6f), Wind * 0.5f);
             }
 
             if (Random.value < 2.5f * Time.deltaTime) Cloud(body.position + Vector3.up * (isLow ? 0.8f : 2f), 0.9f, 1.8f, Vector3.up * 1.4f + Wind, new Color(0.07f, 0.065f, 0.06f, 0.3f));
@@ -543,9 +559,16 @@ namespace ProjectZ.Gameplay
 
         private static Color GasColor(float alpha) => new Color(Random.Range(0.3f, 0.42f), Random.Range(0.5f, 0.62f), 0.16f, alpha);
 
-        private void Flame(Vector3 place, float size, float seconds, Vector3 velocity) => flames.Emit(new ParticleSystem.EmitParams
+        private void Flame(Vector3 place, float size, float seconds, Vector3 velocity, float alpha = 1f) => flames.Emit(new ParticleSystem.EmitParams
         {
-            position = place, velocity = velocity, startSize = size, startLifetime = seconds, rotation = Random.Range(0f, 360f)
+            position = place, velocity = velocity, startSize = size, startLifetime = seconds, rotation = Random.Range(0f, 360f), startColor = new Color(1f, 1f, 1f, alpha)
+        }, 1);
+
+        /// <summary>One flame with a point, which burns from its foot upward and hardly leaves its place.</summary>
+        private void Tongue(Vector3 foot, float height, float seconds, Vector3 velocity) => tongues.Emit(new ParticleSystem.EmitParams
+        {
+            position = foot + Vector3.up * (height * 0.42f), velocity = velocity + Vector3.up * Random.Range(0.35f, 0.8f),
+            startSize3D = new Vector3(height * Random.Range(0.6f, 0.8f), height, 1f), startLifetime = seconds, rotation = Random.Range(-9f, 9f)
         }, 1);
 
         private void Cloud(Vector3 place, float size, float seconds, Vector3 velocity, Color color)
@@ -578,14 +601,20 @@ namespace ProjectZ.Gameplay
                 }
             }
 
+            const float fadeSeconds = 0.5f;
             for (int i = 0; i < lights.Length; i++)
             {
-                Patch patch = lit[i];
-                lights[i].enabled = patch != null;
-                if (patch == null) continue;
+                // A lamp stays at its fire. It goes out slowly before it moves to another one.
+                bool isWanted = lamps[i].Fire != null && Array.IndexOf(lit, lamps[i].Fire) >= 0;
+                lamps[i].Share = Mathf.MoveTowards(lamps[i].Share, isWanted ? 1f : 0f, Time.deltaTime / fadeSeconds);
+                if (!isWanted && lamps[i].Share <= 0f) lamps[i].Fire = Array.Find(lit, one => one != null && !Array.Exists(lamps, lamp => lamp.Fire == one));
+                Patch patch = lamps[i].Fire;
+                lights[i].enabled = patch != null && lamps[i].Share > 0f;
+                if (!lights[i].enabled) continue;
                 lights[i].transform.position = patch.Place + Vector3.up * 1.3f;
                 lights[i].range = 6f + patch.Size * 2.6f;
-                lights[i].intensity = (9f + patch.Size * 7f) * patch.Strength * (0.72f + 0.5f * Mathf.PerlinNoise(Time.time * 7f, patch.Place.x));
+                // It breathes, and does not blink.
+                lights[i].intensity = (9f + patch.Size * 7f) * patch.Strength * lamps[i].Share * (0.88f + 0.24f * Mathf.PerlinNoise(Time.time * 3f, patch.Place.x));
             }
         }
 
@@ -660,6 +689,40 @@ namespace ProjectZ.Gameplay
             ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, first, 1f, last));
+        }
+
+        private const int TongueTiles = 4;
+
+        /// <summary>A flame in 16 pictures: it licks up, gets thinner and breaks apart.</summary>
+        private static Texture2D CreateTongues()
+        {
+            const int size = 64, count = TongueTiles * TongueTiles, whole = size * TongueTiles;
+            var pixels = new Color32[whole * whole];
+            Color edge = new Color(1f, 0.52f, 0.2f), core = new Color(1f, 1f, 0.86f);
+            for (int frame = 0; frame < count; frame++)
+            {
+                float age = frame / (count - 1f);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size;
+                        float foot = Mathf.Clamp01(v / 0.16f), width = 0.6f * Mathf.Sqrt(foot) * Mathf.Pow(1f - v, 0.75f) * (1f - 0.35f * age);
+                        // Waves that run up, and holes that come from above while it gets old.
+                        float sway = 0.3f * v * Mathf.Sin(v * 5.5f - frame * 0.75f), noise = Mathf.PerlinNoise(u * 2.4f + 9f, v * 3.2f - frame * 0.3f + 20f);
+                        float inside = width * (0.45f + 1.05f * noise) - Mathf.Abs(u - sway) - Mathf.Max(0f, age - 0.35f) * (0.25f + v) * (1f - noise) * 0.9f;
+                        Color color = Color.Lerp(edge, core, Mathf.Clamp01(inside * 3.2f) * (1f - 0.5f * v));
+                        color.a = Mathf.Clamp01(inside * 9f);
+                        // The first picture is at the top left.
+                        pixels[((TongueTiles - 1 - frame / TongueTiles) * size + y) * whole + frame % TongueTiles * size + x] = color;
+                    }
+                }
+            }
+
+            var texture = new Texture2D(whole, whole, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
         }
 
         /// <summary>White, and more transparent towards the edge.</summary>

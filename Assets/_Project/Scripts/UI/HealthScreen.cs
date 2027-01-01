@@ -96,9 +96,9 @@ namespace ProjectZ.UI
                 }
             }
 
-            int pills = FindPainkiller();
-            UiStyle.Show(painkiller, pills >= 0);
-            if (pills >= 0) painkiller.text = $"Take painkillers ({player.Inventory.Slots[pills].Count})";
+            (ItemStack<ItemConfig> Stack, int Place)? pills = FindPainkiller();
+            UiStyle.Show(painkiller, pills.HasValue);
+            if (pills.HasValue) painkiller.text = $"Take painkillers ({pills.Value.Stack.Count})";
         }
 
         private static string Describe(in Wound wound, bool isInfected)
@@ -171,45 +171,36 @@ namespace ProjectZ.UI
 
         private void UsePainkiller()
         {
-            int slot = FindPainkiller();
-            if (slot >= 0) input.RequestUse(slot);
+            if (FindPainkiller() is (ItemStack<ItemConfig> _, int place)) input.RequestUse(place);
         }
 
-        /// <summary>The first slot that helps, and one that does only this before a whole kit. -1 without any.</summary>
+        /// <summary>The bag and then the open box, each with its ItemPlace.</summary>
+        private IEnumerable<(ItemStack<ItemConfig> Stack, int Place)> Supplies()
+        {
+            for (int i = 0; i < player.Inventory.Slots.Count; i++) if (!player.Inventory.Slots[i].IsEmpty) yield return (player.Inventory.Slots[i], i);
+            IReadOnlyList<ItemStack<ItemConfig>> box = player.OpenBox;
+            for (int i = 0; box != null && i < box.Count; i++) if (!box[i].IsEmpty) yield return (box[i], ItemPlace.Box + i);
+        }
+
+        /// <summary>The first place that helps, and one that does only this before a whole kit. -1 without any.</summary>
         private int FindSlot(Treatment treatment)
         {
             int kit = -1;
-            for (int i = 0; i < player.Inventory.Slots.Count; i++)
+            foreach ((ItemStack<ItemConfig> stack, int place) in Supplies())
             {
-                ItemConfig item = player.Inventory.Slots[i].Item;
-                if (player.Inventory.Slots[i].IsEmpty || (item.Treats & treatment) == 0) continue;
-                if (item.Treats == treatment) return i;
-                if (kit < 0) kit = i;
+                if (stack.Item.Treats == treatment) return place;
+                if (kit < 0 && (stack.Item.Treats & treatment) != 0) kit = place;
             }
 
             return kit;
         }
 
-        private int Count(Treatment treatment)
+        private int Count(Treatment treatment) => Supplies().Where(one => (one.Stack.Item.Treats & treatment) != 0).Sum(one => one.Stack.Count);
+
+        private (ItemStack<ItemConfig> Stack, int Place)? FindPainkiller()
         {
-            int count = 0;
-            foreach (ItemStack<ItemConfig> slot in player.Inventory.Slots)
-            {
-                if (!slot.IsEmpty && (slot.Item.Treats & treatment) != 0) count += slot.Count;
-            }
-
-            return count;
-        }
-
-        private int FindPainkiller()
-        {
-            for (int i = 0; i < player.Inventory.Slots.Count; i++)
-            {
-                ItemStack<ItemConfig> slot = player.Inventory.Slots[i];
-                if (!slot.IsEmpty && slot.Item.PainReliefSeconds > 0f) return i;
-            }
-
-            return -1;
+            foreach ((ItemStack<ItemConfig> Stack, int Place) one in Supplies()) if (one.Stack.Item.PainReliefSeconds > 0f) return one;
+            return null;
         }
     }
 }
