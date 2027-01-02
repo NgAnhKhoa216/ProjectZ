@@ -153,11 +153,13 @@ MonoBehaviour:
     nearby:
     - item: {fileID: 11400000, guid: 9232f6b1e3412b08584637dbabae2110, type: 2}
       count: 1
-  - weapon: {fileID: 11400000, guid: 37a4df23e5cc9ef7cbf7c1d4fe7383e8, type: 2}
+  - weapon: {fileID: 0}
     items:
     - item: {fileID: 11400000, guid: 0a6e5d8f517e21d8faa00cc1c3e0bfc7, type: 2}
       count: 1
-    nearby: []
+    nearby:
+    - item: {fileID: 11400000, guid: 34755522fe8ad6d4fa39785f812a9d38, type: 2}
+      count: 1
   roleKits:
   - weapon: {fileID: 0}
     items: []

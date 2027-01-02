@@ -42,8 +42,8 @@ MonoBehaviour:
     clips:
     - {fileID: 8300000, guid: b19781652654ec46d85b0738e1e79e76, type: 3}
     - {fileID: 8300000, guid: 9530ca2fb3daf54e0a2b782e06932bec, type: 3}
-    volume: 0.9
-    range: 30
+    volume: 0.45
+    range: 12
     pitchVariation: 0.08
   <Meat>k__BackingField: {fileID: 11400000, guid: 814ee99e4afa66de8b21ab40e516c9bd, type: 2}
   <MeatCount>k__BackingField: 1
