@@ -2,18 +2,21 @@ using System.Collections.Generic;
 using ProjectZ.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace ProjectZ.Gameplay
 {
     /// <summary>
-    /// Everything behind the player at this computer is black, and zombies there, or behind a wall, are not drawn.
+    /// Everything behind the player at this computer is a blur, and zombies there, or behind a wall, are not drawn.
     /// The shade is flat in front of the camera, which works because nothing gets smaller with distance. The own
     /// body is drawn once more on top of it.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class Sight : MonoBehaviour
     {
-        private const float Darkness = 1f;
+        /// <summary>How dark it is instead, on a computer that cannot show the blur.</summary>
+        private const float Darkness = 0.5f;
+        private static readonly int Middle = Shader.PropertyToID("_Middle");
         private const float FadeSeconds = 0.35f;
 
         /// <summary>A zombie that is seen less than this is not drawn.</summary>
@@ -37,6 +40,7 @@ namespace ProjectZ.Gameplay
         private Camera view;
         private Mesh mesh;
         private MeshRenderer shade;
+        private Material blur;
         private float strength;
         private float untilBody;
 
@@ -101,7 +105,16 @@ namespace ProjectZ.Gameplay
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 500f);
             gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             shade = gameObject.AddComponent<MeshRenderer>();
-            shade.sharedMaterial = Hazards.Current.Plain;
+            // In Resources, so that it is in every build without a scene that knows it.
+            var shader = Resources.Load<Shader>("SightBlur");
+            if (shader != null && shader.isSupported)
+            {
+                blur = new Material(shader);
+                // The picture without anything transparent, which the blur is made of.
+                view.GetUniversalAdditionalCameraData().requiresColorOption = CameraOverrideOption.On;
+            }
+
+            shade.sharedMaterial = blur != null ? blur : Hazards.Current.Plain;
             shade.shadowCastingMode = ShadowCastingMode.Off;
             shade.receiveShadows = false;
             shade.sortingOrder = ShadeOrder;
@@ -110,6 +123,7 @@ namespace ProjectZ.Gameplay
         private void OnDestroy()
         {
             Destroy(mesh);
+            if (blur != null) Destroy(blur);
             foreach (Material look in onTop.Values) Destroy(look);
         }
 
@@ -147,15 +161,17 @@ namespace ProjectZ.Gameplay
             KeepBodyOnTop();
             shade.enabled = strength > 0f;
             if (!shade.enabled) return;
-            const float distance = 0.1f;
+            const float distance = 0.1f, half = 0.9f;
             Transform lens = view.transform;
             Vector3 middle = lens.InverseTransformPoint(player.transform.position);
             Vector3 north = lens.InverseTransformDirection(player.transform.forward), east = lens.InverseTransformDirection(player.transform.right);
+            if (blur != null) blur.SetVector(Middle, lens.InverseTransformPoint(player.transform.position + Vector3.up * half));
+            float most = (blur != null ? 1f : Darkness) * strength;
             for (int i = 0; i < Angles.Length; i++)
             {
                 float turn = Angles[i] * Mathf.Deg2Rad;
                 Vector3 way = north * Mathf.Cos(turn) + east * Mathf.Sin(turn);
-                var color = new Color(0f, 0f, 0f, Darkness * strength * (1f - ViewCone.At(Mathf.Abs(Angles[i]))));
+                var color = new Color(0f, 0f, 0f, most * (1f - ViewCone.At(Mathf.Abs(Angles[i]))));
                 for (int ring = 0; ring < 3; ring++)
                 {
                     Vector3 corner = middle + way * (ring == 0 ? 0f : ring == 1 ? ViewCone.Feet : Far);

@@ -74,11 +74,8 @@ namespace ProjectZ.UI
         private readonly List<(string Text, bool IsBad)> words = new List<(string, bool)>();
         private SurvivalBook book;
         private Tutor tutor;
-        private VisualElement lessonPanel;
-        private Label lessonName;
-        private Label lessonState;
-        private Label lesson;
-        private Label lessonHint;
+        private LessonView lesson;
+        private DeathView death;
         private int shownLesson = -1;
         private VisualElement newsPanel;
         private Label news;
@@ -145,6 +142,8 @@ namespace ProjectZ.UI
             // Not in the field: Unity makes this script while it loads the scene, before there can be elements.
             root.Add(play = new VisualElement());
             Place(play, 0f, 0f, 0f, 0f);
+            // Below the others, because its arrow goes everywhere.
+            play.Add(lesson = new LessonView());
             play.Add(CreateTopLeft());
             play.Add(CreateTopRight());
             play.Add(CreateVitals());
@@ -154,6 +153,7 @@ namespace ProjectZ.UI
             AddScreens();
             root.Add(messages = CreateMessages());
             root.Add(end = CreateEnd());
+            root.Add(death = new DeathView(session, player));
             root.Add(arrival = new ArrivalView(session.IsSolo));
             UiStyle.Show(arrival, false);
             root.Add(pause = new PauseMenu(session));
@@ -181,6 +181,9 @@ namespace ProjectZ.UI
             sleepCover.style.opacity = sleepShown;
             CountFrames();
             RefreshMaps();
+            death.Advance();
+            // Not behind an open screen, or it would be over before anybody sees it.
+            if (input.Panel == GamePanel.None && input.ArrivalLeft <= 0f) lesson.Advance(session, player, Camera.main);
             RefreshArrival();
             // Needles must not jump.
             RefreshCar();
@@ -247,7 +250,11 @@ namespace ProjectZ.UI
         }
 
         // The volume outlives the scene.
-        private void OnDestroy() => film?.Stop();
+        private void OnDestroy()
+        {
+            film?.Stop();
+            death?.Dispose();
+        }
 
         private void CountFrames()
         {
@@ -330,20 +337,6 @@ namespace ProjectZ.UI
             panel.Add(kills = UiStyle.CreateFaint("", 12));
             kills.style.marginTop = 4f;
             column.Add(panel);
-
-            column.Add(lessonPanel = UiStyle.CreatePanel(10f));
-            lessonPanel.style.marginTop = 8f;
-            lessonPanel.style.borderLeftWidth = 3f;
-            lessonPanel.style.borderLeftColor = UiStyle.Accent;
-            VisualElement lessonTitle = UiStyle.CreateLine();
-            lessonTitle.style.justifyContent = Justify.SpaceBetween;
-            lessonTitle.Add(lessonName = UiStyle.CreateFaint("", 12));
-            lessonTitle.Add(lessonState = UiStyle.CreateFaint("", 12));
-            lessonPanel.Add(lessonTitle);
-            lessonPanel.Add(lesson = UiStyle.CreateHead("", 20));
-            lesson.style.whiteSpace = WhiteSpace.Normal;
-            lessonPanel.Add(lessonHint = UiStyle.CreateText("", 13, TextAnchor.UpperLeft));
-            lessonHint.style.whiteSpace = WhiteSpace.Normal;
 
             column.Add(newsPanel = CreateStrip());
             newsPanel.style.marginTop = 8f;
@@ -538,8 +531,9 @@ namespace ProjectZ.UI
             Place(cover, 0f, 0f, 0f, 0f);
             cover.style.alignItems = Align.Center;
             cover.style.justifyContent = Justify.Center;
-            cover.style.backgroundColor = new Color(0.07f, 0f, 0f, 0.72f);
-            cover.Add(endTitle = UiStyle.CreateHead("YOU DIED", 84, TextAnchor.MiddleCenter));
+            cover.style.backgroundColor = new Color(0f, 0.04f, 0.02f, 0.4f);
+            cover.Add(endTitle = UiStyle.CreateHead("RESCUED", 84, TextAnchor.MiddleCenter));
+            endTitle.style.color = new Color(0.75f, 0.9f, 0.6f);
             cover.Add(endHint = UiStyle.CreateText("", 18));
             return cover;
         }
@@ -630,17 +624,9 @@ namespace ProjectZ.UI
             const string end = "You know how to live here now. The rest is up to you";
             UiStyle.Show(newsPanel, Time.time < newsUntil);
             Scenario scenario = session.Scenario;
-            bool isShown = scenario != null && !scenario.IsOver && !session.IsOver;
-            UiStyle.Show(lessonPanel, isShown);
             if (scenario == null) return;
             if (shownLesson >= 0 && scenario.IsOver && shownLesson < scenario.Index) ShowNotice(end, StoryNoticeSeconds);
-            bool isSame = shownLesson == scenario.Index;
             shownLesson = scenario.Index;
-            if (!isShown || isSame) return;
-            lessonName.text = scenario.Name.ToUpperInvariant();
-            lessonState.text = $"{scenario.Index + 1} / {scenario.Steps.Count}";
-            lesson.text = scenario.Current.Title;
-            lessonHint.text = scenario.Current.Hint;
         }
 
         private void RefreshStory()
@@ -838,13 +824,7 @@ namespace ProjectZ.UI
             searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
             UiStyle.Show(noticePanel, !isDead && Time.time < noticeUntil);
 
-            UiStyle.Show(end, isDead || session.IsRescued);
-            if (session.IsRescued)
-            {
-                endTitle.text = "RESCUED";
-                endTitle.style.color = new Color(0.75f, 0.9f, 0.6f);
-                end.style.backgroundColor = new Color(0f, 0.04f, 0.02f, 0.4f);
-            }
+            UiStyle.Show(end, session.IsRescued);
 
             ShowEnd();
         }
@@ -882,10 +862,8 @@ namespace ProjectZ.UI
 
         private void ShowEnd()
         {
-            string result = session.IsRescued ? $"You survived {session.Clock.Day} days and {session.Kills} zombies.\n\n" : "";
-            if (!session.IsOver) endHint.text = "Your team fights on";
-            else if (session.IsReplica) endHint.text = result + "Waiting for the host to restart      Esc   Menu";
-            else endHint.text = result + "Enter   Restart      Esc   Menu";
+            string result = $"You survived {session.Clock.Day} days and {session.Kills} zombies.\n\n";
+            endHint.text = result + (session.IsReplica ? "Waiting for the host to restart      Esc   Menu" : "Enter   Restart      Esc   Menu");
         }
     }
 }

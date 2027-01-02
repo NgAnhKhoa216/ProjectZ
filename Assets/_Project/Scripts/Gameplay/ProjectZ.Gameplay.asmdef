@@ -1,6 +1,6 @@
 {
   "name": "ProjectZ.Gameplay",
   "rootNamespace": "ProjectZ.Gameplay",
-  "references": ["ProjectZ.Core", "Unity.InputSystem"],
+  "references": ["ProjectZ.Core", "Unity.InputSystem", "Unity.RenderPipelines.Universal.Runtime"],
   "autoReferenced": true
 }

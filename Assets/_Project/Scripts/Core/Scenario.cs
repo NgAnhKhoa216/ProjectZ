@@ -25,14 +25,18 @@ namespace ProjectZ.Core
     /// <summary>One thing that a new player learns by doing it.</summary>
     public readonly struct ScenarioStep
     {
-        public ScenarioStep(Deed deed, string title, string hint)
+        public ScenarioStep(Deed deed, string key, string title, string hint)
         {
             Deed = deed;
+            Key = key;
             Title = title;
             Hint = hint;
         }
 
         public Deed Deed { get; }
+
+        /// <summary>What to press, for the picture of it. "Mouse" is the left button.</summary>
+        public string Key { get; }
         public string Title { get; }
         public string Hint { get; }
     }
@@ -40,9 +44,9 @@ namespace ProjectZ.Core
     /// <summary>The first hours of a game, told differently for every arrival. Each player has their own.</summary>
     public sealed class Scenario
     {
-        private static readonly ScenarioStep Guide = new ScenarioStep(Deed.OpensGuide, "Open your guide book", "Press G. It only holds what you have seen yourself. G closes it again.");
-        private static readonly ScenarioStep House = new ScenarioStep(Deed.ReachesHouse, "Find a house", "The ring on the map (M) shows the nearest one. Crouch with C, and they notice you late.");
-        private static readonly ScenarioStep Night = new ScenarioStep(Deed.Sleeps, "Live through the first night", "After dark, close the doors and press E at a bed. Not hungry, not thirsty, and none of them near.");
+        private static readonly ScenarioStep Guide = new ScenarioStep(Deed.OpensGuide, "G", "Open your guide book", "Press G. It only holds what you have seen yourself. G closes it again.");
+        private static readonly ScenarioStep House = new ScenarioStep(Deed.ReachesHouse, "C", "Find a house", "Follow the arrow, it is also on the map (M). Crouch with C, and they notice you late.");
+        private static readonly ScenarioStep Night = new ScenarioStep(Deed.Sleeps, "E", "Live through the first night", "After dark, close the doors and press E at a bed. Not hungry, not thirsty, and none of them near.");
 
         // In the order of ArrivalKind.
         private static readonly (string Name, ScenarioStep[] Steps)[] All =
@@ -50,33 +54,33 @@ namespace ProjectZ.Core
             ("Flight 417", new[]
             {
                 Guide,
-                new ScenarioStep(Deed.TakesWeapon, "Pick up the crash axe", "It lies at your feet. Stand over it and press E."),
-                new ScenarioStep(Deed.TreatsWound, "Look after your leg", "The bandages and the splint lie around you and in the wreck. Then press H and click on the leg."),
-                new ScenarioStep(Deed.Kills, "One passenger still moves", "That is no survivor. Left button strikes, right button is a strong blow. Hit, and step back."),
-                new ScenarioStep(Deed.MakesBag, "Make a bag", "Search the luggage with E for cloth, then press T. Three pieces make a small bag."),
+                new ScenarioStep(Deed.TakesWeapon, "E", "Pick up the crash axe", "It lies at your feet. Stand over it and press E."),
+                new ScenarioStep(Deed.TreatsWound, "H", "Look after your leg", "The bandages and the splint lie around you and in the wreck. Then press H and click on the leg."),
+                new ScenarioStep(Deed.Kills, "Mouse", "One passenger still moves", "That is no survivor. Left button strikes, right button is a strong blow. Hit, and step back."),
+                new ScenarioStep(Deed.MakesBag, "T", "Make a bag", "Search the luggage with E for cloth, then press T. Three pieces make a small bag."),
                 House,
                 Night
             }),
             ("Nine days at sea", new[]
             {
                 Guide,
-                new ScenarioStep(Deed.TakesWeapon, "Pick up the crowbar", "It lies in the sand next to you. Stand over it and press E."),
-                new ScenarioStep(Deed.Kills, "The captain has left the cabin", "Whatever scratched at that door got in. Left button strikes, right button is a strong blow."),
-                new ScenarioStep(Deed.Drinks, "Drink something", "The hold of the ship is open. Search the boxes with E, and click twice on a bottle."),
-                new ScenarioStep(Deed.Dries, "Get dry", "Wet clothes make you cold, and then you cough. A roof helps, and a campfire (B) helps more."),
+                new ScenarioStep(Deed.TakesWeapon, "E", "Pick up the crowbar", "It lies in the sand next to you. Stand over it and press E."),
+                new ScenarioStep(Deed.Kills, "Mouse", "The captain has left the cabin", "Whatever scratched at that door got in. Left button strikes, right button is a strong blow."),
+                new ScenarioStep(Deed.Drinks, "E", "Drink something", "The hold of the ship is open. Search the boxes with E, and click twice on a bottle."),
+                new ScenarioStep(Deed.Dries, "B", "Get dry", "Wet clothes make you cold, and then you cough. A roof helps, and a campfire (B) helps more."),
                 House,
-                new ScenarioStep(Deed.Eats, "Eat something", "Every kitchen had food once. Look into the fridge."),
+                new ScenarioStep(Deed.Eats, "E", "Eat something", "Every kitchen had food once. Look into the fridge."),
                 Night
             }),
             ("The third week", new[]
             {
                 Guide,
-                new ScenarioStep(Deed.TakesWeapon, "Pick up the fire extinguisher", "It lies at your feet. Stand over it and press E."),
-                new ScenarioStep(Deed.Leaves, "Get away from the bunker", "Everything for miles has heard the blast. Shift runs, Ctrl walks quietly."),
-                new ScenarioStep(Deed.Kills, "Somebody from the laboratory followed you", "Yesterday you made coffee for them. Left button strikes, right button is a strong blow."),
-                new ScenarioStep(Deed.OpensMap, "Find out where you are", "Press M. A click sets a mark of your own."),
+                new ScenarioStep(Deed.TakesWeapon, "E", "Pick up the fire extinguisher", "It lies at your feet. Stand over it and press E."),
+                new ScenarioStep(Deed.Leaves, "Shift", "Get away from the bunker", "Everything for miles has heard the blast. Shift runs, Ctrl walks quietly."),
+                new ScenarioStep(Deed.Kills, "Mouse", "Somebody from the laboratory followed you", "Yesterday you made coffee for them. Left button strikes, right button is a strong blow."),
+                new ScenarioStep(Deed.OpensMap, "M", "Find out where you are", "Press M. A click sets a mark of your own."),
                 House,
-                new ScenarioStep(Deed.FindsBetterWeapon, "Find a better weapon", "Sheds have axes. The police, checkpoints and dead cops have guns."),
+                new ScenarioStep(Deed.FindsBetterWeapon, "E", "Find a better weapon", "Sheds have axes. The police, checkpoints and dead cops have guns."),
                 Night
             })
         };

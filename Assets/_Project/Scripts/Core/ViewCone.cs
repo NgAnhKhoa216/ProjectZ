@@ -2,11 +2,11 @@ using System;
 
 namespace ProjectZ.Core
 {
-    /// <summary>What somebody sees: everything ahead, and nothing behind the back.</summary>
+    /// <summary>What somebody sees: everything ahead, and only a blur behind the back.</summary>
     public static class ViewCone
     {
-        /// <summary>To each side, in degrees. Up to the first it is clear, and from the second on black.</summary>
-        public const float ClearAngle = 76f, DarkAngle = 81f;
+        /// <summary>To each side, in degrees. Up to the first it is clear, and from the second on a blur.</summary>
+        public const float ClearAngle = 73f, DarkAngle = 83f;
 
         /// <summary>Metres around the own feet, which are always seen. Hardly more than the shoes.</summary>
         public const float Feet = 0.3f;

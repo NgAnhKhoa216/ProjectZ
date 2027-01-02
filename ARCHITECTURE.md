@@ -103,7 +103,7 @@ new game, and `GameSession.Arrival` is set for its first 40 seconds, so that gue
 story by itself (`LocalPlayerInput.ArrivalLeft`, `ArrivalView`), and nobody is hurt before the first step.
 
 First hours: `Scenario` in Core holds the steps of every arrival, and each step waits for one `Deed`. `Tutor` looks four
-times a second whether the player at this computer has done it, and `GameHud` shows the step. Only the way of the host's
+times a second whether the player at this computer has done it, and `LessonView` shows the step as a card, and an arrow over `GameSession.ScenarioGoal`. Only the way of the host's
 player is saved. The same `Tutor` tells `Knowledge` what was fought, found and seen. That belongs to the computer
 (PlayerPrefs), and `SurvivalBook` asks it before it writes an entry.
 
@@ -182,7 +182,7 @@ places something, and everybody else asks `TownView.GroundAt`, which is 0 in the
 over it, cut along the same triangles that the `MeshCollider` has, so that nothing flickers. Whatever is saved or sent with only
 x and z gets its height from there, and a zombie is sent with its height above the ground.
 
-Sight: `ViewCone` says how much is seen in a direction, and `Sight` draws the dark part as one flat mesh in front of the
+Sight: `ViewCone` says how much is seen in a direction, and `Sight` blurs the other part with one flat mesh in front of the
 camera and answers for `ZombieView` whether a zombie is drawn. It is only for the eyes of the local player and changes no rule.
 `TrapJaws` and the pose `Free` follow `PlayerWork.Freeing`, which the host sets in `PlayerCharacter.StepIntoTrap`.
 

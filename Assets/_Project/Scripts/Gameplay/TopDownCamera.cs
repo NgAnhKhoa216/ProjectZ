@@ -88,7 +88,11 @@ namespace ProjectZ.Gameplay
             if (player.Car == null && BuildingRoof.AreaAround(target.position) > 0f) wanted *= indoorView;
             if (player.IsAiming && player.Weapons.Current.Config.HasScope) wanted *= scopeView;
             if (player.Car != null) wanted *= Mathf.Lerp(1.15f, carView, player.Car.SpeedShare);
-            view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, wanted, ref zoomVelocity, zoomSeconds);
+            // Slowly down to the body.
+            const float deadView = 0.5f, deadSeconds = 1.6f;
+            bool isDead = player.Health.IsDead;
+            if (isDead) wanted = halfHeight * deadView;
+            view.orthographicSize = Mathf.SmoothDamp(view.orthographicSize, wanted, ref zoomVelocity, isDead ? deadSeconds : zoomSeconds);
         }
 
         private Quaternion Rotation => Quaternion.Euler(viewPitch, viewYaw, 0f);

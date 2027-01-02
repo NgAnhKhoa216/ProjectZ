@@ -43,6 +43,9 @@ namespace ProjectZ.Gameplay
         /// <summary>Where it leads to right now, for the map.</summary>
         public Vector3? ScenarioGoal { get; set; }
 
+        /// <summary>What is there, in a word.</summary>
+        public string ScenarioGoalName { get; set; } = "";
+
         /// <summary>True on a guest's computer, where the host's game is only shown.</summary>
         public bool IsReplica { get; private set; }
 

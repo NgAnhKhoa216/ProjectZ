@@ -56,6 +56,8 @@ namespace ProjectZ.Gameplay
 
         [field: SerializeField] public WeatherTuning Weather { get; private set; } = new WeatherTuning();
 
+        public float StartHour => startHour;
+
         public DayClock CreateClock() => new DayClock(secondsPerDay, startHour, sunrise, sunset, twilightHours);
     }
 }

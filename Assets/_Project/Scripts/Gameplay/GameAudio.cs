@@ -43,6 +43,7 @@ namespace ProjectZ.Gameplay
         private readonly AudioSource[] voices = new AudioSource[VoiceCount];
         private readonly List<Walker> walkers = new List<Walker>();
         private int nextVoice;
+        private int lastLesson = -1;
         private AudioSource musicCalm;
         private AudioSource musicDanger;
         private AudioSource ambienceDay;
@@ -485,6 +486,8 @@ namespace ProjectZ.Gameplay
 
             lastWeapon = weapon;
 
+            if (session.Scenario != null && session.Scenario.Index > lastLesson && lastLesson >= 0) Play(bank.pickup, position);
+            lastLesson = session.Scenario == null ? -1 : session.Scenario.Index;
             if (localPlayer.Experience.Level > lastLevel) Play(bank.levelUp, position);
             lastLevel = localPlayer.Experience.Level;
 

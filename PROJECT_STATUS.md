@@ -119,6 +119,7 @@ The release waits for these. The order is the wish of the project owner.
 | 19. First hours and guide book | After the scene of the arrival a scenario leads through 7 to 8 steps with a story of its own for plane, ship and bunker: open the guide (G), pick up the weapon, fight the one who comes along, heal, drink, make a bag, find a house (ring on the map), sleep. The guide book only shows what the player has fought, picked up or seen, with a new chapter of all things. Throwing moved from G to V. The book of the menu can be emptied | Steps tested, the rest not run in Unity |
 | 20. A denser town | 285 buildings instead of 141. `TownInfill` goes along both sides of every street: narrow shops wall to wall around the crossings of the main streets, homes with a drive, a parked car and a fenced garden elsewhere, and a trailer park in the south east. 19 new side streets make blocks between the lake, the old town and the harbour, in the north and in the south. Windows 1280, loot 6144 and structures 736 fit in the messages | Plan tested, drawn and looked at, not run in Unity |
 | 21. Hills | The land goes up to 12 m above the water, highest in the woods between the districts. Below every building, yard and fence it is level, and nothing is steeper than 26 %. Streets, grass, snow and everything on the ground follow it. Cars, abandoned cars and tents lean with the hill, shots follow the slope, and the lines of height on the map are real now. The land is drawn in 192 parts, so that only the near ones cost anything | Ground and draping tested, drawn and looked at, not run in Unity |
+| 22. Blur, death scene, tutorial card | After the first run of points 18 to 21 by the project owner. Behind the back it is out of focus and a little paler instead of black (`Resources/SightBlur.shader`). When the character dies the view closes in on the body, and then come the cause, the time survived, the kills, a piece of advice and buttons. Every step of the first hours is a card that starts in the middle of the screen with a moving picture of the key, and an arrow hops over the thing it is about. A kill from before the lesson counts | Written, not run in Unity. The shader was never compiled |
 
 ## Test results
 
@@ -206,7 +207,9 @@ The release waits for these. The order is the wish of the project owner.
 - Cars are as fast uphill as downhill, and what players build stands upright, also on a slope.
 - Teammates see the pouring, but do not hear it. Animals never attack each other or zombies.
 - Whoever clicks on something in the bag while a box is open moves it. The number keys still use it.
-- The dark is only behind the character. Ahead, rooms behind a wall are seen, but not the zombies in them. In a car there is no dark side.
+- What killed somebody is guessed from what is near and what they suffered from.
+- Glass, smoke and rain behind the character are missing in the blur.
+- The blur is only behind the character. Ahead, rooms behind a wall are seen, but not the zombies in them. In a car there is no blur.
 - A zombie in a bear trap stands in open jaws. Only for people they shut.
 - Snow lies on the ground, roofs and trees, but not on tents, palisades, stones and furniture outside.
 - What the guide book knows belongs to the computer, not to a saved game. In co-op only the host's place in the scenario is saved.
