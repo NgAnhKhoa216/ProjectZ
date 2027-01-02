@@ -6,23 +6,20 @@ namespace ProjectZ.Tests
     public sealed class ViewConeTests
     {
         [Test]
-        public void At_Ahead_SeesEverything()
+        public void At_AheadEverythingAndBehindNothing()
         {
-            Assert.That(ViewCone.At(0f), Is.EqualTo(1f));
-            Assert.That(ViewCone.At(ViewCone.ClearAngle), Is.EqualTo(1f).Within(0.001f));
+            Assert.That(ViewCone.At(0f, ViewCone.ByDay), Is.EqualTo(1f));
+            Assert.That(ViewCone.At(ViewCone.ByDay, ViewCone.ByDay), Is.EqualTo(1f).Within(0.001f));
+            Assert.That(ViewCone.At(ViewCone.ByDay + ViewCone.Edge, ViewCone.ByDay), Is.EqualTo(0f).Within(0.001f));
+            Assert.That(ViewCone.At(180f, ViewCone.ByDay), Is.EqualTo(0f));
         }
 
         [Test]
-        public void At_Behind_SeesNothing()
+        public void AngleAt_Night_IsNarrowerAndNarrowestWithATorch()
         {
-            Assert.That(ViewCone.At(180f), Is.EqualTo(0f));
-            Assert.That(ViewCone.At(ViewCone.DarkAngle), Is.EqualTo(0f).Within(0.001f));
-        }
-
-        [Test]
-        public void At_FartherAside_NeverSeesMore()
-        {
-            for (int degrees = 1; degrees <= 180; degrees++) Assert.That(ViewCone.At(degrees), Is.LessThanOrEqualTo(ViewCone.At(degrees - 1)));
+            Assert.That(ViewCone.AngleAt(1f, true), Is.EqualTo(ViewCone.ByDay));
+            Assert.That(ViewCone.AngleAt(0f, false), Is.LessThan(ViewCone.ByDay));
+            Assert.That(ViewCone.AngleAt(0f, true), Is.LessThan(ViewCone.AngleAt(0f, false)));
         }
     }
 }

@@ -26,6 +26,8 @@ namespace ProjectZ.Gameplay
     /// <summary>The weapons of one player: switching, shooting, swinging and wear.</summary>
     public sealed class PlayerWeapons
     {
+        /// <summary>Metres from which a strike against a door is heard.</summary>
+        private const float DoorNoise = 16f;
         private const float MinAimHeight = 0.25f;
         private const float MaxSlope = 1.5f;
 
@@ -226,6 +228,30 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Shows a swing that the host decided.</summary>
         public void ShowSwing(MeleeMove move) => Swung?.Invoke(move);
+
+        /// <summary>Both arms ahead: whoever stands there goes back.</summary>
+        public void Shove(BalanceTuning tuning)
+        {
+            const float halfAngle = 60f;
+            Swung?.Invoke(MeleeMove.Shove);
+            int count = Physics.OverlapSphereNonAlloc(shotOrigin.position, tuning.shoveRange, inReach, Characters, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!(inReach[i].GetComponentInParent<ZombieController>() is ZombieController zombie) || zombie.Health.IsDead) continue;
+                Vector3 way = zombie.transform.position - owner.position;
+                way.y = 0f;
+                if (Vector3.Angle(owner.forward, way) > halfAngle) continue;
+                if (Physics.Linecast(shotOrigin.position, inReach[i].bounds.center, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                zombie.Stagger(way.normalized * tuning.shovePush, tuning.shoveStagger);
+            }
+        }
+
+        /// <summary>A blow landed on what is held in the way, which wears it.</summary>
+        public void Block()
+        {
+            if (Current.Melee != null && !Current.Config.IsMotor) Current.Melee.RegisterHit();
+            Swung?.Invoke(MeleeMove.Block);
+        }
 
         private static bool Contains(IReadOnlyList<(WeaponConfig Config, int Left, bool IsReloading)> weapons,
             WeaponConfig config)
@@ -429,8 +455,8 @@ namespace ProjectZ.Gameplay
                 if (Vector3.Angle(owner.forward, offset) > config.ArcDegrees * 0.5f) continue;
 
                 // The default mask skips characters, so only the world blocks a swing.
-                if (Physics.Linecast(shotOrigin.position, other.bounds.center, Physics.DefaultRaycastLayers,
-                        QueryTriggerInteraction.Ignore)) continue;
+                if (Physics.Linecast(shotOrigin.position, other.bounds.center, out RaycastHit wall, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore) && wall.collider != other) continue;
 
                 bool isUnaware = isSneaking && target.IsUnaware;
                 isStab |= isUnaware;
@@ -444,6 +470,7 @@ namespace ProjectZ.Gameplay
                 else
                 {
                     target.TakeDamage(damage);
+                    if (target is Door) ShotHeard?.Invoke(DoorNoise);
                 }
 
                 hitAny = true;

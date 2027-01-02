@@ -53,6 +53,7 @@ namespace ProjectZ.Gameplay
         private Vector3 push;
         private WindowPane pane;
         // Harm that it takes while it dives through a window, and the speed with which a killed one falls out of it.
+        private const float GiantForce = 2.4f, SurpriseForce = 1.8f, CrawlerForce = 0.3f, RamForce = 4f;
         private const float HelplessFactor = 2f, OutOfWindow = 1.4f;
         private Vector3 climbFrom;
         private Vector3 climbTo;
@@ -247,9 +248,11 @@ namespace ProjectZ.Gameplay
             if (hit == ZombieHit.Target)
             {
                 bool isSurprise = config.IsAmbusher && !target.Watches(transform.position);
-                target.TakeDamage(config.AttackDamage * Limbs.Strength * session.Rules.ZombieDamage * (isSurprise ? config.SurpriseFactor : 1f));
-                if (config.IsVenomous) target.Poison();
-                if (IsBurning) target.Ignite();
+                // Whoever crawls only reaches the legs, and a giant throws everybody over.
+                float force = config.IsUnstoppable ? GiantForce : Limbs.IsCrawling ? CrawlerForce : isSurprise ? SurpriseForce : 1f;
+                bool hurt = target.TakeBlow(this, config.AttackDamage * Limbs.Strength * session.Rules.ZombieDamage * (isSurprise ? config.SurpriseFactor : 1f), force);
+                if (hurt && config.IsVenomous) target.Poison();
+                if (hurt && IsBurning) target.Ignite();
             }
             else if (hit == ZombieHit.Obstacle && blocker != null) structures.Damage(blocker, config.AttackDamage * session.Rules.ZombieDamage);
             else if (hit == ZombieHit.Obstacle) pane.Beat();
@@ -289,7 +292,7 @@ namespace ProjectZ.Gameplay
             bool hasRammed = target != null && distance < reach;
             if (hasRammed)
             {
-                target.TakeDamage(config.AttackDamage * ramFactor * session.Rules.ZombieDamage);
+                target.TakeBlow(this, config.AttackDamage * ramFactor * session.Rules.ZombieDamage, RamForce);
                 target.Nudge(chargeWay);
             }
 
@@ -458,6 +461,14 @@ namespace ProjectZ.Gameplay
         /// Tells it about a noise. A zombie goes to look unless it already has a target, prey runs away,
         /// and a predator does not care.
         /// </summary>
+        /// <summary>Somebody opened the door it stood behind. It strikes without looking around first.</summary>
+        public void Startle(Vector3 position)
+        {
+            lastKnownTarget = position;
+            TurnTo(position);
+            Brain.Alert();
+        }
+
         public void Hear(Vector3 position)
         {
             if (config.Kind == CreatureKind.Prey) FleeFrom(position);

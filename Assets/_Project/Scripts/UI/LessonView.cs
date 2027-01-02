@@ -199,6 +199,8 @@ namespace ProjectZ.UI
         public void Advance(GameSession session, PlayerCharacter player, LocalPlayerInput input, Camera view)
         {
             Scenario scenario = session.Scenario;
+            // Before anything asks how old it is, or the last step would begin once more behind the end.
+            age += Time.unscaledDeltaTime;
             if (scenario == null || scenario.IsOver && (step < 0 || scenario != shown || isDone && age > DoneSeconds))
             {
                 UiStyle.Show(this, false);
@@ -211,7 +213,6 @@ namespace ProjectZ.UI
             UiStyle.Show(this, true);
             input.IsOverButton = pointed > 0;
             ReadSkip(scenario, input.IsSkipping);
-            age += Time.unscaledDeltaTime;
             if (scenario != shown) Begin(scenario);
             else if (!isDone && scenario.Index > step) Finish();
             else if (isDone && age > DoneSeconds) Begin(scenario);

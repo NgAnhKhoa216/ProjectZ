@@ -26,7 +26,7 @@ namespace ProjectZ.Core
         public int townPlan;
 
         /// <summary>Raise it when buildings change, so that nobody wakes up inside of a wall.</summary>
-        public const int CurrentTownPlan = 3;
+        public const int CurrentTownPlan = 4;
         public WeatherKind weather;
         public float weatherLeft;
         public float snow;

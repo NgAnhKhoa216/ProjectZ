@@ -303,6 +303,15 @@ namespace ProjectZ.TownPlan
                 // Halls are open to each other as wide as they are.
                 bool isWide = IsHall(border.One) && IsHall(border.Other);
                 holes.Add((border.AlongX, border.Line, (border.From + border.To) / 2f, isWide ? length * unit - 0.6f : length > 1f ? GapWidth : 1.4f));
+                if (isWide) return;
+                float at = (border.From + border.To) / 2f, line = border.Line * unit;
+                // The joined one is where somebody comes from.
+                bool isOtherNew = joined.Contains(border.One);
+                RoomKind beyond = KindAt(isOtherNew ? border.Other : border.One);
+                float side = isOtherNew ? 1f : -1f;
+                if (KindAt(border.One) == RoomKind.Cell || KindAt(border.Other) == RoomKind.Cell) return;
+                float x0 = border.AlongX ? west + at * unit : west + line, z0 = border.AlongX ? north - line : north - at * unit;
+                AddInnerDoor(x0, z0, border.AlongX, length > 1f ? GapWidth : 1.4f, InnerDoorChance(beyond), border.AlongX ? 0f : side, border.AlongX ? -side : 0f, seed + border.Line * 13 + border.From * 7 + (border.AlongX ? 1 : 0));
             }
 
             void BuildInnerWalls()
@@ -363,6 +372,42 @@ namespace ProjectZ.TownPlan
                     else AddWall(across, middle, WallThickness, length);
                 }
             }
+        }
+
+        private static float InnerDoorChance(RoomKind beyond)
+        {
+            switch (beyond)
+            {
+                case RoomKind.Bath:
+                case RoomKind.Armory:
+                case RoomKind.Storage: return 0.95f;
+                case RoomKind.Bedroom:
+                case RoomKind.Office:
+                case RoomKind.Ward:
+                case RoomKind.Lockers:
+                case RoomKind.Control:
+                case RoomKind.Classroom: return 0.8f;
+                default: return 0.3f;
+            }
+        }
+
+        /// <summary>A door between two rooms, and sometimes somebody who stands right behind it.</summary>
+        /// <param name="x">Middle of the gap.</param>
+        /// <param name="z">Middle of the gap.</param>
+        /// <param name="alongX">Which way its wall runs.</param>
+        /// <param name="width">Of the gap.</param>
+        /// <param name="chance">That there is one, from 0 to 1.</param>
+        /// <param name="intoX">Into the room behind it.</param>
+        /// <param name="intoZ">Into the room behind it.</param>
+        /// <param name="seed">Of this gap.</param>
+        private void AddInnerDoor(float x, float z, bool alongX, float width, float chance, float intoX, float intoZ, int seed)
+        {
+            const float ambushChance = 0.28f, behind = 1.05f;
+            if (Roll(seed + 501) > chance) return;
+            innerDoors.Add(new Doorway(x, z, alongX, OpeningStyle.Room, width));
+            // The wall above it. It gets a frame by itself.
+            blocks.Add(new Block(BlockKind.Wall, x, z, alongX ? width : WallThickness, alongX ? WallThickness : width, WallHeight - DoorHeight, DoorHeight));
+            if (Roll(seed + 502) < ambushChance) startingZombies.Add(new Spot(x + intoX * behind, z + intoZ * behind));
         }
 
         private static List<(Side, float, bool)> ReadDoors(string text) => text.Split(' ').Select(word =>

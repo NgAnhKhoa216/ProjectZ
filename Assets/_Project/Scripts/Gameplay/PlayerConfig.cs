@@ -127,6 +127,8 @@ namespace ProjectZ.Gameplay
         /// <summary>To pour a can into a tank, or to repair an engine.</summary>
         [field: SerializeField, Min(0.1f)] public float ServiceSeconds { get; private set; } = 4f;
 
+        [field: SerializeField] public BalanceTuning Balance { get; private set; } = new BalanceTuning();
+
         [field: SerializeField] public KnockdownTuning Knockdown { get; private set; } = new KnockdownTuning();
 
         [field: Header("Sleeping")]

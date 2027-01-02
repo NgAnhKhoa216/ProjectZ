@@ -230,7 +230,7 @@ namespace ProjectZ.Tests
         public void Doors_OpenOnBothSidesAndLeaveRoomToBuild()
         {
             // Enough is left for what four players build.
-            Assert.That(Town.Doors.Count, Is.InRange(1, GameMessages.MaxStructures - 300));
+            Assert.That(Town.AllDoors.Count(), Is.InRange(Town.Doors.Count + 200, GameMessages.MaxStructures - 400));
             foreach (Doorway door in Town.Doors)
             {
                 foreach (float side in new[] { -1f, 1f })

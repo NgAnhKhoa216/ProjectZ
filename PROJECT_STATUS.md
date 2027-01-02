@@ -122,6 +122,7 @@ The release waits for these. The order is the wish of the project owner.
 | 22. Blur, death scene, tutorial card | After the first run of points 18 to 21 by the project owner. Behind the back it is out of focus and a little paler instead of black (`Resources/SightBlur.shader`). When the character dies the view closes in on the body, and then come the cause, the time survived, the kills, a piece of advice and buttons. Every step of the first hours is a card that starts in the middle of the screen with a moving picture of the key, and an arrow hops over the thing it is about. A kill from before the lesson counts | Written, not run in Unity. The shader was never compiled |
 | 23. Nobody inside of a ship | Clip of the project owner: the captain stood inside of the hull and struck through it. The insides of large solid things are no longer walkable, for any zombie or animal, and whoever comes for a lesson begins at a place with a way to the player | Written, not run in Unity |
 | 24. Felled trees, last step, glass | A felled tree slips off its stump, lies along the hill instead of in the air, leans against a wall instead of through it, takes its snow along and sinks into the ground at the end. Dead bodies and dropped things lie along the hill too. The last step of the first hours is done at a bed, also by day. K skips a step, holding it skips the tutorial, and both can be clicked. Behind the back it looks like a pane of frosted glass with reflections and a bright edge | Written, not run in Unity |
+| 25. Blows, guard, inner doors | A blow can make the player stumble, or throw them on the back: 3.8 s until they stand again, with 1.6 times the damage meanwhile, and another blow can throw them back down. Z or the wheel button pushes, and held it blocks what comes from ahead, for stamina and wear of the weapon. `Balance` and `BalanceTuning` in Core hold the rules. Doors can be struck and shot down: glass fast, steel hardly. 510 doors with one leaf between rooms, and somebody waits right behind some of them. The list of structures is sent in parts. The tutorial card no longer hangs after the last step (it began a step behind the end, which was the red error). No stripes behind the back, and at night the clear view is as wide as the light of the torch | Rules tested, poses drawn and looked at, not run in Unity |
 
 ## Test results
 
@@ -221,7 +222,7 @@ The release waits for these. The order is the wish of the project owner.
 
 1. Run **Project Z > Rebuild Town**, which also does what Set Up Prototype does, because of the new buildings and hills, and
    playtest the hills, the new streets, the cars and both modes, alone and with two computers. New builds, because the LAN
-   version is 44. Every start of the town writes two times to the console: how long the town and the ways of the zombies
+   version is 45. Every start of the town writes two times to the console: how long the town and the ways of the zombies
    took. Look at these and at the frame rate. Start from the Menu scene, or there is no story.
 2. Set Up Prototype sets the version to 1.0.0. Then Build Both, `python3 tools/release/package.py`, and a test of the
    packages on both computers, alone and together.

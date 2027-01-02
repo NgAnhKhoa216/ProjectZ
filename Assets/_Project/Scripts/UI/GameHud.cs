@@ -811,18 +811,20 @@ namespace ProjectZ.UI
                         : "A friend can help you up, or use a bandage or a first aid kit.");
             }
 
-            if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
+            bool hasFallen = player.Footing == Footing.Fallen && !isDown;
+            if (hasFallen) prompt.text = "Getting up...";
+            else if (isSearching && !player.IsTreating && player.ReachableLoot is PlayerCharacter friend) prompt.text = $"Helping {friend.DisplayName}...";
             else if (isSearching && !player.IsTreating && player.ReachableLoot is StoryItem) prompt.text = "Repairing the radio...";
             else if (isSearching && player.Work != PlayerWork.None) prompt.text = player.Work == PlayerWork.Refueling ? "Pouring fuel into the tank..." : player.Work == PlayerWork.Freeing ? "Pulling the jaws apart..." : "Repairing the car...";
             else if (isSearching) prompt.text = player.IsTreating ? UseText(player.UsedItem) : "Searching...";
             else if (player.Car != null) prompt.text = "Get out";
             else if (verb != null) prompt.text = verb;
 
-            UiStyle.Show(promptKey, !isSearching);
+            UiStyle.Show(promptKey, !isSearching && !hasFallen);
             // An open screen has its own keys.
-            UiStyle.Show(promptPanel, !isDead && (isSearching || (verb != null || player.Car != null) && input.Panel == GamePanel.None));
-            UiStyle.Show(searchBar, !isDead && isSearching);
-            searchFill.style.width = new Length(player.SearchProgress * 100f, LengthUnit.Percent);
+            UiStyle.Show(promptPanel, !isDead && (isSearching || hasFallen || (verb != null || player.Car != null) && input.Panel == GamePanel.None));
+            UiStyle.Show(searchBar, !isDead && (isSearching || hasFallen));
+            searchFill.style.width = new Length((hasFallen ? player.FallProgress : player.SearchProgress) * 100f, LengthUnit.Percent);
             UiStyle.Show(noticePanel, !isDead && Time.time < noticeUntil);
 
             UiStyle.Show(end, session.IsRescued);

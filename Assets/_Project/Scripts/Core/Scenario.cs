@@ -56,7 +56,7 @@ namespace ProjectZ.Core
                 Guide,
                 new ScenarioStep(Deed.TakesWeapon, "E", "Pick up the crash axe", "It lies at your feet. Stand over it and press E."),
                 new ScenarioStep(Deed.TreatsWound, "H", "Look after your leg", "The bandages and the splint lie around you and in the wreck. Then press H and click on the leg."),
-                new ScenarioStep(Deed.Kills, "Mouse", "One passenger still moves", "That is no survivor. Left button strikes, right button is a strong blow. Hit, and step back."),
+                new ScenarioStep(Deed.Kills, "Mouse", "One passenger still moves", "That is no survivor. Left button strikes, right button is a strong blow. Hold Z to block its hands, or you end up on the ground."),
                 new ScenarioStep(Deed.MakesBag, "T", "Make a bag", "Search the luggage with E for cloth, then press T. Three pieces make a small bag."),
                 House,
                 Night
@@ -65,7 +65,7 @@ namespace ProjectZ.Core
             {
                 Guide,
                 new ScenarioStep(Deed.TakesWeapon, "E", "Pick up the crowbar", "It lies in the sand next to you. Stand over it and press E."),
-                new ScenarioStep(Deed.Kills, "Mouse", "The captain has left the cabin", "Whatever scratched at that door got in. Left button strikes, right button is a strong blow."),
+                new ScenarioStep(Deed.Kills, "Mouse", "The captain has left the cabin", "Whatever scratched at that door got in. Left button strikes. Hold Z to block its hands, or you end up on the ground."),
                 new ScenarioStep(Deed.Drinks, "E", "Drink something", "The hold of the ship is open. Search the boxes with E, and click twice on a bottle."),
                 new ScenarioStep(Deed.Dries, "B", "Get dry", "Wet clothes make you cold, and then you cough. A roof helps, and a campfire (B) helps more."),
                 House,
@@ -77,7 +77,7 @@ namespace ProjectZ.Core
                 Guide,
                 new ScenarioStep(Deed.TakesWeapon, "E", "Pick up the fire extinguisher", "It lies at your feet. Stand over it and press E."),
                 new ScenarioStep(Deed.Leaves, "Shift", "Get away from the bunker", "Everything for miles has heard the blast. Shift runs, Ctrl walks quietly."),
-                new ScenarioStep(Deed.Kills, "Mouse", "Somebody from the laboratory followed you", "Yesterday you made coffee for them. Left button strikes, right button is a strong blow."),
+                new ScenarioStep(Deed.Kills, "Mouse", "Somebody from the laboratory followed you", "Yesterday you made coffee for them. Left button strikes. Hold Z to block its hands, or you end up on the ground."),
                 new ScenarioStep(Deed.OpensMap, "M", "Find out where you are", "Press M. A click sets a mark of your own."),
                 House,
                 new ScenarioStep(Deed.FindsBetterWeapon, "E", "Find a better weapon", "Sheds have axes. The police, checkpoints and dead cops have guns."),

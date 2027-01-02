@@ -44,6 +44,7 @@ namespace ProjectZ.Gameplay
         private readonly List<Walker> walkers = new List<Walker>();
         private int nextVoice;
         private int lastLesson = -1;
+        private const float StartlingRange = 3.2f;
         private AudioSource musicCalm;
         private AudioSource musicDanger;
         private AudioSource ambienceDay;
@@ -224,7 +225,9 @@ namespace ProjectZ.Gameplay
             };
             player.Weapons.Swung += move =>
             {
-                if (player.Weapons.Current.Config.IsMotor) walker.SawsUntil = Time.time + SecondsSawing;
+                if (move == MeleeMove.Shove) Play(bank.throwing, player.transform.position);
+                else if (move == MeleeMove.Block) Play(bank.structureHit, player.transform.position);
+                else if (player.Weapons.Current.Config.IsMotor) walker.SawsUntil = Time.time + SecondsSawing;
                 else if (move == MeleeMove.Strong) StartCoroutine(PlayStrong(player));
                 else PlayAttack(player);
             };
@@ -343,6 +346,8 @@ namespace ProjectZ.Gameplay
                 if (to == ZombieState.Dead) PlayVoice(zombie, end);
                 else if (to == ZombieState.Windup) PlayVoice(zombie, bank.zombieAttack);
                 else if (to == ZombieState.Chase && wasUnaware && zombie.IsScreamer) Play(bank.zombieScream, position);
+                // Right behind a door, for example.
+                else if (to == ZombieState.Chase && wasUnaware && (position - localPlayer.transform.position).sqrMagnitude < StartlingRange * StartlingRange) PlayVoice(zombie, bank.zombieAttack);
             };
         }
 

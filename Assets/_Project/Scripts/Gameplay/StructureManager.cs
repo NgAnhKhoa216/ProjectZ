@@ -206,12 +206,12 @@ namespace ProjectZ.Gameplay
         /// <summary>Copies the host's structures.</summary>
         public void Mirror(IReadOnlyList<StructureState> states)
         {
+            var kept = new HashSet<ushort>();
+            foreach (StructureState state in states) kept.Add(state.Id);
             for (int i = structures.Count - 1; i >= 0; i--)
             {
                 Structure structure = structures[i];
-                bool isKept = false;
-                foreach (StructureState state in states) isKept |= state.Id == structure.Id;
-                if (isKept) continue;
+                if (kept.Contains(structure.Id)) continue;
 
                 // The host does not say why it is gone. A damaged one most likely broke.
                 Vector3 position = structure.transform.position;
@@ -220,11 +220,12 @@ namespace ProjectZ.Gameplay
                 if (wasDamaged) Broke?.Invoke(position);
             }
 
+            var known = new Dictionary<ushort, Structure>();
+            foreach (Structure structure in structures) known[structure.Id] = structure;
             foreach (StructureState state in states)
             {
                 if (state.Type >= types.Length) continue;
-                Structure structure = structures.Find(other => other.Id == state.Id);
-                bool isNew = structure == null;
+                bool isNew = !known.TryGetValue(state.Id, out Structure structure);
                 if (isNew) structure = Create(state.Id, state.Type, state.X, state.Z, state.Turn);
 
                 float before = structure.Health.Current;
@@ -302,13 +303,16 @@ namespace ProjectZ.Gameplay
                 types[type].Prefab, OnGround(x, z), RotationOf(turn), transform);
             structure.Initialize(id, type, types[type], turn);
             structures.Add(structure);
-            if (structure.TryGetComponent(out Door door)) door.Used += player => Move(structure, door, player);
+            if (!structure.TryGetComponent(out Door door)) return structure;
+            door.Used += player => Move(structure, door, player);
+            door.Struck += amount => Damage(structure, amount);
             return structure;
         }
 
         private void Move(Structure structure, Door door, PlayerCharacter player)
         {
-            Vector3 size = structure.Config.Size;
+            // An inner door is narrower than what its kind says.
+            Vector3 size = structure.GetComponent<BoxCollider>().size;
             var half = new Vector3(size.x / 2f, size.y / 2f - GroundClearance, size.z / 2f);
             // It would close on somebody.
             if (door.IsOpen && Physics.CheckBox(structure.transform.position + Vector3.up * size.y / 2f, half,
@@ -317,6 +321,17 @@ namespace ProjectZ.Gameplay
             player.MakeNoise(player.IsCareful ? quietDoorNoise : doorNoise);
             Version++;
             DoorMoved?.Invoke(door);
+            if (door.IsOpen) Surprise(door, player);
+        }
+
+        /// <summary>Whoever stood right behind it does not have to look for the player.</summary>
+        private void Surprise(Door door, PlayerCharacter player)
+        {
+            const float behind = 3f;
+            foreach (ZombieController zombie in session.Spawner.Spawned)
+            {
+                if (zombie.Kind == CreatureKind.Zombie && zombie.IsUnaware && Vector3.Distance(zombie.transform.position, door.transform.position) < behind) zombie.Startle(player.transform.position);
+            }
         }
 
         private void Remove(Structure structure)

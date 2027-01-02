@@ -75,7 +75,7 @@ namespace ProjectZ.Editor
             built.ApplyModifiedPropertiesWithoutUndo();
             FillTown(town);
             CompleteOpenScene();
-            AddDoors(layout.Doors);
+            AddDoors(layout.AllDoors);
             AnimalBuilder.AddHomesToScene();
             StoryBuilder.AddToScene();
             SaveOpenScene(ScenePath);
@@ -353,7 +353,7 @@ namespace ProjectZ.Editor
         }
 
         /// <summary>Marks where the structure manager puts doors when the game starts.</summary>
-        private static void AddDoors(System.Collections.Generic.IReadOnlyList<Doorway> doors)
+        private static void AddDoors(System.Collections.Generic.IEnumerable<Doorway> doors)
         {
             var manager = GameObject.Find("Structures").GetComponent<StructureManager>();
             Set(manager, "doorPoints", doors.Select(door =>

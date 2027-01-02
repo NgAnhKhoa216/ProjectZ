@@ -25,7 +25,13 @@ namespace ProjectZ.Core
         Stab,
 
         /// <summary>Takes a moment, costs stamina, and throws back whoever it hits.</summary>
-        Strong
+        Strong,
+
+        /// <summary>Both arms ahead. It only makes room.</summary>
+        Shove,
+
+        /// <summary>A blow landed on the guard.</summary>
+        Block
     }
 
     /// <summary>Swing timing and wear of one melee weapon.</summary>

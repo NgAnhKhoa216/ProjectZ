@@ -54,6 +54,7 @@ namespace ProjectZ.Gameplay
         private InputAction zoomOut;
         private InputAction restart;
         private InputAction skipLesson;
+        private InputAction block;
         private InputAction menu;
         private InputAction bag;
         private InputAction map;
@@ -154,6 +155,8 @@ namespace ProjectZ.Gameplay
             nextRecipe = Add("Next Recipe", InputActionType.Button, "<Keyboard>/tab");
             build = Add("Build", InputActionType.Button, "<Keyboard>/b");
             craft = Add("Craft", InputActionType.Button, "<Keyboard>/f");
+            block = Add("Block", InputActionType.Button, "<Keyboard>/z");
+            block.AddBinding("<Mouse>/middleButton");
             nextWeapon = Add("Next Weapon", InputActionType.Button, "<Keyboard>/q");
             scrollWeapon = Add("Scroll Weapon", InputActionType.Value, "<Mouse>/scroll/y");
             for (int i = 0; i < numbers.Length; i++)
@@ -333,6 +336,7 @@ namespace ProjectZ.Gameplay
                 Walk = isWalking,
                 Light = isLightOn,
                 Aim = aim.IsPressed() && isMouseFree,
+                Block = block.IsPressed() && isMouseFree && !isInCar,
                 Jump = jump.WasPressedThisFrame(),
                 Fire = fire.IsPressed() && isMouseFree,
                 Reload = reload.WasPressedThisFrame() && !BuildMode.IsOpen,

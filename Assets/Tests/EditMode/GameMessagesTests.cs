@@ -235,7 +235,7 @@ namespace ProjectZ.Tests
         }
 
         [Test]
-        public void Structures_MostPossible_RoundTripWithinOneMessage()
+        public void Structures_MostPossible_RoundTripInParts()
         {
             var structures = new List<StructureState>();
             for (int i = 0; i < GameMessages.MaxStructures; i++)
@@ -244,11 +244,18 @@ namespace ProjectZ.Tests
                     Turn = 5, IsOpen = i % 2 == 0, IsQuiet = i % 3 == 0, Health = 1f });
             }
 
-            byte[] bytes = GameMessages.WriteStructures(structures);
+            var read = new List<StructureState>();
+            bool isComplete = false;
+            foreach (byte[] bytes in GameMessages.WriteStructures(structures))
+            {
+                // Sent in several packets, but Netcode takes no longer message.
+                Assert.That(bytes.Length, Is.LessThan(6000));
+                Assert.That(GameMessages.TryReadStructures(bytes, out List<StructureState> part, out bool isFirst, out isComplete), Is.True);
+                Assert.That(isFirst, Is.EqualTo(read.Count == 0));
+                read.AddRange(part);
+            }
 
-            // Sent in several packets, but Netcode takes no longer message.
-            Assert.That(bytes.Length, Is.LessThan(6000));
-            Assert.That(GameMessages.TryReadStructures(bytes, out List<StructureState> read), Is.True);
+            Assert.That(isComplete, Is.True);
             Assert.That(read, Is.EqualTo(structures));
         }
 
@@ -296,7 +303,7 @@ namespace ProjectZ.Tests
                     GameMessages.TryReadWorld(bytes, out _);
                     GameMessages.TryReadInput(bytes, out _);
                     GameMessages.TryReadAction(bytes, out _);
-                    GameMessages.TryReadStructures(bytes, out _);
+                    GameMessages.TryReadStructures(bytes, out _, out _, out _);
                     GameMessages.TryReadDrops(bytes, out _);
                 });
             }

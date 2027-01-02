@@ -12,8 +12,8 @@ namespace ProjectZ.Core
     {
         private static readonly DifficultyRules[] All =
         {
-            new DifficultyRules { ZombieDamage = 0.6f, ZombieHealth = 0.8f, ZombieSpeed = 0.9f, ZombieSenses = 0.85f, SpawnRate = 0.6f, HordeSize = 0.55f, Needs = 0.75f },
-            new DifficultyRules { ZombieDamage = 1.4f, ZombieHealth = 1.35f, ZombieSpeed = 1.15f, ZombieSenses = 1.25f, SpawnRate = 1.6f, HordeSize = 1.5f, Needs = 1.3f }
+            new DifficultyRules { ZombieDamage = 0.6f, ZombieForce = 0.6f, ZombieHealth = 0.8f, ZombieSpeed = 0.9f, ZombieSenses = 0.85f, SpawnRate = 0.6f, HordeSize = 0.55f, Needs = 0.75f },
+            new DifficultyRules { ZombieDamage = 1.4f, ZombieForce = 1.3f, ZombieHealth = 1.35f, ZombieSpeed = 1.15f, ZombieSenses = 1.25f, SpawnRate = 1.6f, HordeSize = 1.5f, Needs = 1.3f }
         };
 
         private DifficultyRules()
@@ -26,6 +26,9 @@ namespace ProjectZ.Core
 
         /// <summary>How far they see.</summary>
         public float ZombieSenses { get; private set; }
+
+        /// <summary>How easily a blow throws somebody over.</summary>
+        public float ZombieForce { get; private set; }
 
         /// <summary>How fast new ones come, and how many there can be.</summary>
         public float SpawnRate { get; private set; }

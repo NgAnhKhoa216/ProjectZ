@@ -179,7 +179,7 @@ namespace ProjectZ.UI
         {
             Head(page, "What your hands do");
             Keys(page, ("W A S D", "walk"), ("Shift", "run, which they hear"), ("Ctrl", "walk slowly and quietly"), ("C", "crouch"), ("Space", "jump, climb, go through a window"),
-                ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("R", "reload"), ("Q, wheel", "change between your two weapons"),
+                ("Mouse", "look and aim"), ("Left button", "shoot or strike"), ("Right button", "aim well. With a blade: a strong blow"), ("Z, wheel button", "push. Hold it: block what reaches for you"), ("R", "reload"), ("Q, wheel", "change between your two weapons"),
                 ("E", "search, open doors, get in a car"), ("F", "light"), ("V", "hold to aim, let go to throw"), ("1 to 8", "use what is in the bag"), ("I  H  T  M", "bag, health, crafting, map"), ("B", "build"), ("G", "this book"));
         }
 

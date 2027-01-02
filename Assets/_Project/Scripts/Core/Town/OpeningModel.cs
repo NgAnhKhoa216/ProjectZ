@@ -12,7 +12,10 @@ namespace ProjectZ.TownPlan
         Barn,
 
         /// <summary>A gate that is rolled up, in front of halls.</summary>
-        Gate
+        Gate,
+
+        /// <summary>A light one between two rooms.</summary>
+        Room
     }
 
     /// <summary>Leaves of doors and the glass of windows, for every kind of building.</summary>
@@ -67,6 +70,18 @@ namespace ProjectZ.TownPlan
 
                         P(Look.WindowGlass, middle, height - 0.34f, side * 0.032f, width * 0.66f, 0.2f, 0.01f);
                         Knob(Look.LeavesGold, side);
+                    }
+
+                    break;
+
+                case OpeningStyle.Room:
+                    Look wood = Math.Abs(seed) % 3 == 0 ? Look.Planks : Math.Abs(seed) % 3 == 1 ? Look.Trim : Look.Bark;
+                    P(wood, middle, 0f, 0f, width, height, 0.045f);
+                    foreach (float side in Two)
+                    {
+                        P(Look.Plaster, middle, 0.2f, side * 0.024f, width * 0.68f, 0.72f, 0.01f);
+                        P(Look.Plaster, middle, 1.12f, side * 0.024f, width * 0.68f, height - 1.34f, 0.01f);
+                        Knob(Look.MetalSheet, side);
                     }
 
                     break;

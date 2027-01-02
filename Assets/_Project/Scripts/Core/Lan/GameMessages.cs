@@ -21,6 +21,8 @@ namespace ProjectZ.Core.Lan
 
         public uint Sequence;
         public float MoveX, MoveZ;
+        /// <summary>Holds the weapon in the way.</summary>
+        public bool Block;
         public float AimX, AimY, AimZ;
         public bool Sprint, Crouch, Light, Jump, Walk, Fire, Reload, Interact, Aim;
         public sbyte UseSlot, DiscardSlot, Craft, SwitchWeapon;
@@ -86,7 +88,12 @@ namespace ProjectZ.Core.Lan
 
         /// <summary>Sits in a bear trap.</summary>
         Trapped = 4194304,
-        OnLadder = 8388608
+        OnLadder = 8388608,
+
+        /// <summary>Holds the weapon in the way.</summary>
+        Guarding = 16777216,
+        Staggered = 33554432,
+        Fallen = 67108864
     }
 
     /// <summary>What somebody does at a car.</summary>
@@ -273,6 +280,10 @@ namespace ProjectZ.Core.Lan
         /// <summary>See BodyHeat.</summary>
         public float Wetness, BodyTemperature, Sickness;
         public bool IsSleeping;
+
+        /// <summary>How firmly the player stands, and seconds until that changes.</summary>
+        public Footing Footing;
+        public float FootingLeft;
         public Gear Worn;
 
         /// <summary>What is in the storage box that this player has open, or null.</summary>
@@ -358,8 +369,11 @@ namespace ProjectZ.Core.Lan
         /// <summary>Keeps one part of a crowd within one unreliable packet.</summary>
         public const int ZombiesPerPacket = 90;
 
-        /// <summary>Keeps the list of structures within one packet.</summary>
-        public const int MaxStructures = 736;
+        /// <summary>With the doors of the town.</summary>
+        public const int MaxStructures = 1500;
+
+        /// <summary>Netcode takes no longer message, so the list is sent in parts.</summary>
+        public const int StructuresPerMessage = 700;
 
         /// <summary>Keeps the list of dropped items within one packet.</summary>
         public const int MaxDrops = 100;
@@ -419,7 +433,7 @@ namespace ProjectZ.Core.Lan
                 writer.Write((byte)((input.Sprint ? 1 : 0) | (input.Crouch ? 2 : 0) | (input.Fire ? 4 : 0)
                     | (input.Reload ? 8 : 0) | (input.Interact ? 16 : 0)
                     | (input.Light ? 32 : 0) | (input.Jump ? 64 : 0) | (input.Walk ? 128 : 0)));
-                writer.Write(input.Aim);
+                writer.Write((byte)((input.Aim ? 1 : 0) | (input.Block ? 2 : 0)));
                 writer.Write(input.UseSlot);
                 writer.Write(input.DiscardSlot);
                 writer.Write(input.Craft);
@@ -460,7 +474,9 @@ namespace ProjectZ.Core.Lan
                 read.Light = (flags & 32) != 0;
                 read.Jump = (flags & 64) != 0;
                 read.Walk = (flags & 128) != 0;
-                read.Aim = reader.ReadBoolean();
+                byte hands = reader.ReadByte();
+                read.Aim = (hands & 1) != 0;
+                read.Block = (hands & 2) != 0;
                 read.UseSlot = reader.ReadSByte();
                 read.DiscardSlot = reader.ReadSByte();
                 read.Craft = reader.ReadSByte();
@@ -700,6 +716,8 @@ namespace ProjectZ.Core.Lan
             writer.Write(state.BodyTemperature);
             writer.Write(state.Sickness);
             writer.Write(state.IsSleeping);
+            writer.Write((byte)state.Footing);
+            writer.Write(state.FootingLeft);
             writer.Write((byte)state.Worn);
             writer.Write(state.Box != null);
             if (state.Box != null) WriteSlots(writer, state.Box);
@@ -767,6 +785,9 @@ namespace ProjectZ.Core.Lan
                 read.BodyTemperature = ReadFinite(reader);
                 read.Sickness = ReadFinite(reader);
                 read.IsSleeping = reader.ReadBoolean();
+                read.Footing = (Footing)reader.ReadByte();
+                if (read.Footing > Footing.Groggy) throw new FormatException("Unknown footing");
+                read.FootingLeft = ReadFinite(reader);
                 read.Worn = (Gear)reader.ReadByte();
                 if (reader.ReadBoolean()) ReadSlots(reader, read.Box = new List<SlotState>());
                 for (int i = 0; i < read.Wounds.Length; i++)
@@ -802,12 +823,24 @@ namespace ProjectZ.Core.Lan
             return ok;
         }
 
-        public static byte[] WriteStructures(IReadOnlyList<StructureState> structures) =>
+        /// <param name="structures">All of them.</param>
+        /// <returns>One message for each part. They have to arrive in order.</returns>
+        public static IEnumerable<byte[]> WriteStructures(IReadOnlyList<StructureState> structures)
+        {
+            int parts = Math.Max(1, (structures.Count + StructuresPerMessage - 1) / StructuresPerMessage);
+            for (int part = 0; part < parts; part++) yield return WriteStructures(structures, part * StructuresPerMessage, part == parts - 1);
+        }
+
+        private static byte[] WriteStructures(IReadOnlyList<StructureState> structures, int from, bool isLast) =>
             LanMessages.Write(LanMessages.Kind.Structures, writer =>
             {
-                writer.Write((ushort)structures.Count);
-                foreach (StructureState structure in structures)
+                int count = Math.Min(StructuresPerMessage, structures.Count - from);
+                writer.Write(from == 0);
+                writer.Write(isLast);
+                writer.Write((ushort)count);
+                for (int i = from; i < from + count; i++)
                 {
+                    StructureState structure = structures[i];
                     writer.Write(structure.Id);
                     writer.Write((short)Math.Round(structure.X * StepsPerMetre));
                     writer.Write((short)Math.Round(structure.Z * StepsPerMetre));
@@ -817,13 +850,20 @@ namespace ProjectZ.Core.Lan
                 }
             });
 
-        public static bool TryReadStructures(byte[] bytes, out List<StructureState> structures)
+        /// <param name="bytes">One message.</param>
+        /// <param name="structures">What is in it, or null.</param>
+        /// <param name="isFirst">Whether a new list begins.</param>
+        /// <param name="isLast">Whether the list is complete now.</param>
+        public static bool TryReadStructures(byte[] bytes, out List<StructureState> structures, out bool isFirst, out bool isLast)
         {
+            bool begins = false, ends = false;
             var read = new List<StructureState>();
             bool ok = LanMessages.TryRead(bytes, LanMessages.Kind.Structures, reader =>
             {
+                begins = reader.ReadBoolean();
+                ends = reader.ReadBoolean();
                 int count = reader.ReadUInt16();
-                if (count > MaxStructures) throw new FormatException("Too many structures");
+                if (count > StructuresPerMessage) throw new FormatException("Too many structures");
                 for (int i = 0; i < count; i++)
                 {
                     var state = new StructureState
@@ -841,6 +881,8 @@ namespace ProjectZ.Core.Lan
                     read.Add(state);
                 }
             });
+            isFirst = begins;
+            isLast = ends;
             structures = ok ? read : null;
             return ok;
         }

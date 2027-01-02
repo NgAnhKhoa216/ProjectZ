@@ -146,7 +146,16 @@ namespace ProjectZ.Core
         Disinfect,
 
         /// <summary>Head first through a window, with the arms ahead. Something else tips the body over.</summary>
-        Dive
+        Dive,
+
+        /// <summary>The weapon or the arms across the chest, and for a push straight ahead.</summary>
+        Guard,
+
+        /// <summary>A blow throws the upper body back.</summary>
+        Stumble,
+
+        /// <summary>Falls over backwards. Something else tips the body over.</summary>
+        Tumble
     }
 
     /// <summary>The turn of every joint in degrees, and how far the hips are lowered.</summary>
@@ -568,7 +577,7 @@ namespace ProjectZ.Core
         private static bool HoldsGun(ArmPose arms) => arms > ArmPose.Relaxed && arms <= ArmPose.LongRest;
 
         private static bool IsReady(ArmPose arms) =>
-            arms == ArmPose.PistolAim || arms == ArmPose.LongAim || (arms >= ArmPose.BladeGuard && arms <= ArmPose.Stab);
+            arms == ArmPose.Guard || arms == ArmPose.PistolAim || arms == ArmPose.LongAim || (arms >= ArmPose.BladeGuard && arms <= ArmPose.Stab);
 
         /// <summary>Feet apart while it stands and is ready to fight.</summary>
         private static void TakeStance(BodyPose pose, in BodyState state, float thigh, float shin)
@@ -1382,6 +1391,41 @@ namespace ProjectZ.Core
                     float hold = Smooth(state.Climb / 0.22f);
                     Grip(pose, true, 0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.7f) / 0.22f)));
                     Grip(pose, false, -0.24f, top, away, hold * (1f - Smooth((state.Climb - 0.64f) / 0.22f)));
+                    break;
+
+                case ArmPose.Guard:
+                    // Out for a push, and back when a blow lands on it.
+                    float thrust = Sin(state.Swing * 180f) * (state.Move == MeleeMove.Shove ? 1f : state.Move == MeleeMove.Block ? -0.45f : 0f);
+                    pose.Set(Bone.Chest, lean + 5f + 15f * thrust + breath, 6f);
+                    pose.Set(Bone.Head, -4f - 8f * thrust, -6f, 0f);
+                    HoldInRight(pose, 0.23f, 1.36f + bob, 0.34f + 0.2f * thrust, -16f, -80f, 26f);
+                    PutHand(pose, false, -0.21f, 1.42f + bob, 0.35f + 0.2f * thrust, 26f);
+                    break;
+
+                case ArmPose.Stumble:
+                    float shaken = Sin(Math.Min(1f, state.Reload) * 180f), wobble = Wave(state.Reload * 11f) * (1f - state.Reload);
+                    pose.Set(Bone.Chest, lean * (1f - shaken) - 21f * shaken, 9f * wobble, 11f * wobble);
+                    pose.Set(Bone.Head, 17f * shaken, 0f, -9f * wobble);
+                    pose.Set(Bone.ArmL, -38f * shaken, 0f, -13f - 47f * shaken - 9f * wobble);
+                    pose.Set(Bone.ForearmL, -14f - 34f * shaken);
+                    pose.Set(Bone.ArmR, -24f * shaken, 0f, 13f + 39f * shaken - 9f * wobble);
+                    pose.Set(Bone.ForearmR, -14f - 46f * shaken);
+                    break;
+
+                case ArmPose.Tumble:
+                    // The feet leave the ground, and the arms look for something to hold on to.
+                    pose.HipsDrop = 0f;
+                    pose.Set(Bone.Hips, 0f);
+                    pose.Set(Bone.Chest, 12f);
+                    pose.Set(Bone.Head, -26f, 8f, 0f);
+                    pose.Set(Bone.ArmL, -96f, 0f, -34f);
+                    pose.Set(Bone.ForearmL, -24f);
+                    pose.Set(Bone.ArmR, -74f, 0f, 46f);
+                    pose.Set(Bone.ForearmR, -38f);
+                    pose.Set(Bone.LegL, -42f, 0f, -7f);
+                    pose.Set(Bone.ShinL, 46f);
+                    pose.Set(Bone.LegR, -18f, 0f, 9f);
+                    pose.Set(Bone.ShinR, 28f);
                     break;
 
                 case ArmPose.Dive:

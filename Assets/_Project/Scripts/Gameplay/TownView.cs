@@ -56,36 +56,43 @@ namespace ProjectZ.Gameplay
 
         /// <summary>Replaces the plain leaves of a door by those of the building it belongs to. One that a player built stays as it is.</summary>
         /// <param name="place">Of the door.</param>
-        /// <param name="hinges">The left and the right one, with a leaf each.</param>
-        /// <param name="height">Of the door.</param>
-        /// <returns>Whether it belongs to a building.</returns>
-        public static bool DressDoor(Vector3 place, Transform[] hinges, float height)
+        /// <param name="left">The left hinge, with a leaf.</param>
+        /// <param name="right">The right hinge, with a leaf.</param>
+        /// <param name="shape">Of the door. One between rooms is narrower.</param>
+        /// <returns>What kind it is, or null when it belongs to no building.</returns>
+        public static OpeningStyle? DressDoor(Vector3 place, Transform left, Transform right, BoxCollider shape)
         {
-            const float near = 0.2f;
-            if (current == null) return false;
-            foreach (Doorway doorway in Layout.Doors)
+            const float near = 0.2f, play = 0.02f;
+            if (current == null) return null;
+            foreach (Doorway doorway in Layout.AllDoors)
             {
                 if (Mathf.Abs(doorway.X - place.x) > near || Mathf.Abs(doorway.Z - place.z) > near) continue;
-                foreach (Transform hinge in hinges)
+                bool isSingle = doorway.Style == OpeningStyle.Room;
+                float width = (isSingle ? doorway.Width : doorway.Width / 2f) - play, height = shape.size.y;
+                int look = (int)(Mathf.Abs(doorway.X) + Mathf.Abs(doorway.Z)) % 5;
+                string key = $"Leaf {doorway.Style} {width:0.00} {look}";
+                if (!current.shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) leaf))
                 {
-                    foreach (Renderer old in hinge.GetComponentsInChildren<Renderer>()) old.enabled = false;
-                    bool isLeft = hinge.localPosition.x < 0f;
-                    string key = $"Leaf {doorway.Style} {(int)(Mathf.Abs(doorway.X) + Mathf.Abs(doorway.Z)) % 5}";
-                    if (!current.shared.TryGetValue(key, out (Mesh Mesh, Material[] Materials) shape))
-                    {
-                        current.shared.Add(key, shape = current.Join(OpeningModel.OfLeaf(doorway.Style, TownLayout.DoorWidth / 2f - 0.02f, height, (int)(Mathf.Abs(doorway.X) + Mathf.Abs(doorway.Z)) % 5), Vector3.zero));
-                    }
-
-                    // The right one is the same, seen from behind.
-                    Transform leaf = Child(hinge, "Look", Vector3.zero);
-                    leaf.localRotation = Quaternion.Euler(0f, isLeft ? 0f : 180f, 0f);
-                    Put(leaf, shape.Mesh, shape.Materials);
+                    current.shared.Add(key, leaf = current.Join(OpeningModel.OfLeaf(doorway.Style, width, height, look), Vector3.zero));
                 }
 
-                return true;
+                foreach (Transform hinge in new[] { left, right })
+                {
+                    foreach (Renderer old in hinge.GetComponentsInChildren<Renderer>()) old.enabled = false;
+                    bool isLeft = hinge == left;
+                    hinge.localPosition = new Vector3((isLeft ? -0.5f : 0.5f) * doorway.Width, hinge.localPosition.y, hinge.localPosition.z);
+                    if (isSingle && !isLeft) continue;
+                    // The right one is the same, seen from behind.
+                    Transform part = Child(hinge, "Look", Vector3.zero);
+                    part.localRotation = Quaternion.Euler(0f, isLeft ? 0f : 180f, 0f);
+                    Put(part, leaf.Mesh, leaf.Materials);
+                }
+
+                shape.size = new Vector3(doorway.Width, height, shape.size.z);
+                return doorway.Style;
             }
 
-            return false;
+            return null;
         }
 
         /// <summary>How high the land is at a place. In the small arena it is flat.</summary>

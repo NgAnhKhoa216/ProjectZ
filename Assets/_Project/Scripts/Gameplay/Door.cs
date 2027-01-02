@@ -1,4 +1,5 @@
 using System;
+using ProjectZ.TownPlan;
 using UnityEngine;
 
 namespace ProjectZ.Gameplay
@@ -8,7 +9,7 @@ namespace ProjectZ.Gameplay
     /// through and it can still be found. The manager decides when it moves.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class Door : MonoBehaviour, IInteractable
+    public sealed class Door : MonoBehaviour, IInteractable, IDamageable
     {
         private const float OpenDegrees = 95f;
         private const float DegreesPerSecond = 380f;
@@ -22,8 +23,22 @@ namespace ProjectZ.Gameplay
         // In its place by now.
         private void Start()
         {
-            if (TownView.DressDoor(transform.position, new[] { leftHinge, rightHinge }, GetComponent<BoxCollider>().size.y)) GetComponent<Structure>().KeepLooks();
+            if (!(TownView.DressDoor(transform.position, leftHinge, rightHinge, GetComponent<BoxCollider>()) is OpeningStyle style)) return;
+            GetComponent<Structure>().KeepLooks();
+            // Glass breaks at once, and steel hardly ever.
+            softness = style == OpeningStyle.Shop ? 2.5f : style == OpeningStyle.Steel || style == OpeningStyle.Gate ? 0.35f : style == OpeningStyle.Room ? 1.8f : 1f;
         }
+
+        /// <summary>Raised with the damage when somebody strikes or shoots at it. The manager decides what is left.</summary>
+        public event Action<float> Struck;
+
+        /// <summary>How much of a strike a door of this kind takes.</summary>
+        private float softness = 1f;
+
+        /// <summary>Nobody has to sneak up to a door.</summary>
+        public bool IsUnaware => false;
+
+        public void TakeDamage(float amount) => Struck?.Invoke(amount * softness);
 
         /// <summary>Raised when a player wants to open or close it.</summary>
         public event Action<PlayerCharacter> Used;

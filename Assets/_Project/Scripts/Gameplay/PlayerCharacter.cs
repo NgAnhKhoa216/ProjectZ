@@ -280,6 +280,9 @@ namespace ProjectZ.Gameplay
                 if (burnLeft > 0f) condition |= PlayerCondition.Burning;
                 if (Work == PlayerWork.Freeing) condition |= PlayerCondition.Trapped;
                 if (ladder != null) condition |= PlayerCondition.OnLadder;
+                if (isGuarding) condition |= PlayerCondition.Guarding;
+                if (balance.Footing == Footing.Staggered) condition |= PlayerCondition.Staggered;
+                if (balance.Footing == Footing.Fallen) condition |= PlayerCondition.Fallen;
                 if (Wounds.FindWorst(Treatment.Bandage).HasValue) condition |= PlayerCondition.NeedsBandage;
                 if (Wounds.FindWorst(Treatment.Disinfect).HasValue) condition |= PlayerCondition.NeedsDisinfectant;
                 if (Wounds.FindWorst(Treatment.Splint).HasValue) condition |= PlayerCondition.NeedsSplint;
@@ -398,6 +401,7 @@ namespace ProjectZ.Gameplay
             Health.Damaged += OnDamaged;
             Health.Rescue = GoDown;
             knockdown = new Knockdown(config.Knockdown);
+            balance = new Balance(config.Balance);
             Stamina = new Stamina(config.MaxStamina, config.StaminaDrainPerSecond, config.StaminaRegenPerSecond,
                 config.StaminaRecoverThreshold);
             Wounds = new Wounds(config.Wounds);
@@ -441,9 +445,19 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            balance.Tick(deltaTime);
+            if (balance.Footing == Footing.Fallen)
+            {
+                SetCrouching(false);
+                flashlight.enabled = false;
+                SimulateFallen(deltaTime);
+                return;
+            }
+
             TickTrap(deltaTime);
             PlayerIntent moving = intent;
             FaceWork(ref moving);
+            TickGuard(intent, deltaTime);
             SetCrouching(moving.Crouch);
             flashlight.enabled = intent.Light;
             Move(moving, deltaTime);
@@ -468,7 +482,7 @@ namespace ProjectZ.Gameplay
 
             PlayerIntent armed = intent;
             // Both hands are busy.
-            armed.Fire &= !IsClimbing && !IsSearching && Work == PlayerWork.None && throwRest <= 0f;
+            armed.Fire &= !isGuarding && balance.Footing != Footing.Staggered && !IsClimbing && !IsSearching && Work == PlayerWork.None && throwRest <= 0f;
             Weapons.Tick(armed, deltaTime);
         }
 
@@ -480,6 +494,15 @@ namespace ProjectZ.Gameplay
         {
             if (Car != null) ReachableLoot = null;
             if (Health.IsDead || IsSleeping || Car != null) return;
+            balance.Tick(deltaTime);
+            if (balance.Footing == Footing.Fallen)
+            {
+                SimulateFallen(deltaTime);
+                return;
+            }
+
+            // The host decides about everything but the speed.
+            isGuarding = intent.Block && balance.Footing != Footing.Staggered && !IsDown;
             PlayerIntent moving = intent;
             FaceWork(ref moving);
             SetCrouching(moving.Crouch || IsDown);
@@ -721,6 +744,92 @@ namespace ProjectZ.Gameplay
             if (Health.IsDead || IsDown) return;
             Wounds.Poison(Roll);
             Notice(PlayerNotice.Poisoned);
+        }
+
+        // ---- Balance and guard ----
+
+        private Balance balance;
+        private float shoveRest;
+        private bool wasBlocking;
+
+        /// <summary>How firmly this player stands. Of a teammate only what can be seen.</summary>
+        public Footing Footing => !shownCondition.HasValue ? balance.Footing
+            : Has(PlayerCondition.Fallen, false) ? Footing.Fallen : Has(PlayerCondition.Staggered, false) ? Footing.Staggered : Footing.Steady;
+
+        public float FootingLeft => balance.Left;
+
+        /// <summary>How far somebody has fallen and got up again after so many seconds.</summary>
+        public (float Fall, float Rise) FallShareAt(float sinceBlow) => balance.ShareAt(sinceBlow);
+
+        /// <summary>From 0 to 1 on the way from the blow to standing.</summary>
+        public float FallProgress => 1f - balance.Left / balance.DownSeconds;
+
+        /// <summary>Holds the weapon or the arms in the way.</summary>
+        public bool IsGuarding => Has(PlayerCondition.Guarding, isGuarding);
+        private bool isGuarding;
+
+        public void MirrorFooting(Footing footing, float left) => balance.Mirror(footing, left);
+
+        /// <summary>A zombie or an animal reaches this player. A guard can hold it back, and a hit can take the balance.</summary>
+        /// <param name="attacker">Who it is.</param>
+        /// <param name="amount">Of damage.</param>
+        /// <param name="force">1 for a usual blow. More makes it harder to stay on the feet.</param>
+        /// <returns>Whether it hurt.</returns>
+        public bool TakeBlow(ZombieController attacker, float amount, float force)
+        {
+            BalanceTuning tuning = config.Balance;
+            Vector3 way = attacker.transform.position - transform.position;
+            way.y = 0f;
+            bool isBehind = Vector3.Angle(transform.forward, way) > 100f;
+            if (isGuarding && Vector3.Angle(transform.forward, way) <= tuning.guardAngle)
+            {
+                bool hasBareHands = Weapons.Current.Config.Model == null;
+                if (Stamina.TrySpend(tuning.blockStamina * force * (hasBareHands ? tuning.bareHandsFactor : 1f)))
+                {
+                    attacker.Stagger(way.normalized * tuning.guardPush, tuning.guardStagger);
+                    Weapons.Block();
+                    return false;
+                }
+
+                // No strength left to hold it.
+                balance.Stagger();
+            }
+
+            bool canFall = Car == null && !IsClimbing && !isSleeping && !knockdown.IsDown && knockdown.SafeLeft <= 0f && Session.Arrival == 0;
+            TakeDamage(amount * (balance.Footing == Footing.Fallen ? tuning.lyingDamage : 1f));
+            if (!canFall || Health.IsDead || knockdown.IsDown) return true;
+            if (balance.Hit(Roll(), Roll(), isBehind, Stamina.IsExhausted, force * Session.Rules.ZombieForce)) DropEverything();
+            return true;
+        }
+
+        private void DropEverything()
+        {
+            StopSearch();
+            StopTreatment();
+            if (Work != PlayerWork.Freeing) StopWork();
+            storage = null;
+            ReachableLoot = null;
+        }
+
+        /// <summary>On the ground there is nothing to do but to get up.</summary>
+        private void SimulateFallen(float deltaTime)
+        {
+            ReachableLoot = null;
+            isGuarding = false;
+            Move(new PlayerIntent { AimPoint = transform.position + transform.forward }, deltaTime);
+        }
+
+        private void TickGuard(in PlayerIntent intent, float deltaTime)
+        {
+            shoveRest -= deltaTime;
+            bool canHold = intent.Block && balance.Footing != Footing.Staggered && !IsClimbing && !IsSearching && !IsTreating && Work == PlayerWork.None && !IsReloading && throwRest <= 0f;
+            bool isNew = canHold && !wasBlocking;
+            wasBlocking = intent.Block;
+            isGuarding = canHold;
+            BalanceTuning tuning = config.Balance;
+            if (!isNew || shoveRest > 0f || !Stamina.TrySpend(tuning.shoveStamina)) return;
+            shoveRest = tuning.shoveRest;
+            Weapons.Shove(tuning);
         }
 
         public void ToggleBox(IContainer box) => storage = storage == box ? null : box;
@@ -1244,12 +1353,13 @@ namespace ProjectZ.Gameplay
             IsWalkingSlowly = intent.Walk && !intent.Sprint && !IsCrouching;
             IsAiming = intent.Aim && Weapons.Current.Gun != null && !IsClimbing && !IsSearching;
             steadiness = Mathf.MoveTowards(steadiness, IsAiming ? 1f : 0f, deltaTime / config.AimSeconds);
-            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && !IsDown && !IsTreating && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
+            bool sprinting = Stamina.Tick(deltaTime, intent.Sprint && balance.Footing == Footing.Steady && !isGuarding && !IsDown && !IsTreating && Wounds.CanSprint && !IsCrouching && !IsAiming && move != Vector3.zero);
             isSprinting = sprinting;
             float factor = sprinting ? SprintFactor : IsCrouching ? config.CrouchSpeedMultiplier
                 : IsWalkingSlowly ? config.SlowWalkMultiplier : 1f;
             float speed = IsDown ? config.Knockdown.crawlSpeed : WalkSpeed * (IsAiming ? Mathf.Min(factor, config.AimSpeedMultiplier) : factor);
             if (IsTreating) speed *= config.TreatSpeedFactor;
+            if (!IsDown) speed *= balance.SpeedFactor * (isGuarding ? config.Balance.guardSpeed : 1f);
             fallen = 0f;
             if (vertical.IsGrounded && !IsClimbing && !IsDown && !TryStartLadder(intent) && !TryStartVault(intent) && intent.Jump) TryStartClimb(move);
             if (IsClimbing)

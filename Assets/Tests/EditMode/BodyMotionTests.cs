@@ -106,7 +106,7 @@ namespace ProjectZ.Tests
         public void PoseHuman_ClimbingAndHurt_ChangesWithoutJumps()
         {
             var pose = new BodyPose();
-            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free, ArmPose.Ladder, ArmPose.Eat, ArmPose.Drink, ArmPose.Swallow, ArmPose.Disinfect, ArmPose.Dive })
+            foreach (ArmPose arms in new[] { ArmPose.Climb, ArmPose.Vault, ArmPose.Free, ArmPose.Ladder, ArmPose.Eat, ArmPose.Drink, ArmPose.Swallow, ArmPose.Disinfect, ArmPose.Dive, ArmPose.Guard, ArmPose.Stumble })
             {
                 float[] last = null;
                 // A ladder takes more than four seconds, so a hundredth of it is longer.

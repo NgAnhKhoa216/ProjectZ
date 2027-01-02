@@ -73,9 +73,10 @@ namespace ProjectZ.Gameplay
         private const float ThrowLength = Throwing.ReleaseSeconds / 0.46f;
         private float throwLeft;
         private ItemConfig thrown;
+        private const float ShoveLength = 0.42f;
 
         /// <summary>A bat is slower than a knife, and a strong attack is as long as its wind-up needs.</summary>
-        private float SwingLength => move == MeleeMove.Strong ? shownWeapon.StrongSeconds / BodyMotion.StrongWindup
+        private float SwingLength => move >= MeleeMove.Shove ? ShoveLength : move == MeleeMove.Strong ? shownWeapon.StrongSeconds / BodyMotion.StrongWindup
             : move == MeleeMove.Stab ? stabSeconds
             : shownWeapon.MeleeStyle == MeleeStyle.Bat ? swingSeconds * 1.6f
             : shownWeapon.MeleeStyle == MeleeStyle.Blade ? swingSeconds * 1.25f : swingSeconds;
@@ -215,6 +216,14 @@ namespace ProjectZ.Gameplay
                 return;
             }
 
+            staggered = character.Footing == Footing.Staggered ? staggered + Time.deltaTime : 0f;
+            sinceBlow = character.Footing == Footing.Fallen && !isDead && !character.IsDown ? sinceBlow + Time.deltaTime : 0f;
+            if (sinceBlow > 0f)
+            {
+                ShowFallen();
+                return;
+            }
+
             // The character lies at once. The body takes its time to tip over.
             float lying = Mathf.Clamp01(deadFor / DieSeconds);
             lying *= lying;
@@ -231,7 +240,7 @@ namespace ProjectZ.Gameplay
                 Move = move,
                 HasTorch = character.IsLightOn && !IsLongGun,
                 Kick = kick,
-                Reload = character.IsTreating && !character.IsDown ? Used : character.Work == PlayerWork.Freeing ? Freed : character.Work == PlayerWork.Refueling ? Poured : Reloaded,
+                Reload = staggered > 0f ? Mathf.Clamp01(staggered / StaggerLength) : character.IsTreating && !character.IsDown ? Used : character.Work == PlayerWork.Freeing ? Freed : character.Work == PlayerWork.Refueling ? Poured : Reloaded,
                 Cycle = Mathf.InverseLerp(CycleStart, shownWeapon.SecondsBetweenShots * CycleEnd, shotAge) % 1f,
                 ReloadStyle = shownWeapon.ReloadStyle,
                 IsCrouching = character.IsCrouching || character.IsKneeling,
@@ -255,6 +264,23 @@ namespace ProjectZ.Gameplay
             HoldWeapon();
         }
 
+        private float sinceBlow;
+        private float staggered;
+        private const float StaggerLength = 0.9f;
+
+        /// <summary>Over on the back, a moment on the ground, and slowly up again.</summary>
+        private void ShowFallen()
+        {
+            if (sinceBlow <= Time.deltaTime) TopDownCamera.Shake(character.transform.position, 0.3f);
+            (float fall, float rise) = character.FallShareAt(sinceBlow);
+            (float pitch, float height, float back) = GettingUp.Root(true, rise);
+            Quaternion lean = Quaternion.Slerp(Quaternion.identity, TownView.LieAt(character.transform.position, character.transform.eulerAngles.y), fall * (1f - rise));
+            transform.localPosition = lean * new Vector3(0f, height * fall, -back * fall);
+            transform.localRotation = lean * Quaternion.Euler(pitch * fall, 0f, 0f);
+            figure.ShowExactly(new BodyState { Arms = fall < 1f ? ArmPose.Tumble : ArmPose.Spread, Rise = rise, Time = Time.time });
+            HoldWeapon();
+        }
+
         private void ShowGear()
         {
             for (int i = 0; i < gear.Length; i++)
@@ -271,6 +297,8 @@ namespace ProjectZ.Gameplay
             if (character.IsVaulting) return ArmPose.Vault;
             if (character.IsOnLadder) return ArmPose.Ladder;
             if (character.IsClimbing) return ArmPose.Climb;
+            if (staggered > 0f) return ArmPose.Stumble;
+            if (character.IsGuarding || swingLeft > 0f && move >= MeleeMove.Shove) return ArmPose.Guard;
             if (character.IsTreating) return PoseFor(character.UsedItem);
             if (throwLeft > 0f) return ArmPose.Throw;
             if (character.Work == PlayerWork.Refueling) return ArmPose.Pour;

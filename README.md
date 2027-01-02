@@ -31,6 +31,8 @@ V throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it la
 
 A new game begins with a short scenario, a different one for the plane, the ship and the bunker. It shows one step at a time on a card with the key to press, and an arrow points at the thing it is about. K skips a step, and holding K skips all of them.
 
+Z or the wheel button pushes a zombie away. Held, it blocks what comes from ahead, as long as there is stamina. A blow that gets through can throw you on the ground.
+
 There are two weapon slots, and Q changes between them. Every level gives one point for a skill: press I and then a plus. In a LAN room everybody can choose one of six roles.
 
 In a car W and S drive, A and D steer, Space brakes, F switches the lights and E gets in and out. A fuel can fills the tank and

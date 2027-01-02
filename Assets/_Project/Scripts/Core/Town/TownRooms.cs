@@ -295,6 +295,9 @@ namespace ProjectZ.TownPlan
                     Piece(from, gap - GapWidth / 2f);
                     from = gap + GapWidth / 2f;
                     gaps.Add(alongX ? new Spot(gap, line) : new Spot(line, gap));
+                    int own = seed + (int)Math.Abs(gap * 31f + line * 17f);
+                    float into = Roll(own + 7) < 0.5f ? 1f : -1f;
+                    if (place != Place.Farm && place != Place.Church) AddInnerDoor(alongX ? gap : line, alongX ? line : gap, alongX, GapWidth, 0.6f, alongX ? 0f : into, alongX ? into : 0f, own);
                     if (upperFloors > 0) for (int i = 1; i <= upperFloors; i++) gaps.Add(new Spot(gap, line, i * StoreyHeight));
                 }
 

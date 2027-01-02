@@ -16,7 +16,7 @@ namespace ProjectZ.Gameplay
     {
         /// <summary>How dark it is instead, on a computer that cannot show the blur.</summary>
         private const float Darkness = 0.25f;
-        private static readonly int Middle = Shader.PropertyToID("_Middle");
+        private static readonly int Middle = Shader.PropertyToID("_Middle"), Light = Shader.PropertyToID("_Light");
         private const float FadeSeconds = 0.35f;
 
         /// <summary>A zombie that is seen less than this is not drawn.</summary>
@@ -28,11 +28,16 @@ namespace ProjectZ.Gameplay
 
         private static Sight current;
 
-        // Around the circle, closer together where it gets dark.
-        private static readonly float[] Angles = FindAngles();
+        /// <summary>To each side: fine steps over the edge, and a few for the rest. The edge moves, and these move with it.</summary>
+        private const int EdgeSteps = 6, RestSteps = 14;
+        private const int Count = (EdgeSteps + RestSteps) * 2;
+        private readonly float[] angles = new float[Count];
 
-        private readonly Vector3[] corners = new Vector3[Angles.Length * 3];
-        private readonly Color[] colors = new Color[Angles.Length * 3];
+        /// <summary>Degrees to each side that are clear right now.</summary>
+        private float clear = ViewCone.ByDay;
+
+        private readonly Vector3[] corners = new Vector3[Count * 3];
+        private readonly Color[] colors = new Color[Count * 3];
         private readonly Dictionary<Material, Material> onTop = new Dictionary<Material, Material>();
         private readonly List<Renderer> parts = new List<Renderer>();
         private readonly List<Material> looks = new List<Material>();
@@ -57,17 +62,15 @@ namespace ProjectZ.Gameplay
             current = sight;
         }
 
-        private static float[] FindAngles()
+        /// <summary>From one side of the blur around the back to the other.</summary>
+        private void FindAngles()
         {
-            var found = new List<float>();
-            for (float angle = -180f; angle < 180f;)
+            for (int i = 0; i < Count / 2; i++)
             {
-                found.Add(angle);
-                float side = Mathf.Abs(angle + 0.01f);
-                angle += side > ViewCone.ClearAngle - 1f && side < ViewCone.DarkAngle + 1f ? 1f : 5f;
+                float side = i < EdgeSteps ? clear + ViewCone.Edge * i / (EdgeSteps - 1f) : Mathf.Lerp(clear + ViewCone.Edge, 180f, (i - EdgeSteps + 1f) / RestSteps);
+                angles[i] = side;
+                angles[Count - 1 - i] = 360f - side;
             }
-
-            return found.ToArray();
         }
 
         /// <summary>Whether the player at this computer sees somebody at a place. Walls are in the way, and fences are not.</summary>
@@ -78,7 +81,7 @@ namespace ProjectZ.Gameplay
             Vector3 from = current.player.transform.position, way = place - from;
             way.y = 0f;
             if (way.sqrMagnitude < ViewCone.Touch * ViewCone.Touch) return true;
-            if (ViewCone.At(Vector3.Angle(current.player.transform.forward, way)) < LeastSeen) return false;
+            if (ViewCone.At(Vector3.Angle(current.player.transform.forward, way), current.clear) < LeastSeen) return false;
             // The default mask has no characters, cars or window glass.
             return !Physics.Linecast(from + Vector3.up * eyes, place + Vector3.up * head, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 // Nobody hides behind a trunk or a post.
@@ -89,7 +92,8 @@ namespace ProjectZ.Gameplay
         {
             mesh = new Mesh { name = "Sight" };
             mesh.MarkDynamic();
-            int count = Angles.Length, at = 0;
+            const int count = Count;
+            int at = 0;
             var triangles = new int[count * 12];
             for (int ring = 0; ring < 2; ring++)
             {
@@ -161,23 +165,27 @@ namespace ProjectZ.Gameplay
             KeepBodyOnTop();
             shade.enabled = strength > 0f;
             if (!shade.enabled) return;
-            const float distance = 0.1f, half = 0.9f;
+            const float distance = 0.1f, half = 0.9f, degreesPerSecond = 60f, darkest = 0.45f;
+            float daylight = player.Session.Clock.Daylight;
+            clear = Mathf.MoveTowards(clear, ViewCone.AngleAt(daylight, player.IsLightOn), degreesPerSecond * Time.deltaTime);
+            FindAngles();
             Transform lens = view.transform;
             Vector3 middle = lens.InverseTransformPoint(player.transform.position);
             Vector3 north = lens.InverseTransformDirection(player.transform.forward), east = lens.InverseTransformDirection(player.transform.right);
+            if (blur != null) blur.SetFloat(Light, Mathf.Lerp(darkest, 1f, daylight));
             if (blur != null) blur.SetVector(Middle, lens.InverseTransformPoint(player.transform.position + Vector3.up * half));
             float most = (blur != null ? 1f : Darkness) * strength;
-            for (int i = 0; i < Angles.Length; i++)
+            for (int i = 0; i < Count; i++)
             {
-                float turn = Angles[i] * Mathf.Deg2Rad;
+                float turn = angles[i] * Mathf.Deg2Rad;
                 Vector3 way = north * Mathf.Cos(turn) + east * Mathf.Sin(turn);
-                var color = new Color(0f, 0f, 0f, most * (1f - ViewCone.At(Mathf.Abs(Angles[i]))));
+                var color = new Color(0f, 0f, 0f, most * (1f - ViewCone.At(Mathf.Min(angles[i], 360f - angles[i]), clear)));
                 for (int ring = 0; ring < 3; ring++)
                 {
                     Vector3 corner = middle + way * (ring == 0 ? 0f : ring == 1 ? ViewCone.Feet : Far);
                     corner.z = view.nearClipPlane + distance;
-                    corners[ring * Angles.Length + i] = corner;
-                    colors[ring * Angles.Length + i] = ring == 0 ? Color.clear : color;
+                    corners[ring * Count + i] = corner;
+                    colors[ring * Count + i] = ring == 0 ? Color.clear : color;
                 }
             }
 

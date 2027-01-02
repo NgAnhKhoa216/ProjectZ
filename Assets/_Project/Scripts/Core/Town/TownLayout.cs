@@ -267,8 +267,9 @@ namespace ProjectZ.TownPlan
     /// <summary>A door 2 m wide, and whether its wall runs along x.</summary>
     public readonly struct Doorway
     {
-        public Doorway(float x, float z, bool isAlongX, OpeningStyle style = OpeningStyle.Home)
+        public Doorway(float x, float z, bool isAlongX, OpeningStyle style = OpeningStyle.Home, float width = TownLayout.DoorWidth)
         {
+            Width = width;
             Style = style;
             X = x;
             Z = z;
@@ -278,6 +279,7 @@ namespace ProjectZ.TownPlan
         public float X { get; }
         public float Z { get; }
         public bool IsAlongX { get; }
+        public float Width { get; }
         public OpeningStyle Style { get; }
     }
 
@@ -511,6 +513,13 @@ namespace ProjectZ.TownPlan
         public IReadOnlyList<Block[]> Floors => floors;
 
         public IReadOnlyList<Doorway> Doors => doors;
+
+        /// <summary>Between rooms, with one leaf, and only on the ground floor.</summary>
+        public IReadOnlyList<Doorway> InnerDoors => innerDoors;
+        private readonly List<Doorway> innerDoors = new List<Doorway>();
+
+        /// <summary>All of them, in the order in which a new game numbers them.</summary>
+        public IEnumerable<Doorway> AllDoors => doors.Concat(innerDoors);
 
         public IReadOnlyList<Pane> Panes => panes;
 

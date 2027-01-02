@@ -62,6 +62,7 @@ namespace ProjectZ.Network
         private int sentDrops;
         private float sinceStructures;
         private int sentStructures = -1;
+        private readonly List<StructureState> arriving = new List<StructureState>();
         private LootContainer[] containers;
         private WindowPane[] windows;
         private Member[] members;
@@ -342,7 +343,7 @@ namespace ProjectZ.Network
                 IsQuiet = door != null && door.IsQuiet,
                 Health = structure.Health.Current / structure.Health.Max
             }).ToArray();
-            room.SendToGuests(StructuresName, GameMessages.WriteStructures(states), NetworkDelivery.ReliableFragmentedSequenced);
+            foreach (byte[] message in GameMessages.WriteStructures(states)) room.SendToGuests(StructuresName, message, NetworkDelivery.ReliableFragmentedSequenced);
         }
 
         private void SendDrops()
@@ -515,6 +516,8 @@ namespace ProjectZ.Network
                 DownLeft = character.DownSecondsLeft,
                 LastRounds = (byte)character.Weapons.LastRounds,
                 IsSleeping = character.IsSleeping,
+                Footing = character.Footing,
+                FootingLeft = character.FootingLeft,
                 Worn = character.Worn,
                 Wetness = character.Heat.Wetness,
                 BodyTemperature = character.Heat.Temperature,
@@ -817,6 +820,7 @@ namespace ProjectZ.Network
             character.Wounds.MirrorPainRelief(state.HasPainRelief);
             character.MirrorKnockdown(state.IsDown, state.DownLeft, state.LastRounds);
             character.MirrorSleep(state.IsSleeping);
+            character.MirrorFooting(state.Footing, state.FootingLeft);
             character.MirrorWorn(state.Worn);
             character.Heat.Mirror(state.Wetness, state.BodyTemperature, state.Sickness);
             if (state.Box == null) character.MirrorBoxClosed();
@@ -844,7 +848,11 @@ namespace ProjectZ.Network
 
         private void OnStructures(ulong sender, byte[] bytes)
         {
-            if (GameMessages.TryReadStructures(bytes, out List<StructureState> states)) structures.Mirror(states);
+            if (!GameMessages.TryReadStructures(bytes, out List<StructureState> states, out bool isFirst, out bool isLast)) return;
+            if (isFirst) arriving.Clear();
+            // Only complete, because whatever is missing in the list is taken down.
+            arriving.AddRange(states);
+            if (arriving.Count <= GameMessages.MaxStructures && isLast) structures.Mirror(arriving);
         }
 
         private void OnDrops(ulong sender, byte[] bytes)
@@ -892,7 +900,7 @@ namespace ProjectZ.Network
                     break;
 
                 case ActionKind.Swing:
-                    if (action.Subject <= (byte)MeleeMove.Strong) character.Weapons.ShowSwing((MeleeMove)action.Subject);
+                    if (action.Subject <= (byte)MeleeMove.Block) character.Weapons.ShowSwing((MeleeMove)action.Subject);
                     break;
 
                 case ActionKind.UseItem:
@@ -937,6 +945,7 @@ namespace ProjectZ.Network
             Light = intent.Light,
             Walk = intent.Walk,
             Aim = intent.Aim,
+            Block = intent.Block,
             Jump = intent.Jump,
             Fire = intent.Fire,
             Reload = intent.Reload,
@@ -969,6 +978,7 @@ namespace ProjectZ.Network
             Light = input.Light,
             Walk = input.Walk,
             Aim = input.Aim,
+            Block = input.Block,
             Jump = input.Jump,
             Fire = input.Fire,
             Reload = input.Reload,
