@@ -25,6 +25,7 @@ namespace ProjectZ.Gameplay
         private const int CharacterMask = 1 << 2;
 
         private static readonly List<ChopTree> Trees = new List<ChopTree>();
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly Collider[] Found = new Collider[32];
 
         private int strikes;
@@ -100,7 +101,8 @@ namespace ProjectZ.Gameplay
             if (isOld)
             {
                 BecomeStump();
-                look.enabled = false;
+                // With the snow on it.
+                look.gameObject.SetActive(false);
                 return;
             }
 
@@ -137,9 +139,20 @@ namespace ProjectZ.Gameplay
             stump.name = "Stump";
             stump.transform.SetParent(transform, true);
             stump.transform.position = foot + Vector3.up * StumpHeight / 2f;
-            stump.transform.localScale = new Vector3(0.5f, StumpHeight / 2f, 0.5f);
+            stump.transform.localScale = new Vector3(0.44f, StumpHeight / 2f, 0.44f);
             // The first material is the bark.
             stump.GetComponent<Renderer>().sharedMaterial = look.sharedMaterials[0];
+            // Fresh wood where it broke.
+            GameObject cut = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(cut.GetComponent<Collider>());
+            cut.name = "Cut";
+            cut.transform.SetParent(transform, true);
+            cut.transform.position = foot + Vector3.up * StumpHeight;
+            cut.transform.localScale = new Vector3(0.38f, 0.008f, 0.38f);
+            var wood = new MaterialPropertyBlock();
+            wood.SetColor(BaseColor, new Color(0.85f, 0.68f, 0.44f));
+            cut.GetComponent<Renderer>().sharedMaterial = look.sharedMaterials[0];
+            cut.GetComponent<Renderer>().SetPropertyBlock(wood);
         }
 
         private IEnumerator Shake(Vector3 way)
@@ -158,25 +171,59 @@ namespace ProjectZ.Gameplay
 
         private IEnumerator Fall(Vector3 way, bool isCrushing)
         {
-            const float lying = 86f;
+            const float thick = 0.16f, besideStump = 0.45f, sinkSeconds = 2.5f, sinkMetres = 1.6f;
             Transform trunk = look.transform;
             Quaternion upright = trunk.rotation;
-            Vector3 axis = Vector3.Cross(Vector3.up, way), foot = Foot;
-            // Breaks off above the stump.
-            Vector3 start = trunk.position;
+            Vector3 axis = Vector3.Cross(Vector3.up, way), foot = Foot, start = trunk.position;
+            (float lying, float slope) = FindRest(foot, way, look.GetComponent<MeshFilter>().sharedMesh.bounds.max.y);
+            // It slips off the stump, or the whole trunk would hang above the ground.
+            Vector3 end = start + way * besideStump + Vector3.up * (slope * besideStump + thick);
             for (float t = 0f; t < 1f; t += Time.deltaTime / FallSeconds)
             {
-                trunk.rotation = Quaternion.AngleAxis(lying * t * t * t, axis) * upright;
-                trunk.position = start + Vector3.up * (StumpHeight * t);
+                float share = t * t * t;
+                trunk.SetPositionAndRotation(Vector3.Lerp(start, end, share), Quaternion.AngleAxis(lying * share, axis) * upright);
                 yield return null;
             }
 
-            trunk.rotation = Quaternion.AngleAxis(lying, axis) * upright;
-            Vector3 middle = foot + way * 2.8f;
+            trunk.SetPositionAndRotation(end, Quaternion.AngleAxis(lying, axis) * upright);
+            Vector3 middle = foot + way * 2.8f + Vector3.up * (slope * 2.8f);
             TopDownCamera.Shake(middle, 0.25f);
             if (isCrushing) Crush(middle, way);
             yield return new WaitForSeconds(LieSeconds);
-            look.enabled = false;
+            for (float t = 0f; t < 1f; t += Time.deltaTime / sinkSeconds)
+            {
+                trunk.position = end + Vector3.down * (sinkMetres * t);
+                yield return null;
+            }
+
+            look.gameObject.SetActive(false);
+        }
+
+        /// <summary>How far it tips over until something holds it: the hill, or a wall on the way.</summary>
+        /// <returns>Degrees from upright, and metres that the land goes up for each metre.</returns>
+        private (float Degrees, float Slope) FindRest(Vector3 foot, Vector3 way, float height)
+        {
+            const float chest = 1.2f, thinnest = 1f;
+            float ground = TownView.GroundAt(foot.x, foot.z), slope = float.NegativeInfinity;
+            // On the highest place below it.
+            for (float along = 1f; along < Mathf.Max(1.5f, height); along++)
+            {
+                Vector3 place = foot + way * along;
+                slope = Mathf.Max(slope, (TownView.GroundAt(place.x, place.z) - ground) / along);
+            }
+
+            float degrees = 90f - Mathf.Atan(slope) * Mathf.Rad2Deg;
+            foreach (RaycastHit hit in Physics.RaycastAll(foot + Vector3.up * chest, way, height, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                Bounds wall = hit.collider.bounds;
+                // Not the land, and nothing that gives way, such as another tree.
+                if (hit.collider is MeshCollider || Mathf.Max(wall.size.x, wall.size.z) < thinnest) continue;
+                float up = wall.max.y - foot.y, reach = Mathf.Sqrt(up * up + hit.distance * hit.distance);
+                // With its tip against the wall, or over its upper edge.
+                degrees = Mathf.Min(degrees, (reach > height ? Mathf.Asin(hit.distance / height) : Mathf.Atan2(hit.distance, up)) * Mathf.Rad2Deg);
+            }
+
+            return (degrees, slope);
         }
 
         private static void Crush(Vector3 middle, Vector3 way)

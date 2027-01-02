@@ -29,7 +29,7 @@ I opens the bag, your equipment and stats, H your body with its wounds, G (or J)
 
 V throws a molotov cocktail, a grenade or a gas bomb: hold it to see where it lands, and let go. Two clicks on one in the bag make it the next.
 
-A new game begins with a short scenario, a different one for the plane, the ship and the bunker. It shows one step at a time on a card with the key to press, and an arrow points at the thing it is about.
+A new game begins with a short scenario, a different one for the plane, the ship and the bunker. It shows one step at a time on a card with the key to press, and an arrow points at the thing it is about. K skips a step, and holding K skips all of them.
 
 There are two weapon slots, and Q changes between them. Every level gives one point for a skill: press I and then a plus. In a LAN room everybody can choose one of six roles.
 

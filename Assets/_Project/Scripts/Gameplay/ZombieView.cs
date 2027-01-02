@@ -170,11 +170,13 @@ namespace ProjectZ.Gameplay
             const float forwardFactor = 2.4f;
             bool isForward = fallsForward || zombie.Limbs.IsCrawling;
             fallen = Mathf.Min(1f, fallen + Time.deltaTime / (fallSeconds * (isForward ? forwardFactor : 1f)));
-            // Its bones do the falling.
-            if (isForward) return;
             // Slowly at first, like something that tips over.
             float share = fallen * fallen;
-            body.localRotation = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(deadAngles), share);
+            Quaternion lying = Quaternion.Slerp(Quaternion.identity, TownView.LieAt(transform.position, transform.eulerAngles.y), share);
+            body.localRotation = lying;
+            // Its bones do the falling.
+            if (isForward) return;
+            body.localRotation = lying * Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(deadAngles), share);
             body.localPosition = Vector3.up * (lyingHeight * share);
         }
 

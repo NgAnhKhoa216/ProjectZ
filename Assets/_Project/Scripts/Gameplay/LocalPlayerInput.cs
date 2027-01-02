@@ -53,6 +53,7 @@ namespace ProjectZ.Gameplay
         private InputAction zoomIn;
         private InputAction zoomOut;
         private InputAction restart;
+        private InputAction skipLesson;
         private InputAction menu;
         private InputAction bag;
         private InputAction map;
@@ -133,6 +134,7 @@ namespace ProjectZ.Gameplay
             zoomOut = Add("Zoom Out", InputActionType.Button, "<Keyboard>/minus");
 
             // Not R: a reload tapped at the moment of death would skip the death screen.
+            skipLesson = Add("Skip Lesson", InputActionType.Button, "<Keyboard>/k");
             restart = Add("Restart", InputActionType.Button, "<Keyboard>/enter");
             menu = Add("Menu", InputActionType.Button, "<Keyboard>/escape");
             bag = Add("Bag", InputActionType.Button, "<Keyboard>/i");
@@ -314,7 +316,7 @@ namespace ProjectZ.Gameplay
             requestedCraft = false;
 
             // There the mouse is for the panel.
-            bool isMouseFree = !BuildMode.IsOpen && Panel == GamePanel.None;
+            bool isMouseFree = !BuildMode.IsOpen && Panel == GamePanel.None && !IsOverButton;
 
             Vector2 stick = move.ReadValue<Vector2>();
             Quaternion cameraYaw = Quaternion.Euler(0f, viewCamera.transform.eulerAngles.y, 0f);
@@ -351,6 +353,12 @@ namespace ProjectZ.Gameplay
             };
             Send(intent);
         }
+
+        /// <summary>Whether the key that skips the tutorial is down.</summary>
+        public bool IsSkipping => skipLesson.IsPressed();
+
+        /// <summary>The mouse is on a button that is shown during the game, so it does not strike.</summary>
+        public bool IsOverButton { get; set; }
 
         /// <summary>The story begins in this frame, or the host has not said yet whether there is one.</summary>
         public bool IsArrivalDue => session.IsWaitingForHost || !hasArrived && session.Arrival != 0;

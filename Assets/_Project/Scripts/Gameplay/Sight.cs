@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 namespace ProjectZ.Gameplay
 {
     /// <summary>
-    /// Everything behind the player at this computer is a blur, and zombies there, or behind a wall, are not drawn.
+    /// Everything behind the player at this computer is seen as through frosted glass, and zombies there, or behind a wall, are not drawn.
     /// The shade is flat in front of the camera, which works because nothing gets smaller with distance. The own
     /// body is drawn once more on top of it.
     /// </summary>
@@ -15,7 +15,7 @@ namespace ProjectZ.Gameplay
     public sealed class Sight : MonoBehaviour
     {
         /// <summary>How dark it is instead, on a computer that cannot show the blur.</summary>
-        private const float Darkness = 0.5f;
+        private const float Darkness = 0.25f;
         private static readonly int Middle = Shader.PropertyToID("_Middle");
         private const float FadeSeconds = 0.35f;
 

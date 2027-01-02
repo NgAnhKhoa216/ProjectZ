@@ -162,7 +162,8 @@ namespace ProjectZ.Gameplay
                 case Deed.Dries: return !player.Heat.IsWet;
                 case Deed.Leaves: return Vector3.Distance(player.transform.position, OriginOf(ArrivalKind.Bunker)) > 50f;
                 case Deed.ReachesHouse: return house == null || Vector3.Distance(player.transform.position, house.Value) < 14f;
-                default: return player.IsSleeping;
+                // By day nobody can sleep, so it only has to be found.
+                default: return player.IsSleeping || player.ReachableLoot is Bed;
             }
         }
 
@@ -178,7 +179,7 @@ namespace ProjectZ.Gameplay
                 case Deed.Drinks: return Has(item => item.ThirstRestored > 0f) ? (null, "") : NearestBox();
                 case Deed.Eats: return Has(item => item.HungerRestored > 0f) ? (null, "") : NearestBox();
                 case Deed.ReachesHouse: return (house, "House");
-                case Deed.Sleeps: return NearestBed();
+                case Deed.FindsBed: return NearestBed();
                 default: return (null, "");
             }
         }

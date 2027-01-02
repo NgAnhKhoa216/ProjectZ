@@ -183,7 +183,8 @@ namespace ProjectZ.UI
             RefreshMaps();
             death.Advance();
             // Not behind an open screen, or it would be over before anybody sees it.
-            if (input.Panel == GamePanel.None && input.ArrivalLeft <= 0f) lesson.Advance(session, player, Camera.main);
+            if (input.Panel == GamePanel.None && input.ArrivalLeft <= 0f) lesson.Advance(session, player, input, Camera.main);
+            else input.IsOverButton = false;
             RefreshArrival();
             // Needles must not jump.
             RefreshCar();

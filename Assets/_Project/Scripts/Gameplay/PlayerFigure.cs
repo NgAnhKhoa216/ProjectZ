@@ -221,7 +221,7 @@ namespace ProjectZ.Gameplay
             transform.localPosition = isDead ? Vector3.forward * (BodyThickness * lying)
                 : isSleeping ? Vector3.up * BodyThickness : Vector3.zero;
             transform.localRotation = isSleeping ? Quaternion.Euler(-90f, 0f, 0f)
-                : isDead ? Quaternion.Euler(90f * (1f - lying), 0f, 0f) : Quaternion.identity;
+                : isDead ? Quaternion.Slerp(Quaternion.identity, TownView.LieAt(character.transform.position, character.transform.eulerAngles.y), lying) * Quaternion.Euler(90f * (1f - lying), 0f, 0f) : Quaternion.identity;
 
             figure.Show(new BodyState
             {

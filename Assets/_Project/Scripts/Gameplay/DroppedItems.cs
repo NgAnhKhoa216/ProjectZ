@@ -81,7 +81,7 @@ namespace ProjectZ.Gameplay
 
         private void Create(ushort id, ItemConfig item, int count, Vector3 place)
         {
-            DroppedItem dropped = Instantiate(prefab, place, Quaternion.Euler(0f, id * 47f, 0f), transform);
+            DroppedItem dropped = Instantiate(prefab, place, Quaternion.Euler(0f, id * 47f, 0f) * TownView.LieAt(place, id * 47f), transform);
             dropped.Set(id, item, count);
             dropped.Taken += OnTaken;
             items.Add(dropped);

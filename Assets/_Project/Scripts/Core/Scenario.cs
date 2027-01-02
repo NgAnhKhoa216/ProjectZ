@@ -19,7 +19,7 @@ namespace ProjectZ.Core
         OpensMap,
         ReachesHouse,
         FindsBetterWeapon,
-        Sleeps
+        FindsBed
     }
 
     /// <summary>One thing that a new player learns by doing it.</summary>
@@ -46,7 +46,7 @@ namespace ProjectZ.Core
     {
         private static readonly ScenarioStep Guide = new ScenarioStep(Deed.OpensGuide, "G", "Open your guide book", "Press G. It only holds what you have seen yourself. G closes it again.");
         private static readonly ScenarioStep House = new ScenarioStep(Deed.ReachesHouse, "C", "Find a house", "Follow the arrow, it is also on the map (M). Crouch with C, and they notice you late.");
-        private static readonly ScenarioStep Night = new ScenarioStep(Deed.Sleeps, "E", "Live through the first night", "After dark, close the doors and press E at a bed. Not hungry, not thirsty, and none of them near.");
+        private static readonly ScenarioStep Night = new ScenarioStep(Deed.FindsBed, "E", "Find a bed for the night", "Follow the arrow and stand next to one. From 20:00 on E lets you sleep in it until the morning. Close the doors first.");
 
         // In the order of ArrivalKind.
         private static readonly (string Name, ScenarioStep[] Steps)[] All =
@@ -101,6 +101,12 @@ namespace ProjectZ.Core
 
         /// <summary>Only while it is not over.</summary>
         public ScenarioStep Current => Steps[Index];
+
+        /// <summary>Goes on without doing it.</summary>
+        public void Skip() => Index = Math.Min(Index + 1, Steps.Count);
+
+        /// <summary>For somebody who knows all this.</summary>
+        public void SkipAll() => Index = Steps.Count;
 
         /// <summary>Goes on when the current step is done.</summary>
         /// <param name="isDone">Whether the player has done something.</param>

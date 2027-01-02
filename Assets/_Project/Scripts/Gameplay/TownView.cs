@@ -109,6 +109,13 @@ namespace ProjectZ.Gameplay
             return Quaternion.Euler(pitch * Mathf.Rad2Deg, 0f, roll * Mathf.Rad2Deg);
         }
 
+        /// <summary>How somebody or something lies there: along the hill, or level on a floor.</summary>
+        public static Quaternion LieAt(Vector3 place, float yaw)
+        {
+            const float above = 0.6f, width = 0.6f, length = 1.8f;
+            return Mathf.Abs(place.y - GroundAt(place.x, place.z)) > above ? Quaternion.identity : LeanAt(place, yaw, width, length);
+        }
+
         /// <summary>The plan, which is the same on every computer.</summary>
         public static TownLayout Layout => layout ??= new TownLayout();
 

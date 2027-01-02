@@ -30,6 +30,11 @@ namespace ProjectZ.UI
         private readonly VisualElement arrow = new VisualElement();
         private readonly Label markerText = UiStyle.CreateHead("", 18, TextAnchor.MiddleCenter);
 
+        private readonly VisualElement holding = new VisualElement();
+        private float held;
+        private bool hasSkippedAll;
+        private int pointed;
+
         private Scenario shown;
         private int step = -1;
         private float age;
@@ -104,6 +109,65 @@ namespace ProjectZ.UI
             dots.style.justifyContent = Justify.Center;
             dots.style.marginTop = 11f;
             card.Add(dots);
+            VisualElement skips = UiStyle.CreateLine();
+            skips.style.justifyContent = Justify.Center;
+            skips.style.marginTop = 9f;
+            skips.Add(CreateSkip("K", "Skip this step", () => shown?.Skip()));
+            skips.Add(CreateSkip("Hold K", "Skip the tutorial", () => shown?.SkipAll()));
+            card.Add(skips);
+            // Grows while the key is held.
+            holding.style.position = Position.Absolute;
+            holding.style.left = holding.style.bottom = 0f;
+            holding.style.height = 3f;
+            holding.style.backgroundColor = UiStyle.Accent;
+            card.Add(holding);
+        }
+
+        /// <summary>A key with what it does, which can also be clicked.</summary>
+        private VisualElement CreateSkip(string cap, string meaning, System.Action onClick)
+        {
+            VisualElement button = UiStyle.CreateLine();
+            button.pickingMode = PickingMode.Position;
+            button.style.paddingLeft = button.style.paddingRight = 8f;
+            button.style.paddingTop = button.style.paddingBottom = 4f;
+            button.style.marginLeft = button.style.marginRight = 5f;
+            button.style.backgroundColor = new Color(1f, 1f, 1f, 0.06f);
+            UiStyle.SetCorners(button, 3f);
+            button.Add(UiStyle.CreateKey(cap));
+            Label text = UiStyle.CreateFaint(meaning, 13);
+            text.style.marginLeft = 7f;
+            button.Add(text);
+            button.RegisterCallback<PointerEnterEvent>(_ => Light(true));
+            button.RegisterCallback<PointerLeaveEvent>(_ => Light(false));
+            button.RegisterCallback<PointerDownEvent>(_ => onClick());
+            return button;
+
+            void Light(bool isOn)
+            {
+                pointed = isOn ? pointed + 1 : Mathf.Max(0, pointed - 1);
+                text.style.color = isOn ? UiStyle.Text : UiStyle.Faint;
+            }
+        }
+
+        /// <summary>A short press skips one step, and a long one everything.</summary>
+        private void ReadSkip(Scenario scenario, bool isHeld)
+        {
+            const float tap = 0.35f, whole = 1f;
+            if (isHeld) held += Time.unscaledDeltaTime;
+            else
+            {
+                if (held > 0f && held < tap && !isDone) scenario.Skip();
+                held = 0f;
+                hasSkippedAll = false;
+            }
+
+            if (held >= whole && !hasSkippedAll)
+            {
+                hasSkippedAll = true;
+                scenario.SkipAll();
+            }
+
+            holding.style.width = new Length(held < tap ? 0f : Mathf.Clamp01(held / whole) * 100f, LengthUnit.Percent);
         }
 
         private void CreateMarker()
@@ -130,17 +194,23 @@ namespace ProjectZ.UI
         /// <summary>Call in every frame in which it can be seen.</summary>
         /// <param name="session">Knows the scenario and where it leads.</param>
         /// <param name="player">Who is led.</param>
+        /// <param name="input">Knows the key that skips.</param>
         /// <param name="view">Shows the world.</param>
-        public void Advance(GameSession session, PlayerCharacter player, Camera view)
+        public void Advance(GameSession session, PlayerCharacter player, LocalPlayerInput input, Camera view)
         {
             Scenario scenario = session.Scenario;
             if (scenario == null || scenario.IsOver && (step < 0 || scenario != shown || isDone && age > DoneSeconds))
             {
                 UiStyle.Show(this, false);
+                // It is gone without telling that the pointer has left.
+                pointed = 0;
+                input.IsOverButton = false;
                 return;
             }
 
             UiStyle.Show(this, true);
+            input.IsOverButton = pointed > 0;
+            ReadSkip(scenario, input.IsSkipping);
             age += Time.unscaledDeltaTime;
             if (scenario != shown) Begin(scenario);
             else if (!isDone && scenario.Index > step) Finish();
@@ -176,7 +246,7 @@ namespace ProjectZ.UI
             title.style.color = UiStyle.Good;
             hint.text = "Done!";
             card.style.borderTopColor = UiStyle.Good;
-            step++;
+            step = shown.Index;
             Mark(dots, shown.Steps.Count);
         }
 

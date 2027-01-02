@@ -24,8 +24,19 @@ namespace ProjectZ.Tests
         public void Advance_OtherDeed_StaysAtTheStep()
         {
             var scenario = new Scenario(ArrivalKind.Bunker);
-            Assert.That(scenario.Advance(deed => deed == Deed.Sleeps), Is.False);
+            Assert.That(scenario.Advance(deed => deed == Deed.FindsBed), Is.False);
             Assert.That(scenario.Index, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Skip_GoesOnUntilTheEnd()
+        {
+            var scenario = new Scenario(ArrivalKind.Shipwreck);
+            scenario.Skip();
+            Assert.That(scenario.Index, Is.EqualTo(1));
+            scenario.SkipAll();
+            scenario.Skip();
+            Assert.That((scenario.IsOver, scenario.Index), Is.EqualTo((true, scenario.Steps.Count)));
         }
 
         [Test]

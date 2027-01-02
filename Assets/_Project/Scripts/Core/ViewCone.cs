@@ -6,7 +6,7 @@ namespace ProjectZ.Core
     public static class ViewCone
     {
         /// <summary>To each side, in degrees. Up to the first it is clear, and from the second on a blur.</summary>
-        public const float ClearAngle = 73f, DarkAngle = 83f;
+        public const float ClearAngle = 76f, DarkAngle = 79f;
 
         /// <summary>Metres around the own feet, which are always seen. Hardly more than the shoes.</summary>
         public const float Feet = 0.3f;

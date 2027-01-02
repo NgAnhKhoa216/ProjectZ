@@ -30,6 +30,7 @@ B                Build                   I             Bag and stats
 M                Map: wheel, drag, click  Esc           Pause and settings
 H                Your body and wounds    G             Guide book: fills itself
 V                Throw: hold to aim, let go
+K                Skip a tutorial step, hold to skip all
 
 In a car:  W S drive, A D steer, Space brake, F light, E get in and out
 
