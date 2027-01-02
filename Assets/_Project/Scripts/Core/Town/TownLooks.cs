@@ -60,6 +60,19 @@ namespace ProjectZ.TownPlan
                 case Look.Sand: return ("Concrete", "#b8a47a", 6f);
                 case Look.Blood: return (null, "#4a0f0c", 1f);
                 case Look.Signs: return ("Signs", "#ffffff", 1f);
+                case Look.SidingYellow: return ("Siding", "#cdb271", 2f);
+                case Look.SidingRose: return ("Siding", "#b07f72", 2f);
+                case Look.SidingGrey: return ("Siding", "#868b8c", 2f);
+                case Look.SidingNavy: return ("Siding", "#465667", 2f);
+                case Look.BrickDark: return ("Brick", "#74493f", 1.6f);
+                case Look.BrickPainted: return ("Brick", "#cfc8b8", 1.6f);
+                case Look.Cream: return ("Plaster", "#d8c8a2", 3f);
+                case Look.Terracotta: return ("Plaster", "#b8795a", 3f);
+                case Look.Logs: return ("Planks", "#6d4b31", 1.9f);
+                case Look.ShinglesRed: return ("Shingles", "#7f4034", 2.4f);
+                case Look.ShinglesGreen: return ("Shingles", "#4d5f4e", 2.4f);
+                case Look.ShinglesBlue: return ("Shingles", "#4c5a69", 2.4f);
+                case Look.Tiles: return ("Shingles", "#a8603f", 1.5f);
                 default: throw new ArgumentOutOfRangeException(nameof(look), look, null);
             }
         }

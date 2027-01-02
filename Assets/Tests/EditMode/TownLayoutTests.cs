@@ -596,9 +596,9 @@ namespace ProjectZ.Tests
             {
                 for (int j = -range; j <= range; j++)
                 {
-                    float x = loot.X + i * Cell;
-                    float z = loot.Z + j * Cell;
-                    double aside = Math.Max(0f, Math.Abs(i * Cell) - size.Width / 2f), ahead = Math.Max(0f, Math.Abs(j * Cell) - size.Depth / 2f);
+                    // The middle of a cell, because that is what is known to be free.
+                    float x = ToX(ToColumn(loot.X) + i), z = ToZ(ToLine(loot.Z) + j);
+                    double aside = Math.Max(0f, Math.Abs(x - loot.X) - size.Width / 2f), ahead = Math.Max(0f, Math.Abs(z - loot.Z) - size.Depth / 2f);
                     if (aside * aside + ahead * ahead > LootReach * LootReach) continue;
                     if (IsReachable(x, z, loot.Y) && HasClearLine(x, z, loot)) return true;
                 }

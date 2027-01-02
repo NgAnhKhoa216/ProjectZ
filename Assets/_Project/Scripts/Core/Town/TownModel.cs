@@ -57,7 +57,20 @@ namespace ProjectZ.TownPlan
         Flower,
         Water,
         Sand,
-        Blood
+        Blood,
+        SidingYellow,
+        SidingRose,
+        SidingGrey,
+        SidingNavy,
+        BrickDark,
+        BrickPainted,
+        Cream,
+        Terracotta,
+        Logs,
+        ShinglesRed,
+        ShinglesGreen,
+        ShinglesBlue,
+        Tiles
     }
 
     /// <summary>Turns the town plan into shapes. Only looks: what is solid comes from the plan itself.</summary>
@@ -149,9 +162,10 @@ namespace ProjectZ.TownPlan
             float top = roof.Height + TownLayout.RoofThickness;
             model.Of(roof.IsGable ? Look.Planks : roof.Look).AddBox(
                 roof.X, roof.Height, roof.Z, roof.Width, TownLayout.RoofThickness, roof.Depth);
-            if (roof.IsGable) AddGable(model, roof, top);
+            if (roof.IsGable) RoofModel.AddSlopes(model, roof, top);
             else AddRoofEdge(model, roof, top);
             if (!roof.IsGable && roof.Width * roof.Depth > 60f) AddRoofThings(model, roof, top);
+            RoofModel.AddFront(model, roof, top);
             return model;
         }
 
@@ -371,6 +385,7 @@ namespace ProjectZ.TownPlan
             {
                 // Only outer walls have a look of their own.
                 if (block.Look != Look.None) AddBoardedWindows(model, block, alongX, length);
+                WallModel.AddTrim(model, block, alongX, length);
                 return;
             }
 
@@ -384,6 +399,7 @@ namespace ProjectZ.TownPlan
             Bar(length / 2f, low, wide, high - low);
             Bar(0f, high - (isWindow ? wide : 0f), length + wide, wide);
             if (isWindow) Bar(0f, low - 0.04f, length + wide * 2f, 0.07f, 0.16f);
+            if (isWindow) WallModel.AddShutters(model, block, alongX, length, low, high);
 
             void Bar(float along, float bottom, float size, float height, float extra = 0.08f)
             {
@@ -431,37 +447,6 @@ namespace ProjectZ.TownPlan
                 if (alongX) model.Of(look).AddBox(x + along, low, z, size, high, deep);
                 else model.Of(look).AddBox(x, low, z + along, deep, high, size);
             }
-        }
-
-        private static void AddGable(Model model, in Block roof, float bottom)
-        {
-            const float overhang = 0.35f;
-            bool alongX = roof.Width >= roof.Depth;
-            float halfLength = (alongX ? roof.Width : roof.Depth) / 2f;
-            float halfSpan = (alongX ? roof.Depth : roof.Width) / 2f;
-            float rise = halfSpan * 0.55f;
-            float x = roof.X, z = roof.Z;
-            MeshShape cover = model.Of(roof.Look);
-            float eave = bottom - rise * overhang / halfSpan;
-            foreach (float side in new[] { -1f, 1f })
-            {
-                float edge = side * (halfSpan + overhang);
-                float end = halfLength + overhang;
-                (float, float, float) up = alongX ? (0f, halfSpan, side * rise) : (side * rise, halfSpan, 0f);
-                (float X, float Y, float Z) down = alongX ? (0f, -halfSpan, -side * rise) : (-side * rise, -halfSpan, 0f);
-                var slope = new[]
-                {
-                    At(-end, bottom + rise, 0f), At(end, bottom + rise, 0f), At(end, eave, edge), At(-end, eave, edge)
-                };
-                cover.AddFace(up, slope);
-                cover.AddFace(down, slope);
-                model.Of(roof.WallLook).AddFace(alongX ? (side, 0f, 0f) : (0f, 0f, side),
-                    At(side * halfLength, bottom, -halfSpan), At(side * halfLength, bottom, halfSpan),
-                    At(side * halfLength, bottom + rise, 0f));
-            }
-
-            (float, float, float) At(float along, float y, float across) =>
-                alongX ? (x + along, y, z + across) : (x + across, y, z + along);
         }
 
         private static void AddRoofEdge(Model model, in Block roof, float top)

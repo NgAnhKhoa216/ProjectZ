@@ -215,6 +215,18 @@ namespace ProjectZ.Gameplay
 
             Transform roofs = CreateRoot("Roofs");
             foreach (Block roof in Layout.Roofs) CreateRoof(roofs, roof, false);
+            foreach (Block porch in Layout.Porches)
+            {
+                // Hides for whoever stands below it. The posts stop nobody.
+                float ground = Layout.GroundAt(porch.X, porch.Z);
+                Transform root = Child(roofs, "Porch", Vector3.up * ground);
+                TownModel.Model cover = RoofModel.OfPorch(porch);
+                Show(root, cover, Vector3.zero);
+                AddSnow(root, MeshOf(TownModel.SnowOnTop(cover)), false);
+                root.gameObject.AddComponent<BuildingRoof>().Setup(viewer, ground + porch.Height - Headroom.Needed);
+                if (porch.WallLook != Look.None) Show(Child(roofs, "Porch Floor", Vector3.up * ground), RoofModel.OfPorchFloor(porch), Vector3.zero);
+            }
+
             Transform wild = CreateRoot("Wild");
             foreach (Block block in Layout.Wild) ShowShared(Child(wild, block.Kind.ToString(), On(block.X, 0f, block.Z)), block);
             CreateBorder(CreateRoot("Border"));

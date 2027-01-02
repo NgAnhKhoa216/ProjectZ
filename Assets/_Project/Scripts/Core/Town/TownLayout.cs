@@ -228,7 +228,7 @@ namespace ProjectZ.TownPlan
 
         public BlockKind Kind { get; }
 
-        /// <summary>Of furniture: 0 looks south, then west, north and east. Width and depth are those after the turn.</summary>
+        /// <summary>Of furniture: 0 looks south, then west, north and east. Width and depth are those after the turn. Of a wall its WallStyle, and of a roof its RoofStyle.</summary>
         public byte Turn { get; }
         public float X { get; }
         public float Z { get; }
@@ -464,6 +464,7 @@ namespace ProjectZ.TownPlan
             FurnishEverything();
             // Last, because they keep away from everything else.
             AddStreetThings();
+            AddPorches();
             AddWoods();
         }
 
@@ -961,13 +962,15 @@ namespace ProjectZ.TownPlan
             walls = wall;
             cover = roof;
             isGable = sloped;
+            wallStyle = default;
+            roofStyle = default;
         }
 
         private void AddBuilding(float x, float z, float width, float depth, params Opening[] openings)
         {
             AddOuterWalls(x, z, width, depth, 0f, openings);
             roofs.Add(new Block(BlockKind.Wall, x, z, width + WallThickness, depth + WallThickness, WallHeight, 0f,
-                cover, walls, isGable));
+                cover, walls, isGable, roofStyle.Packed));
         }
 
         private void AddOuterWalls(float x, float z, float width, float depth, float bottom, Opening[] openings)
@@ -1017,7 +1020,7 @@ namespace ProjectZ.TownPlan
             }
 
             roofs.Add(new Block(BlockKind.Wall, ground.X, ground.Z, ground.Width, ground.Depth,
-                WallHeight + count * StoreyHeight, 0f, cover, walls, isGable));
+                WallHeight + count * StoreyHeight, 0f, cover, walls, isGable, roofStyle.Packed));
 
             Block Piece(float fromX, float toX, float fromZ, float toZ, float top) => new Block(BlockKind.Wall,
                 (fromX + toX) / 2f, (fromZ + toZ) / 2f, toX - fromX, System.Math.Abs(toZ - fromZ), RoofThickness,
@@ -1040,6 +1043,7 @@ namespace ProjectZ.TownPlan
         private void AddSide(Side side, float x, float z, float length, bool alongX, float bottom,
             Opening[] openings)
         {
+            byte look = wallStyle.Facing(side == Side.South || side == Side.West).Packed;
             float start = -length / 2f;
             foreach (Opening opening in openings)
             {
@@ -1075,8 +1079,8 @@ namespace ProjectZ.TownPlan
             {
                 float middle = (from + to) / 2f;
                 blocks.Add(alongX
-                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height, bottom + above, walls)
-                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height, bottom + above, walls));
+                    ? new Block(BlockKind.Wall, x + middle, z, to - from, WallThickness, height, bottom + above, walls, turn: look)
+                    : new Block(BlockKind.Wall, x, z + middle, WallThickness, to - from, height, bottom + above, walls, turn: look));
             }
         }
 

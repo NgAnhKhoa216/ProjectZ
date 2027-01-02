@@ -270,3 +270,9 @@ Versioned, with player progress separate from world state, stored under `Applica
 - **LAN discovery** can fail on firewalls, VPN adapters and Wi-Fi client isolation. Manual IP is therefore required, not optional.
 - **Zombie count** costs NavMesh, sight checks and network traffic together. Profile at the end of Phase 3 and again in Phase 4.
 - **Asset licences** must be checked and recorded per asset before anything is imported.
+
+## Looks of buildings, the map and balance
+
+- `TownStyles` chooses how a building looks from its place alone, so host and guests get the same town. `RoofStyle` and `WallStyle` pack that into `Block.Turn`. `RoofModel` and `WallModel` draw it.
+- `Explored` holds the squares of 10 m that the player at this computer has seen. `MapFog` paints the rest as blank paper. It is never sent.
+- `Balance` decides whether a blow makes a player stumble or fall. The host runs it, and guests are told `Footing` and the time that is left.

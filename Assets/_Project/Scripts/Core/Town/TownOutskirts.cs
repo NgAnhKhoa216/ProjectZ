@@ -8,8 +8,6 @@ namespace ProjectZ.TownPlan
     {
         private const float West = -200f, East = 205f, North = 175f, South = -180f;
 
-        private static readonly Look[] HomeWalls = { Look.SidingWhite, Look.SidingBlue, Look.SidingGreen, Look.BrickRed, Look.BrickTan, Look.BarnRed };
-
         private void AddOutskirts()
         {
             AddLakeside();
@@ -22,9 +20,9 @@ namespace ProjectZ.TownPlan
         private void AddHomeAt(float x, float z, Side front, int upperFloors = 0)
         {
             int look = SeedOf(x, z);
-            Look wall = HomeWalls[look % HomeWalls.Length], roof = look % 2 == 0 ? Look.ShinglesBrown : Look.ShinglesDark;
+            Look wall = HomeWalls[look % HomeWalls.Length], roof = HomeRoofs[look / 3 % HomeRoofs.Length];
             if (upperFloors > 0) AddHouse(Place.Home, x, z, 15f, 12f, front, upperFloors, wall, roof, true);
-            else AddPlan(look / 2 % 2 == 0 ? SmallHome : HallHome, x, z, front, look / 4 % 2 == 0, wall, roof);
+            else AddPlan(new[] { SmallHome, HallHome, WideHome, Bungalow }[look / 2 % 4], x, z, front, look / 4 % 2 == 0, wall, roof);
         }
 
         private void AddLakeside()

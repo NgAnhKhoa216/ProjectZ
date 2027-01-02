@@ -154,15 +154,45 @@ namespace ProjectZ.TownPlan
             float setback = isSmall ? 1.9f : 3f + 2.6f * Roll(seed + 5);
             Side front = FrontOf(road, side);
             bool isTall = !isSmall && seed % 4 == 0;
-            BuildingPlan plan = isSmall ? Bungalow : new[] { SmallHome, HallHome, Bungalow, LongHome, SmallHome }[seed / 3 % 5];
+            BuildingPlan plan = isSmall ? seed / 3 % 2 == 0 ? Bungalow : Cottage : new[] { SmallHome, DeepHome, HallHome, Bungalow, StudyHome, LongHome, WideHome, TwinHome, Cottage }[seed / 3 % 9];
             float width = (isTall ? road.IsAlongX ? 15f : 12f : plan.Rows[0].Length * BuildingPlan.Unit) + WallThickness;
             float depth = (isTall ? road.IsAlongX ? 12f : 15f : plan.Rows.Length * BuildingPlan.Unit) + WallThickness;
             (float x, float z, float sizeX, float sizeZ) = Lot(road, side, at, width, setback, depth);
             if (!Fits(x, z, sizeX, sizeZ, 2.4f)) return 0f;
+            // Before the home stands, because that takes the room next to it.
+            BuildingPlan wing = isSmall || isTall || plan == DeepHome || Roll(seed + 17) > 0.55f ? null : new[] { HomeGarage, GuestRoom, HomeShed, HomeGarage }[seed / 11 % 4];
+            float wingWidth = 0f, wingDepth = 0f, back = 0.8f + 1.6f * Roll(seed + 19);
+            if (wing != null)
+            {
+                wingWidth = wing.Rows[0].Length * BuildingPlan.Unit + WallThickness;
+                wingDepth = wing.Rows.Length * BuildingPlan.Unit + WallThickness;
+                (float wholeX, float wholeZ, float wholeSizeX, float wholeSizeZ) = Lot(road, side, at, width + wingWidth, setback, depth);
+                if (!Fits(wholeX, wholeZ, wholeSizeX, wholeSizeZ, 2.4f)) wing = null;
+            }
+
             Fell(x, z, sizeX, sizeZ);
-            Look wall = HomeWalls[seed / 5 % HomeWalls.Length], roof = seed / 7 % 2 == 0 ? Look.ShinglesBrown : Look.ShinglesDark;
+            Look wall = HomeWalls[seed / 5 % HomeWalls.Length], roof = HomeRoofs[seed / 7 % HomeRoofs.Length];
             if (isTall) AddHouse(Place.Home, x, z, 15f, 12f, front, 1, wall, roof, true);
-            else AddPlan(plan, x, z, front, seed % 2 == 0, wall, roof);
+            else
+            {
+                blindSide = wing == null ? (Side?)null : road.IsAlongX ? Side.East : Side.North;
+                AddPlan(plan, x, z, front, seed % 2 == 0, wall, roof);
+                blindSide = null;
+            }
+
+            if (wing != null)
+            {
+                (float wingX, float wingZ, float wingSizeX, float wingSizeZ) = Lot(road, side, at + width, wingWidth, setback + back, wingDepth);
+                Fell(wingX, wingZ, wingSizeX, wingSizeZ);
+                AddPlan(wing, wingX, wingZ, front, false, wall, roof);
+                if (wing == HomeGarage)
+                {
+                    (float wayX, float wayZ, float waySizeX, float waySizeZ) = Lot(road, side, at + width + (wingWidth - 4f) / 2f, 4f, 0f, setback + back - 0.1f);
+                    Pave(wayX, wayZ, waySizeX, waySizeZ, seed % 3 == 0 ? Look.Concrete : Look.AsphaltWorn);
+                }
+
+                width += wingWidth;
+            }
 
             (float driveX, float driveZ, float driveSizeX, float driveSizeZ) = Lot(road, side, at + width + 0.7f, drive, 0f, setback + depth * 0.6f);
             if (Fits(driveX, driveZ, driveSizeX, driveSizeZ, 0.2f))

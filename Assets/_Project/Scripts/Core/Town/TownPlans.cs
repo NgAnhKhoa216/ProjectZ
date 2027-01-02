@@ -133,6 +133,7 @@ namespace ProjectZ.TownPlan
             foreach (Side side in new[] { Side.North, Side.South, Side.East, Side.West })
             {
                 if (plan.IsAttached && isFrontAlongX != (side == Side.North || side == Side.South)) continue;
+                if (side == blindSide) continue;
                 int length = side == Side.North || side == Side.South ? columns : rows;
                 for (int from = 0; from < length;)
                 {
@@ -155,6 +156,7 @@ namespace ProjectZ.TownPlan
             }
 
             Paint(wall == Look.None ? plan.Wall : wall, cover == Look.None ? plan.Roof : cover, isSloped ?? plan.IsSloped);
+            Dress(plan.Place, walls, x, z, width, depth, front, isGable);
             openingStyle = OpeningModel.StyleOf(plan.Place);
             AddBuilding(x, z, width, depth, openings.OrderBy(one => one.Side).ThenBy(one => one.Offset).ToArray());
 

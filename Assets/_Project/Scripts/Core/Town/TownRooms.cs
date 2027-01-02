@@ -171,6 +171,7 @@ namespace ProjectZ.TownPlan
         {
             int seed = SeedOf(x, z);
             Paint(wall, roof, isSloped);
+            Dress(place, wall, x, z, width, depth, front, isSloped);
             float west = x - width / 2f + WallThickness / 2f, east = x + width / 2f - WallThickness / 2f;
             float south = z - depth / 2f + WallThickness / 2f, north = z + depth / 2f - WallThickness / 2f;
             RoomKind[] kinds = KindsOf(place);
@@ -894,6 +895,7 @@ namespace ProjectZ.TownPlan
                 {
                     // Pushed in, and one was knocked away.
                     if (Roll(seed + (int)(x * 5f + z * 9f + side)) < 0.2f) continue;
+                    if (kept.Any(one => Math.Abs(one.X - x) < 0.8f && Math.Abs(one.Z - z - side * 0.68f) < 0.8f)) continue;
                     Add(new Block(BlockKind.Chair, x, z + side * 0.68f, 0.45f, 0.45f, 0.95f, room.Bottom, turn: (byte)(side < 0f ? 2 : 0)));
                 }
             }
