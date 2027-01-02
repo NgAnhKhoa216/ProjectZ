@@ -695,9 +695,9 @@ namespace ProjectZ.TownPlan
 
         private static void AddRoads(Model model)
         {
+            foreach ((Look look, float x, float z, float width, float depth) in RoadPieces()) model.Of(look).AddFlat(x, RoadY, z, width, depth);
             foreach (Road road in TownLayout.Roads)
             {
-                Strip(model.Of(road.IsCountry ? Look.AsphaltWorn : Look.Asphalt), road, road.Along, 0f, road.Length, RoadHalf * 2f, RoadY);
                 float start = road.Along - road.Length / 2f, end = road.Along + road.Length / 2f;
                 foreach ((float from, float to) in Pieces(road, 0f, start, end, RoadHalf + 1f))
                 {
@@ -745,6 +745,45 @@ namespace ProjectZ.TownPlan
         {
             if (road.IsAlongX) shape.AddFlat(along, y, road.Across + aside, length, width);
             else shape.AddFlat(road.Across + aside, y, along, width, length);
+        }
+
+        /// <summary>
+        /// The asphalt without a place that belongs to two roads: two looks at the same height flicker. Streets of the town go
+        /// before old roads.
+        /// </summary>
+        public static List<(Look Look, float X, float Z, float Width, float Depth)> RoadPieces()
+        {
+            var done = new List<(float West, float East, float South, float North)>();
+            var pieces = new List<(Look, float, float, float, float)>();
+            foreach (Road road in TownLayout.Roads.OrderBy(road => road.IsCountry))
+            {
+                float halfX = road.IsAlongX ? road.Length / 2f : RoadHalf, halfZ = road.IsAlongX ? RoadHalf : road.Length / 2f;
+                float x = road.IsAlongX ? road.Along : road.Across, z = road.IsAlongX ? road.Across : road.Along;
+                var left = new List<(float West, float East, float South, float North)> { (x - halfX, x + halfX, z - halfZ, z + halfZ) };
+                foreach ((float west, float east, float south, float north) in done) left = left.SelectMany(one => Without(one, west, east, south, north)).ToList();
+                done.AddRange(left);
+                foreach ((float west, float east, float south, float north) in left)
+                {
+                    pieces.Add((road.IsCountry ? Look.AsphaltWorn : Look.Asphalt, (west + east) / 2f, (south + north) / 2f, east - west, north - south));
+                }
+            }
+
+            return pieces;
+
+            IEnumerable<(float West, float East, float South, float North)> Without((float West, float East, float South, float North) one, float west, float east, float south, float north)
+            {
+                if (west >= one.East || east <= one.West || south >= one.North || north <= one.South)
+                {
+                    yield return one;
+                    yield break;
+                }
+
+                if (west > one.West) yield return (one.West, west, one.South, one.North);
+                if (east < one.East) yield return (east, one.East, one.South, one.North);
+                float from = Math.Max(west, one.West), to = Math.Min(east, one.East);
+                if (south > one.South) yield return (from, to, one.South, south);
+                if (north < one.North) yield return (from, to, north, one.North);
+            }
         }
 
         /// <summary>What is left of a strip along a road between all roads that cross it.</summary>
@@ -817,9 +856,10 @@ namespace ProjectZ.TownPlan
             {
                 (float x, float z) = Place(i * 3 + 5000);
                 if (!IsFree(x, z, 0.7f)) continue;
-                float stone = 0.16f + 0.3f * MeshShape.Noise(i + 600);
-                model.Of(Look.Stone).AddBlob(x, stone * 0.25f, z, stone, stone * 0.7f, i);
-                if (i % 3 == 0) model.Of(Look.Stone).AddBlob(x + stone * 1.2f, stone * 0.1f, z + 0.1f, stone * 0.5f, stone * 0.4f, i + 1);
+                // Low enough to step over. Whatever is larger is a block, see TownLayout.AddRocks.
+                float stone = 0.22f + 0.26f * MeshShape.Noise(i + 600);
+                GroundModel.AddRock(model, x, 0f, z, stone, stone * 0.42f, stone * 0.8f, seed + i, false, 7);
+                if (i % 3 == 0) GroundModel.AddRock(model, x + stone * 0.8f, 0f, z + 0.12f, stone * 0.5f, stone * 0.24f, stone * 0.45f, seed + i + 1, false, 6);
             }
 
             // Fallen trunks, thin enough to step over.
@@ -827,27 +867,23 @@ namespace ProjectZ.TownPlan
             {
                 (float x, float z) = Place(i * 3 + 7000);
                 if (!IsFree(x, z, 1.8f)) continue;
-                model.Of(i % 2 == 0 ? Look.DeadWood : Look.Bark).AddCylinder(x, 0.1f, z, 0.13f, 2.2f + MeshShape.Noise(i + 700), i % 2 * 2, 7);
+                GroundModel.AddLog(model, x, z, 2.2f + MeshShape.Noise(i + 700), 0.13f + 0.05f * MeshShape.Noise(i + 720), i % 2 == 0, seed + i);
             }
 
             // Bushes along the walls. GrassField has those in the open.
-            for (int i = 0; i < 36; i++)
+            for (int i = 0; i < 24 && walls.Length > 0; i++)
             {
-                (float x, float z) = Place(i * 3 + 20000);
-                if (walls.Length > 0)
-                {
-                    Block wall = walls[i % walls.Length];
-                    float along = (MeshShape.Noise(i + 300) - 0.5f) * 0.9f;
-                    bool onLongSide = i % 4 == 0;
-                    float side = MeshShape.Noise(i + 400) < 0.5f ? -1f : 1f;
-                    x = wall.X + (onLongSide ? along * wall.Width : side * (wall.Width / 2f + 0.6f));
-                    z = wall.Z + (onLongSide ? side * (wall.Depth / 2f + 0.6f) : along * wall.Depth);
-                }
+                Block wall = walls[i % walls.Length];
+                float along = (MeshShape.Noise(i + 300) - 0.5f) * 0.9f;
+                bool onLongSide = i % 4 == 0;
+                float side = MeshShape.Noise(i + 400) < 0.5f ? -1f : 1f;
+                float x = wall.X + (onLongSide ? along * wall.Width : side * (wall.Width / 2f + 0.6f));
+                float z = wall.Z + (onLongSide ? side * (wall.Depth / 2f + 0.6f) : along * wall.Depth);
 
                 if (!IsFree(x, z, 0.35f) || layout.Doors.Any(door => Near(door.X, door.Z, x, z, 2.2f))) continue;
                 float bush = 0.35f + 0.4f * MeshShape.Noise(i + 500);
-                MeshShape leaves = model.Of(i % 5 == 0 ? Look.LeavesDry : i % 5 == 1 ? Look.LeavesLight : Look.Leaves);
-                leaves.AddBlob(x, bush * 0.5f, z, bush, bush * 0.85f, i);
+                bool isDry = i % 5 == 0;
+                GroundModel.AddBush(model.Of(isDry ? Look.LeavesDry : Look.Leaves), model.Of(isDry ? Look.LeavesGold : Look.LeavesLight), x, z, bush, seed + i);
             }
 
             bool IsFree(float x, float z, float margin)

@@ -142,10 +142,10 @@ namespace ProjectZ.TownPlan
     /// <summary>What grows on the ground. The game draws thousands of them, so each one is small.</summary>
     public static class GrassModel
     {
-        public static readonly string[] Names = { "GrassShort", "GrassTall", "Fern", "Flowers", "Bush" };
+        public static readonly string[] Names = { "GrassShort", "GrassTall", "Fern", "Flowers", "Bush", "BushTips" };
 
         /// <summary>The look of each, in the same order.</summary>
-        public static readonly Look[] Looks = { Look.GrassBlade, Look.GrassDry, Look.Leaves, Look.Flower, Look.Leaves };
+        public static readonly Look[] Looks = { Look.GrassBlade, Look.GrassDry, Look.Leaves, Look.Flower, Look.Leaves, Look.LeavesLight };
 
         public static MeshShape Of(int kind)
         {
@@ -165,11 +165,9 @@ namespace ProjectZ.TownPlan
                     }
 
                     break;
-                case 4:
-                    shape.AddBlob(0f, 0.3f, 0f, 0.55f, 0.48f, 3);
-                    shape.AddBlob(0.42f, 0.2f, 0.2f, 0.38f, 0.34f, 4);
-                    shape.AddBlob(-0.3f, 0.18f, 0.34f, 0.34f, 0.3f, 5);
-                    break;
+                // One bush in two colours.
+                case 4: GroundModel.AddBush(shape, new MeshShape(), 0f, 0f, 0.6f, 3); break;
+                case 5: GroundModel.AddBush(new MeshShape(), shape, 0f, 0f, 0.6f, 3); break;
                 default:
                     for (int i = 0; i < 5; i++)
                     {

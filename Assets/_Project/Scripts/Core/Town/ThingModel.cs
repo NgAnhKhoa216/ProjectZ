@@ -569,11 +569,16 @@ namespace ProjectZ.TownPlan
                     break;
 
                 case BlockKind.Rock:
-                    for (int i = 0; i < 4; i++)
+                    // Long ones, such as the cliffs at the edge, are made of several.
+                    int parts = Math.Max(1, (int)Math.Round(w / d));
+                    for (int i = 0; i < parts; i++)
                     {
-                        float x = (i - 1.5f) * w * 0.26f, size = 0.75f + 0.35f * MeshShape.Noise(seed + i);
-                        model.Of(i % 2 == 0 ? Look.Stone : Look.Concrete).AddBlob(x, h * 0.28f, (i % 2 - 0.5f) * d * 0.3f, w * 0.24f * size, h * 0.72f * size, seed + i);
+                        float part = w / parts, tall = i == 0 ? h : h * (0.62f + 0.3f * MeshShape.Noise(seed + i));
+                        GroundModel.AddRock(model, (i - (parts - 1) / 2f) * part, 0f, 0f, part * (parts > 1 ? 1.25f : 1f), tall, d, seed * 3 + i, variant == 0);
                     }
+
+                    if (parts > 1) break;
+                    foreach (float s in Two) GroundModel.AddRock(model, s * w * 0.42f, 0f, -d * 0.36f * s, w * 0.24f, h * 0.2f, d * 0.24f, seed + (s > 0f ? 5 : 6), false, 7);
 
                     break;
 

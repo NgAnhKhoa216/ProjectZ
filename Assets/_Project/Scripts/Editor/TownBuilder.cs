@@ -252,7 +252,7 @@ namespace ProjectZ.Editor
                 Mesh mesh = FigureBuilder.LoadOrCreateMesh(GrassModel.Names[i]);
                 Fill(mesh, GrassModel.Of(i));
                 // Lit like the ground below it, or every blade would have another colour.
-                if (GrassModel.Names[i] != "Bush") mesh.normals = Enumerable.Repeat(Vector3.up, mesh.vertexCount).ToArray();
+                if (!GrassModel.Names[i].StartsWith("Bush")) mesh.normals = Enumerable.Repeat(Vector3.up, mesh.vertexCount).ToArray();
                 EditorUtility.SetDirty(mesh);
                 shapes[i] = mesh;
                 (string _, string hex, float _) = TownLooks.Of(GrassModel.Looks[i]);

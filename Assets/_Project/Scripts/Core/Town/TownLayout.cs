@@ -858,6 +858,28 @@ namespace ProjectZ.TownPlan
             }
 
             foreach ((float x, float z) in trees) AddTree(x, z);
+            AddRocks();
+
+            // Solid, and high enough to hide behind. In a few sizes, because each needs a shape of its own.
+            void AddRocks()
+            {
+                const float fromRoad = 1.5f;
+                var sizes = new[] { (1f, 0.65f, 0.9f), (1.35f, 0.85f, 1.1f), (1.7f, 1.05f, 1.4f), (2.2f, 1.3f, 1.7f) };
+                for (int i = 0; i < 2600; i++)
+                {
+                    float x = (MeshShape.Noise(i * 2 + 90000) * 2f - 1f) * TownLand.HalfWidth, z = (MeshShape.Noise(i * 2 + 90001) * 2f - 1f) * TownLand.HalfDepth;
+                    if (!TownLand.IsLand(x, z, 2f)) continue;
+                    char land = TownLand.At(x, z);
+                    // Most are in the woods, and hardly any between the houses.
+                    if (land == 'w' || land == 's' || land != 'f' && i % (land == 'm' ? 2 : 4) != 0) continue;
+                    (float width, float height, float depth) = sizes[(int)(MeshShape.Noise(i + 95000) * 3.99f)];
+                    if (Roads.Any(road => road.Covers(x, z, fromRoad)) || !IsFree(x, z, 2.6f)) continue;
+                    bool isTurned = i % 2 == 1;
+                    blocks.Add(new Block(BlockKind.Rock, x, z, isTurned ? depth : width, isTurned ? width : depth, height, turn: (byte)(i % 4)));
+                    // The next one keeps away from it, as from a tree.
+                    for (int column = SquareOf(x - reach); column <= SquareOf(x + reach); column++) for (int row = SquareOf(z - reach); row <= SquareOf(z + reach); row++) ListAt(treesAt, column, row).Add((x, z));
+                }
+            }
 
             int SquareOf(float place) => (int)System.Math.Floor(place / square);
 

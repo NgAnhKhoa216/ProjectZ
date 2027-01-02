@@ -14,7 +14,8 @@ namespace ProjectZ.Gameplay
         /// <summary>One draw call takes at most 1023, so a chunk has 13 x 13 cells with 2 plants.</summary>
         private const int PlantsPerCell = 2;
         private const int CellsPerChunk = 13;
-        private const int Bush = 4;
+        // The second is the light leaves of the first, in the same places.
+        private const int Bush = 4, BushTips = 5;
         private const float ViewDistance = 46f;
 
         /// <summary>Snow this deep covers everything but the bushes.</summary>
@@ -63,9 +64,9 @@ namespace ProjectZ.Gameplay
             if (!chunks.TryGetValue(chunk, out List<Matrix4x4>[] plants)) chunks.Add(chunk, plants = Grow(chunk));
             for (int kind = 0; kind < shapes.Length; kind++)
             {
-                if (plants[kind].Count == 0 || kind != Bush && SnowCover > BuriedBelow) continue;
+                if (plants[kind].Count == 0 || kind < Bush && SnowCover > BuriedBelow) continue;
                 Graphics.DrawMeshInstanced(shapes[kind], 0, materials[kind], plants[kind], null,
-                    kind == Bush ? ShadowCastingMode.On : ShadowCastingMode.Off, true);
+                    kind >= Bush ? ShadowCastingMode.On : ShadowCastingMode.Off, true);
             }
         }
 
@@ -94,6 +95,8 @@ namespace ProjectZ.Gameplay
                 }
             }
 
+            // A scene from before they were there does not have them.
+            if (plants.Length > BushTips) plants[BushTips] = plants[Bush];
             return plants;
         }
 

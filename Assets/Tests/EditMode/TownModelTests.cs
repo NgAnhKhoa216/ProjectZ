@@ -9,6 +9,40 @@ namespace ProjectZ.Tests
 {
     public sealed class TownModelTests
     {
+        /// <summary>Two looks at the same height flicker.</summary>
+        [Test]
+        public void RoadPieces_CoverEveryRoadAndNeverEachOther()
+        {
+            var pieces = TownModel.RoadPieces();
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                for (int j = 0; j < i; j++)
+                {
+                    bool isApart = Math.Abs(pieces[i].X - pieces[j].X) >= (pieces[i].Width + pieces[j].Width) / 2f - 0.001f
+                        || Math.Abs(pieces[i].Z - pieces[j].Z) >= (pieces[i].Depth + pieces[j].Depth) / 2f - 0.001f;
+                    Assert.That(isApart, Is.True, $"{pieces[i]} and {pieces[j]}");
+                }
+            }
+
+            foreach (Road road in TownLayout.Roads)
+            {
+                for (float along = -road.Length / 2f + 0.5f; along < road.Length / 2f; along += 1f)
+                {
+                    float x = road.IsAlongX ? road.Along + along : road.Across + 1.3f, z = road.IsAlongX ? road.Across + 1.3f : road.Along + along;
+                    Assert.That(pieces.Any(one => Math.Abs(one.X - x) <= one.Width / 2f + 0.001f && Math.Abs(one.Z - z) <= one.Depth / 2f + 0.001f), Is.True, $"({x}, {z})");
+                }
+            }
+        }
+
+        [Test]
+        public void Rocks_AreSolidAndManyAndNotOnARoad()
+        {
+            Block[] rocks = TownShapes.Layout.Blocks.Where(one => one.Kind == BlockKind.Rock).ToArray();
+            TestContext.Out.WriteLine($"{rocks.Length} rocks");
+            Assert.That(rocks.Length, Is.GreaterThan(150));
+            Assert.That(rocks.Where(rock => TownLayout.Roads.Any(road => road.Covers(rock.X, rock.Z, 1f))), Is.Empty);
+        }
+
         [Test]
         public void Box_EveryFace_LooksOutward()
         {
