@@ -45,4 +45,8 @@ MonoBehaviour:
     chance: 0.35
     min: 1
     max: 2
+  - item: {fileID: 11400000, guid: 71711944102e4f82588cf527e4a7cb0c, type: 2}
+    chance: 0.25
+    min: 1
+    max: 2
   <RestockSeconds>k__BackingField: 600

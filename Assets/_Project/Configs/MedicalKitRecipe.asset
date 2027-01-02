@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 040d9c0d3f057a71698fb79f8f2e8e89, type: 3}
+  m_Name: MedicalKitRecipe
+  m_EditorClassIdentifier: ProjectZ.Gameplay::ProjectZ.Gameplay.RecipeConfig
+  ingredients:
+  - item: {fileID: 11400000, guid: 7c3c391c6aefd2cf18f582f1edec8672, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: cc06daf5490b19b69a93edb2f6fdcb6c, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 0a6e5d8f517e21d8faa00cc1c3e0bfc7, type: 2}
+    count: 1
+  <Result>k__BackingField: {fileID: 11400000, guid: c87d8b950d945dce4b50417c89ba00be, type: 2}
+  <ResultCount>k__BackingField: 1
+  <CraftSound>k__BackingField:
+    clips: []
+    volume: 0.8
+    range: 16
+    pitchVariation: 0.08

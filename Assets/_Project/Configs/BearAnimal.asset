@@ -25,11 +25,19 @@ MonoBehaviour:
   <AttackDamage>k__BackingField: 45
   <AttackRange>k__BackingField: 1.8
   <AttackReach>k__BackingField: 2.4
+  <AttackDegrees>k__BackingField: 110
+  <TurnDegreesPerSecond>k__BackingField: 200
   <WindupSeconds>k__BackingField: 0.7
   <RecoverSeconds>k__BackingField: 1.2
   <BurstRange>k__BackingField: 0
   <BurstDamage>k__BackingField: 0
+  <IsUnstoppable>k__BackingField: 0
   <IsSilent>k__BackingField: 0
+  <IsAmbusher>k__BackingField: 0
+  <SurpriseFactor>k__BackingField: 1.5
+  <IsVenomous>k__BackingField: 0
+  <ChargeRange>k__BackingField: 0
+  <ChargeSpeed>k__BackingField: 9
   <Voice>k__BackingField:
     clips:
     - {fileID: 8300000, guid: c09e41afcc2abf5a582bd995342d8000, type: 3}
@@ -38,6 +46,7 @@ MonoBehaviour:
     range: 30
     pitchVariation: 0.08
   <Meat>k__BackingField: {fileID: 11400000, guid: 814ee99e4afa66de8b21ab40e516c9bd, type: 2}
+  <Hide>k__BackingField: {fileID: 11400000, guid: f450136f9c80e9de5a0476e22e75f308, type: 2}
   <MeatCount>k__BackingField: 5
   <WanderRadius>k__BackingField: 7
   <WanderSpeedFactor>k__BackingField: 0.2

@@ -73,4 +73,20 @@ MonoBehaviour:
     chance: 0.15
     min: 1
     max: 1
+  - item: {fileID: 11400000, guid: 1526cfdace5d874ffb1dba28642efd7a, type: 2}
+    chance: 0.3
+    min: 5
+    max: 10
+  - item: {fileID: 11400000, guid: 98b24ab2fa58651a0b9e3d57c884facf, type: 2}
+    chance: 0.25
+    min: 1
+    max: 1
+  - item: {fileID: 11400000, guid: 11885f7dd3bea278fa7b04d102602da6, type: 2}
+    chance: 0.25
+    min: 1
+    max: 2
+  - item: {fileID: 11400000, guid: 13fe4b47b8cbb4834b0cd0aea0f440ac, type: 2}
+    chance: 0.3
+    min: 1
+    max: 3
   <RestockSeconds>k__BackingField: 180

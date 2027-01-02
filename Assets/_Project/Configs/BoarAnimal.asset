@@ -47,6 +47,7 @@ MonoBehaviour:
     range: 30
     pitchVariation: 0.08
   <Meat>k__BackingField: {fileID: 11400000, guid: 814ee99e4afa66de8b21ab40e516c9bd, type: 2}
+  <Hide>k__BackingField: {fileID: 11400000, guid: f450136f9c80e9de5a0476e22e75f308, type: 2}
   <MeatCount>k__BackingField: 3
   <WanderRadius>k__BackingField: 7
   <WanderSpeedFactor>k__BackingField: 0.2

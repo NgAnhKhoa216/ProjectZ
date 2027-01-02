@@ -113,6 +113,32 @@ MonoBehaviour:
   <CoughNoise>k__BackingField: 9
   <DryShare>k__BackingField: 0.25
   <ServiceSeconds>k__BackingField: 4
+  <Balance>k__BackingField:
+    fallChance: 0.16
+    staggerChance: 0.5
+    behindChance: 0.22
+    tiredChance: 0.14
+    staggerSeconds: 0.9
+    fallSeconds: 0.5
+    lieSeconds: 0.8
+    riseSeconds: 2.5
+    groggySeconds: 2.2
+    firmSeconds: 3
+    backDownChance: 0.35
+    lyingDamage: 1.6
+    staggerSpeed: 0.3
+    groggySpeed: 0.6
+    guardSpeed: 0.5
+    guardAngle: 75
+    blockStamina: 17
+    bareHandsFactor: 1.6
+    guardPush: 3.2
+    guardStagger: 1.1
+    shoveStamina: 13
+    shoveRange: 1.5
+    shovePush: 4.6
+    shoveStagger: 1
+    shoveRest: 0.85
   <Knockdown>k__BackingField:
     health: 80
     seconds: 60
@@ -207,6 +233,20 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1be38f800acf83789911c5597592e3a9, type: 2}
   - {fileID: 11400000, guid: c6ea41f34df9ef89dbbadb188baec21e, type: 2}
   - {fileID: 11400000, guid: 6b8c64454c5f4f67b8d10b39afbe656a, type: 2}
+  - {fileID: 11400000, guid: 5807671d0df25141fbf2d4281bdc1c4f, type: 2}
+  - {fileID: 11400000, guid: 5e6b1014c368c3d308a9ca83375f784d, type: 2}
+  - {fileID: 11400000, guid: 868b5f8a22e0e01d4b52016aa81c02cf, type: 2}
+  - {fileID: 11400000, guid: d3134f4f031ba9fa1b4a4976702c4c64, type: 2}
+  - {fileID: 11400000, guid: 72c33e9d8c275e874a680430b2f8e127, type: 2}
+  - {fileID: 11400000, guid: b7c702ec6655c1edbbcb030347fab850, type: 2}
+  - {fileID: 11400000, guid: 95ad8b6bb508d3a7ab01c5044b5692a3, type: 2}
+  - {fileID: 11400000, guid: d6f935763878f4d38b95856825dbb42a, type: 2}
+  - {fileID: 11400000, guid: eb5b336c44824cc748802cb729a6d10e, type: 2}
+  - {fileID: 11400000, guid: c58a067c415254697b1049754b15c9ff, type: 2}
+  - {fileID: 11400000, guid: da04361083ec1012dad6b1adf19cfff4, type: 2}
+  - {fileID: 11400000, guid: f57e5840f198d917fba38c501d02c413, type: 2}
+  - {fileID: 11400000, guid: 3b5118cfa40c8d363bb47d159478302c, type: 2}
+  - {fileID: 11400000, guid: e34e21ef44b1519ed83936bfbe85f7d7, type: 2}
   <FirstLevelCost>k__BackingField: 50
   <LevelCostGrowth>k__BackingField: 1.4
   balanceVersion: 6
