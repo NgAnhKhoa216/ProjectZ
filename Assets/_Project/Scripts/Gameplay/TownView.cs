@@ -24,7 +24,6 @@ namespace ProjectZ.Gameplay
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
 
-        private static TownLayout layout;
 
         [Tooltip("One for each Look, in the order of the enum.")]
         [SerializeField] private Material[] materials = new Material[0];
@@ -124,7 +123,7 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>The plan, which is the same on every computer.</summary>
-        public static TownLayout Layout => layout ??= new TownLayout();
+        public static TownLayout Layout => TownShapes.Layout;
 
         /// <summary>Whether the town is the open scene, and not the small arena.</summary>
         public static bool IsOpen => ArenaNavMesh.World != null && ArenaNavMesh.World.GetComponent<TownView>() != null;
@@ -185,15 +184,13 @@ namespace ProjectZ.Gameplay
         private void Build()
         {
             Transform town = transform;
-            TownModel.Model[] land = Draping.OfGrass(Layout);
-            Draping.Lay(TownModel.OfStreets(Layout), Layout, land);
-            for (int i = 0; i < Draping.Parts; i++) Draping.Lay(TownModel.OfNature(Layout, i), Layout, land);
+            TownShapes shapes = TownShapes.Current;
             for (int i = 0; i < Draping.Parts; i++)
             {
-                CreateGround(town, i);
-                if (land[i] == null) continue;
-                Show(Child(town, "Land", Vector3.zero), land[i], Vector3.zero);
-                AddSnow(town, MeshOf(TownModel.SnowOnGround(land[i])), false);
+                CreateGround(town, shapes.Ground[i]);
+                if (shapes.Land[i] == null) continue;
+                Show(Child(town, "Land", Vector3.zero), shapes.Land[i], Vector3.zero);
+                AddSnow(town, MeshOf(shapes.Snow[i]), false);
             }
 
             Transform[] solids = Layout.Blocks.Select(block => CreateBlock(town, block)).ToArray();
@@ -260,9 +257,8 @@ namespace ProjectZ.Gameplay
         private static Vector3 On(float x, float y, float z) => new Vector3(x, y + Layout.GroundAt(x, z), z);
 
         /// <summary>What people, cars and shots touch.</summary>
-        private void CreateGround(Transform parent, int part)
+        private void CreateGround(Transform parent, MeshShape shape)
         {
-            MeshShape shape = Draping.Walkable(Layout, part);
             if (shape.Triangles.Count == 0) return;
             var corners = new Vector3[shape.Positions.Count / 3];
             for (int i = 0; i < corners.Length; i++) corners[i] = new Vector3(shape.Positions[i * 3], shape.Positions[i * 3 + 1], shape.Positions[i * 3 + 2]);

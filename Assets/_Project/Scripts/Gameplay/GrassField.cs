@@ -35,7 +35,7 @@ namespace ProjectZ.Gameplay
         /// <summary>From 0 to 1.</summary>
         public float SnowCover { get; set; }
 
-        private void Awake() => free = TownView.Layout.FindGrass();
+        private void Awake() => free = TownShapes.Current.Grass;
 
         private void LateUpdate()
         {

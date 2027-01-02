@@ -209,7 +209,8 @@ namespace ProjectZ.Network
             DontDestroyOnLoad(gameObject);
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
-            SceneManager.LoadScene(gameScene);
+            // The connection can end while the cover waits.
+            Gameplay.SceneGate.Load(gameScene, () => isPlaying);
         }
 
         // Runs after the scene's Awake and before its Start, which is when a game can still become a replica.

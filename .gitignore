@@ -178,3 +178,7 @@ $RECYCLE.BIN/
 # === Sounds that may be in the game, but not shared as files (tools/audio/mix_reloads.py) ===
 /Assets/_Project/Audio/MyGuns/
 /Assets/_Project/Audio/MyGuns.meta
+
+# === Ways of the zombies, which every computer finds and saves by itself (ArenaNavMesh) ===
+/Assets/_Project/Resources/Ways/
+/Assets/_Project/Resources/Ways.meta

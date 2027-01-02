@@ -276,3 +276,4 @@ Versioned, with player progress separate from world state, stored under `Applica
 - `TownStyles` chooses how a building looks from its place alone, so host and guests get the same town. `RoofStyle` and `WallStyle` pack that into `Block.Turn`. `RoofModel` and `WallModel` draw it.
 - `Explored` holds the squares of 10 m that the player at this computer has seen. `MapFog` paints the rest as blank paper. It is never sent.
 - `Balance` decides whether a blow makes a player stumble or fall. The host runs it, and guests are told `Footing` and the time that is left.
+- `TownShapes` is the only place that makes the plan and the land for the game. It runs in the background from the menu on. `SceneGate.Load` is the way into every game scene, and lets the interface cover the screen first.

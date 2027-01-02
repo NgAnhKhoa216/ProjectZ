@@ -20,6 +20,10 @@ namespace ProjectZ.Gameplay
         private const int PathStepsPerFrame = 500;
         private const float VoxelSize = 0.2f;
 
+        // Of the last scene, because a new game usually is in the same one.
+        private static string knownName;
+        private static NavMeshData known;
+
         private readonly List<NavMeshLinkInstance> links = new List<NavMeshLinkInstance>();
         private NavMeshDataInstance instance;
 
@@ -38,11 +42,92 @@ namespace ProjectZ.Gameplay
             // A little coarser than the default, which takes much longer on a large map.
             settings.overrideVoxelSize = true;
             settings.voxelSize = VoxelSize;
-            NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
-            Debug.Log($"The ways of the zombies were found in {watch.ElapsedMilliseconds} ms.");
-            instance = NavMesh.AddNavMeshData(data);
+            string title = $"{gameObject.scene.name}-{KeyOf(settings, sources, bounds)}";
+            if (known == null || knownName != title)
+            {
+                known = Resources.Load<NavMeshData>($"{Folder}/{title}");
+                if (known == null)
+                {
+                    known = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+                    Keep(known, title);
+                }
+
+                knownName = title;
+            }
+
+            Debug.Log($"The ways of the zombies were there after {watch.ElapsedMilliseconds} ms.");
+            instance = NavMesh.AddNavMeshData(known);
             NavMesh.pathfindingIterationsPerFrame = PathStepsPerFrame;
             foreach (WindowPane window in GetComponentsInChildren<WindowPane>()) Link(window);
+        }
+
+        /// <summary>A number that changes with everything that the ways depend on.</summary>
+        private static string KeyOf(in NavMeshBuildSettings settings, List<NavMeshBuildSource> sources, Bounds bounds)
+        {
+            const ulong start = 14695981039346656037;
+            ulong key = start, all = 0;
+            Add(settings.agentRadius);
+            Add(settings.agentHeight);
+            Add(settings.agentSlope);
+            Add(settings.agentClimb);
+            Add(settings.voxelSize);
+            AddPlace(bounds.center);
+            AddPlace(bounds.size);
+            foreach (NavMeshBuildSource source in sources)
+            {
+                // Added up, because they do not always come in the same order.
+                all = unchecked(all + key);
+                key = start;
+                Add((int)source.shape);
+                Add(source.area);
+                AddPlace(source.size);
+                for (int i = 0; i < 12; i++) Add(source.transform[i % 3, i / 3]);
+                if (!(source.sourceObject is Mesh mesh)) continue;
+                Add(mesh.vertexCount);
+                AddPlace(mesh.bounds.center);
+                AddPlace(mesh.bounds.size);
+            }
+
+            return unchecked(all + key).ToString("x16");
+
+            void AddPlace(Vector3 place)
+            {
+                Add(place.x);
+                Add(place.y);
+                Add(place.z);
+            }
+
+            // In steps of a millimetre, because computers round differently.
+            void Add(float value) => key = unchecked((key ^ (ulong)(long)Mathf.RoundToInt(value * 1000f)) * 1099511628211);
+        }
+
+        private const string Folder = "Ways";
+
+        /// <summary>
+        /// Finding the ways takes seconds. The editor saves them, so that the next start and every build made on this computer
+        /// only have to load them. Without the file, or after any change, they are found again.
+        /// </summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        private static void Keep(NavMeshData data, string title)
+        {
+#if UNITY_EDITOR
+            // Not while the scene is still loading.
+            UnityEditor.EditorApplication.delayCall += () =>
+            {
+                const string resources = "Assets/_Project/Resources";
+                if (data == null || UnityEditor.AssetDatabase.Contains(data)) return;
+                if (!UnityEditor.AssetDatabase.IsValidFolder($"{resources}/{Folder}")) UnityEditor.AssetDatabase.CreateFolder(resources, Folder);
+                // Those from before a change of the same scene.
+                string scene = title.Substring(0, title.LastIndexOf('-') + 1);
+                foreach (string guid in UnityEditor.AssetDatabase.FindAssets("t:NavMeshData", new[] { $"{resources}/{Folder}" }))
+                {
+                    string old = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                    if (System.IO.Path.GetFileName(old).StartsWith(scene, System.StringComparison.Ordinal)) UnityEditor.AssetDatabase.DeleteAsset(old);
+                }
+
+                UnityEditor.AssetDatabase.CreateAsset(data, $"{resources}/{Folder}/{title}.asset");
+            };
+#endif
         }
 
         /// <summary>

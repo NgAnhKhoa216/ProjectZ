@@ -5,6 +5,7 @@ using ProjectZ.Core;
 using ProjectZ.Core.Lan;
 using ProjectZ.Gameplay;
 using ProjectZ.Network;
+using ProjectZ.TownPlan;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -68,6 +69,7 @@ namespace ProjectZ.UI
         // After RoomSession.Awake, and once the document has its root.
         private void Start()
         {
+            TownShapes.Prepare();
             VisualElement root = GetComponent<UIDocument>().rootVisualElement;
             root.style.flexGrow = 1f;
             root.style.alignItems = Align.FlexStart;

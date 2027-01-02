@@ -234,7 +234,7 @@ namespace ProjectZ.Gameplay
         public void Restart()
         {
             if (RestartHandler != null) RestartHandler();
-            else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            else SceneGate.Load(SceneManager.GetActiveScene().name);
         }
 
         /// <summary>Closest living player on the ground plane, or null when none is alive.</summary>

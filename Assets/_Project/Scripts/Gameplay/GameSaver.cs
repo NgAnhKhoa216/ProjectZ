@@ -62,7 +62,7 @@ namespace ProjectZ.Gameplay
             isStory = withStory;
             difficulty = wanted;
             toLoad = saved;
-            SceneManager.LoadScene(saved == null ? scene : saved.scene);
+            SceneGate.Load(saved == null ? scene : saved.scene);
         }
 
         /// <summary>Call right before a room starts its game.</summary>

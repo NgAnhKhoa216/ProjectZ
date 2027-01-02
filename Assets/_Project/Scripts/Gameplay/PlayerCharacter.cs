@@ -425,6 +425,8 @@ namespace ProjectZ.Gameplay
             // More than is left, because on the ground nothing rescues any more.
             else if (isOver) Health.TakeDamage(Health.Current + 1f);
             TickHazards(deltaTime);
+            // Only who stands on their feet can hold a guard, and TickGuard is the one place that says so.
+            isGuarding = false;
             if (Health.IsDead) return;
             hasActed |= intent.Move != Vector3.zero || intent.Fire || intent.Interact;
             if (isSleeping)
@@ -495,6 +497,7 @@ namespace ProjectZ.Gameplay
             if (Car != null) ReachableLoot = null;
             if (Health.IsDead || IsSleeping || Car != null) return;
             balance.Tick(deltaTime);
+            isGuarding = false;
             if (balance.Footing == Footing.Fallen)
             {
                 SimulateFallen(deltaTime);
@@ -538,6 +541,8 @@ namespace ProjectZ.Gameplay
             LeaveCar();
             storage = null;
             knockdown.Begin();
+            // A second blow can come before the next tick.
+            isGuarding = false;
             // Whoever has no gun yet only finds a few bullets for the last one.
             bool hasGun = false;
             foreach (OwnedWeapon own in Weapons.Owned) hasGun |= own.Gun != null;
@@ -781,7 +786,7 @@ namespace ProjectZ.Gameplay
             Vector3 way = attacker.transform.position - transform.position;
             way.y = 0f;
             bool isBehind = Vector3.Angle(transform.forward, way) > 100f;
-            if (isGuarding && Vector3.Angle(transform.forward, way) <= tuning.guardAngle)
+            if (isGuarding && !IsDown && Vector3.Angle(transform.forward, way) <= tuning.guardAngle)
             {
                 bool hasBareHands = Weapons.Current.Config.Model == null;
                 if (Stamina.TrySpend(tuning.blockStamina * force * (hasBareHands ? tuning.bareHandsFactor : 1f)))
@@ -792,6 +797,7 @@ namespace ProjectZ.Gameplay
                 }
 
                 // No strength left to hold it.
+                isGuarding = false;
                 balance.Stagger();
             }
 
@@ -804,6 +810,7 @@ namespace ProjectZ.Gameplay
 
         private void DropEverything()
         {
+            isGuarding = false;
             StopSearch();
             StopTreatment();
             if (Work != PlayerWork.Freeing) StopWork();
@@ -815,7 +822,6 @@ namespace ProjectZ.Gameplay
         private void SimulateFallen(float deltaTime)
         {
             ReachableLoot = null;
-            isGuarding = false;
             Move(new PlayerIntent { AimPoint = transform.position + transform.forward }, deltaTime);
         }
 

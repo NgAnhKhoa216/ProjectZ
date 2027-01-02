@@ -164,6 +164,15 @@ namespace ProjectZ.TownPlan
             float Length(int a, int b) => (float)Math.Sqrt((outline[a].Z - outline[b].Z) * (outline[a].Z - outline[b].Z) + (outline[a].Y - outline[b].Y) * (outline[a].Y - outline[b].Y));
         }
 
+        /// <summary>Adds another shape right where it is.</summary>
+        public void Append(MeshShape other)
+        {
+            int first = Positions.Count / 3;
+            Positions.AddRange(other.Positions);
+            Uvs.AddRange(other.Uvs);
+            foreach (int corner in other.Triangles) Triangles.Add(first + corner);
+        }
+
         /// <summary>Adds another shape at a place on the ground.</summary>
         /// <param name="isTurned">Whether what looked along z looks along x.</param>
         public void AddShape(MeshShape other, float x, float z, bool isTurned)
