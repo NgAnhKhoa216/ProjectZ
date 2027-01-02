@@ -34,6 +34,9 @@ namespace ProjectZ.Gameplay
         /// <summary>How the players came here, plus 1, in the first moments of a new game. Otherwise 0.</summary>
         public byte Arrival { get; set; }
 
+        /// <summary>What the player at this computer has seen of the land.</summary>
+        public Explored Explored { get; } = new Explored();
+
         /// <summary>Set by itself.</summary>
         public ZombieSpawner Spawner { get; set; }
 

@@ -541,6 +541,7 @@ namespace ProjectZ.Editor
 
             ItemConfig medicalKit = Item("MedicalKit", ("DisplayName", "Medical kit"), ("MaxStack", 3), ("HealthRestored", 100f),
                 ("Treats", (int)(Core.Treatment.Bandage | Core.Treatment.Disinfect | Core.Treatment.Splint)), ("TreatsWholeBody", true));
+            CreateMoreToCraft(player, ammo, shells, rifleAmmo, bandage, firstAid, water, cloth, wood, scrap, disinfectant, pills, fuel);
             // In the order of ArrivalKind: the plane, the ship and the bunker.
             SetKits(player, "arrivalKits",
                 (null, new (ItemConfig, int)[0], new[] { (crashAxeItem, 1), (bandage, 3), (disinfectant, 1), (splint, 1), (pills, 1), (food, 1), (water, 1) }),
@@ -593,6 +594,82 @@ namespace ProjectZ.Editor
                     part.FindPropertyRelative("item").objectReferenceValue = item;
                     part.FindPropertyRelative("count").intValue = count;
                 }
+            }
+        }
+
+        /// <summary>What has no use by itself, and what can be made of it.</summary>
+        private static void CreateMoreToCraft(PlayerConfig player, ItemConfig ammo, ItemConfig shells, ItemConfig rifleAmmo, ItemConfig bandage, ItemConfig firstAid, ItemConfig water,
+            ItemConfig cloth, ItemConfig wood, ItemConfig scrap, ItemConfig disinfectant, ItemConfig pills, ItemConfig fuel)
+        {
+            ItemConfig nails = Item("Nails", ("DisplayName", "Nails"), ("MaxStack", 30));
+            ItemConfig tape = Item("DuctTape", ("DisplayName", "Duct tape"), ("MaxStack", 5));
+            ItemConfig powder = Item("Gunpowder", ("DisplayName", "Gunpowder"), ("MaxStack", 10));
+            ItemConfig bottle = Item("EmptyBottle", ("DisplayName", "Empty bottle"), ("MaxStack", 5));
+            ItemConfig leather = Item("Leather", ("DisplayName", "Leather"), ("MaxStack", 10));
+            ItemConfig herbs = Item("Herbs", ("DisplayName", "Herbs"), ("MaxStack", 10));
+            ItemConfig vegetables = Item("Vegetables", ("DisplayName", "Vegetables"), ("MaxStack", 5), ("HungerRestored", 18f), ("ThirstRestored", 6f));
+            ItemConfig tea = Item("HerbalTea", ("DisplayName", "Herbal tea"), ("MaxStack", 3), ("ThirstRestored", 55f), ("PainReliefSeconds", 70f));
+            ItemConfig stew = Item("Stew", ("DisplayName", "Stew"), ("MaxStack", 2), ("HungerRestored", 95f), ("ThirstRestored", 25f));
+
+            // Keeps them at a distance, but only one at a time.
+            WeaponConfig spear = Weapon("Spear", ("DisplayName", "Spear"), ("Kind", (int)WeaponKind.Melee), ("Damage", 46f), ("Range", 2.5f), ("SecondsBetweenShots", 0.7f), ("ArcDegrees", 38f), ("MaxHits", 45));
+            WeaponConfig sledge = Weapon("Sledgehammer", ("DisplayName", "Sledgehammer"), ("Kind", (int)WeaponKind.Melee), ("Damage", 95f), ("Range", 1.95f), ("SecondsBetweenShots", 1.25f), ("ArcDegrees", 110f), ("MaxHits", 120));
+            FightProperly(spear, Core.MeleeStyle.Blade, 5f, 1.1f);
+            FightProperly(sledge, Core.MeleeStyle.Bat, 9f, 1.8f);
+            foreach (WeaponConfig made in new[] { spear, sledge }) Set(made, "<Model>k__BackingField", FigureBuilder.SaveWeapon(made.name));
+            ItemConfig spearItem = Item("SpearItem", ("DisplayName", "Spear"), ("MaxStack", 1), ("Weapon", spear));
+            ItemConfig sledgeItem = Item("SledgehammerItem", ("DisplayName", "Sledgehammer"), ("MaxStack", 1), ("Weapon", sledge));
+            ItemConfig pipeBomb = Item("PipeBomb", ("DisplayName", "Pipe bomb"), ("MaxStack", 4), ("Throws", (int)Core.ThrowKind.Grenade));
+            FigureBuilder.ShapeThrown(pipeBomb);
+
+            ItemConfig meat = Item("CookedMeat"), molotov = Item("Molotov"), liquor = Item("Liquor"), vest = Item("ArmorVest"), helmet = Item("ArmorHelmet"), kit = Item("MedicalKit");
+            foreach (RecipeConfig recipe in new[]
+            {
+                Recipe("SpearRecipe", spearItem, 1, (wood, 2), (scrap, 1), (tape, 1)),
+                Recipe("SledgehammerRecipe", sledgeItem, 1, (wood, 2), (scrap, 6), (tape, 1)),
+                Recipe("PipeBombRecipe", pipeBomb, 1, (powder, 2), (scrap, 2), (nails, 5), (tape, 1)),
+                Recipe("MolotovBatchRecipe", molotov, 3, (bottle, 3), (cloth, 2), (fuel, 1)),
+                Recipe("PistolAmmoPowderRecipe", ammo, 24, (powder, 1), (scrap, 2)),
+                Recipe("ShellsPowderRecipe", shells, 10, (powder, 1), (scrap, 2)),
+                Recipe("RifleAmmoPowderRecipe", rifleAmmo, 14, (powder, 2), (scrap, 2)),
+                Recipe("DisinfectantRecipe", disinfectant, 2, (liquor, 1), (herbs, 2)),
+                Recipe("PainkillersRecipe", pills, 1, (herbs, 4)),
+                Recipe("HerbalTeaRecipe", tea, 1, (water, 1), (herbs, 2)),
+                Recipe("StewRecipe", stew, 1, (meat, 1), (vegetables, 2), (water, 1)),
+                Recipe("MedicalKitRecipe", kit, 1, (firstAid, 2), (disinfectant, 1), (pills, 1)),
+                Recipe("ArmorVestRecipe", vest, 1, (leather, 5), (scrap, 4), (tape, 2)),
+                Recipe("ArmorHelmetRecipe", helmet, 1, (leather, 2), (scrap, 4), (tape, 1))
+            })
+            {
+                AddRecipe(player, recipe);
+                if (recipe.CraftSound.clips.Length > 0) continue;
+                // The same as for an axe.
+                var made = new SerializedObject(recipe);
+                made.CopyFromSerializedProperty(Property(new SerializedObject(AssetDatabase.LoadAssetAtPath<RecipeConfig>($"{Root}/Configs/AxeRecipe.asset")), "<CraftSound>k__BackingField"));
+                made.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            foreach (string animal in new[] { "Deer", "Wolf", "Bear", "Boar", "Leopard" })
+            {
+                var config = new SerializedObject(AssetDatabase.LoadAssetAtPath<ZombieConfig>($"{Root}/Configs/{animal}Animal.asset"));
+                Property(config, "<Hide>k__BackingField").objectReferenceValue = leather;
+                config.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            foreach ((ItemConfig item, string name, float chance, int least, int most) in new[]
+            {
+                (nails, "GarageLoot", 0.5f, 5, 15), (nails, "ToolsLoot", 0.35f, 4, 12), (nails, "WarehouseLoot", 0.5f, 8, 20), (nails, "FarmLoot", 0.35f, 5, 12), (nails, "FactoryLoot", 0.45f, 8, 20), (nails, "DrawersLoot", 0.06f, 3, 8),
+                (tape, "GarageLoot", 0.4f, 1, 2), (tape, "ToolsLoot", 0.22f, 1, 1), (tape, "WarehouseLoot", 0.3f, 1, 2), (tape, "HomeLoot", 0.1f, 1, 1), (tape, "DrawersLoot", 0.07f, 1, 1), (tape, "GasStationLoot", 0.25f, 1, 2), (tape, "FactoryLoot", 0.3f, 1, 2),
+                (powder, "PoliceLoot", 0.3f, 1, 3), (powder, "MilitaryLoot", 0.5f, 2, 5), (powder, "CheckpointLoot", 0.35f, 1, 3), (powder, "CampLoot", 0.35f, 1, 4), (powder, "LockersLoot", 0.06f, 1, 2), (powder, "FarmLoot", 0.12f, 1, 2),
+                (bottle, "DinerLoot", 0.5f, 1, 3), (bottle, "HomeLoot", 0.2f, 1, 2), (bottle, "FridgeLoot", 0.12f, 1, 2), (bottle, "MotelLoot", 0.25f, 1, 2), (bottle, "GasStationLoot", 0.25f, 1, 3), (bottle, "MarketLoot", 0.15f, 1, 2),
+                (leather, "ClosetLoot", 0.06f, 1, 1), (leather, "CampLoot", 0.25f, 1, 3), (leather, "FarmLoot", 0.25f, 1, 3),
+                (herbs, "CampLoot", 0.35f, 2, 4), (herbs, "FarmLoot", 0.45f, 2, 5), (herbs, "MedicineLoot", 0.12f, 1, 3), (herbs, "ChurchLoot", 0.3f, 1, 3), (herbs, "FridgeLoot", 0.06f, 1, 2),
+                (vegetables, "FridgeLoot", 0.22f, 1, 3), (vegetables, "FarmLoot", 0.55f, 2, 4), (vegetables, "MarketLoot", 0.3f, 1, 3), (vegetables, "MarketShelfLoot", 0.1f, 1, 2), (vegetables, "DinerLoot", 0.35f, 1, 3),
+                (sledgeItem, "GarageLoot", 0.07f, 1, 1), (sledgeItem, "FactoryLoot", 0.09f, 1, 1), (sledgeItem, "WarehouseLoot", 0.06f, 1, 1),
+                (nails, "PrototypeLoot", 0.3f, 5, 10), (tape, "PrototypeLoot", 0.25f, 1, 1), (powder, "PrototypeLoot", 0.25f, 1, 2), (herbs, "PrototypeLoot", 0.3f, 1, 3)
+            })
+            {
+                AddLoot(AssetDatabase.LoadAssetAtPath<LootTable>($"{Root}/Configs/{name}.asset"), item, chance, least, most);
             }
         }
 

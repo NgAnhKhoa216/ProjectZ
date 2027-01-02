@@ -669,6 +669,27 @@ namespace ProjectZ.Editor
                     Part(Dye.Skin, -0.078f, 0.36f, 0.156f, 0.156f, 0.13f);
                     Part(Dye.Dark, -0.078f, 0.56f, 0.156f, 0.156f, 0.03f);
                     break;
+                case "Spear":
+                    Part(Dye.Trousers, -0.016f, 0.42f, 0.032f, 0.032f, 1.5f);
+                    Part(Dye.Dark, -0.02f, 1.1f, 0.042f, 0.042f, 0.14f);
+                    Part(Dye.Dark, -0.019f, 0.02f, 0.038f, 0.038f, 0.18f);
+                    Part(Dye.Skin, -0.03f, 1.28f, 0.01f, 0.06f, 0.24f);
+                    Part(Dye.Skin, -0.014f, 1.44f, 0.008f, 0.028f, 0.1f);
+                    break;
+                case "Sledgehammer":
+                    Part(Dye.Trousers, -0.02f, 0.34f, 0.038f, 0.04f, 0.94f);
+                    Part(Dye.Dark, -0.024f, 0.02f, 0.045f, 0.047f, 0.22f);
+                    Part(Dye.Hair, -0.14f, 0.84f, 0.11f, 0.28f, 0.11f);
+                    Part(Dye.Skin, -0.155f, 0.84f, 0.12f, 0.03f, 0.12f);
+                    Part(Dye.Skin, 0.125f, 0.84f, 0.12f, 0.03f, 0.12f);
+                    break;
+                case "PipeBomb":
+                    Part(Dye.Hair, -0.11f, 0f, 0.07f, 0.22f, 0.07f);
+                    Part(Dye.Skin, -0.13f, 0f, 0.09f, 0.035f, 0.09f);
+                    Part(Dye.Skin, 0.095f, 0f, 0.09f, 0.035f, 0.09f);
+                    Part(Dye.Dark, -0.03f, 0f, 0.076f, 0.06f, 0.076f);
+                    Part(Dye.Detail, 0.13f, 0f, 0.014f, 0.06f, 0.014f);
+                    break;
                 case "Wrench":
                     Part(Dye.Hair, -0.015f, 0.14f, 0.022f, 0.034f, 0.42f);
                     Part(Dye.Skin, -0.045f, 0.37f, 0.034f, 0.09f, 0.075f);
@@ -790,6 +811,57 @@ namespace ProjectZ.Editor
                     Part(meat, 0.05f, 0.01f, 0.05f, 0.14f, 0.075f, 0.14f, 0.012f);
                     Part(Dye.Skin, -0.05f, 0.068f, -0.02f, 0.06f, 0.012f, 0.05f);
                     Part(Dye.Skin, -0.16f, 0.02f, 0f, 0.09f, 0.03f, 0.035f);
+                    break;
+                case "Nails":
+                    Part(Dye.Trousers, 0f, 0f, 0f, 0.2f, 0.09f, 0.14f);
+                    Part(Dye.Skin, 0f, 0.02f, 0.071f, 0.12f, 0.05f, 0.004f);
+                    for (int i = 0; i < 7; i++) Part(Dye.Hair, -0.07f + i * 0.023f, 0.09f, (i % 3 - 1) * 0.03f, 0.009f, 0.03f + i % 2 * 0.015f, 0.009f);
+                    break;
+                case "DuctTape":
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        Part(Dye.Hair, s * 0.075f, 0f, 0f, 0.045f, 0.075f, 0.12f);
+                        Part(Dye.Hair, 0f, 0f, s * 0.075f, 0.12f, 0.075f, 0.045f);
+                        Part(Dye.Hair, s * 0.055f, 0f, 0.055f, 0.05f, 0.075f, 0.05f);
+                        Part(Dye.Hair, s * 0.055f, 0f, -0.055f, 0.05f, 0.075f, 0.05f);
+                    }
+
+                    break;
+                case "Gunpowder":
+                    Part(Dye.Dark, 0f, 0f, 0f, 0.14f, 0.2f, 0.14f);
+                    Part(Dye.Blood, 0f, 0.06f, 0f, 0.145f, 0.07f, 0.145f);
+                    Part(Dye.Detail, 0f, 0.2f, 0f, 0.1f, 0.03f, 0.1f);
+                    break;
+                case "EmptyBottle":
+                    Part(Dye.Shoes, 0f, 0f, 0f, 0.1f, 0.18f, 0.1f);
+                    Part(Dye.Shoes, 0f, 0.18f, 0f, 0.045f, 0.1f, 0.045f);
+                    break;
+                case "Leather":
+                    Part(Dye.Trousers, 0f, 0f, 0f, 0.36f, 0.025f, 0.28f);
+                    Part(Dye.Trousers, 0.01f, 0.025f, -0.01f, 0.3f, 0.025f, 0.22f);
+                    Part(Dye.Dark, 0.01f, 0.05f, -0.01f, 0.29f, 0.006f, 0.02f);
+                    break;
+                case "Herbs":
+                    for (int i = 0; i < 7; i++) Part(Dye.Shoes, (i - 3) * 0.022f, 0f, (i % 3 - 1) * 0.03f, 0.03f, 0.1f + i % 3 * 0.04f, 0.03f, 0.01f);
+                    Part(Dye.Trousers, 0f, 0.02f, 0f, 0.15f, 0.025f, 0.1f);
+                    break;
+                case "Vegetables":
+                    Part(Dye.Detail, -0.06f, 0f, 0f, 0.07f, 0.07f, 0.22f, 0.02f);
+                    Part(Dye.Shoes, -0.06f, 0.02f, 0.14f, 0.05f, 0.03f, 0.07f);
+                    Part(Dye.Blood, 0.07f, 0f, 0.03f, 0.1f, 0.1f, 0.1f, 0.02f);
+                    Part(Dye.Shoes, 0.07f, 0.1f, 0.03f, 0.04f, 0.02f, 0.04f);
+                    break;
+                case "HerbalTea":
+                    Part(Dye.Hair, 0f, 0f, 0f, 0.12f, 0.13f, 0.12f);
+                    Part(Dye.Shoes, 0f, 0.13f, 0f, 0.1f, 0.006f, 0.1f);
+                    Part(Dye.Hair, 0.08f, 0.03f, 0f, 0.05f, 0.07f, 0.02f);
+                    break;
+                case "Stew":
+                    Part(Dye.Dark, 0f, 0f, 0f, 0.24f, 0.12f, 0.24f);
+                    Part(Dye.Trousers, 0f, 0.12f, 0f, 0.21f, 0.008f, 0.21f);
+                    Part(Dye.Detail, 0.04f, 0.126f, 0.03f, 0.04f, 0.015f, 0.04f);
+                    Part(Dye.Blood, -0.05f, 0.126f, -0.02f, 0.05f, 0.015f, 0.04f);
+                    Part(Dye.Hair, 0.15f, 0.08f, 0f, 0.08f, 0.02f, 0.04f);
                     break;
                 case "Cloth":
                     Part(Dye.Shirt, 0f, 0f, 0f, 0.3f, 0.035f, 0.22f);

@@ -24,6 +24,9 @@ namespace ProjectZ.UI
             public Label State;
         }
 
+        private readonly ScrollView recipes = new ScrollView();
+        private int shownRecipe = -1;
+
         public CraftingScreen(PlayerCharacter player, LocalPlayerInput input)
         {
             this.player = player;
@@ -31,7 +34,11 @@ namespace ProjectZ.UI
             style.flexDirection = FlexDirection.Row;
             VisualElement list = UiStyle.CreateSection("Recipes", out _);
             list.style.width = 430f;
-            for (int i = 0; i < player.Recipes.Count; i++) list.Add(CreateRow(i));
+            recipes.style.flexGrow = 1f;
+            recipes.style.flexShrink = 1f;
+            recipes.style.flexBasis = 0f;
+            list.Add(recipes);
+            for (int i = 0; i < player.Recipes.Count; i++) recipes.Add(CreateRow(i));
             Add(list);
 
             VisualElement detail = UiStyle.CreateSection("Needs", out _);
@@ -54,6 +61,9 @@ namespace ProjectZ.UI
 
         public void Refresh()
         {
+            // The keys and the wheel choose, and the list follows.
+            if (shownRecipe != input.SelectedRecipe && input.SelectedRecipe < rows.Count) recipes.ScrollTo(rows[input.SelectedRecipe].Root);
+            shownRecipe = input.SelectedRecipe;
             for (int i = 0; i < rows.Count; i++)
             {
                 bool canLearn = player.CanLearn(i);

@@ -100,6 +100,7 @@ namespace ProjectZ.UI
         private ScreenFrame frame;
         private CraftingScreen crafting;
         private VisualElement slotRow;
+        private MapFog fog;
         private MapView miniMap;
         private MapView map;
         private MapScreen mapScreen;
@@ -255,6 +256,7 @@ namespace ProjectZ.UI
         {
             film?.Stop();
             death?.Dispose();
+            if (fog != null) Destroy(fog.Texture);
         }
 
         private void CountFrames()
@@ -384,9 +386,10 @@ namespace ProjectZ.UI
             column.Add(panel);
 
             var painter = new MapPainter(ArenaNavMesh.World);
-            column.Add(miniMap = new MapView(session, player, painter, session.MapMarks, MiniMapSize, MiniMapScale, false));
+            fog = new MapFog(session.Explored, painter.Area);
+            column.Add(miniMap = new MapView(session, player, painter, fog, session.MapMarks, MiniMapSize, MiniMapScale, false));
             miniMap.style.marginTop = 6f;
-            map = new MapView(session, player, painter, session.MapMarks, MapSize, MapSize / ((painter.Area.size.x + painter.Area.size.z) * Diagonal), true);
+            map = new MapView(session, player, painter, fog, session.MapMarks, MapSize, MapSize / ((painter.Area.size.x + painter.Area.size.z) * Diagonal), true);
 
             column.Add(building = UiStyle.CreatePanel(12f));
             building.style.width = 300f;
@@ -479,6 +482,7 @@ namespace ProjectZ.UI
             bool isMapOpen = input.Panel == GamePanel.Map && !player.Health.IsDead;
             // The building panel needs its corner.
             bool isMiniMapOpen = input.Panel == GamePanel.None && !input.BuildMode.IsOpen && !player.Health.IsDead;
+            fog.Refresh(player.transform.position);
             UiStyle.Show(miniMap, isMiniMapOpen);
             if (isMapOpen) mapScreen.Refresh();
             if (isMiniMapOpen) miniMap.Refresh();

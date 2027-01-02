@@ -36,6 +36,7 @@ namespace ProjectZ.UI
         private const float PlacesZoom = 1.9f, HomesZoom = 4.2f;
 
         private readonly GameSession session;
+        private readonly MapFog fog;
         private readonly PlayerCharacter player;
         private readonly Bounds area;
         private readonly float size;
@@ -60,16 +61,18 @@ namespace ProjectZ.UI
         private readonly Dictionary<PlayerCharacter, VisualElement> team =
             new Dictionary<PlayerCharacter, VisualElement>();
 
+        /// <param name="fog">What was not seen yet.</param>
         /// <param name="marks">Places the player marked. Shared by both maps, and changed by clicks on the large one.</param>
         /// <param name="size">Width and height on the screen.</param>
         /// <param name="scale">Size of one metre on the screen.</param>
         /// <param name="isWhole">Whether it shows the whole map with names, and does not follow the player.</param>
-        public MapView(GameSession session, PlayerCharacter player, MapPainter map, List<Vector3> marks,
+        public MapView(GameSession session, PlayerCharacter player, MapPainter map, MapFog fog, List<Vector3> marks,
             float size, float scale, bool isWhole)
         {
             this.session = session;
             this.player = player;
             this.marks = marks;
+            this.fog = fog;
             this.size = size;
             this.scale = scale;
             this.isWhole = isWhole;
@@ -99,6 +102,10 @@ namespace ProjectZ.UI
             world.style.backgroundImage = new StyleBackground(map.Texture);
             world.style.rotate = new Rotate(new Angle(turn));
             Add(world);
+            var unseen = new VisualElement { pickingMode = PickingMode.Ignore };
+            UiStyle.Fill(unseen);
+            unseen.style.backgroundImage = new StyleBackground(fog.Texture);
+            world.Add(unseen);
             if (isWhole) foreach (MapName name in map.Names) AddName(name);
             ShowNames();
 
@@ -122,7 +129,14 @@ namespace ProjectZ.UI
                 FindPlayer();
             }
 
-            for (int i = 0; i < cars.Length; i++) MoveDot(cars[i], Vehicle.All[i].transform.position);
+            for (int i = 0; i < cars.Length; i++)
+            {
+                Vector3 car = Vehicle.All[i].transform.position;
+                UiStyle.Show(cars[i], fog.IsSeen(car));
+                MoveDot(cars[i], car);
+            }
+
+            if (isWhole) ShowNames();
             Vector2 center = isWhole ? view * scale : ToMap(position);
             Vector2 middle = Middle;
             world.style.left = middle.x - center.x;
@@ -170,7 +184,7 @@ namespace ProjectZ.UI
             float zoom = scale / baseScale;
             foreach ((VisualElement label, MapName name) in names)
             {
-                UiStyle.Show(label, name.Rank == 0 ? zoom < PlacesZoom : name.Rank == 1 ? zoom >= PlacesZoom : zoom >= HomesZoom);
+                UiStyle.Show(label, fog.IsSeen(name.Position) && (name.Rank == 0 ? zoom < PlacesZoom : name.Rank == 1 ? zoom >= PlacesZoom : zoom >= HomesZoom));
             }
         }
 

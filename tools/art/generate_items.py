@@ -113,10 +113,10 @@ def weapon(name):
     part = part[:part.index("break;")]
     model = Model()
     number = r"(-?[\d.]+)f"
-    # x, height and length change places, so that the gun lies across the picture.
+    # In the game y is the lower side. x, height and length change places, so that the gun lies across the picture.
     for dye, y, z, w, h, d in re.findall(r"^\s*Part\(Dye\.(\w+), " + ", ".join([number] * 5) + r"\)", part, re.MULTILINE):
         y, z, w, h, d = map(float, (y, z, w, h, d))
-        model.box(z, y, 0, d, h, w * 1.3, "#" + colors[dye])
+        model.box(z, y + h / 2, 0, d, h, w * 1.3, "#" + colors[dye])
     return model
 
 
@@ -315,8 +315,66 @@ def make_items():
     for x in (-0.5, 0.5):
         m.box(x, -0.34, -0.05, 0.12, 0.42, 0.5, "#454e3d")
 
+    m = item("Nails")
+    m.box(0, -0.2, 0, 1.1, 0.5, 0.75, "#9a6b3a")
+    m.box(0, -0.18, 0.385, 0.6, 0.28, 0.02, "#e4dcc8")
+    for i in range(9):
+        x, z = -0.42 + (i % 5) * 0.2, -0.15 + (i // 5) * 0.28
+        m.tube(x, 0.26 + 0.06 * (i % 3), z, 0.03, 0.03, 0.5, "#b9bdbf", turn(z=(i * 37) % 30 - 15, x=(i * 23) % 24 - 12), 8)
+        m.tube(x, 0.5 + 0.06 * (i % 3), z, 0.075, 0.075, 0.03, "#d3d6d6", turn(z=(i * 37) % 30 - 15), 10)
+    m = item("DuctTape", pitch=38)
+    for i in range(16):
+        a = i * 22.5
+        m.box(0.5 * np.cos(np.radians(a)), 0, 0.5 * np.sin(np.radians(a)), 0.24, 0.42, 0.24, "#a4abb0", turn(y=-a))
+        m.box(0.36 * np.cos(np.radians(a)), 0, 0.36 * np.sin(np.radians(a)), 0.05, 0.43, 0.17, "#b08a52", turn(y=-a))
+    m.box(0.62, 0, 0.42, 0.05, 0.4, 0.5, "#b9c0c4", turn(y=18))
+    m = item("Gunpowder")
+    m.tube(0, -0.05, 0, 0.42, 0.42, 1.0, "#33373a", sides=20)
+    m.tube(0, -0.02, 0, 0.43, 0.43, 0.46, "#b8302a", sides=20)
+    m.box(0, -0.02, 0.43, 0.3, 0.3, 0.03, "#f0c14a", turn(z=45))
+    m.tube(0, 0.52, 0, 0.3, 0.3, 0.14, "#c9a14a", sides=20)
+    m = item("EmptyBottle")
+    m.tube(0, -0.12, 0, 0.33, 0.33, 0.85, "#5f8a5a", sides=20)
+    m.tube(0, 0.4, 0, 0.33, 0.12, 0.2, "#6b9865", sides=20)
+    m.tube(0, 0.64, 0, 0.12, 0.11, 0.34, "#6b9865", sides=16, cap="#2f4a2c")
+    m.box(0.12, 0.0, 0.3, 0.06, 0.6, 0.02, "#a9cfa2")
+    m = item("Leather", pitch=46)
+    m.box(0, 0, 0, 1.3, 0.1, 1.0, "#7a4d2a", turn(y=12))
+    m.box(0.05, 0.1, -0.03, 1.1, 0.1, 0.8, "#8f5d35", turn(y=6))
+    m.box(0.02, 0.19, 0, 0.9, 0.08, 0.62, "#a26c40", turn(y=-4))
+    for x, z in ((-0.62, 0.52), (0.66, -0.5), (0.58, 0.55)):
+        m.box(x, 0, z, 0.3, 0.09, 0.24, "#7a4d2a", turn(y=40))
+    m = item("Herbs")
+    for i in range(11):
+        a = -36 + i * 7.2
+        m.tube(0.75 * np.sin(np.radians(a)), 0.25 + 0.12 * (i % 3), (i % 3 - 1) * 0.12, 0.05, 0.02, 1.1, "#5d7f3a", turn(z=-a), 8)
+        m.tube(1.15 * np.sin(np.radians(a)), 0.72 + 0.14 * (i % 3), (i % 3 - 1) * 0.12, 0.15, 0.02, 0.36, "#7da04c" if i % 2 else "#93b45c", turn(z=-a), 8)
+    m.tube(0, -0.2, 0, 0.2, 0.2, 0.16, "#b08a52", sides=14)
+    m = item("Vegetables")
+    m.tube(-0.25, -0.1, 0.1, 0.22, 0.04, 1.2, "#d9762b", turn(z=118, y=14), 14)
+    for z in (-0.1, 0.05, 0.2):
+        m.tube(-0.86, 0.28, z, 0.05, 0.02, 0.5, "#5d8a3a", turn(z=64, y=z * 90), 8)
+    m.tube(0.42, 0.0, 0.1, 0.4, 0.4, 0.44, "#b8302a", sides=18)
+    m.tube(0.42, 0.3, 0.1, 0.4, 0.2, 0.18, "#b8302a", sides=18)
+    m.tube(0.42, 0.41, 0.1, 0.14, 0.04, 0.08, "#5d8a3a", sides=8)
+    m = item("HerbalTea")
+    m.tube(0, 0, 0, 0.44, 0.46, 0.85, "#8fa0a8", sides=24, cap="#5f7a2e")
+    m.tube(0, 0.43, 0, 0.47, 0.47, 0.06, "#b4c2c8", sides=24, cap="#6f8a34")
+    for y, x in ((0.18, 0.56), (0.0, 0.64), (-0.18, 0.56)):
+        m.box(x, y, 0, 0.12, 0.22, 0.12, "#8fa0a8", turn(z=(0.18 - y) * -100 + 18 if y else 0))
+    m.tube(0.05, 0.47, 0.1, 0.12, 0.02, 0.05, "#93b45c", sides=6)
+    for x, y in ((-0.14, 0.78), (0.12, 0.9)):
+        m.tube(x, y, 0, 0.03, 0.01, 0.4, "#e9eef0", turn(z=12), 6)
+    m = item("Stew", pitch=40)
+    m.tube(0, 0, 0, 0.6, 0.66, 0.6, "#3a3d40", sides=24, cap="#8a4a22")
+    m.tube(0, 0.3, 0, 0.68, 0.68, 0.06, "#55595c", sides=24, cap="#9a5628")
+    for x, z, color in ((0.2, 0.15, "#d9762b"), (-0.25, 0.1, "#6e3d1f"), (0.02, -0.28, "#7da04c"), (-0.1, 0.34, "#d9762b"), (0.34, -0.14, "#6e3d1f")):
+        m.box(x, 0.35, z, 0.17, 0.08, 0.15, color, turn(y=x * 200))
+    for x in (-0.76, 0.76):
+        m.box(x, 0.14, 0, 0.2, 0.08, 0.26, "#26292b")
+
     # Guns, blades and the chainsaw are made of curved outlines, which are not read here. Their pictures were drawn once from the finished models.
-    for name in ("SpikedBat", "Axe", "CrashAxe", "Crowbar", "Extinguisher", "Wrench"):
+    for name in ("SpikedBat", "Axe", "CrashAxe", "Crowbar", "Extinguisher", "Wrench", "Spear", "Sledgehammer"):
         model = weapon(name)
         if name == "SpikedBat":
             # In the game they are made in a loop, which is not read.
@@ -326,6 +384,9 @@ def make_items():
         # Dark metal would not show on a dark slot.
         model.faces = [(corners, np.clip(color * 1.35 + 0.1, 0, 1)) for corners, color in model.faces]
         items[name + "Item"] = (lying(model, 32), {"yaw": -14, "pitch": 14})
+    model = weapon("PipeBomb")
+    model.faces = [(corners, np.clip(color * 1.35 + 0.1, 0, 1)) for corners, color in model.faces]
+    items["PipeBomb"] = (lying(model, 62), {})
     return items
 
 

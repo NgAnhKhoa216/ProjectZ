@@ -82,6 +82,9 @@ namespace ProjectZ.Gameplay
         /// <summary>What a dead one can be searched for. None when there is nothing to take.</summary>
         [field: SerializeField] public ItemConfig Meat { get; private set; }
 
+        /// <summary>As much as meat. Null for none.</summary>
+        [field: SerializeField] public ItemConfig Hide { get; private set; }
+
         [field: SerializeField, Min(0)] public int MeatCount { get; private set; }
 
         [field: Header("Wandering and searching")]

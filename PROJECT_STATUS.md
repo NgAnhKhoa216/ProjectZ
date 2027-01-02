@@ -123,6 +123,7 @@ The release waits for these. The order is the wish of the project owner.
 | 23. Nobody inside of a ship | Clip of the project owner: the captain stood inside of the hull and struck through it. The insides of large solid things are no longer walkable, for any zombie or animal, and whoever comes for a lesson begins at a place with a way to the player | Written, not run in Unity |
 | 24. Felled trees, last step, glass | A felled tree slips off its stump, lies along the hill instead of in the air, leans against a wall instead of through it, takes its snow along and sinks into the ground at the end. Dead bodies and dropped things lie along the hill too. The last step of the first hours is done at a bed, also by day. K skips a step, holding it skips the tutorial, and both can be clicked. Behind the back it looks like a pane of frosted glass with reflections and a bright edge | Written, not run in Unity |
 | 25. Blows, guard, inner doors | A blow can make the player stumble, or throw them on the back: 3.8 s until they stand again, with 1.6 times the damage meanwhile, and another blow can throw them back down. Z or the wheel button pushes, and held it blocks what comes from ahead, for stamina and wear of the weapon. `Balance` and `BalanceTuning` in Core hold the rules. Doors can be struck and shot down: glass fast, steel hardly. 510 doors with one leaf between rooms, and somebody waits right behind some of them. The list of structures is sent in parts. The tutorial card no longer hangs after the last step (it began a step behind the end, which was the red error). No stripes behind the back, and at night the clear view is as wide as the light of the torch | Rules tested, poses drawn and looked at, not run in Unity |
+| 26. Map that fills itself, more to craft | Both maps are blank paper at first, and show what the player has been near to (36 m). It is saved for the host's player. Nine new ingredients and foods, a spear, a sledgehammer and a pipe bomb, and 14 recipes, also for armour, ammunition from gunpowder and stew. Animals give leather. The list of recipes scrolls | Tested outside of Unity, pictures drawn and looked at, not run in Unity |
 
 ## Test results
 
@@ -197,6 +198,7 @@ The release waits for these. The order is the wish of the project owner.
 - The rooms are furnished by rules, not by hand. Some large halls look empty in a corner.
 - Nobody can swim. The water, the rocks and the wild forest are the end of the map.
 
+- In co-op a guest's map is blank again in every session.
 - In an old saved game there are no bear traps in the woods, the difficulty is Baby, and the arrival is not told.
 - The arrival is a film. If a computer cannot play it, there is a picture with the same story. The scene after it is only seen by its own player: teammates already stand there.
 - Old saved games: levels give points instead of health and damage, and weapons beyond two go into the bag or lie at the feet.

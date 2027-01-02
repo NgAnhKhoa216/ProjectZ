@@ -279,6 +279,7 @@ namespace ProjectZ.Gameplay
                 weatherLeft = session.Weather.SecondsLeft,
                 snow = session.Weather.SnowCover,
                 difficulty = session.Difficulty,
+                explored = session.Explored.Write(),
                 scenario = session.Scenario == null ? (byte)0 : (byte)(session.Scenario.Kind + 1),
                 scenarioStep = session.Scenario == null ? 0 : session.Scenario.Index,
                 storyStage = session.Story == null ? StoryStage.None : session.Story.Progress.Stage,
@@ -331,6 +332,7 @@ namespace ProjectZ.Gameplay
 
             if (data.weather <= WeatherKind.Blizzard) session.Weather.Restore(data.weather, data.weatherLeft, data.snow);
             if (data.scenario > 0 && data.scenario <= 3) session.Scenario = new Scenario((ArrivalKind)(data.scenario - 1), data.scenarioStep);
+            session.Explored.Read(data.explored);
             LoadPlayers(data, catalog);
             if (isOldTown) foreach (PlayerCharacter one in session.Players) Settle(one);
             for (int i = 0; i < Mathf.Min(data.cars.Count, Vehicle.All.Count); i++)

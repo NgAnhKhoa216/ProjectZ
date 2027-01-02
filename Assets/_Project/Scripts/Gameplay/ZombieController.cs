@@ -656,7 +656,8 @@ namespace ProjectZ.Gameplay
             agent.enabled = false;
             GetComponent<Collider>().enabled = false;
             if (isReplica) return;
-            if (carcass != null && config.Meat != null) carcass.Fill(new[] { new ItemStack<ItemConfig>(config.Meat, config.MeatCount) });
+            if (carcass != null && config.Meat != null) carcass.Fill(config.Hide == null ? new[] { new ItemStack<ItemConfig>(config.Meat, config.MeatCount) }
+                : new[] { new ItemStack<ItemConfig>(config.Meat, config.MeatCount), new ItemStack<ItemConfig>(config.Hide, config.MeatCount) });
             if (carcass != null && pockets.Length > 0) carcass.Fill(pockets[Id % pockets.Length].Roll());
             session.AddKill(config.Experience, config.Kind == CreatureKind.Zombie);
             if (config.BurstRange > 0f) Burst();
