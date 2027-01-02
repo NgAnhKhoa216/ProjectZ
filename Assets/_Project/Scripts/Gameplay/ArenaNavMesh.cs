@@ -32,6 +32,7 @@ namespace ProjectZ.Gameplay
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(transform, Physics.AllLayers, NavMeshCollectGeometry.PhysicsColliders,
                 0, new List<NavMeshBuildMarkup>(), sources);
+            CloseInsides(sources);
             var watch = System.Diagnostics.Stopwatch.StartNew();
             NavMeshBuildSettings settings = NavMesh.GetSettingsByIndex(0);
             // A little coarser than the default, which takes much longer on a large map.
@@ -42,6 +43,28 @@ namespace ProjectZ.Gameplay
             instance = NavMesh.AddNavMeshData(data);
             NavMesh.pathfindingIterationsPerFrame = PathStepsPerFrame;
             foreach (WindowPane window in GetComponentsInChildren<WindowPane>()) Link(window);
+        }
+
+        /// <summary>
+        /// A box is hollow for the builder, so somebody could stand in a ship and strike through its side. Their insides are
+        /// closed here. Their upper sides stay open.
+        /// </summary>
+        private void CloseInsides(List<NavMeshBuildSource> sources)
+        {
+            // Nobody fits into a lower or thinner one anyway.
+            const float lowest = 1.6f, thinnest = 1f, above = 0.5f, below = 1f;
+            const int notWalkable = 1;
+            foreach (BoxCollider box in GetComponentsInChildren<BoxCollider>())
+            {
+                Vector3 size = Vector3.Scale(box.size, box.transform.lossyScale);
+                if (box.isTrigger || size.y < lowest || Mathf.Min(size.x, size.z) < thinnest) continue;
+                Vector3 middle = box.transform.TransformPoint(box.center) - box.transform.up * ((above + below) / 2f);
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox, area = notWalkable, size = new Vector3(size.x, size.y - above + below, size.z),
+                    transform = Matrix4x4.TRS(middle, box.transform.rotation, Vector3.one)
+                });
+            }
         }
 
         private void OnDisable()

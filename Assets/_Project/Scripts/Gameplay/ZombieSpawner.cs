@@ -255,12 +255,24 @@ namespace ProjectZ.Gameplay
         }
 
         /// <summary>A common one that comes from a place on purpose.</summary>
-        /// <param name="from">It begins at the nearest free place.</param>
+        /// <param name="from">It begins there, or as far away in another direction from which it gets to the target.</param>
         /// <param name="target">Where it heard something.</param>
         public void SendOne(Vector3 from, Vector3 target)
         {
-            const float reach = 8f;
-            if (NavMesh.SamplePosition(from, out NavMeshHit hit, reach, NavMesh.AllAreas)) Create(config.CommonPrefab, hit.position, Quaternion.identity, alive).Hear(target);
+            const float reach = 3f, turn = 30f;
+            if (!NavMesh.SamplePosition(target, out NavMeshHit goal, reach, NavMesh.AllAreas)) return;
+            var path = new NavMeshPath();
+            // To both sides in turns: 0, 30, -30, 60 and so on.
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 place = target + Quaternion.Euler(0f, (i + 1) / 2 * (i % 2 == 0 ? -turn : turn), 0f) * (from - target);
+                place.y = TownView.GroundAt(place.x, place.z);
+                if (!NavMesh.SamplePosition(place, out NavMeshHit hit, reach, NavMesh.AllAreas)) continue;
+                // Not on a roof or a deck, from which there is no way down.
+                if (!NavMesh.CalculatePath(hit.position, goal.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                Create(config.CommonPrefab, hit.position, Quaternion.identity, alive).Hear(target);
+                return;
+            }
         }
 
         /// <summary>Creates an animal. It does not count towards the limits for zombies.</summary>
